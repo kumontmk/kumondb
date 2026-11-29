@@ -8,135 +8,261 @@ const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, f
 const centerId = sessionStorage.getItem('selectedCenter');
 
 const SUBJECTS = ['Math', 'English EFL', 'English ERP', 'Chinese (Trad)', 'Chinese (Simp)'];
-const SUBJ_COLOR = { 'Math':'#2563eb', 'English EFL':'#ea580c', 'English ERP':'#dc2626', 'Chinese (Trad)':'#16a34a', 'Chinese (Simp)':'#16a34a' };
-const SUBJ_SHORT = { 'Math':'Math', 'English EFL':'EFL', 'English ERP':'ERP', 'Chinese (Trad)':'Chi(T)', 'Chinese (Simp)':'Chi(S)' };
-const STATUS_META = [['current','Current','#16a34a'],['inquiry','Inquiry','#0284c7'],['pause','Pause','#d97706'],['drop','Drop','#dc2626'],['completer','Completer','#6d28d9']];
+const SUBJ_COLOR = {
+  'Math': '#2563eb',
+  'English EFL': '#ea580c',
+  'English ERP': '#dc2626',
+  'Chinese (Trad)': '#16a34a',
+  'Chinese (Simp)': '#16a34a'
+};
+const SUBJ_SHORT = {
+  'Math': 'Math',
+  'English EFL': 'EFL',
+  'English ERP': 'ERP',
+  'Chinese (Trad)': 'Chi(T)',
+  'Chinese (Simp)': 'Chi(S)'
+};
+const STATUS_META = [
+  ['current', 'Current', '#16a34a'],
+  ['inquiry', 'Inquiry', '#0284c7'],
+  ['pause', 'Pause', '#d97706'],
+  ['drop', 'Drop', '#dc2626'],
+  ['completer', 'Completer', '#6d28d9']
+];
 const GRADE_ORDER = ['K0','K1','K2','K3','1','2','3','4','5','6','7','8','9','10','11','12','13', OVER_F6];
-const GRADE_IDX = new Map(GRADE_ORDER.map((g,i)=>[String(g),i]));
+const GRADE_IDX = new Map(GRADE_ORDER.map((g, i) => [String(g), i]));
+
 // Covers Math (6A–O), EFL (7A–O), ERP/Chinese (7A–HII, II, III, J–L)
 const LEVEL_ORDER = ['7A','6A','5A','4A','3A','2A','A','AI','AII','B','BI','BII','C','CI','CII','D','DI','DII','E','EI','EII','F','FI','FII','G','GI','GII','H','HI','HII','I','II','III','J','K','L','M','N','O'];
+
+/* ---- per-subject level views (By level at event) ---- */
+const LEVEL_SUBJECTS = [
+  { key: 'all',         label: 'All' },
+  { key: 'Math',        label: 'Math' },
+  { key: 'English EFL', label: 'EFL' },
+  { key: 'English ERP', label: 'ERP' },
+  { key: 'Chinese',     label: 'Chinese' }
+];
+const FAMILY_COLOR = {
+  'Math': '#2563eb',
+  'English EFL': '#ea580c',
+  'English ERP': '#dc2626',
+  'Chinese': '#16a34a'
+};
+const familyOf = name =>
+  name === 'Math' ? 'Math' :
+  name === 'English EFL' ? 'English EFL' :
+  name === 'English ERP' ? 'English ERP' :
+  (name === 'Chinese (Trad)' || name === 'Chinese (Simp)') ? 'Chinese' : null;
+
+// Ladders: Math 6A–O · EFL 7A–O · ERP/Chinese 7A–HII, II, III, J–L
+const LEVEL_LADDER = {
+  'Math':        LEVEL_ORDER.filter(l => l !== '7A'),
+  'English EFL': LEVEL_ORDER.slice(),
+  'English ERP': LEVEL_ORDER.filter(l => !['I','M','N','O'].includes(l)),
+  'Chinese':     LEVEL_ORDER.filter(l => !['I','M','N','O'].includes(l))
+};
+
 const AGE_BANDS = ['≤4','5–6','7–8','9–10','11–12','13–14','15–16','17+'];
 const CYCLE = ['#2563eb','#7c3aed','#db2777','#dc2626','#ea580c','#16a34a','#0d9488','#ca8a04'];
 const GENDER_COLORS = ['#2563eb','#db2777','#94a3b8'];
 const TENURE_BUCKETS = ['0–3','4–6','7–12','13–24','25+'];
+const TOP_LEVELS = 8;
 
-const state = { range:12, subject:'all', dropMode:'drop', scope:'current', trendMode:'lines', demo:false, convMonth:'all' };
+const state = {
+  range: 12,
+  subject: 'all',
+  dropMode: 'drop',
+  scope: 'current',
+  trendMode: 'lines',
+  demo: false,
+  convMonth: 'all',
+  levelSubject: 'all',
+  dropScope: 'range'
+};
+
 let RAW = [], RAW_COUNT = 0, FU = [];
 let CENTER_NAME = 'Center';
 let M = null, C = {};
-let schoolSort = { key:'current', dir:-1 };
+let schoolSort = { key: 'current', dir: -1 };
 let schoolQuery = '';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------------- utils ---------------- */
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const arr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []);
-const pad2 = n => String(n).padStart(2,'0');
-const isoLocal = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
-const shiftISO = (iso, days) => { const d = new Date(iso+'T00:00:00'); d.setDate(d.getDate()+days); return isoLocal(d); };
-const miNow = () => { const n = new Date(); return n.getFullYear()*12 + n.getMonth(); };
-const miOf = (y,m) => y*12 + (m-1);
-const miFromISO = s => { if(!s) return null; const p = String(s).slice(0,10).split('-'); const y=+p[0], m=+p[1]; return (y && m) ? miOf(y,m) : null; };
-const miISO = mi => `${Math.floor(mi/12)}-${pad2(mi%12+1)}-01`;
-const miLabel = mi => new Date(Math.floor(mi/12), mi%12, 1).toLocaleDateString('en-US',{month:'short'}) + ' ’' + String(Math.floor(mi/12)).slice(2);
-const miLabelLong = mi => new Date(Math.floor(mi/12), mi%12, 1).toLocaleDateString('en-US',{month:'short', year:'numeric'});
-const diffDays = (a,b) => Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00')) / 86400000);
-const median = a => { if(!a.length) return null; const s=[...a].sort((x,y)=>x-y); const m=s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; };
-const pct = (n,d) => d > 0 ? (n/d*100) : 0;
-const hexRgba = (hex,a) => { const h=String(hex || '#94a3b8').replace('#',''); return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`; };
-const ageAt = (dob, refISO) => { if(!dob) return null; const t = (new Date(refISO+'T00:00:00') - new Date(String(dob).slice(0,10)+'T00:00:00')) / 86400000 / 365.2425; return t >= 0 && t < 120 ? t : null; };
-const ageBand = a => a==null ? -1 : a<5?0 : a<7?1 : a<9?2 : a<11?3 : a<13?4 : a<15?5 : a<17?6 : 7;
-const normLevel = l => String(l||'').trim().toUpperCase();
-const normKey = l => String(l||'').trim().toUpperCase().replace(/\s+/g,'');
-const displayName = s => s.nameCn ? `${s.nameCn}${s.namePinyin ? ' ('+s.namePinyin+')' : ''}` : (s.namePinyin || s.nickname || 'Unknown');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+const arr = v => Array.isArray(v)
+  ? v.filter(Boolean)
+  : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []);
+const pad2 = n => String(n).padStart(2, '0');
+const isoLocal = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const shiftISO = (iso, days) => {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return isoLocal(d);
+};
+const miNow = () => { const n = new Date(); return n.getFullYear() * 12 + n.getMonth(); };
+const miOf = (y, m) => y * 12 + (m - 1);
+const miFromISO = s => {
+  if (!s) return null;
+  const p = String(s).slice(0, 10).split('-');
+  const y = +p[0], m = +p[1];
+  return (y && m) ? miOf(y, m) : null;
+};
+const miISO = mi => `${Math.floor(mi / 12)}-${pad2(mi % 12 + 1)}-01`;
+const miLabel = mi => new Date(Math.floor(mi / 12), mi % 12, 1)
+  .toLocaleDateString('en-US', { month: 'short' }) + ' ’' + String(Math.floor(mi / 12)).slice(2);
+const miLabelLong = mi => new Date(Math.floor(mi / 12), mi % 12, 1)
+  .toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+const diffDays = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+const median = a => {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const pct = (n, d) => d > 0 ? (n / d * 100) : 0;
+const hexRgba = (hex, a) => {
+  const h = String(hex || '#94a3b8').replace('#', '');
+  return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
+};
+const ageAt = (dob, refISO) => {
+  if (!dob) return null;
+  const t = (new Date(refISO + 'T00:00:00') - new Date(String(dob).slice(0, 10) + 'T00:00:00')) / 86400000 / 365.2425;
+  return t >= 0 && t < 120 ? t : null;
+};
+const ageBand = a => a == null ? -1 : a < 5 ? 0 : a < 7 ? 1 : a < 9 ? 2 : a < 11 ? 3 : a < 13 ? 4 : a < 15 ? 5 : a < 17 ? 6 : 7;
+
+/* ---------------- level reading (worksheet numbers stripped) ---------------- */
+// Records store levels with worksheet numbers attached ("3A70", "I170",
+// "AII 170", "BI150", "BI1-200"). Read only the level token so every
+// worksheet of a level groups under that level, across all subjects.
+const LEVEL_TOKEN_RE = /^(?:[2-7]A|[A-H](?:II?)?|I{1,3}|[J-O])/;
+function readLevel(l) {
+  const s = String(l ?? '').toUpperCase().replace(/\s+/g, '');
+  if (!s) return '';
+  const m = s.match(LEVEL_TOKEN_RE);
+  return m ? m[0] : s;
+}
+const normLevel = l => readLevel(l);
+const normKey = l => readLevel(l);
+
+const displayName = s => s.nameCn
+  ? `${s.nameCn}${s.namePinyin ? ' (' + s.namePinyin + ')' : ''}`
+  : (s.namePinyin || s.nickname || 'Unknown');
 const hasCurrent = s => s.subjects.some(x => x.status === 'current');
 const everEnrolled = s => s.subjects.some(x => x.enrolDate);
 const hasDrop = s => s.subjects.some(x => x.status === 'drop');
-const firstEnrolMi = s => { let m=null; s.subjects.forEach(x=>{ const e=miFromISO(x.enrolDate); if(e!=null && (m==null||e<m)) m=e; }); return m; };
-const dtHasResults = dt => !!(String(dt.test||'').trim() || String(dt.score||'').trim() || String(dt.time||'').trim());
-const dropMiOf = sub => { const y=parseInt(sub.dropYear), m=parseInt(sub.dropMonth); return (y&&m)?miOf(y,m):null; };
-const pauseMiOf = sub => { const y=parseInt(sub.pauseFromYear), m=parseInt(sub.pauseFromMonth); return (y&&m)?miOf(y,m):null; };
-const completerMiOf = sub => { const y=parseInt(sub.completerYear), m=parseInt(sub.completerMonth); return (y&&m)?miOf(y,m):null; };
+const firstEnrolMi = s => {
+  let m = null;
+  s.subjects.forEach(x => {
+    const e = miFromISO(x.enrolDate);
+    if (e != null && (m == null || e < m)) m = e;
+  });
+  return m;
+};
+const dtHasResults = dt => !!(String(dt.test || '').trim() || String(dt.score || '').trim() || String(dt.time || '').trim());
+const dropMiOf = sub => {
+  const y = parseInt(sub.dropYear), m = parseInt(sub.dropMonth);
+  return (y && m) ? miOf(y, m) : null;
+};
+const pauseMiOf = sub => {
+  const y = parseInt(sub.pauseFromYear), m = parseInt(sub.pauseFromMonth);
+  return (y && m) ? miOf(y, m) : null;
+};
+const completerMiOf = sub => {
+  const y = parseInt(sub.completerYear), m = parseInt(sub.completerMonth);
+  return (y && m) ? miOf(y, m) : null;
+};
 
-function toast(msg, isErr=false){
-  const t = $('csToast'); if(!t) return;
-  t.textContent = msg; t.className = 'cs-toast' + (isErr ? ' error' : '');
-  clearTimeout(t._tm); t._tm = setTimeout(()=>t.classList.add('hidden'), 3200);
+function toast(msg, isErr = false) {
+  const t = $('csToast');
+  if (!t) return;
+  t.textContent = msg;
+  t.className = 'cs-toast' + (isErr ? ' error' : '');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.add('hidden'), 3200);
 }
-function downloadCSV(name, rows){
-  const cell = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
-  const blob = new Blob(['\ufeff' + rows.map(r=>r.map(cell).join(',')).join('\n')], {type:'text/csv;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+
+function downloadCSV(name, rows) {
+  const cell = v => {
+    v = String(v ?? '');
+    return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  };
+  const blob = new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast('⬇ ' + name + ' downloaded');
 }
-function animateNumber(el, to, {dec=0, suffix=''}={}){
-  if(!el) return;
+
+function animateNumber(el, to, { dec = 0, suffix = '' } = {}) {
+  if (!el) return;
   const from = parseFloat(el.dataset.v || '0') || 0;
   el.dataset.v = to;
-  if(reducedMotion || from === to){ el.textContent = to.toFixed(dec) + suffix; return; }
+  if (reducedMotion || from === to) {
+    el.textContent = to.toFixed(dec) + suffix;
+    return;
+  }
   const t0 = performance.now(), dur = 550;
-  const step = t => { const k = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-k,3);
-    el.textContent = (from+(to-from)*e).toFixed(dec) + suffix;
-    if(k<1) requestAnimationFrame(step); };
+  const step = t => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = (from + (to - from) * e).toFixed(dec) + suffix;
+    if (k < 1) requestAnimationFrame(step);
+  };
   requestAnimationFrame(step);
 }
-function setDelta(el, diff, invert=false){
-  if(!el) return;
-  if(diff === 0){ el.className='kpi-delta flat'; el.textContent='– same as last month'; return; }
+
+function setDelta(el, diff, invert = false) {
+  if (!el) return;
+  if (diff === 0) {
+    el.className = 'kpi-delta flat';
+    el.textContent = '– same as last month';
+    return;
+  }
   const good = invert ? diff < 0 : diff > 0;
   el.className = 'kpi-delta ' + (good ? 'up' : 'down');
   el.textContent = (diff > 0 ? '▲ +' : '▼ ') + diff + ' vs last month';
 }
 
 /* ---------------- permission gate ---------------- */
-async function checkPermission(){
-  try{
-    const stored = sessionStorage.getItem('kumonUser');
-    const user = stored ? JSON.parse(stored) : {};
-    const email = String(user.email || auth.currentUser?.email || '').toLowerCase();
-    if(email === 'kumonchamps@gmail.com') return true;
-    const norm = s => String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-    const aliases = { centerstatistics:'centerStatistics', centerstatistic:'centerStatistics', centerstats:'centerStatistics', statistics:'centerStatistics', stats:'centerStatistics', stat:'centerStatistics' };
-    let uid = user.uid || auth.currentUser?.uid || null;
-    let userData = null, empData = null;
-    if(uid){ const s = await get(ref(db, `users/${uid}`)); if(s.exists()) userData = s.val(); }
-    if(!userData && email){
-      const s = await get(ref(db, 'users')); const all = s.val() || {};
-      const k = Object.keys(all).find(u => String(all[u].email||'').toLowerCase() === email);
-      if(k){ uid = k; userData = all[k]; }
-    }
-    if(uid){ const s = await get(ref(db, `employees/${uid}`)); if(s.exists()) empData = s.val(); }
-    if(!empData && email){
-      const s = await get(ref(db, 'employees')); const all = s.val() || {};
-      empData = Object.values(all).find(e => String(e.email||'').toLowerCase() === email) || null;
-    }
-    const merged = { ...(userData?.permissions?.dashboardCards||{}), ...(empData?.permissions?.dashboardCards||{}) };
-    const granted = new Set();
-    Object.entries(merged).forEach(([k,v]) => { if(v === true) granted.add(aliases[norm(k)] || k); });
-    return granted.has('centerStatistics');
-  }catch(err){ console.error('Stats permission check failed:', err); return false; }
+// Center Statistics is open to every signed-in user.
+async function checkPermission() {
+  return true;
 }
 
 /* ---------------- data ---------------- */
-function normalizeStudents(rawObj){
+function normalizeStudents(rawObj) {
   const out = [];
   Object.entries(rawObj || {}).forEach(([id, v]) => {
-    if(!v) return;
+    if (!v) return;
     const subjects = arr(v.subjects).filter(s => s && s.name);
-    if(subjects.length === 0) return; // disregard records with no subjects
-    out.push({ ...v, id, subjects, diagnosticTests: arr(v.diagnosticTests).filter(d => d && d.date && d.subject) });
+    if (subjects.length === 0) return; // disregard records with no subjects
+    out.push({
+      ...v,
+      id,
+      subjects,
+      diagnosticTests: arr(v.diagnosticTests).filter(d => d && d.date && d.subject)
+    });
   });
   return out;
 }
-function normalizeFollowUps(rawObj){
+
+function normalizeFollowUps(rawObj) {
   return Object.values(rawObj || {}).filter(Boolean).map(f => ({
-    studentId:String(f.studentId||''), subject:f.subject||'',
-    date:String(f.dateSent || f.dateCreated || '').slice(0,10), type:f.type||'message'
+    studentId: String(f.studentId || ''),
+    subject: f.subject || '',
+    date: String(f.dateSent || f.dateCreated || '').slice(0, 10),
+    type: f.type || 'message'
   })).filter(f => f.studentId && f.date);
 }
-async function fetchReal(){
+
+async function fetchReal() {
   const [nameSnap, altSnap, stuSnap, fuSnap] = await Promise.all([
     get(ref(db, `centers/${centerId}/name`)),
     get(ref(db, `centers/${centerId}/centerName`)),
@@ -151,8 +277,17 @@ async function fetchReal(){
 }
 
 /* ---------------- demo data (preview only) ---------------- */
-function mulberry32(a){ return () => { a|=0; a = a+0x6D2B79F5|0; let t = Math.imul(a^a>>>15, 1|a); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
-function genDemo(){
+function mulberry32(a) {
+  return () => {
+    a |= 0;
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function genDemo() {
   const r = mulberry32(20261128);
   const schools = ['Pui Ching Middle School','Sacred Heart Canossian College','St. Paul School','Hou Kong Middle School','Kwong Tai Catholic Primary','Lou Hau High School','Tong Sin School','Chan Sui Ki College'];
   const cn = ['陳大文','李小明','黃志強','張美玲','何俊傑','梁詠詩','吳家輝','鄭雅文','馮浩賢','許靜怡','鄧穎欣','蔡俊軒','盧芷晴','曾憲梓','彭嘉欣','蕭正楠','蘇恩磁','鍾嘉寶','唐文龍','袁詠儀','錢嘉樂','湯盈盈','鞏俐','龔慈恩'];
@@ -160,124 +295,322 @@ function genDemo(){
   const nick = ['Bobby','Kiki','Ah Bao','Mimi','Leo','Coco','Dodo','Ken'];
   const dropR = ['Moved away','School workload','Lost interest','Tuition cost','No time for homework','Transferred center','Schedule conflict','Finished program'];
   const pauseR = ['Exam period','Family travel','Health reasons','School activities','Temporary break'];
-  const now = miNow(); const today = isoLocal();
-  const isoFromMi = (mi, day=10) => `${Math.floor(mi/12)}-${pad2(mi%12+1)}-${pad2(day)}`;
-  const nextLvl = i => LEVEL_ORDER[Math.min(LEVEL_ORDER.length-1, i+1)];
-  const students = {}; const fus = [];
+  const now = miNow();
+  const today = isoLocal();
+  const isoFromMi = (mi, day = 10) => `${Math.floor(mi / 12)}-${pad2(mi % 12 + 1)}-${pad2(day)}`;
+  const nextLvl = i => LEVEL_ORDER[Math.min(LEVEL_ORDER.length - 1, i + 1)];
+  const students = {};
+  const fus = [];
   let resumeReqPlaced = false;
-  for(let i=0;i<96;i++){
-    const gIdx = 1 + Math.floor((r()+r())/2 * 12);
-    const grade = GRADE_ORDER[Math.min(gIdx, GRADE_ORDER.length-1)];
-    const age = 3 + gIdx + Math.floor(r()*2);
+
+  for (let i = 0; i < 96; i++) {
+    const gIdx = 1 + Math.floor((r() + r()) / 2 * 12);
+    const grade = GRADE_ORDER[Math.min(gIdx, GRADE_ORDER.length - 1)];
+    const age = 3 + gIdx + Math.floor(r() * 2);
     const by = new Date().getFullYear() - age;
-    const birthday = `${by}-${pad2(1+Math.floor(r()*12))}-${pad2(1+Math.floor(r()*28))}`;
-    const gender = r()<.03 ? '' : (r()<.53 ? 'Male' : 'Female');
-    const school = schools[Math.floor(r()*schools.length)];
-    const sid = 'demo'+i;
-    const nSubs = 1 + (r()<.5?1:0) + (r()<.2?1:0);
+    const birthday = `${by}-${pad2(1 + Math.floor(r() * 12))}-${pad2(1 + Math.floor(r() * 28))}`;
+    const gender = r() < .03 ? '' : (r() < .53 ? 'Male' : 'Female');
+    const school = schools[Math.floor(r() * schools.length)];
+    const sid = 'demo' + i;
+    const nSubs = 1 + (r() < .5 ? 1 : 0) + (r() < .2 ? 1 : 0);
     const pool = ['Math','Math','English EFL','English EFL','English ERP','Chinese (Trad)','Chinese (Simp)'];
-    const picked = new Set(); while(picked.size < nSubs) picked.add(pool[Math.floor(r()*pool.length)]);
-    const subjects = []; const dts = [];
+    const picked = new Set();
+    while (picked.size < nSubs) picked.add(pool[Math.floor(r() * pool.length)]);
+    const subjects = [];
+    const dts = [];
+
     picked.forEach(name => {
       const roll = r();
-      const isChi = name.includes('Chinese') || name==='English ERP';
-      const startIdx = isChi ? Math.floor(r()*7) : Math.floor(r()*8);
+      const isChi = name.includes('Chinese') || name === 'English ERP';
+      const startIdx = isChi ? Math.floor(r() * 7) : Math.floor(r() * 8);
       const startLevel = LEVEL_ORDER[startIdx];
       const lvlStep = isChi ? 3 : 1;
-      const wsMode = r()<.3 ? 'Kumon Connect' : 'Paper';
-      const mkDropBook = () => ({ callStatus:r()<.65, calledBy:'Ms Chan', notes:'Discussed with parent; offered schedule change.', confirmed:true, confirmedAt:today+'T09:00:00.000Z', exitFormAutopay:r()<.5, accounts:'Cleared', updatedAt:today+'T09:00:00.000Z' });
+      const wsMode = r() < .3 ? 'Kumon Connect' : 'Paper';
+      const mkDropBook = () => ({
+        callStatus: r() < .65,
+        calledBy: 'Ms Chan',
+        notes: 'Discussed with parent; offered schedule change.',
+        confirmed: true,
+        confirmedAt: today + 'T09:00:00.000Z',
+        exitFormAutopay: r() < .5,
+        accounts: 'Cleared',
+        updatedAt: today + 'T09:00:00.000Z'
+      });
       const addProgress = (sub, enrolMi, curIdx) => {
-        const prog = []; const months = Math.min(6, now - enrolMi);
-        for(let k=months; k>=1; k--){
-          const pIdx = Math.min(curIdx, startIdx + Math.max(0, Math.floor((months-k)/2))*lvlStep);
-          const cIdx = Math.min(curIdx, pIdx + (k<months && r()<.4 ? lvlStep : 0));
+        const prog = [];
+        const months = Math.min(6, now - enrolMi);
+        for (let k = months; k >= 1; k--) {
+          const pIdx = Math.min(curIdx, startIdx + Math.max(0, Math.floor((months - k) / 2)) * lvlStep);
+          const cIdx = Math.min(curIdx, pIdx + (k < months && r() < .4 ? lvlStep : 0));
           const mi = now - k;
-          const entry = { month:isoFromMi(mi).slice(0,7), prevLevel:LEVEL_ORDER[pIdx], currLevel:LEVEL_ORDER[cIdx], currWS:10+Math.floor(r()*18)*10, tests:[] };
-          if(cIdx!==pIdx && r()<.7) entry.tests.push({ date:isoFromMi(mi,20), level:LEVEL_ORDER[pIdx], score:String(70+Math.floor(r()*30)), time:`${10+Math.floor(r()*10)}/20`, group:'A' });
+          const entry = {
+            month: isoFromMi(mi).slice(0, 7),
+            prevLevel: LEVEL_ORDER[pIdx],
+            currLevel: LEVEL_ORDER[cIdx],
+            currWS: 10 + Math.floor(r() * 18) * 10,
+            tests: []
+          };
+          if (cIdx !== pIdx && r() < .7) {
+            entry.tests.push({
+              date: isoFromMi(mi, 20),
+              level: LEVEL_ORDER[pIdx],
+              score: String(70 + Math.floor(r() * 30)),
+              time: `${10 + Math.floor(r() * 10)}/20`,
+              group: 'A'
+            });
+          }
           prog.push(entry);
         }
         sub.progress = prog;
       };
-      if(roll < .60){ // current
-        const ago = 1 + Math.floor(r()*30);
+
+      if (roll < .60) { // current
+        const ago = 1 + Math.floor(r() * 30);
         const enrolMi = now - ago;
-        const enrolDate = isoFromMi(enrolMi, 1+Math.floor(r()*27));
-        const curIdx = Math.min(LEVEL_ORDER.length-1, startIdx + Math.min(7, Math.floor(ago/3))*lvlStep);
-        const sub = { name, status:'current', startLevel, currentLevel:LEVEL_ORDER[curIdx], enrolDate, inquiryDate:isoFromMi(enrolMi-(r()<.5?1:0),15), timeslots:[], worksheetType:wsMode };
+        const enrolDate = isoFromMi(enrolMi, 1 + Math.floor(r() * 27));
+        const curIdx = Math.min(LEVEL_ORDER.length - 1, startIdx + Math.min(7, Math.floor(ago / 3)) * lvlStep);
+        const sub = {
+          name,
+          status: 'current',
+          startLevel,
+          currentLevel: LEVEL_ORDER[curIdx],
+          enrolDate,
+          inquiryDate: isoFromMi(enrolMi - (r() < .5 ? 1 : 0), 15),
+          timeslots: [],
+          worksheetType: wsMode
+        };
         addProgress(sub, enrolMi, curIdx);
         const prRoll = r();
-        if(prRoll < .07){ const m = now + 1 + Math.floor(r()*2);
-          sub.pendingRequest = { type:'drop', dropMonth:pad2(m%12+1), dropYear:String(Math.floor(m/12)), reason:dropR[Math.floor(r()*dropR.length)] };
-          sub.dropBook = { callStatus:r()<.5, calledBy:'Ms Chan', notes:'Retention call planned.', updatedAt:today+'T09:00:00.000Z' };
-        } else if(prRoll < .13){ const f = now + 1, t = f + 2 + Math.floor(r()*2);
-          sub.pendingRequest = { type:'pause', pauseFromMonth:pad2(f%12+1), pauseFromYear:String(Math.floor(f/12)), pauseToMonth:pad2(t%12+1), pauseToYear:String(Math.floor(t/12)), reason:pauseR[Math.floor(r()*pauseR.length)] };
-        } else if(prRoll < .17){ sub.pendingRequest = { cancelled:true, cancelledAt:today+'T09:00:00.000Z' }; }
-        subjects.push(sub);
-        if(r()<.85) dts.push({ subject:name, date:shiftISO(enrolDate, -(2+Math.floor(r()*20))), DTtimeslot:'16:00', test:'DT', score:String(60+Math.floor(r()*40)), time:`${8+Math.floor(r()*10)}/20`, suggestedStart:startLevel, actualStart:r()<.8?startLevel:nextLvl(startIdx) });
-        if(r()<.5) fus.push({ studentId:sid, subject:name, type:r()<.5?'message':'call', dateSent:isoFromMi(now-Math.floor(r()*4), 12), dateCreated:isoFromMi(now-Math.floor(r()*4), 12) });
-      } else if(roll < .80){ // drop
-        const ago = 6 + Math.floor(r()*30);
-        const enrolMi = now - ago;
-        let tenure = 2 + Math.floor((r()+r())/2 * 16);
-        tenure = Math.max(1, Math.min(tenure, ago));
-        const dropMi = enrolMi + tenure;
-        const curIdx = Math.min(LEVEL_ORDER.length-1, startIdx + Math.floor(tenure/3)*lvlStep);
-        const sub = { name, status:'drop', startLevel, currentLevel:LEVEL_ORDER[curIdx],
-          enrolDate:isoFromMi(enrolMi,12), inquiryDate:isoFromMi(enrolMi,5),
-          dropYear:String(Math.floor(dropMi/12)), dropMonth:pad2(dropMi%12+1),
-          dropReason: r()<.1 ? '' : dropR[Math.floor(r()*dropR.length)], timeslots:[], worksheetType:wsMode, dropBook:mkDropBook() };
-        if(r()<.8) dts.push({ subject:name, date:shiftISO(isoFromMi(enrolMi,12), -7), DTtimeslot:'17:00', test:'DT', score:String(60+Math.floor(r()*40)), time:'12/20', suggestedStart:startLevel, actualStart:startLevel });
-        if(r()<.6) fus.push({ studentId:sid, subject:name, type:'call', dateSent:shiftISO(miISO(dropMi), -(5+Math.floor(r()*60))), dateCreated:'' });
-        if(r()<.22 && dropMi < now-2){
-          const backMi = Math.min(now, dropMi + 1 + Math.floor(r()*3));
-          sub.status = 'current'; sub.resumed = true; sub.resumedAt = isoFromMi(backMi,5)+'T09:00:00.000Z';
-          sub.currentLevel = LEVEL_ORDER[Math.min(LEVEL_ORDER.length-1, curIdx+lvlStep)];
-          sub.timeslots = [];
-        } else if(!resumeReqPlaced && dropMi <= now){
-          resumeReqPlaced = true;
-          const rm = now + 1;
-          sub.resumeRequest = { returnMonth:pad2(rm%12+1), returnYear:String(Math.floor(rm/12)), requestedAt:today+'T09:00:00.000Z', processed:false };
+        if (prRoll < .07) {
+          const m = now + 1 + Math.floor(r() * 2);
+          sub.pendingRequest = {
+            type: 'drop',
+            dropMonth: pad2(m % 12 + 1),
+            dropYear: String(Math.floor(m / 12)),
+            reason: dropR[Math.floor(r() * dropR.length)]
+          };
+          sub.dropBook = {
+            callStatus: r() < .5,
+            calledBy: 'Ms Chan',
+            notes: 'Retention call planned.',
+            updatedAt: today + 'T09:00:00.000Z'
+          };
+        } else if (prRoll < .13) {
+          const f = now + 1, t = f + 2 + Math.floor(r() * 2);
+          sub.pendingRequest = {
+            type: 'pause',
+            pauseFromMonth: pad2(f % 12 + 1),
+            pauseFromYear: String(Math.floor(f / 12)),
+            pauseToMonth: pad2(t % 12 + 1),
+            pauseToYear: String(Math.floor(t / 12)),
+            reason: pauseR[Math.floor(r() * pauseR.length)]
+          };
+        } else if (prRoll < .17) {
+          sub.pendingRequest = { cancelled: true, cancelledAt: today + 'T09:00:00.000Z' };
         }
         subjects.push(sub);
-      } else if(roll < .90){ // pause
-        const ago = 4 + Math.floor(r()*26);
+        if (r() < .85) {
+          dts.push({
+            subject: name,
+            date: shiftISO(enrolDate, -(2 + Math.floor(r() * 20))),
+            DTtimeslot: '16:00',
+            test: 'DT',
+            score: String(60 + Math.floor(r() * 40)),
+            time: `${8 + Math.floor(r() * 10)}/20`,
+            suggestedStart: startLevel,
+            actualStart: r() < .8 ? startLevel : nextLvl(startIdx)
+          });
+        }
+        if (r() < .5) {
+          fus.push({
+            studentId: sid,
+            subject: name,
+            type: r() < .5 ? 'message' : 'call',
+            dateSent: isoFromMi(now - Math.floor(r() * 4), 12),
+            dateCreated: isoFromMi(now - Math.floor(r() * 4), 12)
+          });
+        }
+      } else if (roll < .80) { // drop
+        const ago = 6 + Math.floor(r() * 30);
         const enrolMi = now - ago;
-        const fromMi = now - (1 + Math.floor(r()*5));
+        let tenure = 2 + Math.floor((r() + r()) / 2 * 16);
+        tenure = Math.max(1, Math.min(tenure, ago));
+        const dropMi = enrolMi + tenure;
+        const curIdx = Math.min(LEVEL_ORDER.length - 1, startIdx + Math.floor(tenure / 3) * lvlStep);
+        const sub = {
+          name,
+          status: 'drop',
+          startLevel,
+          currentLevel: LEVEL_ORDER[curIdx],
+          enrolDate: isoFromMi(enrolMi, 12),
+          inquiryDate: isoFromMi(enrolMi, 5),
+          dropYear: String(Math.floor(dropMi / 12)),
+          dropMonth: pad2(dropMi % 12 + 1),
+          dropReason: r() < .1 ? '' : dropR[Math.floor(r() * dropR.length)],
+          timeslots: [],
+          worksheetType: wsMode,
+          dropBook: mkDropBook()
+        };
+        if (r() < .8) {
+          dts.push({
+            subject: name,
+            date: shiftISO(isoFromMi(enrolMi, 12), -7),
+            DTtimeslot: '17:00',
+            test: 'DT',
+            score: String(60 + Math.floor(r() * 40)),
+            time: '12/20',
+            suggestedStart: startLevel,
+            actualStart: startLevel
+          });
+        }
+        if (r() < .6) {
+          fus.push({
+            studentId: sid,
+            subject: name,
+            type: 'call',
+            dateSent: shiftISO(miISO(dropMi), -(5 + Math.floor(r() * 60))),
+            dateCreated: ''
+          });
+        }
+        if (r() < .22 && dropMi < now - 2) {
+          const backMi = Math.min(now, dropMi + 1 + Math.floor(r() * 3));
+          sub.status = 'current';
+          sub.resumed = true;
+          sub.resumedAt = isoFromMi(backMi, 5) + 'T09:00:00.000Z';
+          sub.currentLevel = LEVEL_ORDER[Math.min(LEVEL_ORDER.length - 1, curIdx + lvlStep)];
+          sub.timeslots = [];
+        } else if (!resumeReqPlaced && dropMi <= now) {
+          resumeReqPlaced = true;
+          const rm = now + 1;
+          sub.resumeRequest = {
+            returnMonth: pad2(rm % 12 + 1),
+            returnYear: String(Math.floor(rm / 12)),
+            requestedAt: today + 'T09:00:00.000Z',
+            processed: false
+          };
+        }
+        subjects.push(sub);
+      } else if (roll < .90) { // pause
+        const ago = 4 + Math.floor(r() * 26);
+        const enrolMi = now - ago;
+        const fromMi = now - (1 + Math.floor(r() * 5));
         const hasTo = r() < .6;
-        const toMi = fromMi + 2 + Math.floor(r()*3);
-        subjects.push({ name, status:'pause', startLevel, currentLevel:LEVEL_ORDER[Math.min(LEVEL_ORDER.length-1,startIdx+2*lvlStep)],
-          enrolDate:isoFromMi(enrolMi,8), inquiryDate:isoFromMi(enrolMi,2),
-          pauseFromYear:String(Math.floor(fromMi/12)), pauseFromMonth:pad2(fromMi%12+1),
-          pauseToYear:hasTo?String(Math.floor(toMi/12)):'', pauseToMonth:hasTo?pad2(toMi%12+1):'',
-          pauseReason:pauseR[Math.floor(r()*pauseR.length)], timeslots:[], worksheetType:wsMode, dropBook:mkDropBook() });
-        dts.push({ subject:name, date:shiftISO(isoFromMi(enrolMi,8), -10), DTtimeslot:'15:30', test:'DT', score:'78', time:'11/20', suggestedStart:startLevel, actualStart:startLevel });
-        if(r()<.5) fus.push({ studentId:sid, subject:name, type:'message', dateSent:shiftISO(miISO(fromMi), -10), dateCreated:'' });
-      } else if(roll < .95){ // completer
-        const ago = 18 + Math.floor(r()*20);
+        const toMi = fromMi + 2 + Math.floor(r() * 3);
+        subjects.push({
+          name,
+          status: 'pause',
+          startLevel,
+          currentLevel: LEVEL_ORDER[Math.min(LEVEL_ORDER.length - 1, startIdx + 2 * lvlStep)],
+          enrolDate: isoFromMi(enrolMi, 8),
+          inquiryDate: isoFromMi(enrolMi, 2),
+          pauseFromYear: String(Math.floor(fromMi / 12)),
+          pauseFromMonth: pad2(fromMi % 12 + 1),
+          pauseToYear: hasTo ? String(Math.floor(toMi / 12)) : '',
+          pauseToMonth: hasTo ? pad2(toMi % 12 + 1) : '',
+          pauseReason: pauseR[Math.floor(r() * pauseR.length)],
+          timeslots: [],
+          worksheetType: wsMode,
+          dropBook: mkDropBook()
+        });
+        dts.push({
+          subject: name,
+          date: shiftISO(isoFromMi(enrolMi, 8), -10),
+          DTtimeslot: '15:30',
+          test: 'DT',
+          score: '78',
+          time: '11/20',
+          suggestedStart: startLevel,
+          actualStart: startLevel
+        });
+        if (r() < .5) {
+          fus.push({
+            studentId: sid,
+            subject: name,
+            type: 'message',
+            dateSent: shiftISO(miISO(fromMi), -10),
+            dateCreated: ''
+          });
+        }
+      } else if (roll < .95) { // completer
+        const ago = 18 + Math.floor(r() * 20);
         const enrolMi = now - ago;
-        const cMi = now - Math.floor(r()*6);
-        subjects.push({ name, status:'completer', startLevel, currentLevel:isChi?'L':'O',
-          enrolDate:isoFromMi(enrolMi,8), inquiryDate:isoFromMi(enrolMi,2),
-          completerYear:String(Math.floor(cMi/12)), completerMonth:pad2(cMi%12+1),
-          completerForStudent:true, completerForTeacher:r()<.5, completerTestDate:isoFromMi(cMi,18), completerTestTime:'16:00',
-          timeslots:[], worksheetType:wsMode });
+        const cMi = now - Math.floor(r() * 6);
+        subjects.push({
+          name,
+          status: 'completer',
+          startLevel,
+          currentLevel: isChi ? 'L' : 'O',
+          enrolDate: isoFromMi(enrolMi, 8),
+          inquiryDate: isoFromMi(enrolMi, 2),
+          completerYear: String(Math.floor(cMi / 12)),
+          completerMonth: pad2(cMi % 12 + 1),
+          completerForStudent: true,
+          completerForTeacher: r() < .5,
+          completerTestDate: isoFromMi(cMi, 18),
+          completerTestTime: '16:00',
+          timeslots: [],
+          worksheetType: wsMode
+        });
       } else { // inquiry
-        const inqMi = now - Math.floor(r()*3);
+        const inqMi = now - Math.floor(r() * 3);
         const mode = r();
-        subjects.push({ name, status:'inquiry', startLevel:'', currentLevel:'', enrolDate:'', inquiryDate:isoFromMi(inqMi,14), timeslots:[], worksheetType:'Paper' });
-        if(mode < .45) dts.push({ subject:name, date:shiftISO(today, -(5+Math.floor(r()*50))), DTtimeslot:'16:30', test:'DT', score:String(55+Math.floor(r()*40)), time:'13/20', suggestedStart:startLevel, actualStart:'' });
-        else if(mode < .7) dts.push({ subject:name, date:shiftISO(today, -(4+Math.floor(r()*30))), DTtimeslot:'16:30', test:'', score:'', time:'', suggestedStart:'', actualStart:'' });
-        else dts.push({ subject:name, date:shiftISO(today, 2+Math.floor(r()*10)), DTtimeslot:'16:30', test:'', score:'', time:'', suggestedStart:'', actualStart:'' });
+        subjects.push({
+          name,
+          status: 'inquiry',
+          startLevel: '',
+          currentLevel: '',
+          enrolDate: '',
+          inquiryDate: isoFromMi(inqMi, 14),
+          timeslots: [],
+          worksheetType: 'Paper'
+        });
+        if (mode < .45) {
+          dts.push({
+            subject: name,
+            date: shiftISO(today, -(5 + Math.floor(r() * 50))),
+            DTtimeslot: '16:30',
+            test: 'DT',
+            score: String(55 + Math.floor(r() * 40)),
+            time: '13/20',
+            suggestedStart: startLevel,
+            actualStart: ''
+          });
+        } else if (mode < .7) {
+          dts.push({
+            subject: name,
+            date: shiftISO(today, -(4 + Math.floor(r() * 30))),
+            DTtimeslot: '16:30',
+            test: '', score: '', time: '', suggestedStart: '', actualStart: ''
+          });
+        } else {
+          dts.push({
+            subject: name,
+            date: shiftISO(today, 2 + Math.floor(r() * 10)),
+            DTtimeslot: '16:30',
+            test: '', score: '', time: '', suggestedStart: '', actualStart: ''
+          });
+        }
       }
     });
-    const fe = subjects.map(s=>s.enrolDate).filter(Boolean).sort()[0] || subjects[0].inquiryDate || today;
+
+    const fe = subjects.map(s => s.enrolDate).filter(Boolean).sort()[0] || subjects[0].inquiryDate || today;
     students[sid] = {
-      nameCn:cn[i%cn.length], namePinyin:py[i%py.length], nickname:r()<.4?nick[Math.floor(r()*nick.length)]:'',
-      studentNumber:'S'+(1000+i), gender, grade, school, birthday, phone:{mom:'6'+String(60000000+Math.floor(r()*9999999))},
-      subjects, diagnosticTests:dts, createdAt:fe+'T09:00:00.000Z', updatedAt:today+'T09:00:00.000Z'
+      nameCn: cn[i % cn.length],
+      namePinyin: py[i % py.length],
+      nickname: r() < .4 ? nick[Math.floor(r() * nick.length)] : '',
+      studentNumber: 'S' + (1000 + i),
+      gender, grade, school, birthday,
+      phone: { mom: '6' + String(60000000 + Math.floor(r() * 9999999)) },
+      subjects,
+      diagnosticTests: dts,
+      createdAt: fe + 'T09:00:00.000Z',
+      updatedAt: today + 'T09:00:00.000Z'
     };
   }
-  for(let j=0;j<3;j++) students['ghost'+j] = { nameCn:'(no subjects)', subjects:[], diagnosticTests:[] };
+
+  for (let j = 0; j < 3; j++) {
+    students['ghost' + j] = { nameCn: '(no subjects)', subjects: [], diagnosticTests: [] };
+  }
   RAW_COUNT = Object.keys(students).length;
   RAW = normalizeStudents(students);
   FU = normalizeFollowUps(fus);
@@ -285,41 +618,52 @@ function genDemo(){
 }
 
 /* ---------------- subject month state (mirrors form/dropbook/timetable rules) ---------------- */
-function subjectStateInMonth(sub, mi){
+function subjectStateInMonth(sub, mi) {
   const start = miFromISO(sub.enrolDate);
-  if(start == null || mi < start) return 'none';
+  if (start == null || mi < start) return 'none';
   const pr = (sub.pendingRequest && !sub.pendingRequest.cancelled && sub.pendingRequest.type) ? sub.pendingRequest : null;
   const rr = (sub.resumeRequest && !sub.resumeRequest.processed) ? sub.resumeRequest : null;
-  const resumeMi = sub.resumedAt ? miFromISO(sub.resumedAt)
+  const resumeMi = sub.resumedAt
+    ? miFromISO(sub.resumedAt)
     : (rr && parseInt(rr.returnYear) && parseInt(rr.returnMonth) ? miOf(parseInt(rr.returnYear), parseInt(rr.returnMonth)) : null);
   const resumedBy = m => resumeMi != null && m >= resumeMi;
   const cMi = completerMiOf(sub);
-  if(sub.status === 'completer' && cMi != null && mi >= cMi) return 'completed';
+  if (sub.status === 'completer' && cMi != null && mi >= cMi) return 'completed';
   const dMi = dropMiOf(sub);
-  if(dMi != null && mi >= dMi && (sub.status === 'drop' || sub.resumed === true) && !resumedBy(mi)) return 'dropped';
-  if(pr && pr.type === 'drop' && sub.status !== 'drop'){
+  if (dMi != null && mi >= dMi && (sub.status === 'drop' || sub.resumed === true) && !resumedBy(mi)) return 'dropped';
+  if (pr && pr.type === 'drop' && sub.status !== 'drop') {
     const y = parseInt(pr.dropYear), m = parseInt(pr.dropMonth);
-    if(y && m && mi >= miOf(y,m) && !resumedBy(mi)) return 'dropped';
+    if (y && m && mi >= miOf(y, m) && !resumedBy(mi)) return 'dropped';
   }
-  const inWin = (fY,fM,tY,tM) => { if(!(fY&&fM)) return false; const from = miOf(fY,fM); const to = (tY&&tM) ? miOf(tY,tM) : Infinity; return mi >= from && mi <= to; };
+  const inWin = (fY, fM, tY, tM) => {
+    if (!(fY && fM)) return false;
+    const from = miOf(fY, fM);
+    const to = (tY && tM) ? miOf(tY, tM) : Infinity;
+    return mi >= from && mi <= to;
+  };
   let pA = inWin(parseInt(sub.pauseFromYear), parseInt(sub.pauseFromMonth), parseInt(sub.pauseToYear), parseInt(sub.pauseToMonth));
-  if(sub.status === 'pause' && !(parseInt(sub.pauseFromYear) && parseInt(sub.pauseFromMonth))){
-    const f = miFromISO(sub.updatedAt) ?? miNow(); pA = mi >= f;
+  if (sub.status === 'pause' && !(parseInt(sub.pauseFromYear) && parseInt(sub.pauseFromMonth))) {
+    const f = miFromISO(sub.updatedAt) ?? miNow();
+    pA = mi >= f;
   }
   const pP = pr && pr.type === 'pause' && inWin(parseInt(pr.pauseFromYear), parseInt(pr.pauseFromMonth), parseInt(pr.pauseToYear), parseInt(pr.pauseToMonth));
-  if((pA || pP) && !resumedBy(mi)) return 'paused';
+  if ((pA || pP) && !resumedBy(mi)) return 'paused';
   return 'current';
 }
 
 /* ---------------- model ---------------- */
-function computeModel(){
+function computeModel() {
   const S = RAW, end = miNow(), start = end - state.range + 1, today = isoLocal();
-  const labels = []; for(let mi=start; mi<=end; mi++) labels.push(miLabel(mi));
+  const labels = [];
+  for (let mi = start; mi <= end; mi++) labels.push(miLabel(mi));
   const sf = state.subject;
   const inSubj = name => sf === 'all' || name === sf;
 
   const fuBy = new Map();
-  FU.forEach(f => { if(!fuBy.has(f.studentId)) fuBy.set(f.studentId, []); fuBy.get(f.studentId).push(f); });
+  FU.forEach(f => {
+    if (!fuBy.has(f.studentId)) fuBy.set(f.studentId, []);
+    fuBy.get(f.studentId).push(f);
+  });
   const contactBefore = (st, subName, eventISO) => {
     const list = fuBy.get(st.id) || [];
     const from = shiftISO(eventISO, -90);
@@ -327,446 +671,796 @@ function computeModel(){
   };
 
   // monthly series
-  const total=[], totalSubs=[], pausedArr=[], newArr=[], dropArr=[], pauseStartArr=[], completesArr=[], newStudentsArr=[], levelUps=[], atsArr=[];
-  const perSubj = {}; SUBJECTS.forEach(s => perSubj[s]=[]);
+  const total = [], totalSubs = [], pausedArr = [], newArr = [], dropArr = [],
+        pauseStartArr = [], completesArr = [], newStudentsArr = [], levelUps = [], atsArr = [];
+  const perSubj = {};
+  SUBJECTS.forEach(s => perSubj[s] = []);
   const firstMi = new Map(S.map(s => [s.id, firstEnrolMi(s)]));
-  const enrolMis=[], dropMis=[], pauseMis=[], compMis=[];
+  const enrolMis = [], dropMis = [], pauseMis = [], compMis = [];
   const progEvents = [];
+
   S.forEach(st => st.subjects.forEach(sub => {
-    const e = miFromISO(sub.enrolDate); if(e!=null) enrolMis.push(e);
-    if(sub.status==='drop'){ const d=dropMiOf(sub); if(d!=null) dropMis.push(d); }
-    const p = pauseMiOf(sub); if(p!=null) pauseMis.push(p);
-    if(sub.status==='completer'){ const c=completerMiOf(sub); if(c!=null) compMis.push(c); }
+    const e = miFromISO(sub.enrolDate);
+    if (e != null) enrolMis.push(e);
+    if (sub.status === 'drop') {
+      const d = dropMiOf(sub);
+      if (d != null) dropMis.push(d);
+    }
+    const p = pauseMiOf(sub);
+    if (p != null) pauseMis.push(p);
+    if (sub.status === 'completer') {
+      const c = completerMiOf(sub);
+      if (c != null) compMis.push(c);
+    }
     arr(sub.progress).forEach(pe => {
-      const mi = miFromISO((pe.month||'') + '-01'); if(mi==null) return;
+      const mi = miFromISO((pe.month || '') + '-01');
+      if (mi == null) return;
       const up = !!(pe.prevLevel && pe.currLevel && normKey(pe.prevLevel) !== normKey(pe.currLevel));
       let at = 0;
-      arr(pe.tests).forEach(tst => { const tm = miFromISO(tst.date); if(tm===mi) at++; });
+      arr(pe.tests).forEach(tst => {
+        const tm = miFromISO(tst.date);
+        if (tm === mi) at++;
+      });
       progEvents.push({ mi, up, at });
     });
   }));
-  for(let mi=start; mi<=end; mi++){
-    let act=0, subs=0, pau=0;
-    const cnt = Object.fromEntries(SUBJECTS.map(s=>[s,0]));
+
+  for (let mi = start; mi <= end; mi++) {
+    let act = 0, subs = 0, pau = 0;
+    const cnt = Object.fromEntries(SUBJECTS.map(s => [s, 0]));
     S.forEach(st => {
-      let cur=false;
+      let cur = false;
       st.subjects.forEach(sub => {
         const stt = subjectStateInMonth(sub, mi);
-        if(stt==='current'){ cnt[sub.name]=(cnt[sub.name]||0)+1; subs++; cur=true; }
-        else if(stt==='paused') pau++;
+        if (stt === 'current') {
+          cnt[sub.name] = (cnt[sub.name] || 0) + 1;
+          subs++;
+          cur = true;
+        } else if (stt === 'paused') pau++;
       });
-      if(cur) act++;
+      if (cur) act++;
     });
-    total.push(act); totalSubs.push(subs); pausedArr.push(pau);
+    total.push(act);
+    totalSubs.push(subs);
+    pausedArr.push(pau);
     SUBJECTS.forEach(s => perSubj[s].push(cnt[s]));
-    newArr.push(enrolMis.filter(x=>x===mi).length);
-    dropArr.push(dropMis.filter(x=>x===mi).length);
-    pauseStartArr.push(pauseMis.filter(x=>x===mi).length);
-    completesArr.push(compMis.filter(x=>x===mi).length);
-    newStudentsArr.push([...firstMi.values()].filter(x=>x===mi).length);
-    const pe = progEvents.filter(x=>x.mi===mi);
-    levelUps.push(pe.filter(x=>x.up).length);
-    atsArr.push(pe.reduce((n,x)=>n+x.at,0));
+    newArr.push(enrolMis.filter(x => x === mi).length);
+    dropArr.push(dropMis.filter(x => x === mi).length);
+    pauseStartArr.push(pauseMis.filter(x => x === mi).length);
+    completesArr.push(compMis.filter(x => x === mi).length);
+    newStudentsArr.push([...firstMi.values()].filter(x => x === mi).length);
+    const pe = progEvents.filter(x => x.mi === mi);
+    levelUps.push(pe.filter(x => x.up).length);
+    atsArr.push(pe.reduce((n, x) => n + x.at, 0));
   }
 
   // status + current subject mix + worksheet mode
-  const statusCounts = Object.fromEntries(STATUS_META.map(([k])=>[k,0]));
-  const currentSubj = Object.fromEntries(SUBJECTS.map(s=>[s,0]));
-  const modeCounts = { 'Paper':0, 'Kumon Connect':0 };
+  const statusCounts = Object.fromEntries(STATUS_META.map(([k]) => [k, 0]));
+  const currentSubj = Object.fromEntries(SUBJECTS.map(s => [s, 0]));
+  const modeCounts = { 'Paper': 0, 'Kumon Connect': 0 };
   S.forEach(st => st.subjects.forEach(sub => {
-    statusCounts[sub.status] = (statusCounts[sub.status]||0)+1;
-    if(sub.status==='current'){
-      currentSubj[sub.name]=(currentSubj[sub.name]||0)+1;
+    statusCounts[sub.status] = (statusCounts[sub.status] || 0) + 1;
+    if (sub.status === 'current') {
+      currentSubj[sub.name] = (currentSubj[sub.name] || 0) + 1;
       modeCounts[sub.worksheetType === 'Kumon Connect' ? 'Kumon Connect' : 'Paper']++;
     }
   }));
-    // ---- progress health (active subjects, last recorded level-up) ----
-    const progressHealth = { new:0, onPace:0, slowing:0, stalled:0, noReports:0 };
-    S.forEach(st => st.subjects.forEach(sub => {
-    if(sub.status !== 'current' || !inSubj(sub.name)) return;
+
+  // ---- progress health (active subjects, last recorded level-up) ----
+  const progressHealth = { new: 0, onPace: 0, slowing: 0, stalled: 0, noReports: 0 };
+  S.forEach(st => st.subjects.forEach(sub => {
+    if (sub.status !== 'current' || !inSubj(sub.name)) return;
     const eMi = miFromISO(sub.enrolDate);
     const age = eMi != null ? end - eMi : 99;
-    if(age < 2){ progressHealth.new++; return; }
-    const prog = arr(sub.progress).filter(pe => miFromISO((pe.month||'') + '-01') != null);
-    if(!prog.length){ progressHealth.noReports++; return; }
+    if (age < 2) { progressHealth.new++; return; }
+    const prog = arr(sub.progress).filter(pe => miFromISO((pe.month || '') + '-01') != null);
+    if (!prog.length) { progressHealth.noReports++; return; }
     let lastUp = null;
     prog.forEach(pe => {
-    if(pe.prevLevel && pe.currLevel && normKey(pe.prevLevel) !== normKey(pe.currLevel)){
-    const mi = miFromISO(pe.month + '-01');
-    if(lastUp == null || mi > lastUp) lastUp = mi;
-    }
+      if (pe.prevLevel && pe.currLevel && normKey(pe.prevLevel) !== normKey(pe.currLevel)) {
+        const mi = miFromISO(pe.month + '-01');
+        if (lastUp == null || mi > lastUp) lastUp = mi;
+      }
     });
     const since = lastUp != null ? end - lastUp : age;
-    if(since <= 2) progressHealth.onPace++;
-    else if(since <= 5) progressHealth.slowing++;
+    if (since <= 2) progressHealth.onPace++;
+    else if (since <= 5) progressHealth.slowing++;
     else progressHealth.stalled++;
-    }));
+  }));
 
   // ---- DT → enrollment ----
-  const dtMonthly = labels.map(()=>({dt:0, enr:0, pairs:0, conv:0}));
+  const dtMonthly = labels.map(() => ({ dt: 0, enr: 0, pairs: 0, conv: 0 }));
   const idx = mi => mi - start;
-  let conducted=0, upcoming=0, noResults=0;
-  let sugN=0, sugMatch=0;
+  let conducted = 0, upcoming = 0, noResults = 0;
+  let sugN = 0, sugMatch = 0;
   const pairs = new Map();
+
   S.forEach(st => {
     st.diagnosticTests.forEach(dt => {
-      if(!inSubj(dt.subject)) return;
+      if (!inSubj(dt.subject)) return;
       const mi = miFromISO(dt.date);
-      if(dt.date > today){ upcoming++; return; }
+      if (dt.date > today) { upcoming++; return; }
       const results = dtHasResults(dt);
-      if(results){
+      if (results) {
         conducted++;
         const sug = normKey(dt.suggestedStart);
         const sub = st.subjects.find(x => x.name === dt.subject);
         const basis = normKey(dt.actualStart || sub?.startLevel);
-        if(sug && basis){ sugN++; if(sug === basis) sugMatch++; }
+        if (sug && basis) {
+          sugN++;
+          if (sug === basis) sugMatch++;
+        }
       } else noResults++;
-      if(mi!=null && mi>=start && mi<=end) dtMonthly[idx(mi)].dt++;
-      const key = st.id+'|'+dt.subject;
-      const p = pairs.get(key) || { student:st, subject:dt.subject, firstDT:dt.date, lastDT:dt.date, hasResults:false };
-      if(dt.date < p.firstDT) p.firstDT = dt.date;
-      if(dt.date > p.lastDT) p.lastDT = dt.date;
-      if(results) p.hasResults = true;
+      if (mi != null && mi >= start && mi <= end) dtMonthly[idx(mi)].dt++;
+      const key = st.id + '|' + dt.subject;
+      const p = pairs.get(key) || { student: st, subject: dt.subject, firstDT: dt.date, lastDT: dt.date, hasResults: false };
+      if (dt.date < p.firstDT) p.firstDT = dt.date;
+      if (dt.date > p.lastDT) p.lastDT = dt.date;
+      if (results) p.hasResults = true;
       pairs.set(key, p);
     });
     st.subjects.forEach(sub => {
-      if(!inSubj(sub.name)) return;
+      if (!inSubj(sub.name)) return;
       const mi = miFromISO(sub.enrolDate);
-      if(mi!=null && mi>=start && mi<=end) dtMonthly[idx(mi)].enr++;
+      if (mi != null && mi >= start && mi <= end) dtMonthly[idx(mi)].enr++;
     });
   });
-  let converted=0; const daysList=[]; const pending=[]; const monthMap=new Map();
-  const bySubjDT = {}; SUBJECTS.forEach(s => bySubjDT[s]={pairs:0, conv:0});
+
+  let converted = 0;
+  const daysList = [];
+  const pending = [];
+  const monthMap = new Map();
+  const bySubjDT = {};
+  SUBJECTS.forEach(s => bySubjDT[s] = { pairs: 0, conv: 0 });
+
   pairs.forEach(p => {
     const sub = p.student.subjects.find(x => x.name === p.subject);
     p.enrolDate = sub?.enrolDate || '';
     p.converted = !!p.enrolDate;
-    const b = bySubjDT[p.subject]; if(b){ b.pairs++; if(p.converted) b.conv++; }
+    const b = bySubjDT[p.subject];
+    if (b) {
+      b.pairs++;
+      if (p.converted) b.conv++;
+    }
     const mi = miFromISO(p.firstDT);
-    if(mi!=null){ const mm=monthMap.get(mi)||{pairs:0,conv:0}; mm.pairs++; if(p.converted) mm.conv++; monthMap.set(mi,mm); }
-    if(mi!=null && mi>=start && mi<=end){ dtMonthly[idx(mi)].pairs++; if(p.converted) dtMonthly[idx(mi)].conv++; }
-    if(p.converted){ converted++; daysList.push(Math.max(0, diffDays(p.firstDT, p.enrolDate))); }
-    else {
+    if (mi != null) {
+      const mm = monthMap.get(mi) || { pairs: 0, conv: 0 };
+      mm.pairs++;
+      if (p.converted) mm.conv++;
+      monthMap.set(mi, mm);
+    }
+    if (mi != null && mi >= start && mi <= end) {
+      dtMonthly[idx(mi)].pairs++;
+      if (p.converted) dtMonthly[idx(mi)].conv++;
+    }
+    if (p.converted) {
+      converted++;
+      daysList.push(Math.max(0, diffDays(p.firstDT, p.enrolDate)));
+    } else {
       const wait = diffDays(p.lastDT, today);
-      if((p.hasResults && wait >= 14) || (!p.hasResults && wait >= 3)) pending.push({ ...p, wait });
+      if ((p.hasResults && wait >= 14) || (!p.hasResults && wait >= 3)) pending.push({ ...p, wait });
     }
   });
-  pending.sort((a,b)=>b.wait-a.wait);
-  const inquiriesEver = S.reduce((n,st)=>n + st.subjects.filter(sub =>
-    inSubj(sub.name) && (sub.inquiryDate || sub.status==='inquiry' || st.diagnosticTests.some(d=>d.subject===sub.name))
-  ).length, 0);
-  const monthKeys = [];
-  if(monthMap.size){ const minMi=Math.min(...monthMap.keys()); for(let mi=end; mi>=minMi; mi--) monthKeys.push(mi); }
-  const dt = { conducted, upcoming, noResults, converted, pairs:pairs.size, inquiriesEver,
-    rate:pct(converted, pairs.size), medianDays:median(daysList), bySubj:bySubjDT,
-    suggest:{ n:sugN, match:sugMatch, pct:pct(sugMatch, sugN) },
-    monthly:dtMonthly, convMonthly:dtMonthly.map(x=>Math.round(pct(x.conv,x.pairs))), pending,
-    monthMap, monthKeys };
+  pending.sort((a, b) => b.wait - a.wait);
 
-  // ---- drop / pause events (Drop Book aware) ----
+  const inquiriesEver = S.reduce((n, st) => n + st.subjects.filter(sub =>
+    inSubj(sub.name) && (sub.inquiryDate || sub.status === 'inquiry' || st.diagnosticTests.some(d => d.subject === sub.name))
+  ).length, 0);
+
+  const monthKeys = [];
+  if (monthMap.size) {
+    const minMi = Math.min(...monthMap.keys());
+    for (let mi = end; mi >= minMi; mi--) monthKeys.push(mi);
+  }
+
+  const dt = {
+    conducted, upcoming, noResults, converted,
+    pairs: pairs.size, inquiriesEver,
+    rate: pct(converted, pairs.size),
+    medianDays: median(daysList),
+    bySubj: bySubjDT,
+    suggest: { n: sugN, match: sugMatch, pct: pct(sugMatch, sugN) },
+    monthly: dtMonthly,
+    convMonthly: dtMonthly.map(x => Math.round(pct(x.conv, x.pairs))),
+    pending, monthMap, monthKeys
+  };
+
+  // ---- drop / pause events (date-gated, then scoped to the Range selector) ----
+  const cleanReason = r => {
+    const s = String(r || '').trim();
+    const k = s.toLowerCase().replace(/[\s._\-\/]+/g, '');
+    if (!k || ['na','nil','none','null','unknown','notrecorded','noreason','tbc','tbd','?'].includes(k)) return '';
+    return s;
+  };
   const mode = state.dropMode;
-  const events = [];
+  const allEvents = [];
+  let undated = 0;
+
   S.forEach(st => st.subjects.forEach(sub => {
-    if(!inSubj(sub.name)) return;
-    if(mode==='drop'){
+    if (!inSubj(sub.name)) return;
+    if (mode === 'drop') {
       const dMi = dropMiOf(sub);
-      const isDrop = sub.status==='drop';
-      const isWinback = sub.resumed===true && !isDrop && dMi!=null;
-      if(!isDrop && !isWinback) return;
-      events.push({ st, sub, mi:dMi, reason:String(sub.dropReason||'').trim(),
-        level:normLevel(sub.currentLevel||sub.startLevel), winback:isWinback,
-        activeExit:isDrop });
+      const isDrop = sub.status === 'drop';
+      const isWinback = sub.resumed === true && !isDrop && dMi != null;
+      if (!isDrop && !isWinback) return;
+      if (dMi == null) { undated++; return; }
+      allEvents.push({
+        st, sub, mi: dMi,
+        reason: cleanReason(sub.dropReason),
+        level: normLevel(sub.currentLevel || sub.startLevel),
+        winback: isWinback,
+        activeExit: isDrop
+      });
     } else {
       const pMi = pauseMiOf(sub);
-      if(pMi==null) return;
-      events.push({ st, sub, mi:pMi, reason:String(sub.pauseReason||'').trim(),
-        level:normLevel(sub.currentLevel||sub.startLevel), winback:sub.resumed===true && sub.status!=='pause',
-        activeExit:sub.status==='pause' });
+      if (pMi == null) {
+        if (sub.status === 'pause') undated++;
+        return;
+      }
+      allEvents.push({
+        st, sub, mi: pMi,
+        reason: cleanReason(sub.pauseReason),
+        level: normLevel(sub.currentLevel || sub.startLevel),
+        winback: sub.resumed === true && sub.status !== 'pause',
+        activeExit: sub.status === 'pause'
+      });
     }
   }));
-  const everSubjects = S.reduce((n,st)=>n+st.subjects.filter(s=>s.enrolDate&&inSubj(s.name)).length,0);
-  const evBySubj = Object.fromEntries(SUBJECTS.map(s=>[s,0]));
-  const evByLevel = {}; const evByMonth = labels.map(()=>0); const reasons = {}; const tenures = [];
-  let calledN=0, confirmedN=0, autopayN=0, contactN=0, datedN=0;
+
+  const events = state.dropScope === 'all' ? allEvents : allEvents.filter(e => e.mi >= start && e.mi <= end);
+  const scopeText = state.dropScope === 'all' ? 'all time' : `${miLabelLong(start)} – ${miLabelLong(end)}`;
+
+  const audit = allEvents.map(e => {
+    const flags = [];
+    if (!e.sub.enrolDate) flags.push('No enrol date');
+    if (!e.sub.currentLevel) flags.push('Start level only');
+    if (!e.reason) flags.push('No reason');
+    if (!e.sub.dropBook) flags.push('No Drop Book');
+    return {
+      id: e.st.id,
+      name: displayName(e.st),
+      subject: e.sub.name,
+      level: e.level || '—',
+      mi: e.mi,
+      reason: e.reason,
+      called: e.sub.dropBook?.callStatus === true,
+      flags,
+      inRange: e.mi >= start && e.mi <= end,
+      winback: e.winback
+    };
+  }).sort((a, b) => (b.mi ?? -1) - (a.mi ?? -1));
+
+  const everSubjects = S.reduce((n, st) => n + st.subjects.filter(s => s.enrolDate && inSubj(s.name)).length, 0);
+  const evBySubj = Object.fromEntries(SUBJECTS.map(s => [s, 0]));
+  const evByLevel = {};
+  const evByLevelBySubj = { 'Math': {}, 'English EFL': {}, 'English ERP': {}, 'Chinese': {} };
+  const evByMonth = labels.map(() => 0);
+  const reasons = {};
+  const tenures = [];
+  let calledN = 0, confirmedN = 0, autopayN = 0, contactN = 0, datedN = 0;
+
   events.forEach(e => {
-    evBySubj[e.sub.name]=(evBySubj[e.sub.name]||0)+1;
-    if(e.level) evByLevel[e.level]=(evByLevel[e.level]||0)+1;
-    if(e.mi!=null && e.mi>=start && e.mi<=end) evByMonth[e.mi-start]++;
+    evBySubj[e.sub.name] = (evBySubj[e.sub.name] || 0) + 1;
+    if (e.level) evByLevel[e.level] = (evByLevel[e.level] || 0) + 1;
+    const fam = familyOf(e.sub.name);
+    if (e.level && fam) evByLevelBySubj[fam][e.level] = (evByLevelBySubj[fam][e.level] || 0) + 1;
+    if (e.mi != null && e.mi >= start && e.mi <= end) evByMonth[e.mi - start]++;
     const rk = e.reason || 'Not recorded';
     const key = rk.toLowerCase();
-    reasons[key] = reasons[key] || { label:rk, count:0 };
+    reasons[key] = reasons[key] || { label: rk, count: 0 };
     reasons[key].count++;
     const em = miFromISO(e.sub.enrolDate);
-    if(em!=null && e.mi!=null) tenures.push(Math.max(0, e.mi-em));
+    if (em != null && e.mi != null) tenures.push(Math.max(0, e.mi - em));
     const dbk = e.sub.dropBook || {};
-    if(dbk.callStatus === true) calledN++;
-    if(dbk.confirmed === true) confirmedN++;
-    if(dbk.exitFormAutopay === true) autopayN++;
-    if(e.mi!=null){ datedN++; if(contactBefore(e.st, e.sub.name, miISO(e.mi))) contactN++; }
+    if (dbk.callStatus === true) calledN++;
+    if (dbk.confirmed === true) confirmedN++;
+    if (dbk.exitFormAutopay === true) autopayN++;
+    if (e.mi != null) {
+      datedN++;
+      if (contactBefore(e.st, e.sub.name, miISO(e.mi))) contactN++;
+    }
   });
-  const knownLevels = LEVEL_ORDER.filter(l => evByLevel[l]);
-  const unknown = Object.keys(evByLevel).filter(l => !LEVEL_ORDER.includes(l)).sort((a,b)=>evByLevel[b]-evByLevel[a]);
-  const levelLabels = [...knownLevels, ...unknown.slice(0,5)];
-  const levelVals = levelLabels.map(l=>evByLevel[l]);
-  const otherN = unknown.slice(5).reduce((n,l)=>n+evByLevel[l],0);
-  if(otherN>0){ levelLabels.push('Other'); levelVals.push(otherN); }
-  const reasonRows = Object.values(reasons).sort((a,b)=>b.count-a.count);
-  const bucketVals = TENURE_BUCKETS.map(()=>0);
-  tenures.forEach(t => { bucketVals[t<=3?0:t<=6?1:t<=12?2:t<=24?3:4]++; });
-  const topLevel = Object.entries(evByLevel).sort((a,b)=>b[1]-a[1])[0] || null;
 
-  let saved=0, winbacks=0;
+  const levelView = (counts, ladder) => {
+    const known = ladder.filter(l => counts[l]);
+    const unknown = Object.keys(counts).filter(l => !ladder.includes(l)).sort((a, b) => counts[b] - counts[a]);
+    const lbls = [...known, ...unknown.slice(0, 5)];
+    const vals = lbls.map(l => counts[l]);
+    const otherN = unknown.slice(5).reduce((n, l) => n + counts[l], 0);
+    if (otherN > 0) {
+      lbls.push('Other');
+      vals.push(otherN);
+    }
+    return { labels: lbls, vals };
+  };
+
+  const levelBySubject = {
+    all: levelView(evByLevel, LEVEL_ORDER),
+    'Math': levelView(evByLevelBySubj['Math'], LEVEL_LADDER['Math']),
+    'English EFL': levelView(evByLevelBySubj['English EFL'], LEVEL_LADDER['English EFL']),
+    'English ERP': levelView(evByLevelBySubj['English ERP'], LEVEL_LADDER['English ERP']),
+    'Chinese': levelView(evByLevelBySubj['Chinese'], LEVEL_LADDER['Chinese'])
+  };
+  const levelLabels = levelBySubject.all.labels;
+  const levelVals = levelBySubject.all.vals;
+
+  const reasonRows = Object.values(reasons).sort((a, b) => b.count - a.count);
+  const bucketVals = TENURE_BUCKETS.map(() => 0);
+  tenures.forEach(t => { bucketVals[t <= 3 ? 0 : t <= 6 ? 1 : t <= 12 ? 2 : t <= 24 ? 3 : 4]++; });
+  const topLevel = Object.entries(evByLevel).sort((a, b) => b[1] - a[1])[0] || null;
+
+  let saved = 0, winbacks = 0;
   S.forEach(st => st.subjects.forEach(sub => {
-    if(!inSubj(sub.name)) return;
-    if(sub.pendingRequest && sub.pendingRequest.cancelled) saved++;
-    if(sub.resumed === true) winbacks++;
+    if (!inSubj(sub.name)) return;
+    if (sub.pendingRequest && sub.pendingRequest.cancelled) saved++;
+    if (sub.resumed === true) winbacks++;
   }));
 
   const cohort = S.filter(everEnrolled);
-  const evStudents = new Set(events.map(e=>e.st.id));
+  const evStudents = new Set(events.map(e => e.st.id));
   const rateBy = (keyFn, keys) => keys.map(k => {
     const c = cohort.filter(s => keyFn(s) === k);
     const d = c.filter(s => evStudents.has(s.id));
-    return { n:c.length, d:d.length, rate:pct(d.length, c.length) };
+    return { n: c.length, d: d.length, rate: pct(d.length, c.length) };
   });
-  const genderRate = rateBy(s => s.gender || 'Not set', ['Male','Female']).slice(0,2);
-  const gradeRateKeys = GRADE_ORDER.filter(g => cohort.filter(s=>String(s.grade)===g).length >= 2);
+  const genderRate = rateBy(s => s.gender || 'Not set', ['Male', 'Female']).slice(0, 2);
+  const gradeRateKeys = GRADE_ORDER.filter(g => cohort.filter(s => String(s.grade) === g).length >= 2);
   const gradeRate = rateBy(s => String(s.grade), gradeRateKeys);
-  const ageRate = AGE_BANDS.map((_,i) => {
+  const ageRate = AGE_BANDS.map((_, i) => {
     const c = cohort.filter(s => ageBand(ageAt(s.birthday, today)) === i);
     const d = c.filter(s => evStudents.has(s.id));
-    return { n:c.length, d:d.length, rate:pct(d.length, c.length) };
+    return { n: c.length, d: d.length, rate: pct(d.length, c.length) };
   });
+
   const monthAgg = Array(12).fill(0);
-  events.forEach(e => { if(e.mi!=null && e.mi>end-24) monthAgg[e.mi%12]++; });
+  events.forEach(e => { if (e.mi != null && e.mi > end - 24) monthAgg[e.mi % 12]++; });
   const peakMi = monthAgg.indexOf(Math.max(...monthAgg));
-  const drops = { mode, total:events.length, rate:pct(events.length, everSubjects),
-    bySubj:evBySubj, levelLabels, levelVals, monthly:evByMonth, reasons:reasonRows,
-    tenureBuckets:bucketVals, medianTenure:median(tenures), topLevel,
+
+  const drops = {
+    mode,
+    total: events.length,
+    allTotal: allEvents.length,
+    scopeText, audit,
+    rate: pct(events.length, everSubjects),
+    bySubj: evBySubj,
+    levelLabels, levelVals, levelBySubject,
+    monthly: evByMonth,
+    reasons: reasonRows,
+    tenureBuckets: bucketVals,
+    medianTenure: median(tenures),
+    topLevel,
     genderRate, gradeRateKeys, gradeRate, ageRate,
-    exit:{ called:calledN, confirmed:confirmedN, autopay:autopayN, contact:contactN, dated:datedN },
-    saved, winbacks,
-    peakMonth: Math.max(...monthAgg)>0 ? new Date(2000,peakMi,1).toLocaleDateString('en-US',{month:'long'}) : null };
+    exit: { called: calledN, confirmed: confirmedN, autopay: autopayN, contact: contactN, dated: datedN },
+    saved, winbacks, undated,
+    peakMonth: Math.max(...monthAgg) > 0
+      ? new Date(2000, peakMi, 1).toLocaleDateString('en-US', { month: 'long' })
+      : null
+  };
 
   // ---- demographics ----
-  const scopeCohort = state.scope==='current' ? S.filter(hasCurrent)
-    : state.scope==='dropped' ? S.filter(hasDrop) : S.filter(everEnrolled);
+  const scopeCohort = state.scope === 'current' ? S.filter(hasCurrent)
+    : state.scope === 'dropped' ? S.filter(hasDrop)
+    : S.filter(everEnrolled);
   const refFor = st => {
-    if(state.scope!=='dropped') return today;
+    if (state.scope !== 'dropped') return today;
     let best = null;
-    st.subjects.forEach(sub => { if(sub.status==='drop'){ const d=dropMiOf(sub); if(d!=null){ const iso=miISO(d); if(!best||iso<best) best=iso; } } });
+    st.subjects.forEach(sub => {
+      if (sub.status === 'drop') {
+        const d = dropMiOf(sub);
+        if (d != null) {
+          const iso = miISO(d);
+          if (!best || iso < best) best = iso;
+        }
+      }
+    });
     return best || today;
   };
-  const ages = []; const gCounts = {Male:0, Female:0, 'Not set':0}; const gradeCounts = GRADE_ORDER.map(()=>0);
-  let gIdxSum=0, gIdxN=0;
+  const ages = [];
+  const gCounts = { Male: 0, Female: 0, 'Not set': 0 };
+  const gradeCounts = GRADE_ORDER.map(() => 0);
+  let gIdxSum = 0, gIdxN = 0;
   scopeCohort.forEach(st => {
-    const a = ageAt(st.birthday, refFor(st)); if(a!=null) ages.push(a);
-    gCounts[st.gender==='Male'||st.gender==='Female' ? st.gender : 'Not set']++;
+    const a = ageAt(st.birthday, refFor(st));
+    if (a != null) ages.push(a);
+    gCounts[st.gender === 'Male' || st.gender === 'Female' ? st.gender : 'Not set']++;
     const gi = GRADE_IDX.get(String(st.grade));
-    if(gi!=null){ gradeCounts[gi]++; gIdxSum+=gi; gIdxN++; }
+    if (gi != null) {
+      gradeCounts[gi]++;
+      gIdxSum += gi;
+      gIdxN++;
+    }
   });
-  const mCount=gCounts.Male, fCount=gCounts.Female, gf=mCount+fCount;
-  const demo = { count:scopeCohort.length, ages, gCounts, gradeCounts,
-    avgAge: ages.length ? ages.reduce((a,b)=>a+b,0)/ages.length : null,
+  const mCount = gCounts.Male, fCount = gCounts.Female, gf = mCount + fCount;
+  const demo = {
+    count: scopeCohort.length, ages, gCounts, gradeCounts,
+    avgAge: ages.length ? ages.reduce((a, b) => a + b, 0) / ages.length : null,
     medAge: median(ages),
-    avgGrade: gIdxN ? GRADE_ORDER[Math.max(0,Math.min(GRADE_ORDER.length-1,Math.round(gIdxSum/gIdxN)))] : null,
-    split: gf ? `${Math.round(pct(mCount,gf))}% M · ${Math.round(pct(fCount,gf))}% F` : '—' };
+    avgGrade: gIdxN ? GRADE_ORDER[Math.max(0, Math.min(GRADE_ORDER.length - 1, Math.round(gIdxSum / gIdxN)))] : null,
+    split: gf ? `${Math.round(pct(mCount, gf))}% M · ${Math.round(pct(fCount, gf))}% F` : '—'
+  };
 
   // ---- schools ----
   const schoolMap = new Map();
   S.forEach(st => {
-    const key = String(st.school||'').trim() || 'Not recorded';
-    const row = schoolMap.get(key) || { school:key, current:0, ever:0, dropped:0, rate:0, math:0, efl:0, erp:0, cht:0, chis:0 };
-    if(hasCurrent(st)) row.current++;
-    if(everEnrolled(st)) row.ever++;
-    if(hasDrop(st)) row.dropped++;
-    st.subjects.forEach(sub => { if(sub.status!=='current') return;
-      if(sub.name==='Math') row.math++; else if(sub.name==='English EFL') row.efl++;
-      else if(sub.name==='English ERP') row.erp++; else if(sub.name==='Chinese (Trad)') row.cht++;
-      else if(sub.name==='Chinese (Simp)') row.chis++; });
+    const key = String(st.school || '').trim() || 'Not recorded';
+    const row = schoolMap.get(key) || { school: key, current: 0, ever: 0, dropped: 0, rate: 0, math: 0, efl: 0, erp: 0, cht: 0, chis: 0 };
+    if (hasCurrent(st)) row.current++;
+    if (everEnrolled(st)) row.ever++;
+    if (hasDrop(st)) row.dropped++;
+    st.subjects.forEach(sub => {
+      if (sub.status !== 'current') return;
+      if (sub.name === 'Math') row.math++;
+      else if (sub.name === 'English EFL') row.efl++;
+      else if (sub.name === 'English ERP') row.erp++;
+      else if (sub.name === 'Chinese (Trad)') row.cht++;
+      else if (sub.name === 'Chinese (Simp)') row.chis++;
+    });
     schoolMap.set(key, row);
   });
   const schools = [...schoolMap.values()];
   schools.forEach(r => r.rate = pct(r.dropped, r.ever));
 
   // ---- grade table ----
-  const gradeEver = GRADE_ORDER.map(()=>0), gradeDrop = GRADE_ORDER.map(()=>0), gradeCur = GRADE_ORDER.map(()=>0);
-  S.forEach(st => { const gi = GRADE_IDX.get(String(st.grade)); if(gi==null) return;
-    if(everEnrolled(st)) gradeEver[gi]++;
-    if(hasDrop(st)) gradeDrop[gi]++;
-    if(hasCurrent(st)) gradeCur[gi]++; });
-  const gradeModel = { cur:gradeCur, ever:gradeEver, drop:gradeDrop, rate:gradeEver.map((n,i)=>pct(gradeDrop[i],n)) };
+  const gradeEver = GRADE_ORDER.map(() => 0), gradeDrop = GRADE_ORDER.map(() => 0), gradeCur = GRADE_ORDER.map(() => 0);
+  S.forEach(st => {
+    const gi = GRADE_IDX.get(String(st.grade));
+    if (gi == null) return;
+    if (everEnrolled(st)) gradeEver[gi]++;
+    if (hasDrop(st)) gradeDrop[gi]++;
+    if (hasCurrent(st)) gradeCur[gi]++;
+  });
+  const gradeModel = { cur: gradeCur, ever: gradeEver, drop: gradeDrop, rate: gradeEver.map((n, i) => pct(gradeDrop[i], n)) };
 
   // ---- action lists ----
-  const returning=[], stalled=[], uncalled=[], upcomingReq=[];
+  const returning = [], stalled = [], uncalled = [], upcomingReq = [];
   S.forEach(st => st.subjects.forEach(sub => {
-    if(sub.status==='pause'){
-      const ty=parseInt(sub.pauseToYear), tm=parseInt(sub.pauseToMonth);
+    if (sub.status === 'pause') {
+      const ty = parseInt(sub.pauseToYear), tm = parseInt(sub.pauseToMonth);
       const pMi = pauseMiOf(sub);
-      if(ty&&tm){ const to=miOf(ty,tm); if(to>=end && to<=end+2) returning.push({st,sub,to}); }
-      else if(pMi!=null && pMi <= end-3) stalled.push({st,sub,months:end-pMi});
+      if (ty && tm) {
+        const to = miOf(ty, tm);
+        if (to >= end && to <= end + 2) returning.push({ st, sub, to });
+      } else if (pMi != null && pMi <= end - 3) {
+        stalled.push({ st, sub, months: end - pMi });
+      }
     }
-    if((sub.status==='drop' || sub.status==='pause') && !(sub.dropBook && sub.dropBook.callStatus===true)){
-      const mi = sub.status==='drop' ? dropMiOf(sub) : pauseMiOf(sub);
-      uncalled.push({ st, sub, mi, type:sub.status, reason:sub.status==='drop' ? sub.dropReason : sub.pauseReason });
+    if ((sub.status === 'drop' || sub.status === 'pause') && !(sub.dropBook && sub.dropBook.callStatus === true)) {
+      const mi = sub.status === 'drop' ? dropMiOf(sub) : pauseMiOf(sub);
+      uncalled.push({ st, sub, mi, type: sub.status, reason: sub.status === 'drop' ? sub.dropReason : sub.pauseReason });
     }
     const pr = sub.pendingRequest;
-    if(pr && !pr.cancelled && pr.type){
-      const y = parseInt(pr.type==='drop' ? pr.dropYear : pr.pauseFromYear);
-      const m = parseInt(pr.type==='drop' ? pr.dropMonth : pr.pauseFromMonth);
-      if(y&&m){
-        const mi = miOf(y,m);
-        const due = mi <= end && (sub.status==='current' || sub.status==='inquiry');
-        if(mi >= end || due) upcomingReq.push({ st, sub, mi, type:pr.type, reason:pr.reason||'', due,
-          called: !!(sub.dropBook && sub.dropBook.callStatus===true) });
+    if (pr && !pr.cancelled && pr.type) {
+      const y = parseInt(pr.type === 'drop' ? pr.dropYear : pr.pauseFromYear);
+      const m = parseInt(pr.type === 'drop' ? pr.dropMonth : pr.pauseFromMonth);
+      if (y && m) {
+        const mi = miOf(y, m);
+        const due = mi <= end && (sub.status === 'current' || sub.status === 'inquiry');
+        if (mi >= end || due) {
+          upcomingReq.push({
+            st, sub, mi, type: pr.type, reason: pr.reason || '', due,
+            called: !!(sub.dropBook && sub.dropBook.callStatus === true)
+          });
+        }
       }
     }
   }));
-  returning.sort((a,b)=>a.to-b.to);
-  stalled.sort((a,b)=>b.months-a.months);
-  uncalled.sort((a,b)=>(b.mi??-1)-(a.mi??-1));
-  upcomingReq.sort((a,b)=>a.mi-b.mi);
+  returning.sort((a, b) => a.to - b.to);
+  stalled.sort((a, b) => b.months - a.months);
+  uncalled.sort((a, b) => (b.mi ?? -1) - (a.mi ?? -1));
+  upcomingReq.sort((a, b) => a.mi - b.mi);
 
   // ---- KPIs ----
-  const last = a => a[a.length-1] ?? 0, prev = a => a[a.length-2] ?? 0;
+  const last = a => a[a.length - 1] ?? 0, prev = a => a[a.length - 2] ?? 0;
   const kpi = {
-    active:last(total), activeD:last(total)-prev(total),
-    subjects:last(totalSubs), subjectsD:last(totalSubs)-prev(totalSubs),
-    newM:last(newStudentsArr), newD:last(newStudentsArr)-prev(newStudentsArr),
-    dropsM:last(dropArr), dropsD:last(dropArr)-prev(dropArr),
-    paused:last(pausedArr), pausedD:last(pausedArr)-prev(pausedArr)
+    active: last(total), activeD: last(total) - prev(total),
+    subjects: last(totalSubs), subjectsD: last(totalSubs) - prev(totalSubs),
+    newM: last(newStudentsArr), newD: last(newStudentsArr) - prev(newStudentsArr),
+    dropsM: last(dropArr), dropsD: last(dropArr) - prev(dropArr),
+    paused: last(pausedArr), pausedD: last(pausedArr) - prev(pausedArr)
   };
 
   // ---- insights ----
   const insights = [];
-  if(drops.topLevel && drops.total>0){
-    const topSub = Object.entries(drops.bySubj).sort((a,b)=>b[1]-a[1])[0];
-    insights.push({ ico:'🎯', txt:`Most ${mode==='drop'?'drops':'pauses'} cluster at level ${drops.topLevel[0]} (${drops.topLevel[1]} records)${topSub && topSub[1]>0 ? `, led by ${topSub[0]}` : ''}.`, go:'drops' });
+  if (drops.topLevel && drops.total > 0) {
+    const topSub = Object.entries(drops.bySubj).sort((a, b) => b[1] - a[1])[0];
+    insights.push({
+      ico: '🎯',
+      txt: `Most ${mode === 'drop' ? 'drops' : 'pauses'} in ${scopeText} cluster at level ${drops.topLevel[0]} (${drops.topLevel[1]} records)${topSub && topSub[1] > 0 ? `, led by ${topSub[0]}` : ''}.`,
+      go: 'drops'
+    });
   }
-  if(drops.medianTenure!=null){
+  if (state.dropScope === 'range' && drops.allTotal > drops.total) {
+    const out = drops.allTotal - drops.total;
+    insights.push({
+      ico: '🗓',
+      txt: `${out} older ${mode} record${out === 1 ? '' : 's'} sit outside the selected range — switch the panel to “∞ All time” to include them, or see them in the audit table below.`,
+      go: 'drops'
+    });
+  }
+  if (drops.undated > 0) {
+    insights.push({
+      ico: '🧹',
+      txt: `${drops.undated} ${mode} record${drops.undated === 1 ? '' : 's'} have no ${mode} month on file and are excluded from these charts (the Drop Book hides them too). Add a ${mode} month on the student form to include them.`,
+      go: 'drops'
+    });
+  }
+  if (drops.medianTenure != null) {
     const peakN = Math.max(...drops.tenureBuckets);
     const peakBand = TENURE_BUCKETS[drops.tenureBuckets.indexOf(peakN)];
-    insights.push({ ico:'⏱', txt:`The median student ${mode==='drop'?'leaves':'pauses'} after ${drops.medianTenure} month${drops.medianTenure===1?'':'s'} enrolled${peakN>0 ? ` — most ${mode} events (${peakN}) happen in the ${peakBand} month band` : ''}.`, go:'drops' });
+    insights.push({
+      ico: '⏱',
+      txt: `The median student ${mode === 'drop' ? 'leaves' : 'pauses'} after ${drops.medianTenure} month${drops.medianTenure === 1 ? '' : 's'} enrolled${peakN > 0 ? ` — most ${mode} events (${peakN}) happen in the ${peakBand} month band` : ''}.`,
+      go: 'drops'
+    });
   }
-  if(drops.exit.dated >= 5){
+  if (drops.exit.dated >= 5) {
     const cp = Math.round(pct(drops.exit.contact, drops.exit.dated));
-    insights.push({ ico: cp < 50 ? '📵' : '📞', txt:`${cp}% of ${mode} events had a follow-up logged within 90 days before them${cp<50?' — earlier contact could save some of these':''}.`, go:'drops' });
+    insights.push({
+      ico: cp < 50 ? '📵' : '📞',
+      txt: `${cp}% of ${mode} events had a follow-up logged within 90 days before them${cp < 50 ? ' — earlier contact could save some of these' : ''}.`,
+      go: 'drops'
+    });
   }
-  if(drops.exit.dated > 0 && drops.exit.called < drops.total){
+  if (drops.exit.dated > 0 && drops.exit.called < drops.total) {
     const un = uncalled.length;
-    if(un>0) insights.push({ ico:'🗂', txt:`${un} current drop/pause record${un===1?'':'s'} still have no parent call in the Drop Book.`, go:'actions' });
+    if (un > 0) {
+      insights.push({
+        ico: '🗂',
+        txt: `${un} current drop/pause record${un === 1 ? '' : 's'} still have no parent call in the Drop Book.`,
+        go: 'actions'
+      });
+    }
   }
-  if(drops.peakMonth) insights.push({ ico:'📅', txt:`${drops.peakMonth} is the peak ${mode} month in the last two years — plan retention outreach before it.`, go:'drops' });
-  if(dt.pairs>0) insights.push({ ico:'🧪', txt:`${Math.round(dt.rate)}% of tested students enroll${dt.medianDays!=null ? `, typically within ${Math.round(dt.medianDays)} days of the DT` : ''}. ${dt.pending.length} need a follow-up${dt.noResults>0 ? `; ${dt.noResults} past DTs have no results recorded` : ''}.`, go:'dt' });
-  if(dt.suggest.n >= 5) insights.push({ ico:'🎯', txt:`Suggested start level matched the actual start in ${Math.round(dt.suggest.pct)}% of ${dt.suggest.n} assessed DTs.`, go:'dt' });
-  if(drops.saved + drops.winbacks > 0) insights.push({ ico:'🛟', txt:`Retention wins: ${drops.saved} request${drops.saved===1?'':'s'} cancelled and ${drops.winbacks} student${drops.winbacks===1?'':'s'} resumed after leaving.`, go:'drops' });
-  const topSchool = [...schools].sort((a,b)=>b.current-a.current)[0];
-  if(topSchool && kpi.active>0) insights.push({ ico:'🏫', txt:`${topSchool.school} supplies ${Math.round(pct(topSchool.current,kpi.active))}% of current students (${topSchool.current}).`, go:'schools' });
-  if(returning.length>0) insights.push({ ico:'🔜', txt:`${returning.length} paused subject${returning.length===1?'':'s'} return within 2 months — confirm schedules with parents now.`, go:'actions' });
-  const net = newArr.reduce((a,b)=>a+b,0) - dropArr.reduce((a,b)=>a+b,0);
-  insights.push({ ico: net>=0?'📈':'📉', txt:`Net subject change over ${state.range} months: ${net>=0?'+':''}${net} (${newArr.reduce((a,b)=>a+b,0)} enrolled, ${dropArr.reduce((a,b)=>a+b,0)} dropped, ${completesArr.reduce((a,b)=>a+b,0)} completed).`, go:'growth' });
+  if (drops.peakMonth) {
+    insights.push({
+      ico: '📅',
+      txt: `${drops.peakMonth} is the peak ${mode} month in the last two years — plan retention outreach before it.`,
+      go: 'drops'
+    });
+  }
+  if (dt.pairs > 0) {
+    insights.push({
+      ico: '🧪',
+      txt: `${Math.round(dt.rate)}% of tested students enroll${dt.medianDays != null ? `, typically within ${Math.round(dt.medianDays)} days of the DT` : ''}. ${dt.pending.length} need a follow-up${dt.noResults > 0 ? `; ${dt.noResults} past DTs have no results recorded` : ''}.`,
+      go: 'dt'
+    });
+  }
+  if (dt.suggest.n >= 5) {
+    insights.push({
+      ico: '🎯',
+      txt: `Suggested start level matched the actual start in ${Math.round(dt.suggest.pct)}% of ${dt.suggest.n} assessed DTs.`,
+      go: 'dt'
+    });
+  }
+  if (drops.saved + drops.winbacks > 0) {
+    insights.push({
+      ico: '🛟',
+      txt: `Retention wins: ${drops.saved} request${drops.saved === 1 ? '' : 's'} cancelled and ${drops.winbacks} student${drops.winbacks === 1 ? '' : 's'} resumed after leaving.`,
+      go: 'drops'
+    });
+  }
+  const topSchool = [...schools].sort((a, b) => b.current - a.current)[0];
+  if (topSchool && kpi.active > 0) {
+    insights.push({
+      ico: '🏫',
+      txt: `${topSchool.school} supplies ${Math.round(pct(topSchool.current, kpi.active))}% of current students (${topSchool.current}).`,
+      go: 'schools'
+    });
+  }
+  if (returning.length > 0) {
+    insights.push({
+      ico: '🔜',
+      txt: `${returning.length} paused subject${returning.length === 1 ? '' : 's'} return within 2 months — confirm schedules with parents now.`,
+      go: 'actions'
+    });
+  }
+  const net = newArr.reduce((a, b) => a + b, 0) - dropArr.reduce((a, b) => a + b, 0);
+  insights.push({
+    ico: net >= 0 ? '📈' : '📉',
+    txt: `Net subject change over ${state.range} months: ${net >= 0 ? '+' : ''}${net} (${newArr.reduce((a, b) => a + b, 0)} enrolled, ${dropArr.reduce((a, b) => a + b, 0)} dropped, ${completesArr.reduce((a, b) => a + b, 0)} completed).`,
+    go: 'growth'
+  });
 
-  return { labels, start, end, total, totalSubs, perSubj, pausedArr, newArr, dropArr, pauseStartArr, completesArr, newStudentsArr,
-    levelUps, atsArr, statusCounts, currentSubj, modeCounts, progressHealth, dt, drops, demo, schools, gradeModel,
-    returning, stalled, uncalled, upcomingReq, kpi, insights, recordCount:S.length };
+  return {
+    labels, start, end, total, totalSubs, perSubj, pausedArr, newArr, dropArr,
+    pauseStartArr, completesArr, newStudentsArr, levelUps, atsArr, statusCounts,
+    currentSubj, modeCounts, progressHealth, dt, drops, demo, schools, gradeModel,
+    returning, stalled, uncalled, upcomingReq, kpi, insights, recordCount: S.length
+  };
 }
 
 /* ---------------- charts ---------------- */
-function ensureChartLib(){
+function ensureChartLib() {
   return new Promise(res => {
-    if(window.Chart) return res();
-    const s = $('chartjsLib'); if(!s) return res();
-    let done=false; const fin=()=>{ if(!done){done=true;res();} };
-    s.addEventListener('load', fin, {once:true});
-    s.addEventListener('error', fin, {once:true});
+    if (window.Chart) return res();
+    const s = $('chartjsLib');
+    if (!s) return res();
+    let done = false;
+    const fin = () => { if (!done) { done = true; res(); } };
+    s.addEventListener('load', fin, { once: true });
+    s.addEventListener('error', fin, { once: true });
     setTimeout(fin, 5000);
   });
 }
-const areaFill = (hex, a=.28) => ctx => {
+
+const areaFill = (hex, a = .28) => ctx => {
   const ch = ctx.chart, area = ch.chartArea;
-  if(!area) return hexRgba(hex, a);
+  if (!area) return hexRgba(hex, a);
   const g = ch.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-  g.addColorStop(0, hexRgba(hex, a)); g.addColorStop(1, hexRgba(hex, .02));
+  g.addColorStop(0, hexRgba(hex, a));
+  g.addColorStop(1, hexRgba(hex, .02));
   return g;
 };
-const barValuesPlugin = { id:'barValues', afterDatasetsDraw(c){
-  const o = c.options.plugins.barValues; if(!o || !o.display) return;
-  const ctx = c.ctx, horiz = c.options.indexAxis === 'y';
-  ctx.save(); ctx.font = '700 10px -apple-system, Segoe UI, Roboto, sans-serif'; ctx.fillStyle = '#475569';
-  c.data.datasets.forEach((ds, di) => {
-    const meta = c.getDatasetMeta(di);
-    if(meta.type !== 'bar' || !c.isDatasetVisible(di)) return;
-    meta.data.forEach((el, i) => {
-      const v = ds.data[i]; if(!v) return;
-      const t = o.suffix ? Number(v).toFixed(0)+o.suffix : String(v);
-      if(horiz){ ctx.textAlign='left'; ctx.textBaseline='middle';
-        ctx.fillText(t, Math.min(el.x+5, c.chartArea.right - ctx.measureText(t).width - 2), el.y); }
-      else { ctx.textAlign='center'; ctx.textBaseline='bottom';
-        ctx.fillText(t, el.x, Math.max(el.y-4, c.chartArea.top+10)); }
+
+const barValuesPlugin = {
+  id: 'barValues',
+  afterDatasetsDraw(c) {
+    const o = c.options.plugins.barValues;
+    if (!o || !o.display) return;
+    const ctx = c.ctx, horiz = c.options.indexAxis === 'y';
+    ctx.save();
+    ctx.font = '700 10px -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.fillStyle = '#475569';
+    c.data.datasets.forEach((ds, di) => {
+      const meta = c.getDatasetMeta(di);
+      if (meta.type !== 'bar' || !c.isDatasetVisible(di)) return;
+      meta.data.forEach((el, i) => {
+        const v = ds.data[i];
+        if (!v) return;
+        const t = o.suffix ? Number(v).toFixed(0) + o.suffix : String(v);
+        if (horiz) {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(t, Math.min(el.x + 5, c.chartArea.right - ctx.measureText(t).width - 2), el.y);
+        } else {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(t, el.x, Math.max(el.y - 4, c.chartArea.top + 10));
+        }
+      });
     });
-  });
-  ctx.restore();
-}};
-const centerTextPlugin = { id:'centerText', afterDraw(c){
-  const o = c.options.plugins.centerText; if(!o || !o.display) return;
-  const m = c.getDatasetMeta(0); if(!m.data.length) return;
-  const {x,y} = m.data[0]; const ctx = c.ctx;
-  ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.font='800 22px -apple-system, Segoe UI, Roboto, sans-serif'; ctx.fillStyle='#0f2740';
-  ctx.fillText(String(o.text ?? ''), x, y-8);
-  ctx.font='600 10px -apple-system, Segoe UI, Roboto, sans-serif'; ctx.fillStyle='#64748b';
-  ctx.fillText(String(o.sub ?? ''), x, y+13); ctx.restore();
-}};
-function baseOpts(extra={}){
+    ctx.restore();
+  }
+};
+
+const centerTextPlugin = {
+  id: 'centerText',
+  afterDraw(c) {
+    const o = c.options.plugins.centerText;
+    if (!o || !o.display) return;
+    const m = c.getDatasetMeta(0);
+    if (!m.data.length) return;
+    const { x, y } = m.data[0];
+    const ctx = c.ctx;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 22px -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.fillStyle = '#0f2740';
+    ctx.fillText(String(o.text ?? ''), x, y - 8);
+    ctx.font = '600 10px -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(String(o.sub ?? ''), x, y + 13);
+    ctx.restore();
+  }
+};
+
+function baseOpts(extra = {}) {
   return {
-    responsive:true, maintainAspectRatio:false,
-    plugins:{ legend:{display:false}, tooltip:{
-      backgroundColor:'#0f2740', titleColor:'#e2e8f0', bodyColor:'#cbd5e1',
-      padding:10, cornerRadius:8, boxPadding:4,
-      callbacks: extra.afterLabel ? { afterLabel: extra.afterLabel } : {}
-    }},
-    scales:{ x:{grid:{display:false}, ticks:{color:'#64748b', font:{size:10}}},
-             y:{beginAtZero:true, grid:{color:'rgba(148,163,184,.18)'}, border:{display:false}, ticks:{color:'#64748b', font:{size:10}, precision:0}} },
-    animation:{duration: reducedMotion ? 0 : 500},
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#0f2740',
+        titleColor: '#e2e8f0',
+        bodyColor: '#cbd5e1',
+        padding: 10,
+        cornerRadius: 8,
+        boxPadding: 4,
+        callbacks: extra.afterLabel ? { afterLabel: extra.afterLabel } : {}
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10 } } },
+      y: {
+        beginAtZero: true,
+        grid: { color: 'rgba(148,163,184,.18)' },
+        border: { display: false },
+        ticks: { color: '#64748b', font: { size: 10 }, precision: 0 }
+      }
+    },
+    animation: { duration: reducedMotion ? 0 : 500 },
     ...extra.opts
   };
 }
-const rateAfterLabel = ctx => { const e = ctx.chart.$extra?.[ctx.dataIndex]; return e ? `${e.d} of ${e.n} students` : ''; };
-function mkBar(id, labels, color, opts={}){
-  const el = $(id); if(!el || !window.Chart) return null;
+
+const rateAfterLabel = ctx => {
+  const e = ctx.chart.$extra?.[ctx.dataIndex];
+  return e ? `${e.d} of ${e.n} students` : '';
+};
+
+function mkBar(id, labels, color, opts = {}) {
+  const el = $(id);
+  if (!el || !window.Chart) return null;
   const horiz = !!opts.horizontal;
   const o = baseOpts({ afterLabel: opts.rate ? rateAfterLabel : null });
   o.indexAxis = horiz ? 'y' : 'x';
-  o.plugins.barValues = { display:true, suffix: opts.suffix || '' };
-  if(opts.suffix === '%'){ (horiz ? o.scales.x : o.scales.y).max = 100; }
-  if(horiz){ o.scales.y.grid = {display:false}; o.scales.x.grid = {color:'rgba(148,163,184,.18)'}; o.scales.x.beginAtZero = true; }
-  return new Chart(el, { type:'bar',
-    data:{ labels, datasets:[{ data:labels.map(()=>0), backgroundColor:color, borderRadius:6, maxBarThickness:34 }] },
-    options:o });
+  o.plugins.barValues = { display: true, suffix: opts.suffix || '' };
+  if (opts.suffix === '%') (horiz ? o.scales.x : o.scales.y).max = 100;
+  if (horiz) {
+    o.scales.y.grid = { display: false };
+    o.scales.x.grid = { color: 'rgba(148,163,184,.18)' };
+    o.scales.x.beginAtZero = true;
+  }
+  return new Chart(el, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data: labels.map(() => 0), backgroundColor: color, borderRadius: 6, maxBarThickness: 34 }]
+    },
+    options: o
+  });
 }
-function mkDoughnut(id, labels, colors, sub){
-  const el = $(id); if(!el || !window.Chart) return null;
-  return new Chart(el, { type:'doughnut',
-    data:{ labels, datasets:[{ data:labels.map(()=>0), backgroundColor:colors, borderWidth:2, borderColor:'#fff', hoverOffset:8 }] },
-    options:{ responsive:true, maintainAspectRatio:false, cutout:'68%',
-      plugins:{ legend:{display:true, position:'bottom', labels:{usePointStyle:true, boxWidth:8, padding:12, font:{size:11}, color:'#475569'}},
-        centerText:{display:true, text:'0', sub},
-        tooltip:{backgroundColor:'#0f2740', padding:10, cornerRadius:8} },
-      animation:{duration: reducedMotion ? 0 : 600} } });
+
+function mkDoughnut(id, labels, colors, sub) {
+  const el = $(id);
+  if (!el || !window.Chart) return null;
+  return new Chart(el, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: labels.map(() => 0), backgroundColor: colors, borderWidth: 2, borderColor: '#fff', hoverOffset: 8 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: {
+          display: true, position: 'bottom',
+          labels: { usePointStyle: true, boxWidth: 8, padding: 12, font: { size: 11 }, color: '#475569' }
+        },
+        centerText: { display: true, text: '0', sub },
+        tooltip: { backgroundColor: '#0f2740', padding: 10, cornerRadius: 8 }
+      },
+      animation: { duration: reducedMotion ? 0 : 600 }
+    }
+  });
 }
-function mkSpark(id, hex){
-  const el = $(id); if(!el || !window.Chart) return null;
-  return new Chart(el, { type:'line',
-    data:{ labels:[], datasets:[{ data:[], borderColor:hex, borderWidth:2, pointRadius:0, tension:.45, fill:true, backgroundColor:areaFill(hex,.25) }] },
-    options:{ responsive:true, maintainAspectRatio:false, events:[],
-      plugins:{legend:{display:false}, tooltip:{enabled:false}},
-      scales:{x:{display:false}, y:{display:false}}, animation:{duration: reducedMotion ? 0 : 400} } });
+
+function mkSpark(id, hex) {
+  const el = $(id);
+  if (!el || !window.Chart) return null;
+  return new Chart(el, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{ data: [], borderColor: hex, borderWidth: 2, pointRadius: 0, tension: .45, fill: true, backgroundColor: areaFill(hex, .25) }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      events: [],
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } },
+      animation: { duration: reducedMotion ? 0 : 400 }
+    }
+  });
 }
-const legendBottom = () => ({display:true, position:'bottom', labels:{usePointStyle:true, boxWidth:8, padding:12, font:{size:11}}});
-function createCharts(){
-  if(!window.Chart){
-    document.querySelectorAll('.chart-box').forEach(b => b.innerHTML = '<div class="chart-fallback">📉 Charts could not load (offline?). All numbers, tables and insights still work.</div>');
-    document.querySelectorAll('.spark-box').forEach(b => b.style.display='none');
+
+const legendBottom = () => ({
+  display: true,
+  position: 'bottom',
+  labels: { usePointStyle: true, boxWidth: 8, padding: 12, font: { size: 11 } }
+});
+
+function createCharts() {
+  if (!window.Chart) {
+    document.querySelectorAll('.chart-box').forEach(b => {
+      b.innerHTML = '<div class="chart-fallback">📉 Charts could not load (offline?). All numbers, tables and insights still work.</div>';
+    });
+    document.querySelectorAll('.spark-box').forEach(b => b.style.display = 'none');
     return;
   }
   Chart.register(barValuesPlugin, centerTextPlugin);
@@ -774,152 +1468,235 @@ function createCharts(){
   Chart.defaults.color = '#64748b';
 
   C.progress = mkDoughnut('statusChart',
-    ['New <2 mo','On pace ≤2 mo','Slowing 3–5 mo','Stalled 6+ mo','No reports'],
-    ['#2563eb','#16a34a','#d97706','#dc2626','#94a3b8'], 'on pace');
-    if(C.progress) C.progress.options.plugins.tooltip.callbacks = {
-    label: ctx => {
-    const tot = ctx.dataset.data.reduce((a,b)=>a+(+b||0),0);
-    return ` ${ctx.label}: ${ctx.parsed} subject${ctx.parsed===1?'':'s'} · ${tot>0?Math.round(pct(ctx.parsed,tot)):0}%`;
-    }
+    ['New <2 mo', 'On pace ≤2 mo', 'Slowing 3–5 mo', 'Stalled 6+ mo', 'No reports'],
+    ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#94a3b8'], 'on pace');
+  if (C.progress) {
+    C.progress.options.plugins.tooltip.callbacks = {
+      label: ctx => {
+        const tot = ctx.dataset.data.reduce((a, b) => a + (+b || 0), 0);
+        return ` ${ctx.label}: ${ctx.parsed} subject${ctx.parsed === 1 ? '' : 's'} · ${tot > 0 ? Math.round(pct(ctx.parsed, tot)) : 0}%`;
+      }
     };
-  C.subject = mkDoughnut('subjectChart', SUBJECTS.map(s=>SUBJ_SHORT[s]), SUBJECTS.map(s=>SUBJ_COLOR[s]), 'active');
-  C.mode = mkDoughnut('modeChart', ['Paper','Kumon Connect'], ['#4682B4','#0d9488'], 'active');
+  }
+  C.subject = mkDoughnut('subjectChart', SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => SUBJ_COLOR[s]), 'active');
+  C.mode = mkDoughnut('modeChart', ['Paper', 'Kumon Connect'], ['#4682B4', '#0d9488'], 'active');
 
   const hc = $('headcountChart');
-  if(hc) C.headcount = new Chart(hc, { type:'line',
-    data:{ labels:[], datasets:[
-      { label:'Total', data:[], borderColor:'#0f2740', borderWidth:3, pointRadius:2, tension:.35, fill:true, backgroundColor:areaFill('#0f2740',.16) },
-      ...SUBJECTS.map(s => ({ label:s, data:[], borderColor:SUBJ_COLOR[s], borderWidth:2, pointRadius:0, tension:.35, fill:false, backgroundColor:areaFill(SUBJ_COLOR[s],.25) }))
-    ]},
-    options:(()=>{ const o = baseOpts(); o.plugins.legend = legendBottom();
-      o.interaction = {mode:'index', intersect:false}; return o; })() });
+  if (hc) {
+    C.headcount = new Chart(hc, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'Total', data: [], borderColor: '#0f2740', borderWidth: 3, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#0f2740', .16) },
+          ...SUBJECTS.map(s => ({
+            label: s, data: [], borderColor: SUBJ_COLOR[s], borderWidth: 2, pointRadius: 0,
+            tension: .35, fill: false, backgroundColor: areaFill(SUBJ_COLOR[s], .25)
+          }))
+        ]
+      },
+      options: (() => {
+        const o = baseOpts();
+        o.plugins.legend = legendBottom();
+        o.interaction = { mode: 'index', intersect: false };
+        return o;
+      })()
+    });
+  }
 
   const ik = $('intakeChart');
-  if(ik) C.intake = new Chart(ik, { type:'bar',
-    data:{ labels:[], datasets:[
-      { label:'New subjects', data:[], backgroundColor:'#16a34a', borderRadius:5, maxBarThickness:18 },
-      { label:'Drops', data:[], backgroundColor:'#dc2626', borderRadius:5, maxBarThickness:18 },
-      { label:'Pause starts', data:[], backgroundColor:'#d97706', borderRadius:5, maxBarThickness:18 },
-      { label:'Completes', data:[], backgroundColor:'#6d28d9', borderRadius:5, maxBarThickness:18 },
-      { label:'Net (new − drops)', data:[], type:'line', borderColor:'#0f2740', borderWidth:2, pointRadius:2, tension:.35 }
-    ]},
-    options:(()=>{ const o = baseOpts(); o.plugins.legend = legendBottom();
-      o.interaction = {mode:'index', intersect:false}; o.scales.y.beginAtZero = false; return o; })() });
+  if (ik) {
+    C.intake = new Chart(ik, {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'New subjects', data: [], backgroundColor: '#16a34a', borderRadius: 5, maxBarThickness: 18 },
+          { label: 'Drops', data: [], backgroundColor: '#dc2626', borderRadius: 5, maxBarThickness: 18 },
+          { label: 'Pause starts', data: [], backgroundColor: '#d97706', borderRadius: 5, maxBarThickness: 18 },
+          { label: 'Completes', data: [], backgroundColor: '#6d28d9', borderRadius: 5, maxBarThickness: 18 },
+          { label: 'Net (new − drops)', data: [], type: 'line', borderColor: '#0f2740', borderWidth: 2, pointRadius: 2, tension: .35 }
+        ]
+      },
+      options: (() => {
+        const o = baseOpts();
+        o.plugins.legend = legendBottom();
+        o.interaction = { mode: 'index', intersect: false };
+        o.scales.y.beginAtZero = false;
+        return o;
+      })()
+    });
+  }
 
   const lu = $('levelUpChart');
-  if(lu) C.levelUp = new Chart(lu, { type:'bar',
-    data:{ labels:[], datasets:[
-      { label:'Level-ups', data:[], backgroundColor:'#0d9488', borderRadius:5, maxBarThickness:22 },
-      { label:'ATs recorded', data:[], type:'line', borderColor:'#2563eb', borderWidth:2.5, pointRadius:2, tension:.35, fill:true, backgroundColor:areaFill('#2563eb',.15) }
-    ]},
-    options:(()=>{ const o = baseOpts(); o.plugins.legend = legendBottom();
-      o.interaction = {mode:'index', intersect:false}; return o; })() });
+  if (lu) {
+    C.levelUp = new Chart(lu, {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'Level-ups', data: [], backgroundColor: '#0d9488', borderRadius: 5, maxBarThickness: 22 },
+          { label: 'ATs recorded', data: [], type: 'line', borderColor: '#2563eb', borderWidth: 2.5, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#2563eb', .15) }
+        ]
+      },
+      options: (() => {
+        const o = baseOpts();
+        o.plugins.legend = legendBottom();
+        o.interaction = { mode: 'index', intersect: false };
+        return o;
+      })()
+    });
+  }
 
-  C.dtSubject = mkBar('dtSubjectChart', SUBJECTS.map(s=>SUBJ_SHORT[s]), SUBJECTS.map(s=>SUBJ_COLOR[s]), {horizontal:true, suffix:'%'});
-  if(C.dtSubject) C.dtSubject.options.plugins.tooltip.callbacks.afterLabel = ctx => {
-    const e = C.dtSubject.$extra?.[ctx.dataIndex]; return e ? `${e.conv} of ${e.pairs} tested enrolled` : ''; };
+  C.dtSubject = mkBar('dtSubjectChart', SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => SUBJ_COLOR[s]), { horizontal: true, suffix: '%' });
+  if (C.dtSubject) {
+    C.dtSubject.options.plugins.tooltip.callbacks.afterLabel = ctx => {
+      const e = C.dtSubject.$extra?.[ctx.dataIndex];
+      return e ? `${e.conv} of ${e.pairs} tested enrolled` : '';
+    };
+  }
 
   const dm = $('dtMonthlyChart');
-  if(dm) C.dtMonthly = new Chart(dm, { type:'bar',
-    data:{ labels:[], datasets:[
-      { label:'Past DTs', data:[], backgroundColor:'#2563eb', borderRadius:5, maxBarThickness:22 },
-      { label:'New enrollments', data:[], type:'line', borderColor:'#16a34a', borderWidth:2.5, pointRadius:2, tension:.35, fill:true, backgroundColor:areaFill('#16a34a',.18) }
-    ]},
-    options:(()=>{ const o = baseOpts(); o.plugins.legend = legendBottom();
-      o.interaction = {mode:'index', intersect:false}; return o; })() });
+  if (dm) {
+    C.dtMonthly = new Chart(dm, {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'Past DTs', data: [], backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 22 },
+          { label: 'New enrollments', data: [], type: 'line', borderColor: '#16a34a', borderWidth: 2.5, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#16a34a', .18) }
+        ]
+      },
+      options: (() => {
+        const o = baseOpts();
+        o.plugins.legend = legendBottom();
+        o.interaction = { mode: 'index', intersect: false };
+        return o;
+      })()
+    });
+  }
 
-  C.dropSubject = mkBar('dropSubjectChart', SUBJECTS.map(s=>SUBJ_SHORT[s]), SUBJECTS.map(s=>SUBJ_COLOR[s]));
+  C.dropSubject = mkBar('dropSubjectChart', SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => SUBJ_COLOR[s]));
   C.dropLevel = mkBar('dropLevelChart', [], '#dc2626');
   C.dropTrend = mkBar('dropTrendChart', [], '#dc2626');
-  C.dropReason = mkBar('dropReasonChart', [], '#be185d', {horizontal:true});
+  C.dropReason = mkBar('dropReasonChart', [], '#be185d', { horizontal: true });
   C.dropTenure = mkBar('dropTenureChart', TENURE_BUCKETS, '#0d9488');
-  C.dropGender = mkBar('dropGenderChart', ['Male','Female'], GENDER_COLORS.slice(0,2), {suffix:'%', rate:true});
-  C.dropGrade = mkBar('dropGradeChart', [], '#4682B4', {suffix:'%', rate:true});
-  C.dropAge = mkBar('dropAgeChart', AGE_BANDS, '#7c3aed', {suffix:'%', rate:true});
-
-  C.gender = mkDoughnut('genderChart', ['Male','Female','Not set'], GENDER_COLORS, 'students');
+  C.dropGender = mkBar('dropGenderChart', ['Male', 'Female'], GENDER_COLORS.slice(0, 2), { suffix: '%', rate: true });
+  C.dropGrade = mkBar('dropGradeChart', [], '#4682B4', { suffix: '%', rate: true });
+  C.dropAge = mkBar('dropAgeChart', AGE_BANDS, '#7c3aed', { suffix: '%', rate: true });
+  C.gender = mkDoughnut('genderChart', ['Male', 'Female', 'Not set'], GENDER_COLORS, 'students');
   C.age = mkBar('ageChart', AGE_BANDS, '#0d9488');
   C.grade = mkBar('gradeChart', GRADE_ORDER, '#2563eb');
-  C.school = mkBar('schoolChart', [], CYCLE[0], {horizontal:true});
+  C.school = mkBar('schoolChart', [], CYCLE[0], { horizontal: true });
 
   const gr = $('gradeRateChart');
-  if(gr) C.gradeRate = new Chart(gr, { type:'bar',
-    data:{ labels:GRADE_ORDER, datasets:[
-      { label:'Current students', data:[], backgroundColor:'#2563eb', borderRadius:5, maxBarThickness:26, yAxisID:'y' },
-      { label:'Drop rate %', data:[], type:'line', borderColor:'#dc2626', borderWidth:2.5, pointRadius:3, pointBackgroundColor:'#dc2626', tension:.3, yAxisID:'y2' }
-    ]},
-    options:(()=>{ const o = baseOpts(); o.plugins.legend = legendBottom();
-      o.interaction = {mode:'index', intersect:false};
-      o.scales.y2 = {position:'right', min:0, max:100, grid:{display:false}, border:{display:false}, ticks:{color:'#dc2626', font:{size:10}, callback:v=>v+'%'}};
-      return o; })() });
+  if (gr) {
+    C.gradeRate = new Chart(gr, {
+      type: 'bar',
+      data: {
+        labels: GRADE_ORDER,
+        datasets: [
+          { label: 'Current students', data: [], backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 26, yAxisID: 'y' },
+          { label: 'Drop rate %', data: [], type: 'line', borderColor: '#dc2626', borderWidth: 2.5, pointRadius: 3, pointBackgroundColor: '#dc2626', tension: .3, yAxisID: 'y2' }
+        ]
+      },
+      options: (() => {
+        const o = baseOpts();
+        o.plugins.legend = legendBottom();
+        o.interaction = { mode: 'index', intersect: false };
+        o.scales.y2 = {
+          position: 'right', min: 0, max: 100,
+          grid: { display: false }, border: { display: false },
+          ticks: { color: '#dc2626', font: { size: 10 }, callback: v => v + '%' }
+        };
+        return o;
+      })()
+    });
+  }
 
   C.sparkActive = mkSpark('kActiveSpark', '#2563eb');
   C.sparkNew = mkSpark('kNewSpark', '#16a34a');
   C.sparkDrops = mkSpark('kDropsSpark', '#dc2626');
   C.sparkConv = mkSpark('kConvSpark', '#7c3aed');
 }
-function setBar(chart, labels, values, colors){
-  if(!chart) return;
+
+function setBar(chart, labels, values, colors) {
+  if (!chart) return;
   chart.data.labels = labels;
   chart.data.datasets[0].data = values;
-  if(colors) chart.data.datasets[0].backgroundColor = colors;
+  if (colors) chart.data.datasets[0].backgroundColor = colors;
   chart.update();
 }
-function setDoughnut(chart, values, total){
-  if(!chart) return;
+
+function setDoughnut(chart, values, total) {
+  if (!chart) return;
   chart.data.datasets[0].data = values;
   chart.options.plugins.centerText.text = String(total);
   chart.update();
 }
-function setSpark(chart, values){
-  if(!chart) return;
-  chart.data.labels = values.map((_,i)=>i);
+
+function setSpark(chart, values) {
+  if (!chart) return;
+  chart.data.labels = values.map((_, i) => i);
   chart.data.datasets[0].data = values;
   chart.update('none');
 }
 
 /* ---------------- render ---------------- */
-function renderAll(){
-  if(!M) return;
+function renderAll() {
+  if (!M) return;
   const m = M;
   $('csCenterName').textContent = CENTER_NAME;
 
-  animateNumber($('kActive'), m.kpi.active); setDelta($('kActiveD'), m.kpi.activeD);
-  animateNumber($('kSubjects'), m.kpi.subjects); setDelta($('kSubjectsD'), m.kpi.subjectsD);
-  animateNumber($('kNew'), m.kpi.newM); setDelta($('kNewD'), m.kpi.newD);
-  animateNumber($('kDrops'), m.kpi.dropsM); setDelta($('kDropsD'), m.kpi.dropsD, true);
-  animateNumber($('kPaused'), m.kpi.paused); setDelta($('kPausedD'), m.kpi.pausedD, true);
+  animateNumber($('kActive'), m.kpi.active);
+  setDelta($('kActiveD'), m.kpi.activeD);
+  animateNumber($('kSubjects'), m.kpi.subjects);
+  setDelta($('kSubjectsD'), m.kpi.subjectsD);
+  animateNumber($('kNew'), m.kpi.newM);
+  setDelta($('kNewD'), m.kpi.newD);
+  animateNumber($('kDrops'), m.kpi.dropsM);
+  setDelta($('kDropsD'), m.kpi.dropsD, true);
+  animateNumber($('kPaused'), m.kpi.paused);
+  setDelta($('kPausedD'), m.kpi.pausedD, true);
   renderConvCard();
-  setSpark(C.sparkActive, m.total); setSpark(C.sparkNew, m.newStudentsArr);
+
+  setSpark(C.sparkActive, m.total);
+  setSpark(C.sparkNew, m.newStudentsArr);
   setSpark(C.sparkDrops, m.dropArr);
 
-    const ph = m.progressHealth;
-    const phVals = [ph.new, ph.onPace, ph.slowing, ph.stalled, ph.noReports];
-    const phJudged = ph.onPace + ph.slowing + ph.stalled;
-    if(C.progress){
+  const ph = m.progressHealth;
+  const phVals = [ph.new, ph.onPace, ph.slowing, ph.stalled, ph.noReports];
+  const phJudged = ph.onPace + ph.slowing + ph.stalled;
+  if (C.progress) {
     C.progress.options.plugins.centerText.sub = phJudged > 0 ? 'on pace' : 'subjects';
-    setDoughnut(C.progress, phVals, phJudged > 0 ? Math.round(pct(ph.onPace, phJudged)) + '%' : String(phVals.reduce((a,b)=>a+b,0)));
-    }
-    const phNote = $('progressNote');
-    if(phNote) phNote.textContent = ph.stalled > 0
-    ? `⚠️ ${ph.stalled} subject${ph.stalled===1?'':'s'} stalled 6+ months — review pace or workload with parents.`
-    : ph.slowing > 0
-    ? `👀 ${ph.slowing} subject${ph.slowing===1?'':'s'} slowing — 3–5 months since their last level-up.`
-    : phJudged > 0
-    ? '🎉 Every established subject levelled up within the last 2 months.'
-    : 'Log monthly reports on the student form to unlock progress tracking.';
-  setDoughnut(C.subject, SUBJECTS.map(s=>m.currentSubj[s]), Object.values(m.currentSubj).reduce((a,b)=>a+b,0));
-  setDoughnut(C.mode, [m.modeCounts['Paper'], m.modeCounts['Kumon Connect']], m.modeCounts['Paper']+m.modeCounts['Kumon Connect']);
+    setDoughnut(C.progress, phVals, phJudged > 0 ? Math.round(pct(ph.onPace, phJudged)) + '%' : String(phVals.reduce((a, b) => a + b, 0)));
+  }
+  const phNote = $('progressNote');
+  if (phNote) {
+    phNote.textContent = ph.stalled > 0
+      ? `⚠️ ${ph.stalled} subject${ph.stalled === 1 ? '' : 's'} stalled 6+ months — review pace or workload with parents.`
+      : ph.slowing > 0
+        ? `👀 ${ph.slowing} subject${ph.slowing === 1 ? '' : 's'} slowing — 3–5 months since their last level-up.`
+        : phJudged > 0
+          ? '🎉 Every established subject levelled up within the last 2 months.'
+          : 'Log monthly reports on the student form to unlock progress tracking.';
+  }
 
-  $('insightsList').innerHTML = m.insights.slice(0,7).map(i =>
-    `<li><button data-go="${i.go}"><span class="ins-ico">${i.ico}</span><span>${esc(i.txt)}</span></button></li>`).join('');
+  setDoughnut(C.subject, SUBJECTS.map(s => m.currentSubj[s]), Object.values(m.currentSubj).reduce((a, b) => a + b, 0));
+  setDoughnut(C.mode, [m.modeCounts['Paper'], m.modeCounts['Kumon Connect']], m.modeCounts['Paper'] + m.modeCounts['Kumon Connect']);
 
-  if(C.headcount){
+  $('insightsList').innerHTML = m.insights.slice(0, 7).map(i =>
+    `<li><button data-go="${i.go}"><span class="ins-ico">${i.ico}</span><span>${esc(i.txt)}</span></button></li>`
+  ).join('');
+
+  if (C.headcount) {
     const stacked = state.trendMode === 'stacked';
     C.headcount.data.labels = m.labels;
     C.headcount.data.datasets.forEach(ds => {
-      if(ds.label === 'Total'){ ds.data = m.total; ds.hidden = stacked; }
-      else {
+      if (ds.label === 'Total') {
+        ds.data = m.total;
+        ds.hidden = stacked;
+      } else {
         ds.data = m.perSubj[ds.label];
         ds.hidden = state.subject !== 'all' && ds.label !== state.subject;
         ds.fill = stacked ? 'origin' : false;
@@ -929,36 +1706,43 @@ function renderAll(){
     C.headcount.options.scales.y.stacked = stacked;
     C.headcount.update();
   }
-  if(C.intake){
+
+  if (C.intake) {
     C.intake.data.labels = m.labels;
     C.intake.data.datasets[0].data = m.newArr;
     C.intake.data.datasets[1].data = m.dropArr;
     C.intake.data.datasets[2].data = m.pauseStartArr;
     C.intake.data.datasets[3].data = m.completesArr;
-    C.intake.data.datasets[4].data = m.newArr.map((v,i)=>v - m.dropArr[i]);
+    C.intake.data.datasets[4].data = m.newArr.map((v, i) => v - m.dropArr[i]);
     C.intake.update();
   }
-  if(C.levelUp){
+
+  if (C.levelUp) {
     C.levelUp.data.labels = m.labels;
     C.levelUp.data.datasets[0].data = m.levelUps;
     C.levelUp.data.datasets[1].data = m.atsArr;
     C.levelUp.update();
   }
+
   renderMonthlyTable();
 
   // DT
   const fMax = Math.max(m.dt.inquiriesEver, 1);
   const steps = [
-    ['f1','Inquiries / interest', m.dt.inquiriesEver],
-    ['f2','DT taken (unique student·subject)', m.dt.pairs],
-    ['f3','Enrolled after DT', m.dt.converted]
+    ['f1', 'Inquiries / interest', m.dt.inquiriesEver],
+    ['f2', 'DT taken (unique student·subject)', m.dt.pairs],
+    ['f3', 'Enrolled after DT', m.dt.converted]
   ];
   let fh = '';
-  steps.forEach(([cls,label,val],i) => {
-    if(i>0){ const prev = steps[i-1][2]; fh += `<div class="funnel-arrow">↳ ${prev>0?Math.round(pct(val,prev)):0}% proceed</div>`; }
-    fh += `<div class="funnel-step ${cls}" style="width:${Math.max(22, pct(val,fMax))}%"><span>${label}</span><b>${val}</b></div>`;
+  steps.forEach(([cls, label, val], i) => {
+    if (i > 0) {
+      const prev = steps[i - 1][2];
+      fh += `<div class="funnel-arrow">↳ ${prev > 0 ? Math.round(pct(val, prev)) : 0}% proceed</div>`;
+    }
+    fh += `<div class="funnel-step ${cls}" style="width:${Math.max(22, pct(val, fMax))}%"><span>${label}</span><b>${val}</b></div>`;
   });
   $('dtFunnel').innerHTML = fh;
+
   animateNumber($('dtTotal'), m.dt.conducted);
   animateNumber($('dtUpcoming'), m.dt.upcoming);
   animateNumber($('dtNoResults'), m.dt.noResults);
@@ -966,143 +1750,180 @@ function renderAll(){
   $('dtConvRate').textContent = Math.round(m.dt.rate) + '%';
   $('dtMedianDays').textContent = m.dt.medianDays != null ? Math.round(m.dt.medianDays) + 'd' : '—';
   $('dtSuggest').textContent = m.dt.suggest.n > 0 ? Math.round(m.dt.suggest.pct) + '%' : '—';
-  if(C.dtSubject){
-    C.dtSubject.$extra = SUBJECTS.map(s => ({ pairs:m.dt.bySubj[s].pairs, conv:m.dt.bySubj[s].conv }));
-    setBar(C.dtSubject, SUBJECTS.map(s=>SUBJ_SHORT[s]), SUBJECTS.map(s=>Math.round(pct(m.dt.bySubj[s].conv, m.dt.bySubj[s].pairs))));
+
+  if (C.dtSubject) {
+    C.dtSubject.$extra = SUBJECTS.map(s => ({ pairs: m.dt.bySubj[s].pairs, conv: m.dt.bySubj[s].conv }));
+    setBar(C.dtSubject, SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => Math.round(pct(m.dt.bySubj[s].conv, m.dt.bySubj[s].pairs))));
   }
-  if(C.dtMonthly){
+  if (C.dtMonthly) {
     C.dtMonthly.data.labels = m.labels;
-    C.dtMonthly.data.datasets[0].data = m.dt.monthly.map(x=>x.dt);
-    C.dtMonthly.data.datasets[1].data = m.dt.monthly.map(x=>x.enr);
+    C.dtMonthly.data.datasets[0].data = m.dt.monthly.map(x => x.dt);
+    C.dtMonthly.data.datasets[1].data = m.dt.monthly.map(x => x.enr);
     C.dtMonthly.update();
   }
   renderPending();
 
   // drops
-  const d = m.drops, modeColor = d.mode==='drop' ? '#dc2626' : '#d97706';
-  $('dTotalLbl').textContent = d.mode==='drop' ? 'Dropped subjects' : 'Pause events';
+  const d = m.drops, modeColor = d.mode === 'drop' ? '#dc2626' : '#d97706';
+  syncDropScopeSeg();
+  $('dTotalLbl').textContent = d.mode === 'drop' ? 'Dropped subjects' : 'Pause events';
   animateNumber($('dTotal'), d.total);
   $('dRate').textContent = Math.round(d.rate) + '%';
   $('dTenure').textContent = d.medianTenure != null ? d.medianTenure + ' mo' : '—';
   $('dTopLevel').textContent = d.topLevel ? `${d.topLevel[0]} (${d.topLevel[1]})` : '—';
   $('dCalled').textContent = d.total > 0 ? Math.round(pct(d.exit.called, d.total)) + '%' : '—';
   $('dContact').textContent = d.exit.dated > 0 ? Math.round(pct(d.exit.contact, d.exit.dated)) + '%' : '—';
+
   const topReason = d.reasons[0];
+  const undatedNote = d.undated > 0 ? ` ${d.undated} undated record${d.undated === 1 ? '' : 's'} excluded (no ${d.mode} month on file).` : '';
+  const olderNote = (state.dropScope === 'range' && d.allTotal > d.total)
+    ? ` ${d.allTotal - d.total} older record${d.allTotal - d.total === 1 ? '' : 's'} outside this range.`
+    : '';
   $('dropInsight').innerHTML = d.total === 0
-    ? `No ${d.mode} records in this filter yet.`
-    : `📌 <span>${d.total} ${d.mode} record${d.total===1?'':'s'}${state.subject!=='all' ? ' for '+esc(state.subject) : ''}. ${d.topLevel ? `Level <span class="level-badge">${esc(d.topLevel[0])}</span> leads with ${d.topLevel[1]}.` : ''} ${topReason ? `Top reason: “${esc(topReason.label)}” (${topReason.count}).` : ''} ${d.peakMonth ? `Peak month: ${d.peakMonth}.` : ''}</span>`;
-  setBar(C.dropSubject, SUBJECTS.map(s=>SUBJ_SHORT[s]), SUBJECTS.map(s=>d.bySubj[s]||0));
-  setBar(C.dropLevel, d.levelLabels, d.levelVals, modeColor);
+    ? `No ${d.mode} records in ${d.scopeText}.${undatedNote}${olderNote}`
+    : `📌 <span>${d.total} ${d.mode} record${d.total === 1 ? '' : 's'} (${d.scopeText})${state.subject !== 'all' ? ' for ' + esc(state.subject) : ''}. ${d.topLevel ? `Level <span class="level-badge">${esc(d.topLevel[0])}</span> leads with ${d.topLevel[1]}.` : ''} ${topReason ? `Top reason: “${esc(topReason.label)}” (${topReason.count}).` : ''} ${d.peakMonth ? `Peak month: ${d.peakMonth}.` : ''}${undatedNote}${olderNote}</span>`;
+
+  setBar(C.dropSubject, SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => d.bySubj[s] || 0));
+  renderLevelChart();
   setBar(C.dropTrend, m.labels, d.monthly, modeColor);
-  const top8 = d.reasons.slice(0,8);
-  setBar(C.dropReason, top8.map(r=>r.label.length>26 ? r.label.slice(0,25)+'…' : r.label), top8.map(r=>r.count));
+  const top8 = d.reasons.slice(0, 8);
+  setBar(C.dropReason, top8.map(r => r.label.length > 26 ? r.label.slice(0, 25) + '…' : r.label), top8.map(r => r.count));
   setBar(C.dropTenure, TENURE_BUCKETS, d.tenureBuckets);
-  if(C.dropGender){ C.dropGender.$extra = d.genderRate; setBar(C.dropGender, ['Male','Female'], d.genderRate.map(x=>+x.rate.toFixed(1))); }
-  if(C.dropGrade){ C.dropGrade.$extra = d.gradeRate; setBar(C.dropGrade, d.gradeRateKeys, d.gradeRate.map(x=>+x.rate.toFixed(1))); }
-  if(C.dropAge){ C.dropAge.$extra = d.ageRate; setBar(C.dropAge, AGE_BANDS, d.ageRate.map(x=>+x.rate.toFixed(1))); }
+  if (C.dropGender) {
+    C.dropGender.$extra = d.genderRate;
+    setBar(C.dropGender, ['Male', 'Female'], d.genderRate.map(x => +x.rate.toFixed(1)));
+  }
+  if (C.dropGrade) {
+    C.dropGrade.$extra = d.gradeRate;
+    setBar(C.dropGrade, d.gradeRateKeys, d.gradeRate.map(x => +x.rate.toFixed(1)));
+  }
+  if (C.dropAge) {
+    C.dropAge.$extra = d.ageRate;
+    setBar(C.dropAge, AGE_BANDS, d.ageRate.map(x => +x.rate.toFixed(1)));
+  }
   $('reasonList').innerHTML = d.reasons.length
-    ? d.reasons.map(r=>`<li><span>${esc(r.label)}</span><span>${r.count} · ${Math.round(pct(r.count,d.total))}%</span></li>`).join('')
+    ? d.reasons.map(r => `<li><span>${esc(r.label)}</span><span>${r.count} · ${Math.round(pct(r.count, d.total))}%</span></li>`).join('')
     : '<li><span>No reasons recorded</span><span>0</span></li>';
   renderExitBars();
+  renderDropAudit();
 
   // demographics
   const g = m.demo;
-  $('demoNote').textContent = state.scope==='current' ? 'Averages across current students (at least one active subject).'
-    : state.scope==='dropped' ? 'Dropped students only — age is measured at their earliest drop month.'
-    : 'All students ever enrolled, including those who later dropped (subject records required).';
+  $('demoNote').textContent = state.scope === 'current'
+    ? 'Averages across current students (at least one active subject).'
+    : state.scope === 'dropped'
+      ? 'Dropped students only — age is measured at their earliest drop month.'
+      : 'All students ever enrolled, including those who later dropped (subject records required).';
   $('gAvgAge').textContent = g.avgAge != null ? g.avgAge.toFixed(1) : '—';
   $('gMedAge').textContent = g.medAge != null ? g.medAge.toFixed(1) : '—';
   $('gAvgGrade').textContent = g.avgGrade ?? '—';
   $('gSplit').textContent = g.split;
   setDoughnut(C.gender, [g.gCounts.Male, g.gCounts.Female, g.gCounts['Not set']], g.count);
-  const bandVals = AGE_BANDS.map(()=>0);
+  const bandVals = AGE_BANDS.map(() => 0);
   g.ages.forEach(a => bandVals[ageBand(a)]++);
   setBar(C.age, AGE_BANDS, bandVals);
   setBar(C.grade, GRADE_ORDER, g.gradeCounts);
 
   // schools & grades
-  if(C.school){
-    const top = [...m.schools].sort((a,b)=>b.current-a.current).slice(0,10);
-    setBar(C.school, top.map(r=>r.school.length>30 ? r.school.slice(0,29)+'…' : r.school), top.map(r=>r.current), top.map((_,i)=>CYCLE[i%CYCLE.length]));
+  if (C.school) {
+    const top = [...m.schools].sort((a, b) => b.current - a.current).slice(0, 10);
+    setBar(C.school,
+      top.map(r => r.school.length > 30 ? r.school.slice(0, 29) + '…' : r.school),
+      top.map(r => r.current),
+      top.map((_, i) => CYCLE[i % CYCLE.length]));
   }
-  renderHeatmap(); renderSchoolTable();
-  if(C.gradeRate){
+  renderHeatmap();
+  renderSchoolTable();
+  if (C.gradeRate) {
     C.gradeRate.data.datasets[0].data = m.gradeModel.cur;
-    C.gradeRate.data.datasets[1].data = m.gradeModel.rate.map(v=>+v.toFixed(1));
+    C.gradeRate.data.datasets[1].data = m.gradeModel.rate.map(v => +v.toFixed(1));
     C.gradeRate.update();
   }
-
   renderActions();
 
   $('dataNote').textContent = `Source: centers/${centerId || '(none)'}/students + followUps · ${RAW_COUNT} records, ${m.recordCount} with subjects${state.demo ? ' · SAMPLE DATA' : ''}`;
   $('genTime').textContent = 'Generated ' + new Date().toLocaleString();
 }
-function renderMonthlyTable(){
-  const m = M; if(!m) return;
+
+function renderMonthlyTable() {
+  const m = M;
+  if (!m) return;
   let h = '<thead><tr><th>Month</th><th class="num">Total</th>' +
-    SUBJECTS.map(s=>`<th class="num">${SUBJ_SHORT[s]}</th>`).join('') +
+    SUBJECTS.map(s => `<th class="num">${SUBJ_SHORT[s]}</th>`).join('') +
     '<th class="num">Paused</th><th class="num">New</th><th class="num">Drops</th><th class="num">Completes</th></tr></thead><tbody>';
-  for(let i=m.labels.length-1; i>=0; i--){
+  for (let i = m.labels.length - 1; i >= 0; i--) {
     h += `<tr><td>${m.labels[i]}</td><td class="num">${m.total[i]}</td>` +
-      SUBJECTS.map(s=>`<td class="num">${m.perSubj[s][i]}</td>`).join('') +
+      SUBJECTS.map(s => `<td class="num">${m.perSubj[s][i]}</td>`).join('') +
       `<td class="num">${m.pausedArr[i]}</td><td class="num">${m.newArr[i]}</td><td class="num">${m.dropArr[i]}</td><td class="num">${m.completesArr[i]}</td></tr>`;
   }
   $('monthlyTable').innerHTML = h + '</tbody>';
 }
-function renderConvCard(){
-  const m = M; if(!m) return;
+
+function renderConvCard() {
+  const m = M;
+  if (!m) return;
   const sel = $('convMonthSelect');
   const keys = m.dt.monthKeys;
-  if(sel){
-    const html = '<option value="all">All time</option>' + keys.map(mi=>`<option value="${mi}">${miLabel(mi)}</option>`).join('');
-    if(sel.innerHTML !== html) sel.innerHTML = html;
-    if(state.convMonth !== 'all' && !keys.includes(+state.convMonth)) state.convMonth = 'all';
+  if (sel) {
+    const html = '<option value="all">All time</option>' + keys.map(mi => `<option value="${mi}">${miLabel(mi)}</option>`).join('');
+    if (sel.innerHTML !== html) sel.innerHTML = html;
+    if (state.convMonth !== 'all' && !keys.includes(+state.convMonth)) state.convMonth = 'all';
     sel.value = state.convMonth;
   }
   const isAll = state.convMonth === 'all';
   const mi = +state.convMonth;
-  const bucket = isAll ? { pairs:m.dt.pairs, conv:m.dt.converted } : (m.dt.monthMap.get(mi) || { pairs:0, conv:0 });
+  const bucket = isAll ? { pairs: m.dt.pairs, conv: m.dt.converted } : (m.dt.monthMap.get(mi) || { pairs: 0, conv: 0 });
   const valEl = $('kConv');
-  if(bucket.pairs > 0){ animateNumber(valEl, Math.round(pct(bucket.conv, bucket.pairs)), {suffix:'%'}); }
-  else { valEl.dataset.v = '0'; valEl.textContent = '—'; }
+  if (bucket.pairs > 0) {
+    animateNumber(valEl, Math.round(pct(bucket.conv, bucket.pairs)), { suffix: '%' });
+  } else {
+    valEl.dataset.v = '0';
+    valEl.textContent = '—';
+  }
   $('kConvSub').textContent = `${bucket.conv}/${bucket.pairs} tested · ${isAll ? 'all time' : miLabelLong(mi)}`;
   const order = ['all', ...keys];
   const pos = order.indexOf(isAll ? 'all' : mi);
   const prev = $('convPrevBtn'), next = $('convNextBtn');
-  if(prev) prev.disabled = pos >= order.length - 1;
-  if(next) next.disabled = pos <= 0;
+  if (prev) prev.disabled = pos >= order.length - 1;
+  if (next) next.disabled = pos <= 0;
   const chart = C.sparkConv;
-  if(chart){
+  if (chart) {
     const data = m.dt.convMonthly;
     const ds = chart.data.datasets[0];
-    chart.data.labels = data.map((_,i)=>i);
+    chart.data.labels = data.map((_, i) => i);
     ds.data = data;
     const selIdx = !isAll ? (mi - m.start) : -1;
-    ds.pointRadius = data.map((_,i)=> i === selIdx ? 3 : 0);
+    ds.pointRadius = data.map((_, i) => i === selIdx ? 3 : 0);
     ds.pointBackgroundColor = '#7c3aed';
     chart.update('none');
   }
 }
-function stepConvMonth(dir){
-  if(!M) return;
+
+function stepConvMonth(dir) {
+  if (!M) return;
   const order = ['all', ...M.dt.monthKeys];
   const cur = state.convMonth === 'all' ? 'all' : +state.convMonth;
-  let pos = order.indexOf(cur); if(pos < 0) pos = 0;
+  let pos = order.indexOf(cur);
+  if (pos < 0) pos = 0;
   const np = Math.min(order.length - 1, Math.max(0, pos + dir));
   state.convMonth = String(order[np]);
   renderConvCard();
 }
-function renderPending(){
+
+function renderPending() {
   const rows = M.dt.pending, body = $('dtPendingBody');
-  $('dtPendingEmpty').classList.toggle('hidden', rows.length>0);
-  body.innerHTML = rows.slice(0,12).map(p => {
+  $('dtPendingEmpty').classList.toggle('hidden', rows.length > 0);
+  body.innerHTML = rows.slice(0, 12).map(p => {
     const link = state.demo ? '' : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(p.student.id)}&returnUrl=center-stats.html">Open →</a>`;
-    const chip = p.hasResults ? '<span class="type-chip tested">🧪 Tested</span>' : '<span class="type-chip noresults">📝 No results</span>';
-    return `<tr><td>${esc(displayName(p.student))}</td><td><span class="subject-chip">${esc(SUBJ_SHORT[p.subject]||p.subject)}</span></td><td>${p.lastDT}</td><td>${chip}</td><td class="num">${p.wait}d</td><td>${link}</td></tr>`;
+    const chip = p.hasResults
+      ? '<span class="type-chip tested">🧪 Tested</span>'
+      : '<span class="type-chip noresults">📝 No results</span>';
+    return `<tr><td>${esc(displayName(p.student))}</td><td><span class="subject-chip">${esc(SUBJ_SHORT[p.subject] || p.subject)}</span></td><td>${p.lastDT}</td><td>${chip}</td><td class="num">${p.wait}d</td><td>${link}</td></tr>`;
   }).join('');
-  $('dtPendingMore').textContent = rows.length>12 ? `+ ${rows.length-12} more waiting inquiries not shown.` : '';
+  $('dtPendingMore').textContent = rows.length > 12 ? `+ ${rows.length - 12} more waiting inquiries not shown.` : '';
 }
-function renderExitBars(){
+
+function renderExitBars() {
   const d = M.drops, n = d.total;
   const rows = [
     ['Parents called', d.exit.called, 'called'],
@@ -1113,70 +1934,1403 @@ function renderExitBars(){
     const p = n > 0 ? Math.round(pct(v, n)) : 0;
     return `<div class="exit-row"><span class="ex-label">${label}</span><span class="exit-track"><span class="exit-fill ${cls}" style="width:${p}%"></span></span><span class="ex-val">${v}/${n} · ${p}%</span></div>`;
   }).join('');
-  $('retentionWins').innerHTML = `🛟 Retention wins: <b>${d.saved}</b> cancelled request${d.saved===1?'':'s'} (saved) · <b>${d.winbacks}</b> resumed student${d.winbacks===1?'':'s'} (win-backs)`;
+  $('retentionWins').innerHTML = `🛟 Retention wins: <b>${d.saved}</b> cancelled request${d.saved === 1 ? '' : 's'} (saved) · <b>${d.winbacks}</b> resumed student${d.winbacks === 1 ? '' : 's'} (win-backs)`;
 }
-function renderHeatmap(){
-  const top = [...M.schools].sort((a,b)=>b.current-a.current).slice(0,12);
-  const keys = ['math','efl','erp','cht','chis'];
-  const max = Math.max(1, ...top.flatMap(r=>keys.map(k=>r[k])));
-  let h = '<table class="heat"><thead><tr><th>School</th>' + SUBJECTS.map(s=>`<th>${SUBJ_SHORT[s]}</th>`).join('') + '</tr></thead><tbody>';
+
+function renderHeatmap() {
+  const top = [...M.schools].sort((a, b) => b.current - a.current).slice(0, 12);
+  const keys = ['math', 'efl', 'erp', 'cht', 'chis'];
+  const max = Math.max(1, ...top.flatMap(r => keys.map(k => r[k])));
+  let h = '<table class="heat"><thead><tr><th>School</th>' + SUBJECTS.map(s => `<th>${SUBJ_SHORT[s]}</th>`).join('') + '</tr></thead><tbody>';
   top.forEach(r => {
-    h += `<tr><td title="${esc(r.school)}">${esc(r.school)}</td>` + keys.map((k,i) => {
-      const v = r[k], a = v/max;
-      const bg = hexRgba(SUBJ_COLOR[SUBJECTS[i]], .06 + .8*a);
+    h += `<tr><td title="${esc(r.school)}">${esc(r.school)}</td>` + keys.map((k, i) => {
+      const v = r[k], a = v / max;
+      const bg = hexRgba(SUBJ_COLOR[SUBJECTS[i]], .06 + .8 * a);
       const col = a > .55 ? '#fff' : '#0f2740';
-      return `<td style="background:${bg};color:${col}" title="${esc(r.school)} — ${SUBJECTS[i]}: ${v}">${v||'·'}</td>`;
+      return `<td style="background:${bg};color:${col}" title="${esc(r.school)} — ${SUBJECTS[i]}: ${v}">${v || '·'}</td>`;
     }).join('') + '</tr>';
   });
   $('schoolHeatmap').innerHTML = h + '</tbody></table>';
 }
-function renderSchoolTable(){
+
+function renderSchoolTable() {
   const q = schoolQuery.toLowerCase();
   let rows = M.schools.filter(r => !q || r.school.toLowerCase().includes(q));
-  const {key, dir} = schoolSort;
-  rows.sort((a,b) => key==='school' ? dir*a.school.localeCompare(b.school) : dir*((a[key]||0)-(b[key]||0)));
+  const { key, dir } = schoolSort;
+  rows.sort((a, b) => key === 'school' ? dir * a.school.localeCompare(b.school) : dir * ((a[key] || 0) - (b[key] || 0)));
   $('schoolTableBody').innerHTML = rows.map(r =>
     `<tr><td>${esc(r.school)}</td><td class="num">${r.current}</td><td class="num">${r.ever}</td><td class="num">${r.dropped}</td>` +
-    `<td class="num"><span class="rate-cell"><span class="rate-bar"><i style="width:${Math.min(100,r.rate)}%"></i></span>${Math.round(r.rate)}%</span></td>` +
-    `<td class="num">${r.math}</td><td class="num">${r.efl}</td><td class="num">${r.erp}</td><td class="num">${r.cht}</td><td class="num">${r.chis}</td></tr>`).join('')
-    || '<tr><td colspan="10" style="text-align:center;color:#64748b;padding:1rem">No schools match your search.</td></tr>';
+    `<td class="num"><span class="rate-cell"><span class="rate-bar"><i style="width:${Math.min(100, r.rate)}%"></i></span>${Math.round(r.rate)}%</span></td>` +
+    `<td class="num">${r.math}</td><td class="num">${r.efl}</td><td class="num">${r.erp}</td><td class="num">${r.cht}</td><td class="num">${r.chis}</td></tr>`
+  ).join('') || '<tr><td colspan="10" style="text-align:center;color:#64748b;padding:1rem">No schools match your search.</td></tr>';
   document.querySelectorAll('#schoolTable th[data-key]').forEach(th => {
-    const base = th.textContent.replace(/ [▲▼]$/,'');
-    th.textContent = base + (th.dataset.key===key ? (dir<0?' ▼':' ▲') : '');
+    const base = th.textContent.replace(/ [▲▼]$/, '');
+    th.textContent = base + (th.dataset.key === key ? (dir < 0 ? ' ▼' : ' ▲') : '');
   });
 }
-function renderActions(){
+
+function renderActions() {
   const linkFor = st => state.demo ? '' : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(st.id)}&returnUrl=center-stats.html">Open →</a>`;
-  const chip = sub => `<span class="subject-chip">${esc(SUBJ_SHORT[sub.name]||sub.name)}</span><span class="level-badge">${esc(sub.currentLevel||sub.startLevel||'—')}</span>`;
-  const mk = (items, whenFn) => items.slice(0,12).map(x =>
-    `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}<span class="a-when">${whenFn(x)}</span>${linkFor(x.st)}</li>`).join('');
-  $('returningList').innerHTML = mk(M.returning, x=>miLabelLong(x.to));
-  $('returningEmpty').classList.toggle('hidden', M.returning.length>0);
-  $('stalledList').innerHTML = mk(M.stalled, x=>x.months+' mo paused');
-  $('stalledEmpty').classList.toggle('hidden', M.stalled.length>0);
-  $('uncalledList').innerHTML = M.uncalled.slice(0,12).map(x =>
+  const chip = sub => `<span class="subject-chip">${esc(SUBJ_SHORT[sub.name] || sub.name)}</span><span class="level-badge">${esc(sub.currentLevel || sub.startLevel || '—')}</span>`;
+  const mk = (items, whenFn) => items.slice(0, 12).map(x =>
+    `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}<span class="a-when">${whenFn(x)}</span>${linkFor(x.st)}</li>`
+  ).join('');
+
+  $('returningList').innerHTML = mk(M.returning, x => miLabelLong(x.to));
+  $('returningEmpty').classList.toggle('hidden', M.returning.length > 0);
+  $('stalledList').innerHTML = mk(M.stalled, x => x.months + ' mo paused');
+  $('stalledEmpty').classList.toggle('hidden', M.stalled.length > 0);
+
+  $('uncalledList').innerHTML = M.uncalled.slice(0, 12).map(x =>
     `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}
-      <span class="type-chip ${x.type}">${x.type==='drop'?'Drop':'Pause'}</span>
-      <span class="a-reason" title="${esc(x.reason||'')}">${esc(x.reason||'No reason')}</span>
-      <span class="a-when bad">${x.mi!=null?miLabelLong(x.mi):'Undated'}</span>${linkFor(x.st)}</li>`).join('');
-  $('uncalledEmpty').classList.toggle('hidden', M.uncalled.length>0);
-  $('upcomingList').innerHTML = M.upcomingReq.slice(0,12).map(x =>
+      <span class="type-chip ${x.type}">${x.type === 'drop' ? 'Drop' : 'Pause'}</span>
+      <span class="a-reason" title="${esc(x.reason || '')}">${esc(x.reason || 'No reason')}</span>
+      <span class="a-when bad">${x.mi != null ? miLabelLong(x.mi) : 'Undated'}</span>${linkFor(x.st)}</li>`
+  ).join('');
+  $('uncalledEmpty').classList.toggle('hidden', M.uncalled.length > 0);
+
+  $('upcomingList').innerHTML = M.upcomingReq.slice(0, 12).map(x =>
     `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}
-      <span class="type-chip ${x.due?'due':x.type}">${x.due?'Due now':x.type==='drop'?'Drop':'Pause'}</span>
-      <span class="a-reason" title="${esc(x.reason)}">${esc(x.reason||'No reason')}</span>
-      <span class="a-when ${x.called?'ok':''}">${miLabelLong(x.mi)} · ${x.called?'📞 called':'✖ not called'}</span>${linkFor(x.st)}</li>`).join('');
-  $('upcomingEmpty').classList.toggle('hidden', M.upcomingReq.length>0);
+      <span class="type-chip ${x.due ? 'due' : x.type}">${x.due ? 'Due now' : x.type === 'drop' ? 'Drop' : 'Pause'}</span>
+      <span class="a-reason" title="${esc(x.reason)}">${esc(x.reason || 'No reason')}</span>
+      <span class="a-when ${x.called ? 'ok' : ''}">${miLabelLong(x.mi)} · ${x.called ? '📞 called' : '✖ not called'}</span>${linkFor(x.st)}</li>`
+  ).join('');
+  $('upcomingEmpty').classList.toggle('hidden', M.upcomingReq.length > 0);
+}
+
+/* ---------------- By level at event: per-subject control ---------------- */
+function effectiveLevelSubject() {
+  if (state.subject !== 'all') {
+    const fam = familyOf(state.subject);
+    if (fam) return fam;
+  }
+  return state.levelSubject || 'all';
+}
+
+function syncLevelSubjectSeg() {
+  const segEl = $('levelSubjectSeg');
+  if (!segEl) return;
+  const locked = state.subject !== 'all' ? familyOf(state.subject) : null;
+  const eff = effectiveLevelSubject();
+  segEl.title = locked ? 'Scope follows the Subject filter in the toolbar' : '';
+  segEl.querySelectorAll('button').forEach(b => {
+    const k = b.dataset.subj;
+    b.classList.toggle('active', k === eff);
+    b.disabled = !!locked && k !== locked;
+    b.style.opacity = b.disabled ? '.45' : '';
+    b.style.cursor = b.disabled ? 'not-allowed' : '';
+  });
+}
+
+// All view: only the TOP_LEVELS biggest levels, each split into subject bars.
+function buildLevelSplit(d) {
+  const fams = ['Math', 'English EFL', 'English ERP', 'Chinese'];
+  const letter = { 'Math': 'M', 'English EFL': 'F', 'English ERP': 'E', 'Chinese': 'C' };
+  const tot = o => Object.values(o).reduce((a, b) => a + b, 0);
+  const counts = new Map();
+
+  fams.forEach(f => {
+    const v = d.levelBySubject[f];
+    if (!v) return;
+    v.labels.forEach((l, i) => {
+      const n = v.vals[i] || 0;
+      if (!n || l === 'Other') return;
+      if (!counts.has(l)) counts.set(l, {});
+      counts.get(l)[f] = n;
+    });
+  });
+
+  const ranked = [...counts.entries()]
+    .map(([level, byFam]) => ({ level, byFam, total: tot(byFam) }))
+    .sort((a, b) => b.total - a.total || LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level))
+    .slice(0, TOP_LEVELS);
+
+  const labels = [], vals = [], colors = [], meta = [];
+  const push = (l, f, n) => {
+    labels.push([l, letter[f]]);
+    vals.push(n);
+    colors.push(FAMILY_COLOR[f]);
+    meta.push({ level: l, fam: f });
+  };
+  ranked.forEach(r => {
+    [...fams]
+      .sort((a, b) => (r.byFam[b] || 0) - (r.byFam[a] || 0))
+      .forEach(f => {
+        const n = r.byFam[f];
+        if (n) push(r.level, f, n);
+      });
+  });
+
+  return { labels, vals, colors, meta, levelCount: ranked.length, totalLevels: counts.size };
+}
+
+function renderLevelChart() {
+  syncLevelSubjectSeg();
+  if (!M) return;
+  const d = M.drops;
+  const key = effectiveLevelSubject();
+  const isAll = key === 'all';
+  const view = isAll ? buildLevelSplit(d) : (d.levelBySubject[key] || d.levelBySubject.all);
+  const famLabel = isAll ? '' : (LEVEL_SUBJECTS.find(s => s.key === key)?.label || key);
+  const famName = f => (LEVEL_SUBJECTS.find(s => s.key === f)?.label || f);
+  const labels = view.labels, vals = view.vals, meta = view.meta || null;
+  const colors = isAll ? view.colors : (FAMILY_COLOR[key] || '#dc2626');
+
+  const canvas = $('dropLevelChart');
+  const box = canvas ? (canvas.closest('.chart-box') || canvas.parentElement) : null;
+  const inner = $('dropLevelInner');
+  const note = $('levelSubjectNote');
+  const legend = $('levelSubjectLegend');
+  const topNote = $('levelTopNote');
+  const empty = !vals.length;
+
+  if (box) box.style.display = empty ? 'none' : '';
+  if (note) {
+    note.textContent = empty ? `No ${famLabel ? famLabel + ' ' : ''}${d.mode} events in the current filter.` : '';
+    note.classList.toggle('hidden', !empty);
+  }
+  if (legend) legend.classList.toggle('hidden', !isAll || empty);
+  if (topNote) {
+    topNote.textContent = isAll && view.levelCount
+      ? `Top ${view.levelCount} of ${view.totalLevels} levels · biggest first`
+      : '';
+  }
+
+  if (C.dropLevel) {
+    if (box && inner) {
+      const avail = box.clientWidth || 600;
+      const needed = isAll ? vals.length * 32 + 40 : 0;
+      inner.style.width = (isAll && needed > avail) ? needed + 'px' : '100%';
+    }
+    const xt = C.dropLevel.options.scales.x.ticks;
+    xt.autoSkip = false;
+    xt.maxRotation = isAll ? 60 : 60;
+    xt.minRotation = 0;
+    xt.font = { size: isAll ? 9 : 10, weight: isAll ? '700' : '400' };
+    xt.color = isAll ? (ctx => colors[ctx.index] || '#64748b') : '#64748b';
+
+    const shown = vals.reduce((a, b) => a + b, 0);
+    const tot = isAll ? (d.total || shown) : shown;
+    const cb = C.dropLevel.options.plugins.tooltip.callbacks;
+    cb.title = items => {
+      const i = items[0].dataIndex;
+      const m = meta ? meta[i] : null;
+      if (m) return `${m.level} · ${famName(m.fam)}`;
+      const l = labels[i];
+      return Array.isArray(l) ? l.join(' ') : String(l);
+    };
+    cb.afterLabel = ctx => {
+      const v = vals[ctx.dataIndex] || 0;
+      if (tot <= 0) return '';
+      const m = meta ? meta[ctx.dataIndex] : null;
+      if (m) return `${famName(m.fam)} · ${Math.round(pct(v, tot))}% of all ${d.mode} events`;
+      return `${Math.round(pct(v, tot))}% of ${famLabel || 'all'} ${d.mode} events`;
+    };
+    setBar(C.dropLevel, labels, vals, colors);
+    C.dropLevel.resize();
+  }
+}
+
+function initLevelSubjectControl() {
+  const canvas = $('dropLevelChart');
+  if (!canvas || $('levelSubjectSeg')) return;
+  const box = canvas.closest('.chart-box') || canvas.parentElement;
+  const host = box.parentElement;
+
+  if (!document.getElementById('lvScrollStyles')) {
+    const st = document.createElement('style');
+    st.id = 'lvScrollStyles';
+    st.textContent = `
+.chart-box.lv-scroll{overflow-x:auto;overflow-y:hidden;min-width:0;max-width:100%;scrollbar-width:thin;scrollbar-color:#2563eb #eef2f7;}
+.chart-box.lv-scroll::-webkit-scrollbar{height:10px;}
+.chart-box.lv-scroll::-webkit-scrollbar-track{background:#eef2f7;border-radius:999px;}
+.chart-box.lv-scroll::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#2563eb,#0d9488);border-radius:999px;border:2px solid #eef2f7;}
+.chart-box.lv-scroll::-webkit-scrollbar-thumb:hover{background:linear-gradient(90deg,#1d4ed8,#0f766e);}
+#dropLevelInner{position:relative;height:100%;width:100%;min-width:0;}`;
+    document.head.appendChild(st);
+  }
+
+  // Grid children default to min-width:auto — a wide canvas would push the card
+  // past the grid. Pin both the card and the chart box so they can never overflow.
+  if (host) {
+    host.style.minWidth = '0';
+    host.style.maxWidth = '100%';
+  }
+  box.classList.add('lv-scroll');
+  const inner = document.createElement('div');
+  inner.id = 'dropLevelInner';
+  box.appendChild(inner);
+  inner.appendChild(canvas);
+
+  const template = $('dropModeSeg') || $('trendModeSeg') || $('scopeSeg');
+  const segEl = document.createElement('div');
+  segEl.id = 'levelSubjectSeg';
+  if (template) {
+    segEl.className = template.className;
+  } else {
+    segEl.style.cssText = 'display:inline-flex; gap:.25rem; background:#f1f5f9; border-radius:10px; padding:.2rem;';
+  }
+  const btnClass = template ? String(template.querySelector('button')?.className || '').replace(/\bactive\b/g, '').trim() : '';
+  LEVEL_SUBJECTS.forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = btnClass;
+    b.dataset.subj = s.key;
+    b.textContent = s.label;
+    if (s.key === 'Chinese') b.title = 'Chinese (Trad) + Chinese (Simp) combined';
+    if (s.key === 'all') b.title = `Top ${TOP_LEVELS} levels, split per subject`;
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      state.levelSubject = s.key;
+      renderLevelChart();
+    });
+    segEl.appendChild(b);
+  });
+
+  const wrap = document.createElement('div');
+  wrap.id = 'levelSubjectWrap';
+  wrap.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:0 0 .6rem;';
+  wrap.appendChild(segEl);
+
+  const legend = document.createElement('div');
+  legend.id = 'levelSubjectLegend';
+  legend.style.cssText = 'display:flex; flex-wrap:wrap; gap:.9rem; align-items:center; font-size:.75rem; font-weight:700; color:#475569; margin:0 0 .5rem;';
+  legend.innerHTML = [['M', 'Math', '#2563eb'], ['F', 'EFL', '#ea580c'], ['E', 'ERP', '#dc2626'], ['C', 'Chinese', '#16a34a']]
+    .map(([L, name, c]) => `<span style="display:inline-flex;align-items:center;gap:.35rem;"><i style="width:10px;height:10px;border-radius:3px;background:${c};display:inline-block;"></i>${L} · ${name}</span>`)
+    .join('');
+  const topNote = document.createElement('span');
+  topNote.id = 'levelTopNote';
+  topNote.style.cssText = 'font-weight:600;color:#64748b;';
+  legend.appendChild(topNote);
+
+  const note = document.createElement('div');
+  note.id = 'levelSubjectNote';
+  note.className = 'hidden';
+  note.style.cssText = 'font-size:.85rem; color:#64748b; padding:.5rem 0;';
+
+  host.insertBefore(wrap, box);
+  host.insertBefore(legend, box);
+  host.insertBefore(note, box);
+  syncLevelSubjectSeg();
+}
+
+/* ---------------- Excel export (one worksheet per tab) ---------------- */
+const XL = {
+  navy: 'FF0F2740', ink: 'FF0F2740', sub: 'FF64748B', line: 'FFE2E8F0',
+  paper: 'FFF8FAFC', zebra: 'FFF1F5F9', white: 'FFFFFFFF',
+  blue: 'FF2563EB', green: 'FF16A34A', amber: 'FFD97706', red: 'FFDC2626',
+  violet: 'FF7C3AED', teal: 'FF0D9488', pink: 'FFDB2777', steel: 'FF4682B4'
+};
+const xlSlug = s => String(s || 'center').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'center';
+
+function ensureExcelLib() {
+  if (window.ExcelJS) return Promise.resolve();
+  if (ensureExcelLib._p) return ensureExcelLib._p;
+  ensureExcelLib._p = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.onload = () => res();
+    s.onerror = () => {
+      ensureExcelLib._p = null;
+      rej(new Error('Excel library could not load (offline?)'));
+    };
+    document.head.appendChild(s);
+    setTimeout(() => {
+      if (!window.ExcelJS) {
+        ensureExcelLib._p = null;
+        rej(new Error('Excel library timed out'));
+      }
+    }, 15000);
+  });
+  return ensureExcelLib._p;
+}
+
+function chartImage(chart, w, h) {
+  if (!chart || !window.Chart) return null;
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const src = chart.config;
+    const opts = {
+      ...(src.options || {}),
+      responsive: false,
+      maintainAspectRatio: false,
+      animation: false,
+      devicePixelRatio: 2
+    };
+    opts.plugins = { ...(src.options?.plugins || {}) };
+    opts.scales = {};
+    Object.entries(src.options?.scales || {}).forEach(([k, v]) => { opts.scales[k] = { ...v }; });
+    const tmp = new Chart(cv, { type: src.type, data: src.data, options: opts });
+    const url = tmp.toBase64Image('image/png', 1);
+    tmp.destroy();
+    return url;
+  } catch (err) {
+    console.warn('Chart snapshot failed:', err);
+    return null;
+  }
+}
+
+function xlSheet(wb, name, title, sub) {
+  const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 4 }] });
+  ws.columns = Array.from({ length: 12 }, () => ({ width: 11 }));
+  ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+
+  ws.mergeCells(1, 1, 1, 12);
+  const b = ws.getCell(1, 1);
+  b.value = `${CENTER_NAME} — ${title}`;
+  b.font = { bold: true, size: 16, color: { argb: XL.white } };
+  b.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL.navy } };
+  b.alignment = { vertical: 'middle', indent: 1 };
+  ws.getRow(1).height = 30;
+
+  ws.mergeCells(2, 1, 2, 12);
+  const s2 = ws.getCell(2, 1);
+  s2.value = sub;
+  s2.font = { size: 10, color: { argb: XL.sub } };
+  s2.alignment = { indent: 1, vertical: 'middle' };
+  ws.getRow(2).height = 18;
+
+  ws.mergeCells(3, 1, 3, 12);
+  const s3 = ws.getCell(3, 1);
+  s3.value = `Generated ${new Date().toLocaleString()} · Range ${state.range} months · Subject ${state.subject === 'all' ? 'All subjects' : state.subject}${state.demo ? ' · SAMPLE DATA' : ''}`;
+  s3.font = { size: 9, italic: true, color: { argb: XL.sub } };
+  s3.alignment = { indent: 1 };
+  return ws;
+}
+
+function xlSection(ws, row, text, color) {
+  ws.mergeCells(row, 1, row, 12);
+  const c = ws.getCell(row, 1);
+  c.value = text;
+  c.font = { bold: true, size: 11, color: { argb: XL.white } };
+  c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color || XL.steel } };
+  c.alignment = { vertical: 'middle', indent: 1 };
+  ws.getRow(row).height = 20;
+  return row + 1;
+}
+
+function xlKpis(ws, row, items) {
+  items.forEach((k, i) => {
+    const c0 = i * 2 + 1;
+    ws.mergeCells(row, c0, row, c0 + 1);
+    ws.mergeCells(row + 1, c0, row + 1, c0 + 1);
+    const lc = ws.getCell(row, c0), vc = ws.getCell(row + 1, c0);
+    lc.value = k.label;
+    lc.font = { size: 9, bold: true, color: { argb: XL.sub } };
+    lc.alignment = { indent: 1, vertical: 'middle' };
+    vc.value = k.value;
+    vc.font = { size: 18, bold: true, color: { argb: k.color || XL.navy } };
+    vc.alignment = { indent: 1, vertical: 'middle' };
+    for (let rr = row; rr <= row + 1; rr++) {
+      for (let cc = c0; cc <= c0 + 1; cc++) {
+        const cell = ws.getCell(rr, cc);
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL.paper } };
+        cell.border = {
+          top: { style: 'thin', color: { argb: XL.line } },
+          bottom: { style: 'thin', color: { argb: XL.line } },
+          left: { style: 'thin', color: { argb: XL.line } },
+          right: { style: 'thin', color: { argb: XL.line } }
+        };
+      }
+    }
+  });
+  ws.getRow(row).height = 16;
+  ws.getRow(row + 1).height = 28;
+  return row + 3;
+}
+
+function xlTable(ws, row, headers, rows, opts = {}) {
+  const c0 = opts.col || 0;
+  const spans = opts.spans || headers.map(() => 1);
+  const starts = [];
+  let acc = c0;
+  spans.forEach(sp => { starts.push(acc + 1); acc += sp; });
+  const lastCol = acc;
+  const hasMerge = spans.some(s => s > 1);
+
+  headers.forEach((h, i) => {
+    const s = starts[i], e = s + spans[i] - 1;
+    if (e > s) ws.mergeCells(row, s, row, e);
+    const c = ws.getCell(row, s);
+    c.value = h;
+    c.font = { bold: true, size: 10, color: { argb: XL.white } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL.navy } };
+    c.alignment = { vertical: 'middle', horizontal: i === 0 ? 'left' : 'center', indent: i === 0 ? 1 : 0, wrapText: true };
+  });
+  ws.getRow(row).height = 20;
+
+  let r = row + 1;
+  rows.forEach((vals, ri) => {
+    let maxLines = 1;
+    vals.forEach((v, i) => {
+      const spec = (v && typeof v === 'object' && 'value' in v) ? v : { value: v };
+      const s = starts[i], e = s + spans[i] - 1;
+      if (e > s) ws.mergeCells(r, s, r, e);
+      const c = ws.getCell(r, s);
+      c.value = spec.value;
+      c.font = { size: 10, bold: !!spec.bold, color: { argb: spec.color || XL.ink } };
+      const isNum = typeof spec.value === 'number';
+      c.alignment = { vertical: 'middle', horizontal: isNum ? 'center' : 'left', indent: isNum ? 0 : 1, wrapText: !isNum };
+      if (spec.numFmt) c.numFmt = spec.numFmt;
+      if (spec.fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: spec.fill } };
+      else if (ri % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL.zebra } };
+      c.border = { bottom: { style: 'hair', color: { argb: XL.line } } };
+      if (!isNum) {
+        const charsPerLine = Math.max(8, spans[i] * 11);
+        const lines = Math.max(1, Math.ceil(String(spec.value ?? '').length / charsPerLine));
+        maxLines = Math.max(maxLines, lines);
+      }
+    });
+    ws.getRow(r).height = Math.max(opts.rowHeight || 18, maxLines * 13 + 6);
+    r++;
+  });
+
+  if (opts.filter && rows.length && !hasMerge) {
+    ws.autoFilter = { from: { row, column: 1 + c0 }, to: { row: row + rows.length, column: lastCol } };
+  }
+  return r + 1;
+}
+
+function xlChartRow(ws, row, specs) {
+  let maxH = 0;
+  specs.forEach(s => {
+    const img = chartImage(s.chart, s.w, s.h);
+    if (img) {
+      const id = ws.workbook.addImage({ base64: img, extension: 'png' });
+      ws.addImage(id, { tl: { col: s.col, row: row - 1 }, ext: { width: s.w, height: s.h } });
+    }
+    maxH = Math.max(maxH, s.h);
+  });
+  const n = Math.ceil(maxH / 20) + 1;
+  for (let r = row; r < row + n; r++) ws.getRow(r).height = 15;
+  return row + n;
+}
+
+function xlHeatmap(ws, row, schools) {
+  const keys = ['math', 'efl', 'erp', 'cht', 'chis'];
+  const max = Math.max(1, ...schools.flatMap(r => keys.map(k => r[k])));
+  xlTable(ws, row, ['School', ...SUBJECTS.map(s => SUBJ_SHORT[s])], []);
+  let r = row + 1;
+  schools.forEach((rec, ri) => {
+    const sc = ws.getCell(r, 1);
+    sc.value = rec.school;
+    sc.font = { size: 10, color: { argb: XL.ink } };
+    sc.alignment = { indent: 1, vertical: 'middle' };
+    if (ri % 2 === 1) sc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL.zebra } };
+    keys.forEach((k, i) => {
+      const v = rec[k], a = .06 + .8 * (v / max);
+      const hex = SUBJ_COLOR[SUBJECTS[i]].replace('#', '');
+      const ch = off => Math.round(255 + (parseInt(hex.slice(off, off + 2), 16) - 255) * a);
+      const argb = 'FF' + [ch(0), ch(2), ch(4)].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const c = ws.getCell(r, i + 2);
+      c.value = v || null;
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      c.font = { size: 10, bold: a > .55, color: { argb: a > .55 ? XL.white : XL.ink } };
+      c.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+    ws.getRow(r).height = 18;
+    r++;
+  });
+  return r + 1;
+}
+
+function initExcelExport() {
+  if ($('excelBtn')) return;
+  const anchor = $('printBtn') || $('refreshBtn');
+  const b = document.createElement('button');
+  b.id = 'excelBtn';
+  b.type = 'button';
+  b.className = anchor ? anchor.className : 'btn';
+  b.textContent = '📗 Excel';
+  b.title = 'Export all tabs to a formatted Excel workbook';
+  if (anchor) anchor.parentElement.insertBefore(b, anchor.nextSibling);
+  else $('csToolbar')?.appendChild(b);
+  b.addEventListener('click', exportExcel);
+}
+
+async function exportExcel() {
+  if (!M) { toast('Load data before exporting.', true); return; }
+  const b = $('excelBtn');
+  const orig = b ? b.textContent : '';
+  if (b) { b.disabled = true; b.textContent = '⏳ Exporting…'; }
+  try {
+    await ensureExcelLib();
+    const m = M;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Kumon DB — Center Statistics';
+    wb.created = new Date();
+    const pctSpec = v => ({ value: +(+v).toFixed(1), numFmt: '0.0"%"', bold: true });
+
+    // ---- Overview ----
+    let ws = xlSheet(wb, 'Overview', 'Overview', 'Current students first — drop, pause and completer history included.');
+    let r = 5;
+    r = xlKpis(ws, r, [
+      { label: 'ACTIVE STUDENTS', value: m.kpi.active },
+      { label: 'ACTIVE SUBJECTS', value: m.kpi.subjects },
+      { label: 'NEW THIS MONTH', value: m.kpi.newM, color: XL.green },
+      { label: 'DROPS THIS MONTH', value: m.kpi.dropsM, color: XL.red },
+      { label: 'PAUSED SUBJECTS', value: m.kpi.paused, color: XL.amber },
+      { label: 'DT → ENROL RATE', value: Math.round(m.dt.rate) + '%', color: XL.violet }
+    ]);
+    r = xlSection(ws, r, 'Progress health · active subjects', XL.teal);
+    r = xlChartRow(ws, r, [{ chart: C.progress, col: 0, w: 470, h: 300 }]);
+    r = xlTable(ws, r, ['Progress health', 'Subjects'], [
+      ['New <2 mo', m.progressHealth.new],
+      ['On pace ≤2 mo', m.progressHealth.onPace],
+      ['Slowing 3–5 mo', m.progressHealth.slowing],
+      ['Stalled 6+ mo', m.progressHealth.stalled],
+      ['No reports', m.progressHealth.noReports]
+    ], { spans: [8, 4] });
+    r = xlSection(ws, r, 'Current subject mix & worksheet mode', XL.blue);
+    r = xlChartRow(ws, r, [{ chart: C.subject, col: 0, w: 470, h: 300 }, { chart: C.mode, col: 6, w: 470, h: 300 }]);
+    r = xlTable(ws, r, ['Subject', 'Active'], SUBJECTS.map(s => [s, m.currentSubj[s]]), { spans: [8, 4] });
+    r = xlTable(ws, r, ['Worksheet mode', 'Active'], [['Paper', m.modeCounts['Paper']], ['Kumon Connect', m.modeCounts['Kumon Connect']]], { spans: [8, 4] });
+    r = xlSection(ws, r, 'Auto insights', XL.violet);
+    r = xlTable(ws, r, ['', 'Insight'], m.insights.map(i => [i.ico, i.txt]), { spans: [1, 11] });
+
+    // ---- Growth ----
+    ws = xlSheet(wb, 'Growth', 'Growth & headcount', 'Monthly active students per subject, reconstructed from enrol / drop / pause / completer dates.');
+    r = 5;
+    r = xlSection(ws, r, 'Active students & subjects per month', XL.blue);
+    r = xlChartRow(ws, r, [{ chart: C.headcount, col: 0, w: 960, h: 340 }]);
+    r = xlSection(ws, r, 'Monthly intake vs exits', XL.green);
+    r = xlChartRow(ws, r, [{ chart: C.intake, col: 0, w: 960, h: 340 }]);
+    r = xlSection(ws, r, 'Level-ups & ATs per month', XL.teal);
+    r = xlChartRow(ws, r, [{ chart: C.levelUp, col: 0, w: 960, h: 340 }]);
+    r = xlSection(ws, r, 'Monthly breakdown', XL.navy);
+    r = xlTable(ws, r,
+      ['Month', 'Total', ...SUBJECTS.map(s => SUBJ_SHORT[s]), 'Paused', 'New', 'Drops', 'Completes'],
+      m.labels.map((l, i) => [l, m.total[i], ...SUBJECTS.map(s => m.perSubj[s][i]), m.pausedArr[i], m.newArr[i], m.dropArr[i], m.completesArr[i]]).reverse(),
+      { filter: true });
+
+    // ---- DT ----
+    ws = xlSheet(wb, 'DT to Enrollment', 'DT → Enrollment', 'Diagnostic tests matched to each student\'s subject enrollment.');
+    r = 5;
+    r = xlKpis(ws, r, [
+      { label: 'DTS CONDUCTED', value: m.dt.conducted },
+      { label: 'UPCOMING DTS', value: m.dt.upcoming, color: XL.blue },
+      { label: 'PAST, NO RESULTS', value: m.dt.noResults, color: XL.amber },
+      { label: 'ENROLLED AFTER DT', value: m.dt.converted, color: XL.green },
+      { label: 'CONVERSION', value: Math.round(m.dt.rate) + '%', color: XL.violet },
+      { label: 'MEDIAN DAYS TO ENROL', value: m.dt.medianDays != null ? Math.round(m.dt.medianDays) + 'd' : '—' }
+    ]);
+    r = xlSection(ws, r, 'Funnel', XL.violet);
+    r = xlTable(ws, r, ['Stage', 'Count', 'Proceed %'], [
+      ['Inquiries / interest', m.dt.inquiriesEver, ''],
+      ['DT taken (unique student·subject)', m.dt.pairs, pctSpec(pct(m.dt.pairs, m.dt.inquiriesEver))],
+      ['Enrolled after DT', m.dt.converted, pctSpec(pct(m.dt.converted, m.dt.pairs))]
+    ], { spans: [7, 3, 2] });
+    r = xlSection(ws, r, 'Conversion by subject', XL.blue);
+    r = xlChartRow(ws, r, [{ chart: C.dtSubject, col: 0, w: 470, h: 300 }]);
+    r = xlTable(ws, r, ['Subject', 'Tested', 'Enrolled', 'Rate %'],
+      SUBJECTS.map(s => [s, m.dt.bySubj[s].pairs, m.dt.bySubj[s].conv, pctSpec(pct(m.dt.bySubj[s].conv, m.dt.bySubj[s].pairs))]),
+      { spans: [5, 3, 2, 2] });
+    r = xlSection(ws, r, 'Past DTs vs new enrollments per month', XL.green);
+    r = xlChartRow(ws, r, [{ chart: C.dtMonthly, col: 0, w: 960, h: 340 }]);
+    r = xlSection(ws, r, 'Needs a follow-up', XL.amber);
+    r = xlTable(ws, r, ['Student', 'Subject', 'Last DT', 'Type', 'Waiting (days)'],
+      m.dt.pending.map(p => [displayName(p.student), SUBJ_SHORT[p.subject] || p.subject, p.lastDT, p.hasResults ? 'Tested' : 'No results', p.wait]),
+      { spans: [4, 2, 2, 2, 2], filter: true });
+
+    // ---- Drop & Pause ----
+    const d = m.drops;
+    const lvKey = effectiveLevelSubject();
+    const lvView = lvKey === 'all' ? buildLevelSplit(d) : (d.levelBySubject[lvKey] || d.levelBySubject.all);
+    const lvLabel = lvKey === 'all' ? `Top ${TOP_LEVELS} levels` : (LEVEL_SUBJECTS.find(s => s.key === lvKey)?.label || lvKey);
+    const lvRows = lvView.labels.map((l, i) => [
+      Array.isArray(l) ? `${l[0]} · ${l[1]}` : l,
+      lvView.vals[i],
+      pctSpec(pct(lvView.vals[i], d.total))
+    ]);
+    ws = xlSheet(wb, 'Drop & Pause', `Drop & Pause — ${d.mode === 'drop' ? 'Drops' : 'Pauses'}`,
+      `Scope: ${d.scopeText}. Subjects, levels, tenure, reasons, demographics and the Drop Book exit process.`);
+    r = 5;
+    r = xlKpis(ws, r, [
+      { label: d.mode === 'drop' ? 'DROPPED SUBJECTS' : 'PAUSE EVENTS', value: d.total, color: XL.red },
+      { label: 'OF ENROLLED SUBJECTS', value: Math.round(d.rate) + '%' },
+      { label: 'MEDIAN MONTHS BEFORE', value: d.medianTenure != null ? d.medianTenure + ' mo' : '—' },
+      { label: 'MOST COMMON LEVEL', value: d.topLevel ? `${d.topLevel[0]} (${d.topLevel[1]})` : '—' },
+      { label: 'PARENTS CALLED', value: d.total > 0 ? Math.round(pct(d.exit.called, d.total)) + '%' : '—', color: XL.green },
+      { label: 'CONTACT ≤90D BEFORE', value: d.exit.dated > 0 ? Math.round(pct(d.exit.contact, d.exit.dated)) + '%' : '—', color: XL.teal }
+    ]);
+    r = xlSection(ws, r, 'By subject & by level at event', XL.red);
+    r = xlChartRow(ws, r, [{ chart: C.dropSubject, col: 0, w: 470, h: 300 }, { chart: C.dropLevel, col: 6, w: 470, h: 300 }]);
+    r = xlTable(ws, r, [`Level at event — ${lvLabel}`, 'Events', 'Share %'], lvRows, { spans: [6, 3, 3] });
+    r = xlSection(ws, r, 'Events per month', XL.red);
+    r = xlChartRow(ws, r, [{ chart: C.dropTrend, col: 0, w: 960, h: 320 }]);
+    r = xlSection(ws, r, 'Reasons', XL.pink);
+    r = xlChartRow(ws, r, [{ chart: C.dropReason, col: 0, w: 470, h: 320 }]);
+    r = xlTable(ws, r, ['Reason', 'Count', 'Share %'],
+      d.reasons.map(x => [x.label, x.count, pctSpec(pct(x.count, d.total))]),
+      { spans: [8, 2, 2], filter: true });
+    r = xlSection(ws, r, 'Months enrolled before event & exit process', XL.teal);
+    r = xlChartRow(ws, r, [{ chart: C.dropTenure, col: 0, w: 470, h: 300 }]);
+    r = xlTable(ws, r, ['Exit process', 'Count', 'Of events', 'Share %'], [
+      ['Parents called', d.exit.called, d.total, pctSpec(pct(d.exit.called, d.total))],
+      ['Confirmed in Drop Book', d.exit.confirmed, d.total, pctSpec(pct(d.exit.confirmed, d.total))],
+      ['Autopay exit form', d.exit.autopay, d.total, pctSpec(pct(d.exit.autopay, d.total))],
+      ['Contact ≤90d before', d.exit.contact, d.exit.dated, pctSpec(pct(d.exit.contact, d.exit.dated))]
+    ], { spans: [6, 2, 2, 2] });
+    r = xlTable(ws, r, ['Retention wins', 'Count'],
+      [['Cancelled requests (saved)', d.saved], ['Resumed students (win-backs)', d.winbacks]],
+      { spans: [8, 4] });
+    r = xlSection(ws, r, 'Event rate by gender, grade & age band', XL.violet);
+    r = xlChartRow(ws, r, [
+      { chart: C.dropGender, col: 0, w: 310, h: 260 },
+      { chart: C.dropGrade, col: 4, w: 310, h: 260 },
+      { chart: C.dropAge, col: 8, w: 310, h: 260 }
+    ]);
+    r = xlTable(ws, r, ['Gender', 'Cohort', 'Events', 'Rate %'],
+      d.genderRate.map((x, i) => [['Male', 'Female'][i], x.n, x.d, pctSpec(x.rate)]),
+      { spans: [4, 3, 3, 2] });
+    r = xlTable(ws, r, ['Age band', 'Cohort', 'Events', 'Rate %'],
+      d.ageRate.map((x, i) => [AGE_BANDS[i], x.n, x.d, pctSpec(x.rate)]),
+      { spans: [4, 3, 3, 2] });
+    r = xlTable(ws, r, ['Grade', 'Cohort', 'Events', 'Rate %'],
+      d.gradeRate.map((x, i) => [d.gradeRateKeys[i], x.n, x.d, pctSpec(x.rate)]),
+      { spans: [4, 3, 3, 2], filter: true });
+
+    // ---- Demographics ----
+    const g = m.demo;
+    ws = xlSheet(wb, 'Demographics', 'Demographics',
+      state.scope === 'current' ? 'Current students.' : state.scope === 'dropped' ? 'Dropped students only.' : 'All students ever enrolled.');
+    r = 5;
+    r = xlKpis(ws, r, [
+      { label: 'STUDENTS IN SCOPE', value: g.count },
+      { label: 'AVERAGE AGE', value: g.avgAge != null ? +g.avgAge.toFixed(1) : '—' },
+      { label: 'MEDIAN AGE', value: g.medAge != null ? +g.medAge.toFixed(1) : '—' },
+      { label: 'AVERAGE GRADE', value: g.avgGrade ?? '—' },
+      { label: 'GENDER SPLIT', value: g.split }
+    ]);
+    r = xlSection(ws, r, 'Gender', XL.blue);
+    r = xlChartRow(ws, r, [{ chart: C.gender, col: 0, w: 470, h: 300 }]);
+    r = xlTable(ws, r, ['Gender', 'Students'],
+      [['Male', g.gCounts.Male], ['Female', g.gCounts.Female], ['Not set', g.gCounts['Not set']]],
+      { spans: [8, 4] });
+    r = xlSection(ws, r, 'Age distribution', XL.teal);
+    r = xlChartRow(ws, r, [{ chart: C.age, col: 0, w: 470, h: 300 }]);
+    const bandVals = AGE_BANDS.map(() => 0);
+    g.ages.forEach(a => bandVals[ageBand(a)]++);
+    r = xlTable(ws, r, ['Age band', 'Students'], AGE_BANDS.map((b, i) => [b, bandVals[i]]), { spans: [8, 4] });
+    r = xlSection(ws, r, 'Grade distribution', XL.blue);
+    r = xlChartRow(ws, r, [{ chart: C.grade, col: 0, w: 960, h: 320 }]);
+    r = xlTable(ws, r, ['Grade', 'Students'], GRADE_ORDER.map((gr, i) => [gr, g.gradeCounts[i]]), { spans: [6, 6], filter: true });
+
+    // ---- Schools & Grades ----
+    ws = xlSheet(wb, 'Schools & Grades', 'Schools & Grades', 'Feeder schools, subject heat-map and drop rate by grade.');
+    r = 5;
+    r = xlSection(ws, r, 'Top schools by current students', XL.blue);
+    r = xlChartRow(ws, r, [{ chart: C.school, col: 0, w: 960, h: 340 }]);
+    r = xlSection(ws, r, 'School × subject heat-map (current enrollments)', XL.teal);
+    r = xlHeatmap(ws, r, [...m.schools].sort((a, b) => b.current - a.current).slice(0, 12));
+    r = xlSection(ws, r, 'School table', XL.navy);
+    const q = schoolQuery.toLowerCase();
+    let srows = m.schools.filter(x => !q || x.school.toLowerCase().includes(q));
+    const { key: sKey, dir: sDir } = schoolSort;
+    srows.sort((a, b) => sKey === 'school' ? sDir * a.school.localeCompare(b.school) : sDir * ((a[sKey] || 0) - (b[sKey] || 0)));
+    r = xlTable(ws, r,
+      ['School', 'Current', 'Ever', 'Dropped', 'Drop rate %', 'Math', 'EFL', 'ERP', 'Chi(T)', 'Chi(S)'],
+      srows.map(x => [x.school, x.current, x.ever, x.dropped, pctSpec(x.rate), x.math, x.efl, x.erp, x.cht, x.chis]),
+      { spans: [3, 1, 1, 1, 1, 1, 1, 1, 1, 1], filter: true });
+    r = xlSection(ws, r, 'Students per grade & drop rate', XL.red);
+    r = xlChartRow(ws, r, [{ chart: C.gradeRate, col: 0, w: 960, h: 320 }]);
+    r = xlTable(ws, r, ['Grade', 'Current', 'Ever', 'Dropped', 'Drop rate %'],
+      GRADE_ORDER.map((gr, i) => [gr, m.gradeModel.cur[i], m.gradeModel.ever[i], m.gradeModel.drop[i], pctSpec(m.gradeModel.rate[i])]),
+      { spans: [4, 2, 2, 2, 2] });
+
+    // ---- Action List ----
+    ws = xlSheet(wb, 'Action List', 'Action List', 'Touch points from pause windows, Drop Book call status and pending requests.');
+    r = 5;
+    const nameOf = x => displayName(x.st);
+    const lvlOf = x => x.sub.currentLevel || x.sub.startLevel || '—';
+    r = xlSection(ws, r, 'Returning within 2 months', XL.green);
+    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Returns'],
+      m.returning.length
+        ? m.returning.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), miLabelLong(x.to)])
+        : [['None scheduled', '—', '—', '—']],
+      { spans: [4, 3, 2, 3] });
+    r = xlSection(ws, r, 'Paused 3+ months, no return date', XL.amber);
+    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Months paused'],
+      m.stalled.length
+        ? m.stalled.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), x.months])
+        : [['None — all pauses have return dates', '—', '—', '—']],
+      { spans: [4, 3, 2, 3] });
+    r = xlSection(ws, r, 'Exits not called yet (Drop Book)', XL.red);
+    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Type', 'Reason', 'Event month'],
+      m.uncalled.length
+        ? m.uncalled.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), x.type === 'drop' ? 'Drop' : 'Pause', x.reason || 'No reason', x.mi != null ? miLabelLong(x.mi) : 'Undated'])
+        : [['Every exit has a parent call logged', '—', '—', '—', '—', '—']],
+      { spans: [3, 2, 1, 2, 3, 1], filter: true });
+    r = xlSection(ws, r, 'Upcoming pending requests', XL.violet);
+    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Type', 'Reason', 'Scheduled', 'Status'],
+      m.upcomingReq.length
+        ? m.upcomingReq.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), x.due ? 'Due now' : (x.type === 'drop' ? 'Drop' : 'Pause'), x.reason || 'No reason', miLabelLong(x.mi), x.called ? 'Called' : 'Not called'])
+        : [['No pending requests', '—', '—', '—', '—', '—', '—']],
+      { spans: [3, 2, 1, 2, 2, 1, 1] });
+
+    // ---- download ----
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `center-stats-${xlSlug(CENTER_NAME)}-${isoLocal()}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('📗 Excel workbook downloaded');
+  } catch (err) {
+    console.error('Excel export failed:', err);
+    toast('❌ Excel export failed: ' + (err.message || err), true);
+  } finally {
+    if (b) { b.disabled = false; b.textContent = orig; }
+  }
+}
+
+/* ---------------- Drop & Pause: scope control + records audit ---------------- */
+let dropAuditQuery = '';
+
+function syncDropScopeSeg() {
+  const segEl = $('dropScopeSeg');
+  if (!segEl) return;
+  segEl.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.scope === state.dropScope));
+}
+
+function initDropScopeControl() {
+  if ($('dropScopeSeg')) return;
+  const anchor = $('dropModeSeg');
+  if (!anchor) return;
+  const segEl = document.createElement('div');
+  segEl.id = 'dropScopeSeg';
+  segEl.className = anchor.className;
+  segEl.title = 'Whether the Drop & Pause panel counts only the selected Range or the whole history';
+  [['range', '🗓 Range'], ['all', '∞ All time']].forEach(([val, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = String(anchor.querySelector('button')?.className || '').replace(/\bactive\b/g, '').trim();
+    b.dataset.scope = val;
+    b.textContent = label;
+    b.addEventListener('click', () => { state.dropScope = val; rerender(); });
+    segEl.appendChild(b);
+  });
+  anchor.insertAdjacentElement('afterend', segEl);
+  syncDropScopeSeg();
+}
+
+function initDropAuditCard() {
+  if ($('dropAuditCard')) return;
+  const sec = $('drops');
+  if (!sec) return;
+  const card = document.createElement('div');
+  card.id = 'dropAuditCard';
+  card.style.cssText = 'background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:1.1rem 1.2rem;margin-top:1rem;box-shadow:0 6px 18px rgba(15,39,64,.06);min-width:0;';
+  card.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:.4rem;">
+      <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#0f2740;">🔎 Drop records audit</h3>
+      <span id="dropAuditCount" style="font-size:.78rem;font-weight:700;color:#475569;background:#f1f5f9;border-radius:999px;padding:.2rem .6rem;"></span>
+      <span style="flex:1;"></span>
+      <input id="dropAuditSearch" type="search" placeholder="Search name, subject, level, reason…" style="padding:.4rem .7rem;border:1px solid #e2e8f0;border-radius:8px;font-size:.85rem;min-width:200px;">
+      <button id="dropAuditCsv" type="button" class="secondary" style="width:auto;padding:.4rem .8rem;font-size:.85rem;">⬇ CSV</button>
+    </div>
+    <p style="margin:.2rem 0 .7rem;font-size:.8rem;color:#64748b;">Every dated record behind this panel, newest first. “Older” rows sit outside the selected Range. Warning flags mark incomplete records; click a name to open the student form.</p>
+    <div style="overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;font-size:.84rem;">
+        <thead><tr>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Student</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Subject</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Level</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Month</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Reason</th>
+          <th style="text-align:center;padding:.5rem;background:#f1f5f9;color:#475569;">Call</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Scope</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Flags</th>
+        </tr></thead>
+        <tbody id="dropAuditBody"></tbody>
+      </table>
+    </div>
+    <div id="dropAuditMore" style="margin-top:.5rem;font-size:.8rem;color:#64748b;"></div>`;
+  sec.appendChild(card);
+
+  $('dropAuditSearch').addEventListener('input', e => {
+    dropAuditQuery = e.target.value.trim().toLowerCase();
+    renderDropAudit();
+  });
+  $('dropAuditCsv').addEventListener('click', () => {
+    if (!M) return;
+    const rows = [['Student', 'Subject', 'Level', 'Month', 'Reason', 'Called', 'In current range', 'Flags', 'Student ID']];
+    M.drops.audit.forEach(r => rows.push([
+      r.name, r.subject, r.level, r.mi != null ? miLabelLong(r.mi) : '', r.reason || '',
+      r.called ? 'Yes' : 'No', r.inRange ? 'Yes' : 'No', r.flags.join('; '), r.id
+    ]));
+    downloadCSV(`center-${state.dropMode}-audit.csv`, rows);
+  });
+}
+
+function renderDropAudit() {
+  const body = $('dropAuditBody');
+  if (!body || !M) return;
+  const all = M.drops.audit || [];
+  const rows = dropAuditQuery
+    ? all.filter(r => [r.name, r.subject, r.level, r.reason, r.flags.join(' ')].join(' ').toLowerCase().includes(dropAuditQuery))
+    : all;
+  const inRange = all.filter(r => r.inRange).length;
+  const count = $('dropAuditCount');
+  if (count) count.textContent = `${rows.length} shown · ${all.length} total · ${inRange} in current range`;
+  const chip = (txt, bg, col) => `<span style="display:inline-block;background:${bg};color:${col};border-radius:999px;padding:.1rem .5rem;font-size:.72rem;font-weight:700;margin:.1rem .15rem .1rem 0;">${esc(txt)}</span>`;
+  const shown = rows.slice(0, 150);
+  body.innerHTML = shown.map(r => {
+    const link = state.demo
+      ? esc(r.name)
+      : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(r.id)}&returnUrl=center-stats.html">${esc(r.name)} ↗</a>`;
+    return `<tr style="${r.inRange ? '' : 'opacity:.55;'}">
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;font-weight:600;">${link}</td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;"><span class="subject-chip">${esc(SUBJ_SHORT[r.subject] || r.subject)}</span></td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;"><span class="level-badge">${esc(r.level)}</span></td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;white-space:nowrap;">${r.mi != null ? miLabelLong(r.mi) : '—'}</td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;">${esc(r.reason || '—')}</td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;text-align:center;font-weight:800;color:${r.called ? '#16a34a' : '#dc2626'};">${r.called ? '✔' : '✖'}</td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;">${r.inRange ? chip('in range', '#dcfce7', '#166534') : chip('older', '#f1f5f9', '#64748b')}${r.winback ? chip('win-back', '#ede9fe', '#6d28d9') : ''}</td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;">${r.flags.length ? r.flags.map(f => chip(f, '#fef3c7', '#92400e')).join('') : '—'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="padding:1rem;text-align:center;color:#64748b;">No records match your search.</td></tr>';
+  const more = $('dropAuditMore');
+  if (more) {
+    more.textContent = rows.length > 150
+      ? `Showing the 150 newest of ${rows.length} matches — use the search or the CSV for the full list.`
+      : '';
+  }
+}
+
+/* ---------------- PDF export (matches the on-screen report) ---------------- */
+const PDF_SECTIONS = [
+  { id: 'overview', title: 'Overview', icon: '📊' },
+  { id: 'growth', title: 'Growth & headcount', icon: '📈' },
+  { id: 'dt', title: 'DT → Enrollment', icon: '🧪' },
+  { id: 'drops', title: 'Drop & Pause', icon: '📉' },
+  { id: 'demographics', title: 'Demographics', icon: '👥' },
+  { id: 'schools', title: 'Schools & Grades', icon: '🏫' },
+  { id: 'actions', title: 'Action List', icon: '✅' }
+];
+let pdfSectionPick = Object.fromEntries(PDF_SECTIONS.map(s => [s.id, true]));
+let pdfModalPrevFocus = null;
+
+function ensurePdfLibs() {
+  if (window.htmlToImage && window.jspdf) return Promise.resolve();
+  if (ensurePdfLibs._p) return ensurePdfLibs._p;
+  const load = src => new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = res;
+    s.onerror = () => rej(new Error('PDF library failed to load (offline?)'));
+    document.head.appendChild(s);
+  });
+  ensurePdfLibs._p = (async () => {
+    if (!window.htmlToImage) {
+      try {
+        await load('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js');
+      } catch (e) {
+        await load('https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js');
+      }
+    }
+    if (!window.jspdf) await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  })().catch(e => { ensurePdfLibs._p = null; throw e; });
+  return ensurePdfLibs._p;
+}
+
+function initPdfExport() {
+  if (!document.getElementById('csFavicon')) {
+    const icon = document.createElement('link');
+    icon.id = 'csFavicon';
+    icon.rel = 'icon';
+    icon.href = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f2740"/><path d="M14 40l10-12 8 7 12-16" stroke="#38bdf8" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="19" r="5" fill="#f59e0b"/></svg>');
+    document.head.appendChild(icon);
+  }
+  if ($('pdfBtn')) return;
+  const anchor = $('excelBtn') || $('printBtn') || $('refreshBtn');
+  const b = document.createElement('button');
+  b.id = 'pdfBtn';
+  b.type = 'button';
+  b.className = anchor ? anchor.className : 'btn';
+  b.textContent = '📄 PDF';
+  b.title = 'Review your filters, then export a formatted PDF';
+  if (anchor) anchor.parentElement.insertBefore(b, anchor.nextSibling);
+  else $('csToolbar')?.appendChild(b);
+  b.addEventListener('click', openPdfExportModal);
+}
+
+async function exportPDF(sectionIds) {
+  if (!M) { toast('Load data before exporting.', true); return; }
+  const b = $('pdfBtn');
+  const orig = b ? b.textContent : '';
+  if (b) { b.disabled = true; b.textContent = '⏳ PDF…'; }
+  const style = document.createElement('style');
+  style.textContent = '.pdf-capturing *{transition:none!important;animation:none!important;scroll-behavior:auto!important;}';
+  document.head.appendChild(style);
+  document.body.classList.add('pdf-capturing');
+  document.querySelectorAll('.reveal').forEach(e => e.classList.add('in'));
+  try {
+    await ensurePdfLibs();
+    await new Promise(r => setTimeout(r, reducedMotion ? 0 : 600));
+    const { jsPDF } = window.jspdf;
+    const margin = 10, top = 18, bottom = 10, gapPx = 16;
+    const dims = o => o === 'landscape' ? { W: 297, H: 210 } : { W: 210, H: 297 };
+    const area = o => {
+      const d = dims(o);
+      return { W: d.W, H: d.H, Aw: d.W - margin * 2, Ah: d.H - top - bottom };
+    };
+    const capture = node => htmlToImage.toCanvas(node, {
+      pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true, skipFonts: true
+    });
+    let pdf = null, curTitle = '';
+
+    const startPage = o => {
+      if (!pdf) pdf = new jsPDF({ orientation: o, unit: 'mm', format: 'a4' });
+      else pdf.addPage('a4', o);
+      const { W } = dims(o);
+      pdf.setFillColor(15, 39, 64);
+      pdf.rect(0, 0, W, 14, 'F');
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(11);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text(`${CENTER_NAME} — ${curTitle}`, margin, 9);
+      pdf.setFontSize(8);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(new Date().toLocaleString(), W - margin, 9, { align: 'right' });
+    };
+
+    const planSingle = (blocks, o, Wsec, Hsec) => {
+      const { Aw, Ah } = area(o);
+      const scale = Math.min(Aw / Wsec, Ah / Hsec);
+      const rw = Wsec * scale, rh = Hsec * scale;
+      const x0 = margin + (Aw - rw) / 2;
+      let y = top + (Ah - rh) / 2;
+      const items = [];
+      blocks.forEach(bl => {
+        const w = bl.canvas.width * scale, h = bl.canvas.height * scale;
+        items.push({ bl, x: x0, y, w, h });
+        y += h + gapPx * scale;
+      });
+      return { o, pages: [items], scale };
+    };
+
+    const planFlow = (blocks, o, Wsec) => {
+      const { Aw, Ah } = area(o);
+      const contentW = Aw, maxY = top + Ah, scale = contentW / Wsec;
+      const pages = [];
+      let cur = [], y = top, totalH = 0;
+      const flush = () => {
+        if (cur.length) { pages.push(cur); cur = []; }
+        y = top;
+      };
+      blocks.forEach(bl => {
+        const w = bl.canvas.width * scale, h = bl.canvas.height * scale;
+        totalH += h;
+        if (h <= Ah) {
+          if (y + h > maxY) flush();
+          cur.push({ bl, x: margin, y, w, h });
+          y += h + 4;
+        } else {
+          let rendered = 0;
+          while (rendered < h) {
+            if (maxY - y < 20) flush();
+            const sliceH = Math.min(maxY - y, h - rendered);
+            cur.push({ bl, x: margin, y, w, h: sliceH, srcFrac: rendered / h, srcHfrac: sliceH / h });
+            y += sliceH;
+            rendered += sliceH;
+            if (rendered < h) flush();
+          }
+          y += 4;
+        }
+      });
+      flush();
+      const fill = pages.length ? totalH / (pages.length * Ah) : 0;
+      return { o, pages, fill, count: pages.length };
+    };
+
+    const wanted = Array.isArray(sectionIds) && sectionIds.length ? new Set(sectionIds) : null;
+    const sections = PDF_SECTIONS.filter(s => !wanted || wanted.has(s.id));
+
+    for (const sec of sections) {
+      const el = document.getElementById(sec.id);
+      if (!el) continue;
+      const nodes = [...el.children].filter(bl => bl.offsetHeight > 0 && !bl.classList.contains('hidden'));
+      if (!nodes.length) continue;
+      curTitle = sec.title;
+      const blocks = [];
+      for (const node of nodes) {
+        const canvas = await capture(node);
+        if (canvas && canvas.width > 0) blocks.push({ canvas });
+      }
+      if (!blocks.length) continue;
+
+      const Wsec = Math.max(...blocks.map(b => b.canvas.width));
+      const Hsec = blocks.reduce((s, b) => s + b.canvas.height * (Wsec / b.canvas.width), 0) + gapPx * (blocks.length - 1);
+      const singleP = planSingle(blocks, 'portrait', Wsec, Hsec);
+      const singleL = planSingle(blocks, 'landscape', Wsec, Hsec);
+      const best = singleL.scale > singleP.scale ? singleL : singleP;
+      const widthScale = area(best.o).Aw / Wsec;
+      let plan;
+      if (best.scale >= 0.75 * widthScale) {
+        plan = best;
+      } else {
+        const fp = planFlow(blocks, 'portrait', Wsec);
+        const fl = planFlow(blocks, 'landscape', Wsec);
+        plan = (fl.count < fp.count || (fl.count === fp.count && fl.fill > fp.fill + 0.03)) ? fl : fp;
+      }
+
+      for (const page of plan.pages) {
+        startPage(plan.o);
+        for (const p of page) {
+          let img = p.bl.canvas;
+          if (p.srcFrac !== undefined) {
+            const sy = Math.round(p.srcFrac * p.bl.canvas.height);
+            const sh = Math.max(1, Math.round(p.srcHfrac * p.bl.canvas.height));
+            const sc = document.createElement('canvas');
+            sc.width = p.bl.canvas.width;
+            sc.height = sh;
+            sc.getContext('2d', { willReadFrequently: true })
+              .drawImage(p.bl.canvas, 0, sy, sc.width, sh, 0, 0, sc.width, sh);
+            img = sc;
+          }
+          pdf.addImage(img.toDataURL('image/jpeg', 0.92), 'JPEG', p.x, p.y, p.w, p.h);
+        }
+      }
+    }
+
+    if (!pdf) throw new Error('Nothing to export.');
+    const n = pdf.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      pdf.setPage(i);
+      const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+      pdf.setTextColor(120, 130, 145);
+      pdf.setFontSize(8);
+      pdf.text(`Page ${i} / ${n}`, pw - margin, ph - 4, { align: 'right' });
+    }
+    pdf.save(`center-stats-${xlSlug(CENTER_NAME)}-${isoLocal()}.pdf`);
+    toast('📄 PDF downloaded');
+  } catch (err) {
+    console.error('PDF export failed:', err);
+    toast('❌ PDF export failed: ' + (err.message || err), true);
+  } finally {
+    document.body.classList.remove('pdf-capturing');
+    style.remove();
+    if (b) { b.disabled = false; b.textContent = orig; }
+  }
+}
+
+/* ---------------- PDF export confirmation modal ---------------- */
+function ensurePdfModalStyles() {
+  if (document.getElementById('csxPdfModalStyles')) return;
+  const s = document.createElement('style');
+  s.id = 'csxPdfModalStyles';
+  s.textContent = `
+.csx-hidden{display:none!important}
+.csx-scrim{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;background:radial-gradient(1200px 600px at 20% -10%,rgba(37,99,235,.28),transparent 60%),radial-gradient(900px 500px at 110% 110%,rgba(13,148,136,.26),transparent 55%),rgba(15,39,64,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:csxFade .18s ease}
+.csx-modal{width:min(760px,100%);max-height:88vh;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 30px 70px rgba(15,39,64,.35);animation:csxPop .22s cubic-bezier(.2,.9,.3,1)}
+@keyframes csxFade{from{opacity:0}to{opacity:1}}
+@keyframes csxPop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.csx-head{display:flex;align-items:flex-start;gap:1rem;padding:.9rem 1.15rem;background:linear-gradient(120deg,#0f2740 0%,#173d5e 55%,#0d9488 130%);color:#fff}
+.csx-head h3{margin:0;font-size:1.02rem;font-weight:800}
+.csx-head p{margin:.2rem 0 0;font-size:.78rem;color:#cbd5e1}
+.csx-x{margin-left:auto;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;width:30px;height:30px;border-radius:9px;font-size:1.1rem;line-height:1;cursor:pointer}
+.csx-x:hover{background:rgba(255,255,255,.22)}
+.csx-body{padding:.9rem 1.15rem;overflow:auto;scrollbar-width:thin;scrollbar-color:#2563eb #eef2f7}
+.csx-body::-webkit-scrollbar{width:10px}
+.csx-body::-webkit-scrollbar-track{background:#eef2f7;border-radius:999px}
+.csx-body::-webkit-scrollbar-thumb{background:linear-gradient(#2563eb,#0d9488);border-radius:999px;border:2px solid #eef2f7}
+.csx-body::-webkit-scrollbar-thumb:hover{background:linear-gradient(#1d4ed8,#0f766e)}
+.csx-warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:10px;padding:.5rem .7rem;font-size:.8rem;font-weight:700;margin-bottom:.7rem}
+.csx-group{border:1px solid #e2e8f0;border-left-width:4px;border-radius:12px;margin-bottom:.7rem;overflow:hidden;background:#fff}
+.csx-group-head{display:flex;align-items:center;gap:.5rem;padding:.5rem .8rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-weight:800;font-size:.86rem;color:#0f2740}
+.csx-row{display:flex;align-items:center;justify-content:space-between;gap:.9rem;padding:.5rem .8rem;border-top:1px dashed #eef2f7}
+.csx-row:first-of-type{border-top:none}
+.csx-lbl{display:flex;flex-direction:column;font-size:.84rem;color:#475569;font-weight:600}
+.csx-lbl em{font-style:normal;font-size:.72rem;color:#94a3b8;font-weight:500;margin-top:.1rem}
+.csx-val{font-size:.82rem;font-weight:700;color:#0f2740;background:#f1f5f9;border-radius:999px;padding:.2rem .65rem;white-space:nowrap}
+.csx-select,.csx-input{font:inherit;font-size:.84rem;padding:.35rem .6rem;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#0f2740;min-width:170px}
+.csx-select:focus,.csx-input:focus{outline:2px solid #2563eb;outline-offset:1px;border-color:#2563eb}
+.csx-select:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
+.csx-seg{display:inline-flex;background:#f1f5f9;border-radius:999px;padding:.18rem;gap:.15rem}
+.csx-seg button{border:none;background:transparent;color:#475569;font:inherit;font-size:.8rem;font-weight:700;padding:.3rem .7rem;border-radius:999px;cursor:pointer}
+.csx-seg button.is-on{background:#fff;color:#0f2740;box-shadow:0 1px 4px rgba(15,39,64,.16)}
+.csx-secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.5rem;padding:.7rem .8rem}
+.csx-sec{display:flex;align-items:center;gap:.5rem;border:1px solid #e2e8f0;border-radius:10px;padding:.5rem .65rem;font-size:.84rem;font-weight:600;color:#0f2740;cursor:pointer;background:#fff}
+.csx-sec.is-on{border-color:#2563eb;background:#eff6ff}
+.csx-sec input{accent-color:#2563eb;width:16px;height:16px}
+.csx-foot{display:flex;align-items:center;gap:.6rem;padding:.75rem 1.15rem;border-top:1px solid #e2e8f0;background:#f8fafc}
+.csx-note{font-size:.76rem;color:#64748b}
+.csx-btn{font:inherit;font-weight:800;font-size:.86rem;padding:.55rem 1.05rem;border-radius:10px;border:1px solid transparent;cursor:pointer}
+.csx-btn.ghost{background:#fff;border-color:#cbd5e1;color:#475569}
+.csx-btn.ghost:hover{background:#f1f5f9}
+.csx-btn.primary{background:linear-gradient(120deg,#2563eb,#0d9488);color:#fff;box-shadow:0 8px 20px rgba(37,99,235,.28)}
+.csx-btn.primary:hover{filter:brightness(1.06)}
+@media (max-width:640px){.csx-row{flex-direction:column;align-items:stretch}.csx-select,.csx-input{min-width:0;width:100%}.csx-seg{justify-content:space-between}.csx-val{align-self:flex-start}}
+@media (prefers-reduced-motion:reduce){.csx-scrim,.csx-modal{animation:none}}`;
+  document.head.appendChild(s);
+}
+
+function csxPdfKey(e) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closePdfExportModal();
+  }
+}
+
+function syncCsxPageSeg(id, attr, val) {
+  const el = $(id);
+  if (!el) return;
+  el.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset[attr] === val));
+}
+
+function buildPdfExportModal() {
+  if ($('csxPdfModal')) return $('csxPdfModal');
+  ensurePdfModalStyles();
+  const scrim = document.createElement('div');
+  scrim.id = 'csxPdfModal';
+  scrim.className = 'csx-scrim csx-hidden';
+  scrim.innerHTML = `
+    <div class="csx-modal" role="dialog" aria-modal="true" aria-labelledby="csxPdfTitle">
+      <div class="csx-head">
+        <div>
+          <h3 id="csxPdfTitle">📄 Export PDF — confirm your selections</h3>
+          <p id="csxPdfSub"></p>
+        </div>
+        <button type="button" class="csx-x" id="csxPdfClose" aria-label="Close">×</button>
+      </div>
+      <div class="csx-body" id="csxPdfBody"></div>
+      <div class="csx-foot">
+        <span class="csx-note" id="csxPdfCount"></span>
+        <span style="flex:1"></span>
+        <button type="button" class="csx-btn ghost" id="csxPdfCancel">Cancel</button>
+        <button type="button" class="csx-btn primary" id="csxPdfGo">📄 Export PDF</button>
+      </div>
+    </div>`;
+  document.body.appendChild(scrim);
+  scrim.addEventListener('click', e => { if (e.target === scrim) closePdfExportModal(); });
+  $('csxPdfClose').addEventListener('click', closePdfExportModal);
+  $('csxPdfCancel').addEventListener('click', closePdfExportModal);
+  $('csxPdfGo').addEventListener('click', async () => {
+    const picked = PDF_SECTIONS.filter(s => pdfSectionPick[s.id]).map(s => s.id);
+    if (!picked.length) return;
+    closePdfExportModal();
+    await exportPDF(picked);
+  });
+  return scrim;
+}
+
+function renderPdfExportBody() {
+  const body = $('csxPdfBody');
+  if (!body || !M) return;
+  const m = M, d = m.drops;
+  const row = (label, control, note) => `<div class="csx-row"><span class="csx-lbl">${esc(label)}${note ? `<em>${esc(note)}</em>` : ''}</span>${control}</div>`;
+  const val = (id, text) => `<span class="csx-val" id="${id}">${esc(text)}</span>`;
+  const select = (key, opts, cur, disabled) => `<select class="csx-select" data-csx="${key}" ${disabled ? 'disabled' : ''}>${opts.map(([v, l]) => `<option value="${esc(String(v))}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const seg = (key, opts, cur) => `<span class="csx-seg">${opts.map(([v, l]) => `<button type="button" data-csx-seg="${key}" data-val="${esc(String(v))}" class="${v === cur ? 'is-on' : ''}">${esc(l)}</button>`).join('')}</span>`;
+  const group = (icon, title, color, rows) => `<div class="csx-group" style="border-left-color:${color}"><div class="csx-group-head"><span>${icon}</span><span>${esc(title)}</span></div>${rows}</div>`;
+  const input = (key, value, ph) => `<input type="search" class="csx-input" data-csx="${key}" value="${esc(value)}" placeholder="${esc(ph)}">`;
+  const locked = state.subject !== 'all';
+  const sortLabels = { school: 'School', current: 'Current', ever: 'Ever enrolled', dropped: 'Dropped', rate: 'Drop rate', math: 'Math', efl: 'EFL', erp: 'ERP', cht: 'Chi(T)', chis: 'Chi(S)' };
+  const convOpts = [['all', 'All time'], ...m.dt.monthKeys.map(mi => [String(mi), miLabelLong(mi)])];
+
+  let html = '';
+  if (state.demo) {
+    html += `<div class="csx-warn">🧪 Sample data is ON — the PDF will contain generated preview records, not your center's students.</div>`;
+  }
+  html += group('🧭', 'Whole report', '#0f2740',
+    row('Center', val('csxCenter', CENTER_NAME)) +
+    row('Data source', val('csxSource', state.demo ? 'Sample data' : 'Live data')) +
+    row('Student records', val('csxRecords', '')) +
+    row('Range', select('range', [[6, '6 months'], [12, '12 months'], [24, '24 months'], [36, '36 months']], state.range), 'Toolbar range — drives every monthly chart') +
+    row('Subject', select('subject', [['all', 'All subjects'], ...SUBJECTS.map(s => [s, s])], state.subject), 'Toolbar subject filter') +
+    row('Window', val('csxWindow', ''))
+  );
+  html += group('📊', 'Overview', '#7c3aed',
+    row('DT → enrol month', select('convMonth', convOpts, state.convMonth), 'Conversion card selector') +
+    row('Conversion', val('csxConvSummary', ''))
+  );
+  html += group('📈', 'Growth & headcount', '#2563eb',
+    row('Headcount trend', seg('trendMode', [['lines', 'Lines'], ['stacked', 'Stacked']], state.trendMode))
+  );
+  html += group('📉', 'Drop & Pause', '#dc2626',
+    row('Event type', seg('dropMode', [['drop', '📉 Drops'], ['pause', '⏸ Pauses']], state.dropMode)) +
+    row('Count window', seg('dropScope', [['range', '🗓 Range'], ['all', '∞ All time']], state.dropScope)) +
+    row('Counting', val('csxDropWindow', '')) +
+    row('Records', val('csxDropTotal', '')) +
+    row('Level chart subject', select('levelSubject', LEVEL_SUBJECTS.map(s => [s.key, s.label]), effectiveLevelSubject(), locked), locked ? 'Locked by the toolbar Subject filter' : `All shows the top ${TOP_LEVELS} levels`) +
+    row('Audit search', input('auditQuery', $('dropAuditSearch')?.value || '', 'Filter audit rows…')) +
+    row('Audit rows', val('csxAuditCount', ''))
+  );
+  html += group('👥', 'Demographics', '#0d9488',
+    row('Cohort', seg('scope', [['current', 'Current'], ['all', 'All enrolled'], ['dropped', 'Dropped']], state.scope))
+  );
+  html += group('🏫', 'Schools & Grades', '#d97706',
+    row('School search', input('schoolQuery', $('schoolSearch')?.value || schoolQuery, 'Filter schools…')) +
+    row('Matching', val('csxSchoolCount', '')) +
+    row('Sort', val('csxSort', `${sortLabels[schoolSort.key] || schoolSort.key} ${schoolSort.dir < 0 ? '▼ high → low' : '▲ low → high'}`))
+  );
+  html += group('🗂', 'Sections to include', '#16a34a',
+    `<div class="csx-secs">${PDF_SECTIONS.map(s => `<label class="csx-sec${pdfSectionPick[s.id] ? ' is-on' : ''}"><input type="checkbox" data-csx-sec="${s.id}" ${pdfSectionPick[s.id] ? 'checked' : ''}><span>${s.icon} ${esc(s.title)}</span></label>`).join('')}</div>`
+  );
+
+  body.innerHTML = html;
+  body.querySelectorAll('select[data-csx]').forEach(el => el.addEventListener('change', () => applyCsxChange(el.dataset.csx, el.value)));
+  body.querySelectorAll('input[data-csx]').forEach(el => el.addEventListener('input', () => applyCsxChange(el.dataset.csx, el.value)));
+  body.querySelectorAll('[data-csx-seg]').forEach(b => b.addEventListener('click', () => applyCsxChange(b.dataset.csxSeg, b.dataset.val)));
+  body.querySelectorAll('[data-csx-sec]').forEach(cb => cb.addEventListener('change', () => {
+    pdfSectionPick[cb.dataset.csxSec] = cb.checked;
+    cb.closest('.csx-sec')?.classList.toggle('is-on', cb.checked);
+    updateCsxFoot();
+  }));
+  refreshCsxDynamic();
+}
+
+function applyCsxChange(key, value) {
+  if (key === 'range') {
+    state.range = +value;
+    const el = $('rangeSelect');
+    if (el) el.value = String(value);
+    rerender();
+  } else if (key === 'subject') {
+    state.subject = value;
+    const el = $('subjectSelect');
+    if (el) el.value = value;
+    rerender();
+  } else if (key === 'convMonth') {
+    state.convMonth = value;
+    renderConvCard();
+  } else if (key === 'trendMode') {
+    state.trendMode = value;
+    syncCsxPageSeg('trendModeSeg', 'mode', value);
+    rerender();
+  } else if (key === 'dropMode') {
+    state.dropMode = value;
+    syncCsxPageSeg('dropModeSeg', 'mode', value);
+    rerender();
+  } else if (key === 'dropScope') {
+    state.dropScope = value;
+    rerender();
+  } else if (key === 'levelSubject') {
+    state.levelSubject = value;
+    renderLevelChart();
+  } else if (key === 'scope') {
+    state.scope = value;
+    syncCsxPageSeg('scopeSeg', 'scope', value);
+    rerender();
+  } else if (key === 'schoolQuery') {
+    schoolQuery = String(value).trim();
+    const el = $('schoolSearch');
+    if (el) el.value = value;
+    if (M) renderSchoolTable();
+  } else if (key === 'auditQuery') {
+    dropAuditQuery = String(value).trim().toLowerCase();
+    const el = $('dropAuditSearch');
+    if (el) el.value = value;
+    renderDropAudit();
+  }
+  refreshCsxDynamic();
+}
+
+function refreshCsxDynamic() {
+  const body = $('csxPdfBody');
+  if (!body || !M) return;
+  const m = M, d = m.drops;
+  const set = (id, txt) => { const el = $(id); if (el) el.textContent = txt; };
+  set('csxCenter', CENTER_NAME);
+  set('csxSource', state.demo ? 'Sample data' : 'Live data');
+  set('csxRecords', `${m.recordCount} with subjects · ${RAW_COUNT} records`);
+  set('csxWindow', `${miLabelLong(m.start)} – ${miLabelLong(m.end)}`);
+  set('csxConvSummary', `${m.dt.converted}/${m.dt.pairs} tested · ${Math.round(m.dt.rate)}%`);
+  set('csxDropWindow', d.scopeText);
+  set('csxDropTotal', `${d.total} ${d.mode} record${d.total === 1 ? '' : 's'}${d.allTotal > d.total ? ` · ${d.allTotal - d.total} older excluded` : ''}`);
+  const q = schoolQuery.toLowerCase();
+  set('csxSchoolCount', `${m.schools.filter(r => !q || r.school.toLowerCase().includes(q)).length} of ${m.schools.length} schools`);
+  const audit = d.audit || [];
+  set('csxAuditCount', `${audit.filter(r => !dropAuditQuery || [r.name, r.subject, r.level, r.reason, r.flags.join(' ')].join(' ').toLowerCase().includes(dropAuditQuery)).length} of ${audit.length} rows`);
+
+  const convSel = body.querySelector('[data-csx="convMonth"]');
+  if (convSel) {
+    const opts = [['all', 'All time'], ...m.dt.monthKeys.map(mi => [String(mi), miLabelLong(mi)])];
+    const sig = opts.map(o => o[0]).join('|');
+    if (convSel.dataset.sig !== sig) {
+      convSel.innerHTML = opts.map(([v, l]) => `<option value="${esc(String(v))}">${esc(l)}</option>`).join('');
+      convSel.dataset.sig = sig;
+    }
+    convSel.value = String(state.convMonth);
+  }
+  const setSel = (k, v) => {
+    const el = body.querySelector(`[data-csx="${k}"]`);
+    if (el && el.value !== String(v)) el.value = String(v);
+  };
+  setSel('range', state.range);
+  setSel('subject', state.subject);
+  setSel('levelSubject', effectiveLevelSubject());
+  const lv = body.querySelector('[data-csx="levelSubject"]');
+  if (lv) lv.disabled = state.subject !== 'all';
+  body.querySelectorAll('[data-csx-seg]').forEach(b => {
+    const k = b.dataset.csxSeg;
+    const cur = k === 'trendMode' ? state.trendMode
+      : k === 'dropMode' ? state.dropMode
+      : k === 'dropScope' ? state.dropScope
+      : state.scope;
+    b.classList.toggle('is-on', b.dataset.val === cur);
+  });
+  updateCsxFoot();
+}
+
+function updateCsxFoot() {
+  const n = PDF_SECTIONS.filter(s => pdfSectionPick[s.id]).length;
+  const c = $('csxPdfCount');
+  if (c) c.textContent = `${n} of ${PDF_SECTIONS.length} sections selected`;
+  const go = $('csxPdfGo');
+  if (go) {
+    go.disabled = n === 0;
+    go.style.opacity = n === 0 ? '.5' : '';
+    go.style.cursor = n === 0 ? 'not-allowed' : '';
+  }
+}
+
+function openPdfExportModal() {
+  if (!M) { toast('Load data before exporting.', true); return; }
+  const scrim = buildPdfExportModal();
+  pdfModalPrevFocus = document.activeElement;
+  const sub = $('csxPdfSub');
+  if (sub) sub.textContent = `${CENTER_NAME} · ${new Date().toLocaleString()}`;
+  renderPdfExportBody();
+  scrim.classList.remove('csx-hidden');
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', csxPdfKey);
+  setTimeout(() => { scrim.querySelector('.csx-select, .csx-input')?.focus(); }, 40);
+}
+
+function closePdfExportModal() {
+  const scrim = $('csxPdfModal');
+  if (!scrim || scrim.classList.contains('csx-hidden')) return;
+  scrim.classList.add('csx-hidden');
+  document.body.style.overflow = '';
+  document.removeEventListener('keydown', csxPdfKey);
+  if (pdfModalPrevFocus && document.contains(pdfModalPrevFocus)) pdfModalPrevFocus.focus();
+  pdfModalPrevFocus = null;
 }
 
 /* ---------------- load / refresh ---------------- */
-async function loadAndRender(){
-  try{
-    if(state.demo) genDemo();
-    else {
-      if(!centerId){ showEmpty('No center selected','Pick a center from the Centers page first, or preview with sample data.'); return; }
+async function loadAndRender() {
+  try {
+    if (state.demo) {
+      genDemo();
+    } else {
+      if (!centerId) {
+        showEmpty('No center selected', 'Pick a center from the Centers page first, or preview with sample data.');
+        return;
+      }
       await fetchReal();
     }
-    if(RAW.length === 0){ showEmpty('No student records yet','Add or import students on the Students page, or preview this dashboard with sample data.'); return; }
+    if (RAW.length === 0) {
+      showEmpty('No student records yet', 'Add or import students on the Students page, or preview this dashboard with sample data.');
+      return;
+    }
     $('emptyState').classList.add('hidden');
     $('csMain').classList.remove('hidden');
     $('csToolbar').classList.remove('hidden');
@@ -1184,15 +3338,17 @@ async function loadAndRender(){
     M = computeModel();
     renderAll();
     measureStack();
-    $('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
-    const first = $('overview'); if(first) first.classList.add('in');
-  }catch(err){
+    $('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const first = $('overview');
+    if (first) first.classList.add('in');
+  } catch (err) {
     console.error('Center Statistics load failed:', err);
     toast('❌ Could not load data: ' + (err.message || err), true);
-    showEmpty('Could not load data','Check your connection and press ⟳ to retry, or preview with sample data.');
+    showEmpty('Could not load data', 'Check your connection and press ⟳ to retry, or preview with sample data.');
   }
 }
-function showEmpty(title, text){
+
+function showEmpty(title, text) {
   $('csMain').classList.add('hidden');
   $('csToolbar').classList.add('hidden');
   $('emptyTitle').textContent = title;
@@ -1200,102 +3356,150 @@ function showEmpty(title, text){
   $('emptyState').classList.remove('hidden');
   $('demoBanner').classList.toggle('hidden', !state.demo);
 }
-function rerender(){ if(RAW.length){ M = computeModel(); renderAll(); } }
+
+function rerender() {
+  if (RAW.length) {
+    M = computeModel();
+    renderAll();
+  }
+}
 
 /* ---------------- layout helpers ---------------- */
-function measureStack(){
+function measureStack() {
   const h = $('csHeader'), t = $('csToolbar');
   const hh = h ? h.offsetHeight : 64;
   const th = t && !t.classList.contains('hidden') ? t.offsetHeight : 0;
   document.documentElement.style.setProperty('--header-h', hh + 'px');
   document.documentElement.style.setProperty('--stack-h', (hh + th) + 'px');
 }
-function initScrollSpy(){
+
+function initScrollSpy() {
   const pills = [...document.querySelectorAll('#navPills .pill')];
   const setActive = id => pills.forEach(p => p.classList.toggle('active', p.dataset.target === id));
   pills.forEach(p => p.addEventListener('click', () => {
     setActive(p.dataset.target);
-    document.getElementById(p.dataset.target)?.scrollIntoView({behavior: reducedMotion ? 'auto' : 'smooth'});
+    document.getElementById(p.dataset.target)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   }));
   const io = new IntersectionObserver(entries => {
-    entries.forEach(e => { if(e.isIntersecting) setActive(e.target.id); });
-  }, {rootMargin:'-40% 0px -55% 0px'});
+    entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id); });
+  }, { rootMargin: '-40% 0px -55% 0px' });
   document.querySelectorAll('#csMain section[id]').forEach(s => io.observe(s));
 }
-function initReveal(){
+
+function initReveal() {
   const io = new IntersectionObserver(entries => {
-    entries.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
-  }, {threshold:.08});
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: .08 });
   document.querySelectorAll('.reveal').forEach(s => io.observe(s));
 }
 
 /* ---------------- events ---------------- */
-function wireEvents(){
-  on('rangeSelect','change', e => { state.range = +e.target.value; rerender(); });
-  on('subjectSelect','change', e => { state.subject = e.target.value; rerender(); });
-  on('convMonthSelect','change', e => { state.convMonth = e.target.value; renderConvCard(); });
-  on('convPrevBtn','click', () => stepConvMonth(1));
-  on('convNextBtn','click', () => stepConvMonth(-1));
-  const seg = (id, attr, fn) => { const el = $(id); if(!el) return;
+function wireEvents() {
+  initLevelSubjectControl();
+  initExcelExport();
+  initPdfExport();
+  initDropScopeControl();
+  initDropAuditCard();
+
+  on('rangeSelect', 'change', e => { state.range = +e.target.value; rerender(); });
+  on('subjectSelect', 'change', e => { state.subject = e.target.value; rerender(); });
+  on('convMonthSelect', 'change', e => { state.convMonth = e.target.value; renderConvCard(); });
+  on('convPrevBtn', 'click', () => stepConvMonth(1));
+  on('convNextBtn', 'click', () => stepConvMonth(-1));
+
+  const seg = (id, attr, fn) => {
+    const el = $(id);
+    if (!el) return;
     el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       el.querySelectorAll('button').forEach(x => x.classList.remove('active'));
-      b.classList.add('active'); fn(b.dataset[attr]);
-    })); };
-  seg('trendModeSeg','mode', v => { state.trendMode = v; rerender(); });
-  seg('dropModeSeg','mode', v => { state.dropMode = v; rerender(); });
-  seg('scopeSeg','scope', v => { state.scope = v; rerender(); });
-  on('schoolSearch','input', e => { schoolQuery = e.target.value.trim(); if(M) renderSchoolTable(); });
+      b.classList.add('active');
+      fn(b.dataset[attr]);
+    }));
+  };
+  seg('trendModeSeg', 'mode', v => { state.trendMode = v; rerender(); });
+  seg('dropModeSeg', 'mode', v => { state.dropMode = v; rerender(); });
+  seg('scopeSeg', 'scope', v => { state.scope = v; rerender(); });
+
+  on('schoolSearch', 'input', e => {
+    schoolQuery = e.target.value.trim();
+    if (M) renderSchoolTable();
+  });
   document.querySelectorAll('#schoolTable th[data-key]').forEach(th => th.addEventListener('click', () => {
     const k = th.dataset.key;
-    if(schoolSort.key === k) schoolSort.dir *= -1;
-    else schoolSort = { key:k, dir: k==='school' ? 1 : -1 };
-    if(M) renderSchoolTable();
+    if (schoolSort.key === k) schoolSort.dir *= -1;
+    else schoolSort = { key: k, dir: k === 'school' ? 1 : -1 };
+    if (M) renderSchoolTable();
   }));
+
   const flipDemo = () => {
     state.demo = !state.demo;
     $('demoToggle').setAttribute('aria-pressed', String(state.demo));
     loadAndRender();
     toast(state.demo ? '🧪 Sample data on' : '📡 Back to live data');
   };
-  on('demoToggle','click', flipDemo);
-  on('emptyDemoBtn','click', () => { if(!state.demo) flipDemo(); });
-  on('refreshBtn','click', async () => {
-    const b = $('refreshBtn'); b.classList.add('spinning');
+  on('demoToggle', 'click', flipDemo);
+  on('emptyDemoBtn', 'click', () => { if (!state.demo) flipDemo(); });
+
+  on('refreshBtn', 'click', async () => {
+    const b = $('refreshBtn');
+    b.classList.add('spinning');
     await loadAndRender();
-    setTimeout(()=>b.classList.remove('spinning'), 700);
+    setTimeout(() => b.classList.remove('spinning'), 700);
     toast('⟳ Data refreshed');
   });
-  on('printBtn','click', () => window.print());
+  on('printBtn', 'click', () => window.print());
+
   document.addEventListener('click', e => {
     const go = e.target.closest('[data-go]');
-    if(go) document.getElementById(go.dataset.go)?.scrollIntoView({behavior: reducedMotion ? 'auto' : 'smooth'});
+    if (go) document.getElementById(go.dataset.go)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   });
-  on('growthCsv','click', () => { if(!M) return;
-    const rows = [['Month','Total students',...SUBJECTS,'Paused subjects','New subjects','Drops','Completes','Level-ups','ATs']];
-    M.labels.forEach((l,i) => rows.push([l, M.total[i], ...SUBJECTS.map(s=>M.perSubj[s][i]), M.pausedArr[i], M.newArr[i], M.dropArr[i], M.completesArr[i], M.levelUps[i], M.atsArr[i]]));
-    downloadCSV('center-monthly-headcount.csv', rows); });
-  on('schoolCsv','click', () => { if(!M) return;
-    const rows = [['School','Current','Ever enrolled','Dropped','Drop rate %','Math','EFL','ERP','Chinese (Trad)','Chinese (Simp)']];
-    [...M.schools].sort((a,b)=>b.current-a.current).forEach(r => rows.push([r.school,r.current,r.ever,r.dropped,r.rate.toFixed(1),r.math,r.efl,r.erp,r.cht,r.chis]));
-    downloadCSV('center-schools.csv', rows); });
-  on('gradeCsv','click', () => { if(!M) return;
-    const rows = [['Grade','Current','Ever enrolled','Dropped','Drop rate %']];
-    GRADE_ORDER.forEach((g,i) => rows.push([g, M.gradeModel.cur[i], M.gradeModel.ever[i], M.gradeModel.drop[i], M.gradeModel.rate[i].toFixed(1)]));
-    downloadCSV('center-grades.csv', rows); });
-  on('reasonCsv','click', () => { if(!M) return;
-    const rows = [[state.dropMode==='drop'?'Drop reason':'Pause reason','Count','Share %']];
+
+  on('growthCsv', 'click', () => {
+    if (!M) return;
+    const rows = [['Month', 'Total students', ...SUBJECTS, 'Paused subjects', 'New subjects', 'Drops', 'Completes', 'Level-ups', 'ATs']];
+    M.labels.forEach((l, i) => rows.push([
+      l, M.total[i], ...SUBJECTS.map(s => M.perSubj[s][i]),
+      M.pausedArr[i], M.newArr[i], M.dropArr[i], M.completesArr[i], M.levelUps[i], M.atsArr[i]
+    ]));
+    downloadCSV('center-monthly-headcount.csv', rows);
+  });
+  on('schoolCsv', 'click', () => {
+    if (!M) return;
+    const rows = [['School', 'Current', 'Ever enrolled', 'Dropped', 'Drop rate %', 'Math', 'EFL', 'ERP', 'Chinese (Trad)', 'Chinese (Simp)']];
+    [...M.schools].sort((a, b) => b.current - a.current).forEach(r =>
+      rows.push([r.school, r.current, r.ever, r.dropped, r.rate.toFixed(1), r.math, r.efl, r.erp, r.cht, r.chis]));
+    downloadCSV('center-schools.csv', rows);
+  });
+  on('gradeCsv', 'click', () => {
+    if (!M) return;
+    const rows = [['Grade', 'Current', 'Ever enrolled', 'Dropped', 'Drop rate %']];
+    GRADE_ORDER.forEach((g, i) => rows.push([
+      g, M.gradeModel.cur[i], M.gradeModel.ever[i], M.gradeModel.drop[i], M.gradeModel.rate[i].toFixed(1)
+    ]));
+    downloadCSV('center-grades.csv', rows);
+  });
+  on('reasonCsv', 'click', () => {
+    if (!M) return;
+    const rows = [[state.dropMode === 'drop' ? 'Drop reason' : 'Pause reason', 'Count', 'Share %']];
     M.drops.reasons.forEach(r => rows.push([r.label, r.count, pct(r.count, M.drops.total).toFixed(1)]));
-    downloadCSV(`center-${state.dropMode}-reasons.csv`, rows); });
+    downloadCSV(`center-${state.dropMode}-reasons.csv`, rows);
+  });
+
   window.addEventListener('resize', measureStack);
 }
 
 /* ---------------- boot ---------------- */
 document.addEventListener('DOMContentLoaded', async () => {
   const authed = requireAuth();
-  if(!authed) return;
+  if (!authed) return;
   wireEvents();
   const allowed = await checkPermission();
-  if(!allowed){
+  if (!allowed) {
     $('page-loader').classList.add('hidden');
     $('accessDenied').classList.remove('hidden');
     return;

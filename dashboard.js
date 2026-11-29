@@ -477,7 +477,6 @@ async function applyDashboardPermissions(user) {
 
       changeclasses: 'changeClasses',
       changeclass: 'changeClasses',
-      stats: 'centerStatistics'
     };
 
     const normalizeDashboardPermissions = (perms = {}) => {
@@ -572,7 +571,6 @@ async function applyDashboardPermissions(user) {
       'card-bulletin': ['bulletin', 'centreBulletin', 'centerBulletin'],
       'card-labelEditor': ['labelEditor'],
       'card-changeClasses': ['changeClasses'],
-      'card-centerStatistics': ['centerStatistics', 'centerStats', 'statistics', 'stats']
     };
 
     for (const [cardId, aliases] of Object.entries(cardRules)) {
