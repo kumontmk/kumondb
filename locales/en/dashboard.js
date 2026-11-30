@@ -147,6 +147,8 @@ export default {
       followUpReportsDesc: "Track parent messages & calls — see who has and hasn't been followed up",
       centerStatistics: "Center Statistics",
       centerStatisticsDesc: "Enrollment trends, DT conversion, drop & pause analytics",
+      inquiries: "Inquiries",
+      inquiriesDesc:"Track inquiries received — pending, converted & lost, with trends, aging & Excel export",
     },
 
     links: {

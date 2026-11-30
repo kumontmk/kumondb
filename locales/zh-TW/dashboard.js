@@ -127,6 +127,8 @@ export default {
       followUpReportsDesc: "追蹤家長訊息與電話 — 看看誰已經跟進了，誰還沒有",
       centerStatistics: "中心統計",
       centerStatisticsDesc: "入學趨勢、DT 轉換、退學與暫停分析",
+      inquiries: "查詢",
+      inquiriesDesc:"追蹤已收到的查詢 — 包括待處理、已轉換及已流失狀態，並提供趨勢分析、帳齡分析及 Excel 匯出功能",
     },
 
     links: {

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inquiries - Kumon DB</title>
+<link rel="stylesheet" href="inquiries.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+</head>
+<body>
+
+<div id="page-loader" class="page-loader">
+  <div class="spinner"></div>
+  <div>Loading Inquiries…</div>
+</div>
+
+<noscript>
+  <div class="banner">This report needs JavaScript enabled.</div>
+</noscript>
+
+<div id="jsFailBanner" class="banner hidden">
+  📄 inquiries.js failed to load. Keep inquiries.js and auth.js in the same folder
+  as this page, save, then refresh with Ctrl+Shift+R.
+</div>
+
+<header>
+  <nav><a href="dashboard.html">← Dashboard</a></nav>
+  <h1>📨 Inquiries</h1>
+</header>
+
+<main id="mainContent" class="page hidden">
+
+  <div id="loadErrorBanner" class="banner hidden">
+    ⚠ Could not load inquiry data. <a href="#" id="loadRetry">Tap to retry</a>
+  </div>
+
+  <!-- ── Toolbar ─────────────────────────────────────────── -->
+  <div class="toolbar iq-toolbar">
+    <div class="field">
+      <label for="centerSelect">Center</label>
+      <select id="centerSelect"><option value="all">🌐 All Centers</option></select>
+    </div>
+    <div class="field">
+      <label for="periodSelect">Period</label>
+      <select id="periodSelect">
+        <option value="all">All time</option>
+        <option value="thisMonth">This month</option>
+        <option value="lastMonth">Last month</option>
+        <option value="last3">Last 3 months</option>
+        <option value="last6">Last 6 months</option>
+        <option value="thisYear">This year</option>
+        <option value="custom">Custom range…</option>
+      </select>
+    </div>
+    <div class="field hidden" id="iqFromWrap">
+      <label for="iqFrom">From</label>
+      <input type="date" id="iqFrom">
+    </div>
+    <div class="field hidden" id="iqToWrap">
+      <label for="iqTo">To</label>
+      <input type="date" id="iqTo">
+    </div>
+    <div class="iq-search">
+      <label for="searchInput">Search</label>
+      <input type="search" id="searchInput" placeholder="Name, phone, school, notes…  ( / )">
+    </div>
+    <div class="iq-subject-filter" role="group" aria-label="Subject filter">
+      <label class="subj-chip math"><input type="checkbox" class="iq-subj-cb" data-subj="M">M · Math</label>
+      <label class="subj-chip erp"><input type="checkbox" class="iq-subj-cb" data-subj="R">R · ERP</label>
+      <label class="subj-chip efl"><input type="checkbox" class="iq-subj-cb" data-subj="L">L · EFL</label>
+      <label class="subj-chip chi"><input type="checkbox" class="iq-subj-cb" data-subj="C">C · Chinese</label>
+    </div>
+    <div class="field">
+      <label for="staleDays">Stale after</label>
+      <select id="staleDays">
+        <option value="7">7 days</option>
+        <option value="14" selected>14 days</option>
+        <option value="30">30 days</option>
+        <option value="60">60 days</option>
+      </select>
+    </div>
+    <button type="button" id="refreshBtn" class="btn iq-refresh-btn" title="Reload from database">↻ Refresh</button>
+    <button type="button" id="exportBtn" class="btn iq-export-btn" disabled>⬇ Export Excel</button>
+    <span id="loadStatus" class="status-chip">⏳ Loading…</span>
+  </div>
+
+  <!-- ── Summary cards ───────────────────────────────────── -->
+  <div class="balance-grid" id="iqSummary">
+    <div class="balance-card bc-blue clickable" data-filter="all" tabindex="0" role="button">
+      <div class="balance-label">Inquiries</div>
+      <div class="balance-num" id="sumTotalNum">0</div>
+      <div class="balance-sub">in current scope &amp; period</div>
+    </div>
+    <div class="balance-card bc-amber clickable" data-filter="pending" tabindex="0" role="button">
+      <div class="balance-label">Pending</div>
+      <div class="balance-num" id="sumPendingNum">0</div>
+      <div class="balance-sub" id="sumPendingSub">awaiting enrolment</div>
+    </div>
+    <div class="balance-card bc-green clickable" data-filter="converted" tabindex="0" role="button">
+      <div class="balance-label">Converted</div>
+      <div class="balance-num" id="sumConvertedNum">0</div>
+      <div class="balance-sub"><span id="sumConvertedPct">0%</span> conversion · <span id="sumConvertedSub">—</span></div>
+      <div class="po-progress"><div class="po-progress-fill" id="sumConvertedBar"></div></div>
+    </div>
+    <div class="balance-card bc-slate clickable" data-filter="aged" tabindex="0" role="button"
+         title="Inquiries 2+ months old that never enrolled (pending or lost). Always ignores the date filter.">
+      <div class="balance-label">Aged 2m+ · never converted</div>
+      <div class="balance-num" id="sumAgedNum">0</div>
+      <div class="balance-sub">2+ months old · ignores date filter</div>
+    </div>
+  </div>
+
+  <!-- ── Analytics ───────────────────────────────────────── -->
+  <section class="iq-analytics">
+    <div class="iq-panel">
+      <div class="iq-panel-head">
+        <h3>📈 Inquiry trend · last 12 months</h3>
+        <div class="iq-legend-dots">
+          <span><i class="dot d-green"></i>Converted</span>
+          <span><i class="dot d-amber"></i>Pending</span>
+          <span><i class="dot d-slate"></i>Lost</span>
+        </div>
+      </div>
+      <div class="iq-chart-scroll">
+        <div id="trendChart" class="iq-chart" aria-label="Monthly inquiry trend"></div>
+      </div>
+      <div id="trendEmpty" class="sub hidden">No dated inquiries in the last 12 months.</div>
+      <div class="sub iq-chart-hint">Click a month to filter the report to it · click again to clear.</div>
+    </div>
+    <div class="iq-panel">
+      <div class="iq-panel-head"><h3>📚 By subject</h3></div>
+      <div id="subjectBars" class="iq-sbars"></div>
+      <div class="sub iq-chart-hint">Includes dropped inquiries (shown as “was”) · follows the date filter.</div>
+    </div>
+  </section>
+
+  <!-- ── Status chips + showing ──────────────────────────── -->
+  <div class="iq-filter-row">
+    <div class="tab-row iq-status-chips" id="iqStatusChips">
+      <button type="button" class="tab-btn active" data-filter="all">All <span class="iq-chip-n" id="cntAll">0</span></button>
+      <button type="button" class="tab-btn" data-filter="pending">Pending <span class="iq-chip-n" id="cntPending">0</span></button>
+      <button type="button" class="tab-btn" data-filter="converted">Converted <span class="iq-chip-n" id="cntConverted">0</span></button>
+      <button type="button" class="tab-btn" data-filter="lost">Lost <span class="iq-chip-n" id="cntLost">0</span></button>
+      <button type="button" class="tab-btn" data-filter="stale">⚠ Stale <span class="iq-chip-n" id="cntStale">0</span></button>
+    </div>
+    <div class="iq-filter-right">
+      <span id="monthChip" class="iq-month-chip hidden">
+        <span id="monthChipLabel"></span>
+        <button type="button" id="monthChipClear" title="Clear month filter">×</button>
+      </span>
+      <span id="showingCount" class="iq-showing"></span>
+    </div>
+  </div>
+
+  <!-- ── Table ───────────────────────────────────────────── -->
+  <div class="table-wrap iq-table-wrap">
+    <table class="data-table iq-table">
+      <thead id="iqTableHead"></thead>
+      <tbody id="iqTableBody">
+        <tr><td colspan="15"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Loading students from all centers…</div></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── Save bar (explicit save only) ───────────────────── -->
+  <div id="iqSaveBar" class="iq-savebar hidden">
+    <span class="iq-savebar-text" id="iqSaveText">0 unsaved edits</span>
+    <div class="iq-savebar-actions">
+      <button type="button" id="iqDiscardBtn" class="btn iq-discard-btn">Discard</button>
+      <button type="button" id="iqSaveBtn" class="btn iq-save-btn">💾 Save changes</button>
+    </div>
+  </div>
+
+  <p class="sub iq-legend">
+    Pending = inquiry received, not yet enrolled. Converted = enrolled after inquiring.
+    Lost = dropped before ever enrolling. Students with no inquiry trail (no inquiry status,
+    inquiry date or DT) are not included. If no inquiry date is on record, the earliest
+    Diagnostic Test date is shown instead, marked DT. Stale = pending longer than the
+    “Stale after” threshold. Aged 2m+ = received 2+ months ago, never enrolled (pending
+    or lost) — always ignores the date filter. Click a name for full details, subjects, DT history and a
+    timeline. Click any Inquiry Date, School, Grade or Notes cell to edit it in place —
+    nothing is written until you press Save changes. ✏️ opens the student form for students
+    in your current center. Export downloads exactly the saved data shown, per center and list.
+  </p>
+</main>
+
+<!-- ── Detail drawer ─────────────────────────────────────── -->
+<div id="drawerScrim" class="iq-drawer-scrim hidden"></div>
+<aside id="drawer" class="iq-drawer" aria-hidden="true" aria-label="Inquiry details"></aside>
+
+<!-- ── Export options modal ──────────────────────────────── -->
+<div id="exModal" class="iq-modal hidden">
+  <div class="iq-modal-card ex-modal-card">
+    <h3>⬇ Export Excel</h3>
+    <p class="ex-note">Each selected list becomes a titled section in one sheet, like your PO paper report.</p>
+    <div class="po-modal-field">
+      <div class="ex-head-row">
+        <span class="po-modal-label">Centers</span>
+        <button type="button" id="exCentersToggle" class="ex-mini-btn">Select all</button>
+      </div>
+      <div id="exCenterList" class="ex-center-list"></div>
+    </div>
+    <div class="po-modal-field">
+      <span class="po-modal-label">Lists</span>
+      <label class="ex-list-opt"><input type="checkbox" id="exSecPending" checked> Pending</label>
+      <label class="ex-list-opt"><input type="checkbox" id="exSecConverted" checked> Converted</label>
+      <label class="ex-list-opt"><input type="checkbox" id="exSecLost" checked> Lost (not enrolled)</label>
+    </div>
+    <p id="exPreview" class="ex-preview"></p>
+    <p class="ex-note">Current search, subject and period filters still apply. Unsaved edits are not included — press Save changes first if needed.</p>
+    <div class="po-modal-actions">
+      <button type="button" id="exCancel" class="btn iq-discard-btn">Cancel</button>
+      <button type="button" id="exConfirm" class="btn iq-export-btn">⬇ Export</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+setTimeout(function () {
+  if (!window.__iqBooted) {
+    document.getElementById('jsFailBanner')?.classList.remove('hidden');
+    document.getElementById('page-loader')?.classList.add('hidden');
+  }
+}, 6000);
+</script>
+<script type="module" src="inquiries.js"></script>
+</body>
+</html>
