@@ -136,5 +136,23 @@ export default {
   pshOnlyWithFu: "僅顯示有跟進記錄",
   sentAll: "全部",
   sentNotYet: "❌ 尚未發送",
-  sentYes: "✅ 已發送"
+  sentYes: "✅ 已發送",
+  // VERSION N
+  comboTitle: "📬 已發送訊息 vs 學生人數",
+  comboRange6: "6 個月",
+  comboRange12: "12 個月",
+  comboMsgs: "已發送訊息",
+  comboCalls: "通話",
+  comboStudents: "學生",
+  comboExport: "匯出圖表 (PNG)",
+  comboSentTotal: "已發送",
+  comboAvgMo: "平均/月",
+  comboPeak: "高峰",
+  comboVsPrev: "較上月",
+  comboInProgress: "* 本月進行中",
+  comboNoSeries: "請於圖例選擇至少一個數列。",
+  comboCoverage: "涵蓋率",
+  copySummary: "📋 複製摘要",
+  summaryCopied: "📋 已複製摘要",
+  logsSentOf: "已發送"
 };

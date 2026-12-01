@@ -412,3 +412,29 @@ header#csHeader{padding:1rem .8rem;gap:.6rem}
 .chip-btn{padding:.38rem .6rem;font-size:.76rem}
 .title-wrap h1{font-size:1.1rem}
 }
+/* =========================================
+⏸ PAUSES — dual-month stat card (exact monthly pause events)
+Self-contained override · keep at end of file
+========================================= */
+.kpi-pause-dual{justify-content:space-between;gap:.3rem}
+.kpi-pause-dual .pd-block{display:flex;flex-direction:column;gap:.2rem}
+.kpi-pause-dual .pd-month{
+display:flex;align-items:center;gap:.35rem;
+font-size:.68rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);
+}
+.kpi-pause-dual .pd-month em{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:#94a3b8}
+.kpi-pause-dual .pd-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.kpi-pause-dual .pd-dot.now{background:var(--amber);box-shadow:0 0 0 3px rgba(217,119,6,.16)}
+.kpi-pause-dual .pd-dot.prev{background:#94a3b8}
+.kpi-pause-dual .pd-line{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.kpi-pause-dual .pd-sep{height:1px;margin:.1rem 0;background:linear-gradient(90deg,rgba(217,119,6,.4),var(--line) 55%,transparent)}
+.kpi-pause-dual .pd-prev-val{font-size:1.15rem;font-weight:800;letter-spacing:-.3px;line-height:1.15;color:var(--ink-soft)}
+.kpi-pause-dual .kpi-delta.pd-sm{font-size:.66rem;padding:.08rem .45rem}
+.kpi-pause-dual .pd-prev .pd-month{color:#94a3b8}
+@media (max-width:768px){
+.kpi-pause-dual .pd-prev-val{font-size:1.05rem}
+.kpi-pause-dual .pd-line{gap:.4rem}
+}
+@media print{
+.kpi-pause-dual .pd-dot.now{box-shadow:none}
+}

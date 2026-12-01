@@ -617,37 +617,56 @@ function genDemo() {
   CENTER_NAME = 'Sample Center (demo)';
 }
 
-/* ---------------- subject month state (mirrors form/dropbook/timetable rules) ---------------- */
+/* ---------------- subject month state ----------------
+   Single source of truth: the stored subject status — the same field the
+   Students page and Drop Book read/write. For the current month we report
+   exactly what is stored, so every page agrees. Past months are
+   reconstructed from enrol / drop / pause / completer / resume dates.
+   pendingRequest / resumeRequest never change state on their own; the
+   Drop Book confirmation is what flips the stored status. */
 function subjectStateInMonth(sub, mi) {
+  const status = String(sub.status || 'current').toLowerCase();
+  const now = miNow();
+
+  // Present month: stored status wins.
+  if (mi >= now) {
+    if (status === 'current')   return 'current';
+    if (status === 'pause')     return 'paused';
+    if (status === 'drop')      return 'dropped';
+    if (status === 'completer') return 'completed';
+    return 'none'; // inquiry
+  }
+
+  // Past months: reconstruct history from dates.
   const start = miFromISO(sub.enrolDate);
   if (start == null || mi < start) return 'none';
-  const pr = (sub.pendingRequest && !sub.pendingRequest.cancelled && sub.pendingRequest.type) ? sub.pendingRequest : null;
-  const rr = (sub.resumeRequest && !sub.resumeRequest.processed) ? sub.resumeRequest : null;
-  const resumeMi = sub.resumedAt
-    ? miFromISO(sub.resumedAt)
-    : (rr && parseInt(rr.returnYear) && parseInt(rr.returnMonth) ? miOf(parseInt(rr.returnYear), parseInt(rr.returnMonth)) : null);
+  if (status === 'inquiry') return 'none';
+
+  const resumeMi = sub.resumedAt ? miFromISO(sub.resumedAt) : null;
   const resumedBy = m => resumeMi != null && m >= resumeMi;
-  const cMi = completerMiOf(sub);
-  if (sub.status === 'completer' && cMi != null && mi >= cMi) return 'completed';
+
+  if (status === 'completer') {
+    const cMi = completerMiOf(sub);
+    if (cMi != null && mi >= cMi) return 'completed';
+  }
+
   const dMi = dropMiOf(sub);
-  if (dMi != null && mi >= dMi && (sub.status === 'drop' || sub.resumed === true) && !resumedBy(mi)) return 'dropped';
-  if (pr && pr.type === 'drop' && sub.status !== 'drop') {
-    const y = parseInt(pr.dropYear), m = parseInt(pr.dropMonth);
-    if (y && m && mi >= miOf(y, m) && !resumedBy(mi)) return 'dropped';
+  if (dMi != null && mi >= dMi && (status === 'drop' || sub.resumed === true) && !resumedBy(mi)) {
+    return 'dropped';
   }
-  const inWin = (fY, fM, tY, tM) => {
-    if (!(fY && fM)) return false;
-    const from = miOf(fY, fM);
-    const to = (tY && tM) ? miOf(tY, tM) : Infinity;
-    return mi >= from && mi <= to;
-  };
-  let pA = inWin(parseInt(sub.pauseFromYear), parseInt(sub.pauseFromMonth), parseInt(sub.pauseToYear), parseInt(sub.pauseToMonth));
-  if (sub.status === 'pause' && !(parseInt(sub.pauseFromYear) && parseInt(sub.pauseFromMonth))) {
-    const f = miFromISO(sub.updatedAt) ?? miNow();
-    pA = mi >= f;
+
+  const pFrom = pauseMiOf(sub) ?? (status === 'pause' ? (miFromISO(sub.updatedAt) ?? now) : null);
+  if (pFrom != null && mi >= pFrom) {
+    const tY = parseInt(sub.pauseToYear), tM = parseInt(sub.pauseToMonth);
+    const pTo = (tY && tM) ? miOf(tY, tM) : null;
+    // pauseTo is the expected return, never an automatic resume.
+    // Only a recorded resume (resumedAt) ends a pause early.
+    const end = resumeMi != null ? resumeMi
+      : status === 'pause' ? Infinity
+      : (pTo != null ? pTo + 1 : now);
+    if (mi < end) return 'paused';
   }
-  const pP = pr && pr.type === 'pause' && inWin(parseInt(pr.pauseFromYear), parseInt(pr.pauseFromMonth), parseInt(pr.pauseToYear), parseInt(pr.pauseToMonth));
-  if ((pA || pP) && !resumedBy(mi)) return 'paused';
+
   return 'current';
 }
 
@@ -3512,3 +3531,77 @@ document.addEventListener('DOMContentLoaded', async () => {
   initReveal();
   $('page-loader').classList.add('hidden');
 });
+
+/* =========================================
+⏸ PAUSES — dual-month stat card
+Self-contained override · keep at end of file
+Counts exact pause-start events per month (pauseFromMonth / pauseFromYear),
+the same series as “Pause starts” in the intake chart — never the running
+total of paused subjects and never a sum over the selected Range.
+Row 1: this month's pauses, ± vs last month.
+Row 2: last month's pauses, ± vs the month before.
+Only the card that held #kPaused is rebuilt; every other KPI, chart,
+export and the navbar are untouched.
+========================================= */
+function initPauseDualCard() {
+const anchor = $('kPaused') || $('pdNowVal');
+const card = anchor ? anchor.closest('.kpi') : null;
+if (!card || card.dataset.pdDual) return;
+card.dataset.pdDual = '1';
+card.classList.add('kpi-pause-dual');
+card.title = 'Exact number of new pauses recorded in each month (pause start dates), each compared with its previous month.';
+card.innerHTML = `
+<span class="kpi-label">Pauses</span>
+<div class="pd-block">
+<span class="pd-month"><i class="pd-dot now"></i>This month <em id="pdNowMi"></em></span>
+<span class="pd-line"><span class="kpi-value" id="pdNowVal">0</span><span class="kpi-delta flat" id="pdNowD"></span></span>
+</div>
+<div class="pd-sep"></div>
+<div class="pd-block pd-prev">
+<span class="pd-month"><i class="pd-dot prev"></i>Last month <em id="pdPrevMi"></em></span>
+<span class="pd-line"><span class="pd-prev-val" id="pdPrevVal">0</span><span class="kpi-delta flat pd-sm" id="pdPrevD"></span></span>
+</div>`;
+}
+function pdSetDelta(el, diff, refLabel, small) {
+if (!el) return;
+const base = 'kpi-delta' + (small ? ' pd-sm' : '');
+if (diff == null) {
+el.className = base + ' flat';
+el.textContent = '– no earlier month';
+return;
+}
+if (diff === 0) {
+el.className = base + ' flat';
+el.textContent = '– same as ' + refLabel;
+return;
+}
+const good = diff < 0; // fewer pauses is good, mirrors the drops card
+el.className = base + ' ' + (good ? 'up' : 'down');
+el.textContent = (diff > 0 ? '▲ +' : '▼ ') + diff + ' vs ' + refLabel;
+}
+function renderPauseDual() {
+if (!M) return;
+const anchor = $('pdNowVal');
+const card = anchor ? anchor.closest('.kpi') : null;
+if (!card || !card.classList.contains('kpi-pause-dual')) return;
+const a = M.pauseStartArr, n = a.length;
+const nowV = n >= 1 ? a[n - 1] : 0;
+const prevV = n >= 2 ? a[n - 2] : 0;
+const setTxt = (id, txt) => { const el = $(id); if (el) el.textContent = txt; };
+setTxt('pdNowMi', miLabel(M.end));
+setTxt('pdPrevMi', miLabel(M.end - 1));
+animateNumber($('pdNowVal'), nowV);
+animateNumber($('pdPrevVal'), prevV);
+pdSetDelta($('pdNowD'), n >= 2 ? nowV - prevV : null, 'last month', false);
+pdSetDelta($('pdPrevD'), n >= 3 ? prevV - a[n - 3] : null, miLabel(M.end - 2), true);
+}
+// Wrap the existing render pass. The rebuilt card no longer contains
+// #kPaused / #kPausedD, so the original renderAll skips those two lines
+// (both helpers guard on a missing element) and this card is driven
+// entirely by the exact pause-event series above.
+const csRenderAllBase = renderAll;
+renderAll = function () {
+initPauseDualCard();
+csRenderAllBase();
+renderPauseDual();
+};

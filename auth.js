@@ -441,100 +441,129 @@ function showError(msg) {
 
 // ==========================================
 // 🔄 BACKGROUND MULTI-PATH SYNC FOR PENDING REQUESTS
+// + AUTO DROP FROM PAUSE (3 full months after the pause month)
 // ==========================================
 export async function syncPendingRequests(centerId) {
-  if (!centerId) return;
-  try {
-    const snap = await get(ref(db, `centers/${centerId}/students`));
-    if (!snap.exists()) return;
+if (!centerId) return;
+try {
+const snap = await get(ref(db, `centers/${centerId}/students`));
+if (!snap.exists()) return;
+const multiPathUpdates = {};
+const now = new Date();
+const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+const currentYear = String(now.getFullYear());
+const currentMonthIndex = now.getFullYear() * 12 + (now.getMonth() + 1);
+let confirmedCount = 0;
+let autoDropCount = 0;
+snap.forEach(child => {
+   const student = child.val();
+   const id = child.key;
+   let studentChanged = false;
+   if (student.subjects) {
+     const subjects = Array.isArray(student.subjects) ? student.subjects : Object.values(student.subjects || {});
+     subjects.forEach(sub => {
+       // ONLY confirm genuine pending requests when their month arrives.
+       if (!(sub.pendingRequest && !sub.pendingRequest.cancelled && (sub.status === 'current' || sub.status === 'inquiry'))) return;
+       const pr = sub.pendingRequest;
+       let targetMonth = '', targetYear = '';
+       if (pr.type === 'drop') { targetMonth = pr.dropMonth; targetYear = pr.dropYear; }
+       else if (pr.type === 'pause') { targetMonth = pr.pauseFromMonth; targetYear = pr.pauseFromYear; }
+       if (!targetMonth || !targetYear) return;
+       if (targetYear < currentYear || (targetYear === currentYear && targetMonth <= currentMonth)) {
+         if (!sub.dropBook) sub.dropBook = {};
+         sub.dropBook.confirmed = true;
+         sub.dropBook.confirmedAt = new Date().toISOString();
+         sub.status = pr.type;
+         if (pr.type === 'drop') {
+           sub.dropMonth = pr.dropMonth; sub.dropYear = pr.dropYear; sub.dropReason = pr.reason;
+         } else {
+           sub.pauseFromMonth = pr.pauseFromMonth; sub.pauseFromYear = pr.pauseFromYear;
+           sub.pauseToMonth = pr.pauseToMonth; sub.pauseToYear = pr.pauseToYear;
+           sub.pauseReason = pr.reason;
+         }
+         delete sub.pendingRequest;
+         studentChanged = true;
+         confirmedCount++;
+       }
+     });
+     // ==========================================================
+     // 🔄 AUTO DROP FROM PAUSE
+     // Once 3 full months have passed since the pause month,
+     // convert the pause in place — one clean history row:
+     //   • drop month/year = the month the student PAUSED
+     //   • reason = "AUTO DROP FROM PAUSE: " + pause reason
+     //   • notes get the same line appended below existing text
+     //   • the full pause state is archived to pauseArchive first
+     // Skips subjects with an active pending or resume request.
+     // ==========================================================
+     subjects.forEach(sub => {
+       if (sub.status !== 'pause') return;
+       if (sub.pendingRequest && !sub.pendingRequest.cancelled) return;
+       if (sub.resumeRequest && !sub.resumeRequest.processed) return;
+       const pauseMonthNum = parseInt(sub.pauseFromMonth, 10);
+       const pauseYearNum = parseInt(sub.pauseFromYear, 10);
+       if (!pauseMonthNum || !pauseYearNum) return;
+       const monthsPaused = currentMonthIndex - (pauseYearNum * 12 + pauseMonthNum);
+       if (monthsPaused < 3) return;
 
-    const multiPathUpdates = {};
-    const now = new Date();
-    const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
-    const currentYear = String(now.getFullYear());
+       const pauseReason = (sub.pauseReason || '').trim() || 'Not specified';
+       const autoDropLine = `AUTO DROP FROM PAUSE: ${pauseReason}`;
+       const stamp = new Date().toISOString();
 
-    snap.forEach(child => {
-      const student = child.val();
-      const id = child.key;
-      let studentChanged = false;
+       // 1) Archive the complete pause state so it is never lost.
+       const pauseSnapshot = {
+         status: 'pause',
+         pauseFromMonth: sub.pauseFromMonth || '',
+         pauseFromYear: sub.pauseFromYear || '',
+         pauseToMonth: sub.pauseToMonth || '',
+         pauseToYear: sub.pauseToYear || '',
+         pauseReason: sub.pauseReason || '',
+         dropBook: sub.dropBook ? { ...sub.dropBook } : null,
+         archivedAt: stamp,
+         archivedBy: 'auto-drop-after-3-months'
+       };
+       const priorArchive = sub.pauseArchive;
+       sub.pauseArchive = Array.isArray(priorArchive) ? priorArchive : (priorArchive ? [priorArchive] : []);
+       sub.pauseArchive.push(pauseSnapshot);
 
-      if (student.subjects) {
-        const subjects = Array.isArray(student.subjects) ? student.subjects : Object.values(student.subjects || {});
-        subjects.forEach(sub => {
-          let shouldConfirm = false;
-          let targetMonth = '';
-          let targetYear = '';
-          
-          // Check pending requests
-          if (sub.pendingRequest && !sub.pendingRequest.cancelled && (sub.status === 'current' || sub.status === 'inquiry')) {
-            const pr = sub.pendingRequest;
-            if (pr.type === 'drop') { 
-              targetMonth = pr.dropMonth; 
-              targetYear = pr.dropYear; 
-              shouldConfirm = true;
-            } else if (pr.type === 'pause') { 
-              targetMonth = pr.pauseFromMonth; 
-              targetYear = pr.pauseFromYear; 
-              shouldConfirm = true;
-            }
-          }
-          // 🆕 Also check direct drop/pause entries that haven't been confirmed yet
-          else if ((sub.status === 'drop' || sub.status === 'pause') && !sub.dropBook?.confirmed) {
-            if (sub.status === 'drop') {
-              targetMonth = sub.dropMonth;
-              targetYear = sub.dropYear;
-            } else {
-              targetMonth = sub.pauseFromMonth;
-              targetYear = sub.pauseFromYear;
-            }
-            shouldConfirm = true;
-          }
-          
-          // If we have a target date and it's arrived, confirm it
-          if (shouldConfirm && targetMonth && targetYear) {
-            if (targetYear < currentYear || (targetYear === currentYear && targetMonth <= currentMonth)) {
-              // Initialize dropBook if it doesn't exist
-              if (!sub.dropBook) sub.dropBook = {};
-              
-              // Mark as confirmed
-              sub.dropBook.confirmed = true;
-              sub.dropBook.confirmedAt = new Date().toISOString();
-              
-              // If it was a pending request, process it
-              if (sub.pendingRequest && !sub.pendingRequest.cancelled) {
-                const pr = sub.pendingRequest;
-                sub.status = pr.type;
-                if (pr.type === 'drop') {
-                  sub.dropMonth = pr.dropMonth;
-                  sub.dropYear = pr.dropYear;
-                  sub.dropReason = pr.reason;
-                } else {
-                  sub.pauseFromMonth = pr.pauseFromMonth;
-                  sub.pauseFromYear = pr.pauseFromYear;
-                  sub.pauseToMonth = pr.pauseToMonth;
-                  sub.pauseToYear = pr.pauseToYear;
-                  sub.pauseReason = pr.reason;
-                }
-                delete sub.pendingRequest;
-              }
-              
-              studentChanged = true;
-            }
-          }
-        });
-      }
+       // 2) Convert in place — drop month is the PAUSE month, not today.
+       sub.status = 'drop';
+       sub.dropMonth = sub.pauseFromMonth;
+       sub.dropYear = sub.pauseFromYear;
+       sub.dropReason = autoDropLine;
 
-      if (studentChanged) {
-        student.updatedAt = new Date().toISOString();
-        multiPathUpdates[`centers/${centerId}/students/${id}`] = student;
-      }
-    });
+       // 3) Comments: AUTO DROP line below any existing notes.
+       const existingNotes = (sub.dropBook && sub.dropBook.notes) ? sub.dropBook.notes : '';
+       sub.dropBook = {
+         ...(sub.dropBook || {}),
+         notes: existingNotes ? `${existingNotes}\n${autoDropLine}` : autoDropLine,
+         autoDropped: true,
+         autoDroppedAt: stamp,
+         updatedAt: stamp
+       };
 
-    if (Object.keys(multiPathUpdates).length > 0) {
-      await update(ref(db), multiPathUpdates);
-      console.log(`✅ Synced & auto-confirmed ${Object.keys(multiPathUpdates).length} students.`);
-    }
-  } catch (err) {
-    console.error("Error syncing pending requests:", err);
-  }
+       // 4) Clear live pause fields (already preserved in pauseArchive).
+       delete sub.pauseFromMonth;
+       delete sub.pauseFromYear;
+       delete sub.pauseToMonth;
+       delete sub.pauseToYear;
+       delete sub.pauseReason;
+
+       studentChanged = true;
+       autoDropCount++;
+     });
+   }
+   if (studentChanged) {
+     student.updatedAt = new Date().toISOString();
+     multiPathUpdates[`centers/${centerId}/students/${id}`] = student;
+   }
+ });
+ if (Object.keys(multiPathUpdates).length > 0) {
+   await update(ref(db), multiPathUpdates);
+   if (confirmedCount > 0) console.log(`✅ Confirmed ${confirmedCount} pending request(s).`);
+   if (autoDropCount > 0) console.log(`🔄 Auto-dropped ${autoDropCount} pause(s) after 3 months (drop month = pause month).`);
+ }
+} catch (err) {
+console.error('Error syncing pending requests:', err);
+}
 }

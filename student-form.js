@@ -1,4 +1,4 @@
-import { auth, db, logout } from './auth.js';
+import { auth, db, logout, syncPendingRequests } from './auth.js';
 import { ref, push, set, get, remove, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t } from './student-form-i18n.js';
@@ -3537,8 +3537,9 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
      fetchTeachers(),
      fetchCenters(),
      fetchFamilyStudents()
- ]).then(() => {
-     if (isEdit) {
+]).then(async () => {
+await syncPendingRequests(centerId);
+if (isEdit) {
          loadStudentData();
      } else {
          const handed = applyBoothDtHandoff();
