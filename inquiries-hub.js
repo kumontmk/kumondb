@@ -1,7 +1,7 @@
 /* 🕵️🔗 INQUIRIES HUB — Verify + Share tabs for inquiries.html.
-   Centers: MK / PT (Taipa) + C (Macau peninsula). The center filter and the
-   printed poster line are filled from this list, so inquiries.html itself
-   never needs editing when centers change. */
+   Centers: MK / PT (Taipa) + C (Macau peninsula). Contact app (WhatsApp /
+   WeChat + optional WeChat ID) is captured on the public form and carried
+   through the queue, drawer, CSV export and the student's inquiry note. */
 import { auth, db } from './auth.js';
 import { ref, get, set, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -9,17 +9,10 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
-/* Same logo asset as the public form — root first, then common folders. */
 const LOGO_HIDE_WORDMARK = true;
 const LOGO_CANDIDATES = [
-  'kumonlogo.png',
-  'resources/kumonlogo.png',
-  'assets/kumonlogo.png',
-  'images/kumonlogo.png',
-  'img/kumonlogo.png',
-  'kumonLogo.png',
-  'resources/kumonLogo.png',
-  'resources/kumonlogo.PNG'
+  'kumonlogo.png','resources/kumonlogo.png','assets/kumonlogo.png','images/kumonlogo.png',
+  'img/kumonlogo.png','kumonLogo.png','resources/kumonLogo.png','resources/kumonlogo.PNG'
 ];
 let logoUrlCache = null;
 function resolveLogoUrl() {
@@ -46,6 +39,14 @@ const CENTERS = [
 const centerDef = code => CENTERS.find(c => c.id === code) || null;
 const centerShort = code => { const c = centerDef(code); return c ? `${c.id} · ${c.en.replace('Kumon ','')}` : (code || '—'); };
 const centerLabel = code => { const c = centerDef(code); return c ? `${c.en} ${c.zh}` : (code || '—'); };
+
+/* 💬 contact apps */
+const APPS = {
+  whatsapp:{ label:'WhatsApp', cls:'wa', icon:'💬' },
+  wechat:{ label:'WeChat 微信', cls:'wc', icon:'🟢' }
+};
+const appsOf = r => Array.isArray(r?.contactApps) ? r.contactApps.filter(k => APPS[k]) : [];
+const appsText = r => appsOf(r).map(k => APPS[k].label).join(' · ');
 
 const RULES_JSON = `{
   "rules": {
@@ -189,7 +190,7 @@ async function copyText(text,msg){
   toast(msg||'📋 Copied to clipboard.','ok');
 }
 
-/* ---------- connection panel ---------- */
+/* ---------- connection panel + shared injected styles ---------- */
 function injectConnStyles(){
   if($('iqhConnStyle'))return;
   const st=document.createElement('style'); st.id='iqhConnStyle';
@@ -223,7 +224,22 @@ function injectConnStyles(){
   .iqh-chk{display:inline-flex;align-items:center;gap:.35rem;font-size:.72rem;font-weight:700;border-radius:999px;
     padding:.2rem .65rem;border:1px solid var(--border);background:#f8fafc;color:var(--text-light)}
   .iqh-chk.ok{background:#d1fae5;border-color:#a7f3d0;color:#065f46}
-  .iqh-chk.bad{background:#fee2e2;border-color:#fecaca;color:#991b1b}`;
+  .iqh-chk.bad{background:#fee2e2;border-color:#fecaca;color:#991b1b}
+
+  /* 💬 contact app badges + quick actions */
+  .iqh-app-tag{display:inline-flex;align-items:center;gap:.25rem;border-radius:6px;padding:.06rem .45rem;
+    font-size:.68rem;font-weight:800;border:1px solid transparent;white-space:nowrap}
+  .iqh-app-tag.wa{background:#dcf7ee;color:#065f46;border-color:#a7f3d0}
+  .iqh-app-tag.wc{background:#e9f7e6;color:#256d33;border-color:#bb e0c0;border-color:#bbe0c0}
+  .iqh-wx-id{display:inline-block;background:#f6fbf7;border:1px dashed #bbe0c0;color:#256d33;
+    border-radius:6px;padding:.02rem .45rem;font-size:.7rem;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .iqh-contact-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.55rem}
+  .iqh-mini-act{display:inline-flex;align-items:center;gap:.3rem;font:inherit;font-size:.74rem;font-weight:700;
+    border-radius:999px;padding:.3rem .75rem;cursor:pointer;text-decoration:none;border:1px solid var(--border);
+    background:#fff;color:var(--primary-mid);transition:filter .15s,transform .15s}
+  .iqh-mini-act:hover{transform:translateY(-1px);filter:brightness(1.04)}
+  .iqh-mini-act.wa{background:#dcf7ee;border-color:#a7f3d0;color:#065f46}
+  .iqh-mini-act.wc{background:#e9f7e6;border-color:#bbe0c0;color:#256d33}`;
   document.head.appendChild(st);
 }
 function connPanel(host){
@@ -339,7 +355,7 @@ function subscribe(){
   if(H.unsubs.length)return;
   H.unsubs.push(onValue(ref(db,'publicInquiryQueue'),snap=>{
     H.readOk=true;
-    const q={};snap.forEach(c=>{const v=c.val()||{};q[c.key]={id:c.key,...v,subjects:v.subjects||[],languages:v.languages||[]};});
+    const q={};snap.forEach(c=>{const v=c.val()||{};q[c.key]={id:c.key,...v,subjects:v.subjects||[],languages:v.languages||[],contactApps:v.contactApps||[]};});
     H.queue=q;
     const pending=Object.values(q).filter(r=>r.status==='pending').length;
     if(H.prevPending!==null&&pending>H.prevPending){
@@ -387,7 +403,7 @@ function queueRows(){
   if(f.status!=='all')rows=rows.filter(r=>(r.status||'pending')===f.status);
   if(f.center!=='all')rows=rows.filter(r=>r.center===f.center);
   const q=f.q.trim().toLowerCase();
-  if(q)rows=rows.filter(r=>[r.name,r.phone,r.school,r.source,r.otherCenterName,centerLabel(r.center),(SRC[r.source]||[])[1]].join(' ').toLowerCase().includes(q));
+  if(q)rows=rows.filter(r=>[r.name,r.phone,r.school,r.source,r.otherCenterName,r.wechatId,appsText(r),centerLabel(r.center),(SRC[r.source]||[])[1]].join(' ').toLowerCase().includes(q));
   rows.sort((a,b)=>{
     if(f.sort==='old')return String(a.createdAt).localeCompare(String(b.createdAt));
     if(f.sort==='name')return String(a.name).localeCompare(String(b.name),'zh-Hant');
@@ -395,6 +411,9 @@ function queueRows(){
     return String(b.createdAt).localeCompare(String(a.createdAt));
   });
   return rows;
+}
+function appTags(r){
+  return appsOf(r).map(k=>`<span class="iqh-app-tag ${APPS[k].cls}">${APPS[k].icon} ${esc(APPS[k].label)}</span>`).join('');
 }
 function renderQueue(){
   const all=Object.values(H.queue);
@@ -430,6 +449,7 @@ function renderQueue(){
         <span class="iqh-card-status"><span class="iqh-st ${st[1]}">${st[0]}</span></span>
       </div>
       <div class="iqh-card-meta">${subs}<span class="iq-center-pill" title="${esc(centerLabel(r.center))}">${esc(r.center||'—')}</span>${tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(r.phone)}</a>`:''}</div>
+      ${appsOf(r).length||r.wechatId?`<div class="iqh-card-line">${appTags(r)}${r.wechatId?`<span class="iqh-wx-id">ID ${esc(r.wechatId)}</span>`:''}</div>`:''}
       <div class="iqh-card-line">${disc}<span class="iqh-src-tag">${src[0]} ${esc(r.source==='other'?(r.sourceOther||'Other'):src[1])}</span><span>${esc(fmtDateTime(r.createdAt))}</span></div>
       ${r.status==='verified'&&r.studentId?`<div class="iqh-card-line"><span class="iqh-verified-link">✓ In database · ${esc(r.centerName||r.centerId||'')}</span></div>`:''}
       ${r.status==='rejected'&&r.rejectReason?`<div class="iqh-card-line"><b>Reason:</b> ${esc(r.rejectReason)}</div>`:''}
@@ -460,6 +480,11 @@ async function centerStudents(cid){
   H.studentsCache[cid]={at:Date.now(),list};
   return list;
 }
+function contactLine(v){
+  const apps=appsText(v);
+  if(!apps && !v.wechatId) return '';
+  return `Contact via: ${apps||'—'}${v.wechatId?` · WeChat ID ${v.wechatId}`:''}`;
+}
 function buildStudent(r,edits){
   const v={...r,...edits};
   const names=splitName(v.name);
@@ -487,6 +512,7 @@ function buildStudent(r,edits){
     },
     note:[
       `Online inquiry ${fmtDate(inqDate)} · ${(SRC[v.source]||['',''])[1]}${v.source==='other'?' ('+(v.sourceOther||'')+')':''}`,
+      contactLine(v),
       `Languages: ${(v.languages||[]).map(k=>(LANGS.find(x=>x.k===k)||{}).l||k).join(', ')||'—'}`,
       v.discussion==='yes'?'Face-to-face after assessment: Yes':`Callback: ${v.callbackTime||'—'}`,
       v.otherCenter==='yes'?`Other center: ${v.otherCenterName||'yes'}`:'',
@@ -622,6 +648,11 @@ function renderDrawer(){
   const subjRow=SUBJ.map(d=>`<label class="iqh-subj-opt subj-chip ${d.cls}"><input type="checkbox" class="iqh-subj-cb" data-subj="${d.k}"${(v.subjects||[]).includes(d.k)?' checked':''}>${d.label}</label>`).join('');
   const kv=(k,val)=>`<dt>${esc(k)}</dt><dd>${val||'—'}</dd>`;
   const editable=(r.status||'pending')==='pending';
+  const tel=digits(r.phone);
+  const acts=[];
+  if(appsOf(r).includes('whatsapp')&&tel) acts.push(`<a class="iqh-mini-act wa" href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">💬 Open WhatsApp</a>`);
+  if(r.wechatId) acts.push(`<button type="button" class="iqh-mini-act wc" id="iqhCopyWx">📋 Copy WeChat ID</button>`);
+  if(tel) acts.push(`<a class="iqh-mini-act" href="tel:${esc(tel)}">📞 Call</a>`);
   $('iqhDrawer').innerHTML=`
     <div class="iq-dr-head">
       <div class="iq-dr-toprow">
@@ -655,16 +686,19 @@ function renderDrawer(){
         ${kv('Birthday',esc(fmtDate(v.birthday)))}${kv('Age',v.ageYears!==''&&v.ageYears!=null?esc(v.ageYears+' yr'):'')}
         ${kv('Grade',esc(v.grade))}${kv('School',esc(v.school))}
         ${kv('Subjects',(v.subjects||[]).map(k=>{const d=SUBJ.find(x=>x.k===k);return d?`<span class="subj-chip ${d.cls}">${d.label}</span>`:'';}).join(' '))}
-        ${kv('Phone',digits(v.phone)?`<a class="iq-tel" href="tel:${esc(digits(v.phone))}">${esc(v.phone)}</a>`:'')}
+        ${kv('Phone',tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(v.phone)}</a>`:'')}
       </dl></div>`}
-      <div class="iq-dr-sec"><h4>Parent's answers</h4><dl class="iq-dr-kv">
+      <div class="iq-dr-sec"><h4>Contact &amp; parent's answers</h4><dl class="iq-dr-kv">
         ${kv('Center',esc(centerLabel(r.center)))}
+        ${kv('Phone',tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(r.phone)}</a>`:'')}
+        ${kv('App',appTags(r)||'—')}
+        ${r.wechatId?kv('WeChat ID',`<span class="iqh-wx-id">${esc(r.wechatId)}</span>`):''}
         ${kv('After assessment',r.discussion==='yes'?'<span class="iqh-f2f-tag">🤝 Face-to-face</span>':`<span class="iqh-call-tag">📞 ${esc(r.callbackTime||'')}</span>`)}
         ${kv('Languages',esc((r.languages||[]).map(k=>(LANGS.find(x=>x.k===k)||{}).l||k).join(' · ')))}
         ${kv('Heard via',esc((SRC[r.source]||['',''])[1])+(r.sourceOther?' — '+esc(r.sourceOther):''))}
         ${kv('Other center',r.otherCenter==='yes'?esc(r.otherCenterName||'Yes'):'No')}
         ${kv('Consent',r.consent?'✓ Given':'—')}
-      </dl></div>
+      </dl>${acts.length?`<div class="iqh-contact-actions">${acts.join('')}</div>`:''}</div>
       ${r.status==='verified'?`<div class="iq-dr-sec"><h4>Database record</h4>
         <span class="iqh-verified-link">✓ Verified ${esc(fmtDateTime(r.verifiedAt))} by ${esc(r.verifiedBy||'staff')}</span>
         <div class="iq-dr-sub">${esc(r.centerName||'')} · student ${esc(r.studentId||'')}</div></div>`:''}
@@ -686,7 +720,19 @@ function renderDrawer(){
   d.querySelector('#iqhDrClose').onclick=closeDrawer;
   d.querySelector('#iqhDrPrev').onclick=()=>drawerNav(-1);
   d.querySelector('#iqhDrNext').onclick=()=>drawerNav(1);
-  d.querySelector('#iqhDrCopy').onclick=()=>copyText([r.name,`DOB: ${r.birthday||'—'} · Grade ${r.grade||'—'} · ${r.school||''}`,`Subjects: ${(r.subjects||[]).map(k=>(SUBJ.find(x=>x.k===k)||{}).label).join(', ')}`,`Center: ${centerLabel(r.center)} · Phone: ${r.phone}`,`Discussion: ${r.discussion==='yes'?'face-to-face':r.callbackTime}`,`Languages: ${(r.languages||[]).join(', ')}`,`Source: ${r.source}`,r.notes?`Notes: ${r.notes}`:''].filter(Boolean).join('\n'));
+  d.querySelector('#iqhCopyWx')?.addEventListener('click',()=>copyText(r.wechatId,'📋 WeChat ID copied.'));
+  d.querySelector('#iqhDrCopy').onclick=()=>copyText([
+    r.name,
+    `DOB: ${r.birthday||'—'} · Grade ${r.grade||'—'} · ${r.school||''}`,
+    `Subjects: ${(r.subjects||[]).map(k=>(SUBJ.find(x=>x.k===k)||{}).label).join(', ')}`,
+    `Center: ${centerLabel(r.center)} · Phone: ${r.phone}`,
+    appsText(r)?`App: ${appsText(r)}`:'',
+    r.wechatId?`WeChat ID: ${r.wechatId}`:'',
+    `Discussion: ${r.discussion==='yes'?'face-to-face':r.callbackTime}`,
+    `Languages: ${(r.languages||[]).join(', ')}`,
+    `Source: ${r.source}`,
+    r.notes?`Notes: ${r.notes}`:''
+  ].filter(Boolean).join('\n'));
   d.querySelector('#iqhDrDelete').onclick=()=>deleteOne(r.id);
   d.querySelector('#iqhDrReopen')?.addEventListener('click',()=>reopen(r.id));
   const readEdits=()=>{
@@ -833,7 +879,9 @@ function renderShareCharts(){
   $('iqhSources').innerHTML=srcArr.length?srcArr.map(([k,n],i)=>sbar((SRC[k]||['','Other'])[1],n,smax,SRC_COLORS[i%SRC_COLORS.length])).join(''):'<p class="hint">No submissions yet.</p>';
   const cCounts=CENTERS.map(c=>({c,n:rows.filter(r=>r.center===c.id).length}));
   const cmax=Math.max(1,...cCounts.map(x=>x.n));
-  $('iqhCenters').innerHTML=cCounts.map(({c,n})=>sbar(centerShort(c.id),n,cmax,c.color)).join('');
+  $('iqhCenters').innerHTML=cCounts.map(({c,n})=>sbar(centerShort(c.id),n,cmax,c.color)).join('')
+    + [['WhatsApp',rows.filter(r=>appsOf(r).includes('whatsapp')).length,'#087f5b'],['WeChat',rows.filter(r=>appsOf(r).includes('wechat')).length,'#2f9e44']]
+      .map(([l,n,c])=>sbar(l,n,Math.max(1,rows.length),c)).join('');
   $('iqhLangs').innerHTML=LANGS.map(d=>{const n=rows.filter(r=>(r.languages||[]).includes(d.k)).length;return `<span class="iqh-lang-chip">${esc(d.l)} <b>${n}</b></span>`;}).join('');
 }
 function renderShare(){buildLinks();renderShareStats();renderShareCharts();}
@@ -843,10 +891,11 @@ function exportQueue(){
   const rows=queueRows();
   if(!rows.length){toast('Nothing to export.','err');return;}
   const cell=v=>{const s=String(v??'');return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
-  const head=['Received','Name','DOB','Age','Grade','School','Subjects','Center','Phone','Face-to-face','Callback','Languages','Source','Other center','Status','Notes','Ref'];
+  const head=['Received','Name','DOB','Age','Grade','School','Subjects','Center','Phone','Contact app','WeChat ID','Face-to-face','Callback','Languages','Source','Other center','Status','Notes','Ref'];
   const lines=[head.join(',')];
   rows.forEach(r=>lines.push([r.createdDate||String(r.createdAt).slice(0,10),r.name,r.birthday,r.ageYears,r.grade,r.school,
     (r.subjects||[]).map(k=>(SUBJ.find(x=>x.k===k)||{}).label).join('; '),centerLabel(r.center),r.phone,
+    appsText(r),r.wechatId||'',
     r.discussion==='yes'?'Yes':'No',r.callbackTime,(r.languages||[]).join('; '),
     r.source==='other'?(r.sourceOther||'Other'):(SRC[r.source]||['',''])[1],
     r.otherCenter==='yes'?(r.otherCenterName||'Yes'):'No',ST[r.status||'pending'][0],r.notes,r.id].map(cell).join(',')));

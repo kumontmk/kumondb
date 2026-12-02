@@ -90,7 +90,7 @@ const T = {
   trust1:['~30 min per subject','每科約 30 分鐘'], trust2:['Ages 2–15','適合 2–15 歲'], trust3:['Results explained','詳細講解結果'],
   rail1:['Your child','孩子資料'], rail1d:['Name, birthday, grade, school','姓名、出生日期、年級、學校'],
   rail2:['Interests','學習意向'], rail2d:['Subjects & center','科目與中心'],
-  rail3:['Contact','聯絡安排'], rail3d:['Phone, discussion, languages','電話、面談、語言'],
+  rail3:['Contact','聯絡安排'], rail3d:['Phone, app, discussion','電話、應用程式、面談'],
   rail4:['Review','確認提交'], rail4d:['Check & send','核對並送出'],
   step1h:['About your child','孩子的資料'], step2h:['Learning interests','學習意向'],
   step3h:['Contact & discussion','聯絡與面談'], step4h:['Review & submit','核對及提交'],
@@ -108,7 +108,15 @@ const T = {
   fOc:['Is your child enrolled in another after-school center?','孩子現時是否就讀其他補習中心？'],
   yes:['Yes','是'], no:['No','否'], ocName:['Center name','中心名稱'], ocNamePh:['Name of the center','請輸入中心名稱'],
   fPhone:['Contact number','聯絡電話'], fPhonePh:['6xxx xxxx','6xxx xxxx'],
-  phoneHint:['We will call or WhatsApp to arrange the assessment.','我們將致電或 WhatsApp 安排評估。'],
+  phoneHint:['We will call or message to arrange the assessment.','我們將致電或傳訊息安排評估。'],
+  fApp:['Which app is this number on?','這個電話號碼使用哪個應用程式？'],
+  fAppHint:['Choose both if this number is on both apps.','如兩個都有使用，可同時選擇。'],
+  appWhatsD:['Message or call on WhatsApp','可用 WhatsApp 訊息或通話'],
+  appWechatD:['Message or call on WeChat','可用微信訊息或通話'],
+  fWechatId:['WeChat ID (optional)','微信號（可選）'],
+  fWechatIdPh:['e.g. wxid_abc123 or your WeChat ID','例如：wxid_abc123 或您的微信號'],
+  wechatHint:['Only needed if this number is not linked to your WeChat account.','只有在此電話號碼未連結微信帳號時才需要填寫。'],
+  errApp:['Choose WhatsApp or WeChat.','請選擇 WhatsApp 或微信。'],
   fDisc:['Can you stay for a face-to-face discussion after the assessment?','評估後，家長可否留下面談講解結果？'],
   discYesD:['Talk with the instructor right after','評估後即時與導師面談'], discNoD:['We will call you instead','我們改為致電講解'],
   fCall:['A convenient time for us to call','方便接聽電話的時間'], fCallPh:['e.g. Weekdays after 6pm','例如：平日晚上六時後'],
@@ -154,7 +162,8 @@ const T = {
   flushed:['Sent! Your inquiry has been received.','已送出！我們已收到您的登記。'],
   stillBlocked:['Still not connected — your answers remain saved here.','仍未連線 — 答案繼續保留在此裝置。'],
   dobL:['DOB','出生日期'], gradeL:['Grade','年級'], schoolL:['School','學校'], langsL:['Languages','語言'],
-  phoneL:['Phone','電話'], discL:['After assessment','評估後'], f2f:['Face-to-face','可面談'], callAt:['Call:','來電：'],
+  phoneL:['Phone','電話'], appL:['Contact app','聯絡應用程式'], wechatL:['WeChat ID','微信號'],
+  discL:['After assessment','評估後'], f2f:['Face-to-face','可面談'], callAt:['Call:','來電：'],
   otherCenter:['Other center','其他補習中心'], none:['—','—'], thSubjects:['Subjects','科目'], thCenter:['Center','中心'], thSource:['Source','途徑']
 };
 const SCHOOLS = ['聯國 SON','培華 PUI WA','培道幼稚園 POOI TO','婦聯小白兔托兒所 Creche','氹仔坊衆學校 FONG CHONG','澳大附小 ASUM','澳門培正 Pui Ching Macau','培正路環校部 Pui Ching Middle School-Coloane','濠江英才幼稚園 HKP','澳門三育 SAMYUK-英','澳門三育 SAMYUK-中','聖公會中學 MAC','澳門國際學校 TIS','澳門葡文學校 EPM','庇道學校 BRITO','氹仔中葡學校 LUSO-TAIPA','聖保祿學校 Escola São Paulo','澳門粵華-英文 YUET WA','澳門粵華-中文 YUET WA','鮑思高 DON BOSCO','二龍喉公立學校 Escola Oficial','聖羅撒女子-英文 Santa Rosa','聖羅撒女子-中文 Santa Rosa','嘉諾撒聖心 Sacred Heart','澳門浸信中學 MBC','濠江中學 Hou Kong','教業中學 KAO YIP','鏡平學校 Keang Peng','澳門嶺南中學 Ling Nam','化地瑪聖母女子學校 Fatima','東南學校 Tong Nam',"勞工子弟學校 The Workers'",'澳門慈幼中學 IS','聖公會蔡高中學 Sheng Kung Hui'];
@@ -182,6 +191,15 @@ const SUBJ_DEFS = [
   { k:'english', cls:'eng', icon:'Aa', label:'subEng', desc:'subEngD' },
   { k:'chinese', cls:'chi', icon:'字', label:'subChi', desc:'subChiD' }
 ];
+/* 💬 contact apps — distinct marks so they never rely on colour alone */
+const APP_DEFS = [
+  { k:'whatsapp', cls:'wa', label:['WhatsApp','WhatsApp'], desc:'appWhatsD',
+    svg:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 2a8 8 0 1 1-4.2 14.8l-.4-.2-2.6.7.7-2.5-.2-.4A8 8 0 0 1 12 4Z"/><path d="M9.1 7.6c-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.7 2.7 4.2 3.7 2 .8 2.4.7 2.9.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.3-.2-.6-.3l-1.4-.7c-.2-.1-.4-.1-.5.1l-.6.8c-.1.2-.3.2-.5.1-.2-.1-1-.4-1.9-1.2-.7-.6-1.2-1.4-1.3-1.6-.1-.2 0-.4.1-.5l.4-.5c.1-.2.1-.3.2-.5 0-.2 0-.3-.1-.4l-.6-1.5Z"/></svg>' },
+  { k:'wechat', cls:'wc', label:['WeChat','微信'], desc:'appWechatD',
+    svg:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.2 3C5.2 3 2 5.7 2 9c0 1.9 1.1 3.6 2.8 4.7L4 16l2.6-1.3c.8.2 1.7.4 2.6.4h.5a5.6 5.6 0 0 1-.1-1.1c0-3.2 3.1-5.8 7-5.8h.6C16.6 5.2 13.2 3 9.2 3Zm-2.4 3.4a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Zm4.8 0a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Z"/><path d="M22 14.1c0-2.7-2.7-4.9-6-4.9s-6 2.2-6 4.9c0 2.7 2.7 4.9 6 4.9.7 0 1.4-.1 2-.3l2.2 1.1-.6-1.9c1.5-.9 2.4-2.3 2.4-3.8Zm-8-1.4a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Zm4 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Z"/></svg>' }
+];
+const appLabel = k => { const d = APP_DEFS.find(x => x.k === k); return d ? d.label[li()] : k; };
+
 const LANG_DEFS = [{ k:'mandarin', badge:'普', label:'langMan' }, { k:'english', badge:'Aa', label:'langEng' }, { k:'cantonese', badge:'粵', label:'langCan' }];
 const SRC_DEFS = [
   { k:'facebook', icon:'📘', l:['Facebook','Facebook'] }, { k:'instagram', icon:'📸', l:['Instagram','Instagram'] },
@@ -208,7 +226,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
 const S = { lang:'en', step:1, grade:'', subjects:new Set(), center:'', oc:'', disc:'', langs:new Set(), src:'',
-  channel:'direct', successShown:false, connOk:null, statsOk:false, lastLocalId:'', probing:false, flushing:false };
+  apps:new Set(), channel:'direct', successShown:false, connOk:null, statsOk:false, lastLocalId:'', probing:false, flushing:false };
 const li = () => S.lang === 'zh' ? 1 : 0;
 const L = k => (T[k] || ['',''])[li()];
 const fmtDate = iso => { const p = String(iso||'').slice(0,10).split('-'); return p.length===3 ? (S.lang==='zh' ? `${p[0]}年${+p[1]}月${+p[2]}日` : `${+p[2]}-${MONTHS[+p[1]-1]||p[1]}-${p[0]}`) : String(iso||''); };
@@ -251,7 +269,30 @@ function injectStyles() {
   .iqf-wait .iqf-send:hover{background:#095a75}
   .iqf-conn{display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;font-weight:800;color:#8aa3b0;margin-top:.6rem}
   .iqf-dot{width:8px;height:8px;border-radius:50%;background:#8aa3b0}
-  .iqf-dot.ok{background:#087f5b}.iqf-dot.bad{background:#d92d55}`;
+  .iqf-dot.ok{background:#087f5b}.iqf-dot.bad{background:#d92d55}
+
+  /* 💬 contact app picker */
+  .app-grid{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+  .app-card{position:relative;display:flex;align-items:center;gap:.7rem;font-family:inherit;
+    border:2px solid #ece3d2;background:#fff;border-radius:16px;padding:.85rem 2rem .85rem .9rem;
+    cursor:pointer;text-align:left;transition:transform .18s,box-shadow .18s,border-color .18s,background .18s}
+  .app-card:hover{transform:translateY(-2px);box-shadow:0 1px 3px rgba(7,59,76,.06),0 8px 26px rgba(7,59,76,.08)}
+  .app-card:focus-visible{outline:3px solid rgba(17,138,178,.45);outline-offset:2px}
+  .app-ic{flex-shrink:0;width:42px;height:42px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;transition:background .18s}
+  .app-ic svg{width:24px;height:24px;display:block}
+  .app-card.wa .app-ic{background:#dcf7ee;color:#087f5b}
+  .app-card.wc .app-ic{background:#e9f7e6;color:#2f9e44}
+  .app-tx{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+  .app-tt{font-weight:800;font-size:.95rem;color:#073b4c;line-height:1.25}
+  .app-ds{font-size:.73rem;color:#8aa3b0;font-weight:600;line-height:1.3}
+  .app-card.wa.sel{border-color:#087f5b;background:#dcf7ee}
+  .app-card.wc.sel{border-color:#2f9e44;background:#e9f7e6}
+  .app-card.sel .app-ic{background:#fff}
+  .app-card.sel .app-ds{color:#4a6b7c}
+  #wWechatId{margin-bottom:0}
+  #wechatWrap{background:#f6fbf7;border:2px dashed #cde9d3;border-radius:14px;padding:.75rem .85rem}
+  .field.invalid .app-card{border-color:#fde5ec}
+  @media (max-width:720px){.app-grid{grid-template-columns:1fr}}`;
   document.head.appendChild(st);
 }
 function ensureLiveUi() {
@@ -302,6 +343,58 @@ function renderLiveUi() {
       : S.connOk === false ? (S.lang==='zh'?'連線中斷 — 答案會暫存在此裝置':'Connection unavailable — answers are kept on this device')
       : (S.lang==='zh'?'正在檢查連線…':'Checking connection…');
   }
+}
+
+/* ---------- 💬 contact app field (built beside the phone field) ---------- */
+function ensureContactAppField() {
+  if ($('wApp')) return;
+  const phone = $('wPhone');
+  if (!phone) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+  wrap.id = 'wApp';
+  wrap.innerHTML = `
+    <label id="appLabel"></label>
+    <div id="appGrid" class="app-grid"></div>
+    <small class="hint" id="appHint"></small>
+    <div id="wechatWrap" class="hidden reveal">
+      <div class="field" id="wWechatId">
+        <label for="fWechatId" id="wechatLabel"></label>
+        <input id="fWechatId" type="text" maxlength="60" autocomplete="off" spellcheck="false">
+        <small class="hint" id="wechatHint"></small>
+      </div>
+    </div>`;
+  phone.insertAdjacentElement('afterend', wrap);
+  $('fWechatId').addEventListener('input', saveDraftSoon);
+}
+function buildAppGrid() {
+  if (!$('wApp')) return;
+  $('appLabel').textContent = L('fApp');
+  $('appHint').textContent = L('fAppHint');
+  $('wechatLabel').textContent = L('fWechatId');
+  $('wechatHint').textContent = L('wechatHint');
+  $('fWechatId').placeholder = L('fWechatIdPh');
+  $('appGrid').innerHTML = APP_DEFS.map(d => `
+    <button type="button" class="app-card ${d.cls}${S.apps.has(d.k) ? ' sel' : ''}" data-app="${d.k}" aria-pressed="${S.apps.has(d.k)}">
+      <span class="check-badge"><svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 7"/></svg></span>
+      <span class="app-ic">${d.svg}</span>
+      <span class="app-tx">
+        <span class="app-tt">${esc(d.label[li()])}</span>
+        <span class="app-ds">${esc(L(d.desc))}</span>
+      </span>
+    </button>`).join('');
+  $$('#appGrid .app-card').forEach(b => b.onclick = () => {
+    const k = b.dataset.app;
+    S.apps.has(k) ? S.apps.delete(k) : S.apps.add(k);
+    b.classList.toggle('sel', S.apps.has(k));
+    b.setAttribute('aria-pressed', S.apps.has(k));
+    $('wechatWrap').classList.toggle('hidden', !S.apps.has('wechat'));
+    if (S.apps.has('wechat') && !S.apps.has('whatsapp')) {
+      setTimeout(() => $('fWechatId')?.focus({ preventScroll:true }), 120);
+    }
+    clearErr('wApp'); saveDraftSoon();
+  });
+  $('wechatWrap').classList.toggle('hidden', !S.apps.has('wechat'));
 }
 
 /* ---------- toast ---------- */
@@ -461,6 +554,7 @@ function buildGrids() {
     clearErr('wOc'); saveDraftSoon();
   });
   $('ocNameWrap').classList.toggle('hidden', S.oc!=='yes');
+  buildAppGrid();
   $('discGrid').innerHTML = [{v:'yes',ic:'🤝',t:L('yes'),d:L('discYesD')},{v:'no',ic:'📞',t:L('no'),d:L('discNoD')}].map(d => `
     <button type="button" class="disc-card${S.disc===d.v?' sel':''}" data-disc="${d.v}" aria-pressed="${S.disc===d.v}">
       <span class="check-badge"><svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 7"/></svg></span>
@@ -524,8 +618,8 @@ function updateAge() {
   chip.textContent = a.invalid?'—':`${a.y} ${L('ageYr')} ${a.m} ${L('ageMo')}`;
   chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop');
 }
-function setErr(w,k){const el=$(w);if(!el)return;el.classList.add('invalid');let e=el.querySelector('.err');if(!e){e=document.createElement('small');e.className='err';el.appendChild(e);}e.textContent=L(k);}
-function clearErr(w){const el=$(w);if(!el)return;el.classList.remove('invalid');el.querySelector('.err')?.remove();}
+function setErr(w,k){const el=$(w);if(!el)return;el.classList.add('invalid');let e=el.querySelector(':scope > .err');if(!e){e=document.createElement('small');e.className='err';el.appendChild(e);}e.textContent=L(k);}
+function clearErr(w){const el=$(w);if(!el)return;el.classList.remove('invalid');el.querySelector(':scope > .err')?.remove();}
 function validateStep(n) {
   let ok=true, first='';
   const bad=(w,k)=>{setErr(w,k);ok=false;if(!first)first=w;};
@@ -539,8 +633,9 @@ function validateStep(n) {
     if (!S.center) bad('wCenter','errCenter');
     if (!S.oc) bad('wOc','errOc');
     if (S.oc==='yes'&&!$('ocName').value.trim()) bad('wOcName','errOcName');
-  } else if (n===3){['wPhone','wDisc','wCall','wLangs','wSrc','wSrcOther'].forEach(clearErr);
+  } else if (n===3){['wPhone','wApp','wDisc','wCall','wLangs','wSrc','wSrcOther'].forEach(clearErr);
     const d=digits($('fPhone').value); if(d.length<6||d.length>15) bad('wPhone','errPhone');
+    if (!S.apps.size) bad('wApp','errApp');
     if (!S.disc) bad('wDisc','errDisc');
     if (S.disc==='no'&&!$('fCall').value.trim()) bad('wCall','errCall');
     if (!S.langs.size) bad('wLangs','errLangs');
@@ -571,7 +666,10 @@ function collect() {
     grade:S.grade==='__other'?$('gradeOther').value.trim():S.grade, school:$('fSchool').value.trim(),
     subjects:[...S.subjects], center:S.center,
     otherCenter:S.oc, otherCenterName:S.oc==='yes'?$('ocName').value.trim():'',
-    phone:$('fPhone').value.trim(), discussion:S.disc, callbackTime:S.disc==='no'?$('fCall').value.trim():'',
+    phone:$('fPhone').value.trim(),
+    contactApps:[...S.apps],
+    wechatId:S.apps.has('wechat')?($('fWechatId')?.value||'').trim():'',
+    discussion:S.disc, callbackTime:S.disc==='no'?$('fCall').value.trim():'',
     languages:[...S.langs], source:S.src, sourceOther:S.src==='other'?$('srcOther').value.trim():'',
     consent:$('fConsent').checked
   };
@@ -583,13 +681,23 @@ function renderReview() {
   $('reviewBox').innerHTML =
     sec(L('step1h'),1,row(L('fName'),c.name)+row(L('dobL'),fmtDate(c.birthday))+row(L('age'),c.ageYears!==''?`${c.ageYears} ${L('ageYr')} ${c.ageMonths} ${L('ageMo')}`:'')+row(L('gradeL'),S.grade==='__other'?c.grade:gradeLabel(c.grade))+row(L('schoolL'),c.school))+
     sec(L('step2h'),2,row(L('thSubjects'),c.subjects.map(subjLabel).join(' · '))+row(L('thCenter'),centerLabel(c.center))+row(L('otherCenter'),c.otherCenter==='yes'?`${L('yes')} — ${c.otherCenterName}`:(c.otherCenter?L('no'):'')))+
-    sec(L('step3h'),3,row(L('phoneL'),c.phone)+row(L('discL'),c.discussion==='yes'?L('f2f'):(c.discussion==='no'?`${L('callAt')} ${c.callbackTime}`:''))+row(L('langsL'),c.languages.map(langLabel).join(' · '))+row(L('thSource'),c.source==='other'?`${srcLabel('other')} — ${c.sourceOther}`:srcLabel(c.source)));
+    sec(L('step3h'),3,row(L('phoneL'),c.phone)+row(L('appL'),c.contactApps.map(appLabel).join(' · '))+(c.wechatId?row(L('wechatL'),c.wechatId):'')+row(L('discL'),c.discussion==='yes'?L('f2f'):(c.discussion==='no'?`${L('callAt')} ${c.callbackTime}`:''))+row(L('langsL'),c.languages.map(langLabel).join(' · '))+row(L('thSource'),c.source==='other'?`${srcLabel('other')} — ${c.sourceOther}`:srcLabel(c.source)));
   $$('#reviewBox .rev-edit').forEach(b=>b.onclick=()=>goToStep(+b.dataset.goto,true));
 }
-function snapshot(){return{v:3,at:Date.now(),step:S.step,f:{name:$('fName').value,dob:$('fDob').value,grade:S.grade,gradeOther:$('gradeOther').value,school:$('fSchool').value,subjects:[...S.subjects],center:S.center,oc:S.oc,ocName:$('ocName').value,phone:$('fPhone').value,disc:S.disc,call:$('fCall').value,langs:[...S.langs],src:S.src,srcOther:$('srcOther').value,consent:$('fConsent').checked}};}
+function snapshot(){return{v:4,at:Date.now(),step:S.step,f:{name:$('fName').value,dob:$('fDob').value,grade:S.grade,gradeOther:$('gradeOther').value,school:$('fSchool').value,subjects:[...S.subjects],center:S.center,oc:S.oc,ocName:$('ocName').value,phone:$('fPhone').value,apps:[...S.apps],wechatId:$('fWechatId')?.value||'',disc:S.disc,call:$('fCall').value,langs:[...S.langs],src:S.src,srcOther:$('srcOther').value,consent:$('fConsent').checked}};}
 const saveDraftSoon = debounce(()=>{ if(S.successShown)return; try{localStorage.setItem('iqfDraft',JSON.stringify(snapshot()));}catch{} },500);
 function clearDraft(){try{localStorage.removeItem('iqfDraft');}catch{}}
-function applyDraft(d){const f=d.f||{};$('fName').value=f.name||'';$('fDob').value=f.dob||'';S.grade=f.grade||'';$('gradeOther').value=f.gradeOther||'';$('fSchool').value=f.school||'';S.subjects=new Set(f.subjects||[]);S.center=f.center||'';S.oc=f.oc||'';$('ocName').value=f.ocName||'';$('fPhone').value=f.phone||'';S.disc=f.disc||'';$('fCall').value=f.call||'';S.langs=new Set(f.langs||[]);S.src=f.src||'';$('srcOther').value=f.srcOther||'';$('fConsent').checked=!!f.consent;buildGrids();updateAge();updateLangCount();goToStep(Math.min(4,Math.max(1,d.step||1)),true);}
+function applyDraft(d){
+  const f=d.f||{};
+  $('fName').value=f.name||'';$('fDob').value=f.dob||'';S.grade=f.grade||'';$('gradeOther').value=f.gradeOther||'';
+  $('fSchool').value=f.school||'';S.subjects=new Set(f.subjects||[]);S.center=f.center||'';S.oc=f.oc||'';
+  $('ocName').value=f.ocName||'';$('fPhone').value=f.phone||'';
+  S.apps=new Set(f.apps||[]);
+  if ($('fWechatId')) $('fWechatId').value=f.wechatId||'';
+  S.disc=f.disc||'';$('fCall').value=f.call||'';S.langs=new Set(f.langs||[]);S.src=f.src||'';
+  $('srcOther').value=f.srcOther||'';$('fConsent').checked=!!f.consent;
+  buildGrids();updateAge();updateLangCount();goToStep(Math.min(4,Math.max(1,d.step||1)),true);
+}
 
 /* ---------- submit ---------- */
 function showBlocked() {
@@ -611,7 +719,7 @@ async function submitForm() {
   const btn=$('submitBtn'); btn.disabled=true; btn.querySelector('span').textContent=L('sending');
   $('submitErr').classList.add('hidden');
   const now=new Date();
-  const payload={...collect(),v:3,status:'pending',channel:S.channel,lang:S.lang,createdAt:now.toISOString(),createdDate:dkey(now)};
+  const payload={...collect(),v:4,status:'pending',channel:S.channel,lang:S.lang,createdAt:now.toISOString(),createdDate:dkey(now)};
   const localId = 'L' + now.getTime().toString(36) + Math.random().toString(36).slice(2,6);
   S.lastLocalId = localId;
   setOutbox([...outbox(), { localId, payload }]);
@@ -651,7 +759,20 @@ function resetForAnother(){
   $('successView').classList.add('hidden');$('inqForm').classList.remove('hidden');
   goToStep(1,true); renderLiveUi();
 }
-function answersText(){const c=collect();return[`${L('fName')}: ${c.name}`,`${L('dobL')}: ${c.birthday}`,`${L('gradeL')}: ${S.grade==='__other'?c.grade:gradeLabel(c.grade)}`,`${L('schoolL')}: ${c.school}`,`${L('thSubjects')}: ${c.subjects.map(subjLabel).join(', ')}`,`${L('thCenter')}: ${centerLabel(c.center)}`,`${L('phoneL')}: ${c.phone}`,`${L('discL')}: ${c.discussion==='yes'?L('f2f'):c.callbackTime}`,`${L('langsL')}: ${c.languages.map(langLabel).join(', ')}`,`${L('thSource')}: ${c.source==='other'?c.sourceOther:srcLabel(c.source)}`,`${L('otherCenter')}: ${c.otherCenter==='yes'?c.otherCenterName:L('no')}`].join('\n');}
+function answersText(){
+  const c=collect();
+  return [
+    `${L('fName')}: ${c.name}`,`${L('dobL')}: ${c.birthday}`,
+    `${L('gradeL')}: ${S.grade==='__other'?c.grade:gradeLabel(c.grade)}`,`${L('schoolL')}: ${c.school}`,
+    `${L('thSubjects')}: ${c.subjects.map(subjLabel).join(', ')}`,`${L('thCenter')}: ${centerLabel(c.center)}`,
+    `${L('phoneL')}: ${c.phone}`,`${L('appL')}: ${c.contactApps.map(appLabel).join(', ')}`,
+    c.wechatId?`${L('wechatL')}: ${c.wechatId}`:'',
+    `${L('discL')}: ${c.discussion==='yes'?L('f2f'):c.callbackTime}`,
+    `${L('langsL')}: ${c.languages.map(langLabel).join(', ')}`,
+    `${L('thSource')}: ${c.source==='other'?c.sourceOther:srcLabel(c.source)}`,
+    `${L('otherCenter')}: ${c.otherCenter==='yes'?c.otherCenterName:L('no')}`
+  ].filter(Boolean).join('\n');
+}
 
 /* ---------- confetti ---------- */
 let confettiRunning=false;
@@ -677,6 +798,7 @@ function setupParallax(){
 /* ---------- boot ---------- */
 async function boot(){
   try{S.lang=localStorage.getItem('iqfLang')||((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');}catch{S.lang='en';}
+  ensureContactAppField();
   applyLang();
   initBrandLogo();
   ensureLiveUi();
