@@ -1,6 +1,7 @@
 import { auth, db } from './auth.js';
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { ensurePoLangStyles, ensurePoLangField, applyPoLangs, readPoLangs, updatePoLangHint, normalizePoLanguages, poLangsEqual, poLangTagsHtml, poLangRequiredMsg } from './po-language.js';
 
 const REQUIRED_PERMISSION = 'followUps';
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -81,6 +82,13 @@ function initializePOReport() {
     let modalSid = null;
     let modalPo = 'no';
 
+    // 🆕 PO language checkboxes (injected into the PO modal, after the PO date field)
+    ensurePoLangStyles();
+    const poDateModalField = $('poModalDate')?.closest('.po-modal-field');
+    if (poDateModalField) {
+        ensurePoLangField({ fieldId: 'poLangField', groupId: 'poLangGroup', anchor: poDateModalField, place: 'after' });
+    }
+
     function todayIso() {
         const d = new Date();
         const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -94,6 +102,7 @@ function initializePOReport() {
             case 'grade':       return r.grade || '';
             case 'po':          return r.po;
             case 'poDate':      return r.poDate || '';
+            case 'poLanguages': return r.poLanguages || [];
             case 'comments':    return r.poComments || '';
         }
         return '';
@@ -104,7 +113,9 @@ function initializePOReport() {
     }
     function isDirty(r, f) {
         const p = pending[r.id];
-        return !!p && f in p && p[f] !== savedVal(r, f);
+        if (!p || !(f in p)) return false;
+        if (f === 'poLanguages') return !poLangsEqual(p[f], savedVal(r, f));
+        return p[f] !== savedVal(r, f);
     }
     function pendingStats() {
         let fields = 0, students = 0;
@@ -148,6 +159,11 @@ function initializePOReport() {
         });
         const d = $('poModalDate');
         if (d) d.disabled = modalPo !== 'yes';
+        const lf = $('poLangField');
+        if (lf) {
+            lf.style.display = modalPo === 'yes' ? '' : 'none';
+            updatePoLangHint(lf);
+        }
     }
     function openPoModal(r) {
         modalSid = r.id;
@@ -155,6 +171,7 @@ function initializePOReport() {
         setText('poModalName', r.nameCn || r.namePinyin || 'Unknown');
         const d = $('poModalDate');
         if (d) d.value = effVal(r, 'poDate') || (modalPo === 'yes' ? todayIso() : '');
+        applyPoLangs('poLangField', effVal(r, 'poLanguages'));
         syncModalOpts();
         $('poModal')?.classList.remove('hidden');
         if (d && !d.disabled) d.focus();
@@ -168,9 +185,17 @@ function initializePOReport() {
         if (!r) { closePoModal(); return; }
         const d = $('poModalDate');
         const dateVal = modalPo === 'yes' ? (d?.value || '') : '';
+        const langs = modalPo === 'yes' ? readPoLangs('poLangGroup') : [];
+        // Legacy rows already YES with no language stored may stay blank ("not set")
+        const legacyEmpty = savedVal(r, 'po') === 'yes' && savedVal(r, 'poLanguages').length === 0;
+        if (modalPo === 'yes' && langs.length === 0 && !legacyEmpty) {
+            showToast(poLangRequiredMsg(), 'err');
+            return;
+        }
         const p = pending[r.id] || (pending[r.id] = {});
         if (modalPo === savedVal(r, 'po')) delete p.po; else p.po = modalPo;
         if (dateVal === savedVal(r, 'poDate')) delete p.poDate; else p.poDate = dateVal;
+        if (poLangsEqual(langs, savedVal(r, 'poLanguages'))) delete p.poLanguages; else p.poLanguages = langs;
         if (!Object.keys(p).length) delete pending[r.id];
         closePoModal();
         renderTable(currentView, currentScope);
@@ -233,6 +258,7 @@ function initializePOReport() {
             if ('grade' in p)       updates[base + 'grade'] = p.grade;
             if ('po' in p)          updates[base + 'parentOrientation'] = (p.po === 'yes' ? 'Yes' : 'No');
             if ('poDate' in p)      updates[base + 'poDate'] = p.poDate;
+            if ('poLanguages' in p) updates[base + 'poLanguages'] = p.poLanguages.length ? p.poLanguages : null;
             if ('comments' in p)    updates[base + (effPo === 'yes' ? 'poNote' : 'poReason')] = p.comments;
             touched.push({ r, p });
         }
@@ -244,6 +270,7 @@ function initializePOReport() {
                 if ('grade' in p) r.grade = p.grade;
                 if ('po' in p) r.po = p.po;
                 if ('poDate' in p) r.poDate = p.poDate;
+                if ('poLanguages' in p) r.poLanguages = p.poLanguages.slice();
                 if ('comments' in p) {
                     r.poComments = p.comments;
                     r.comments = [r.studyState, p.comments].filter(Boolean).join(' — ');
@@ -394,6 +421,7 @@ function initializePOReport() {
 
         const po = s.parentOrientation === 'Yes' ? 'yes' : 'no';
         const poDate = s.poDate || '';
+        const poLanguages = normalizePoLanguages(s.poLanguages);
         const poComments = po === 'yes'
             ? [poDate ? `PO ${fmtDate(poDate)}` : '', (s.poNote || '').trim()].filter(Boolean).join(' — ')
             : (s.poReason || '').trim();
@@ -410,7 +438,7 @@ function initializePOReport() {
 
         const searchBlob = [
             nameCn, namePinyin, s.nickname || '', phone, school, grade,
-            centerName, abbr, studyState, s.poReason || '', s.poNote || '',
+            centerName, abbr, studyState, s.poReason || '', s.poNote || '', poLanguages.join(' '),
             ...Object.values(subjInfo).flat()
         ].join(' ').toLowerCase();
 
@@ -418,7 +446,7 @@ function initializePOReport() {
             id, centerId, centerName, abbr,
             nameCn, namePinyin, phone, school, grade,
             inquiryDate, inquiryIsDt, subjects, subjInfo, hasEnrol,
-            studyState, po, poDate, poComments, comments, searchBlob
+            studyState, po, poDate, poLanguages, poComments, comments, searchBlob
         };
     }
 
@@ -455,7 +483,7 @@ function initializePOReport() {
             console.error('PO report load error:', err);
             loadStatus.className = 'status-chip err';
             loadStatus.textContent = '⚠ Load failed — tap to retry';
-            tbody.innerHTML = `<tr><td colspan="14" class="empty-state">❌ ${esc(err.message)}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="15" class="empty-state">❌ ${esc(err.message)}</td></tr>`;
         } finally {
             isFetching = false;
             $('page-loader')?.classList.add('hidden');
@@ -565,7 +593,7 @@ function initializePOReport() {
     }
     function renderTable(rows, scope) {
         const showCenter = scope === 'all';
-        const totalCols = showCenter ? 14 : 13;
+        const totalCols = showCenter ? 15 : 14;
         thead.innerHTML = `
             <tr>
                 <th rowspan="2" class="po-th-num">#</th>
@@ -576,7 +604,7 @@ function initializePOReport() {
                 <th rowspan="2" data-sort="school" class="${sortKey === 'school' ? 'sorted' : ''}">School${sortInd('school')}</th>
                 <th rowspan="2" data-sort="grade" class="${sortKey === 'grade' ? 'sorted' : ''}">Grade${sortInd('grade')}</th>
                 <th colspan="4" class="po-group">SUBJECT</th>
-                <th colspan="2" class="po-group">PO</th>
+                <th colspan="3" class="po-group">PO</th>
             </tr>
             <tr>
                 <th title="Math">M</th>
@@ -584,6 +612,7 @@ function initializePOReport() {
                 <th title="English EFL">L</th>
                 <th title="Chinese">C</th>
                 <th data-sort="po" class="${sortKey === 'po' ? 'sorted' : ''}">Y/N${sortInd('po')}</th>
+                <th>Language</th>
                 <th>Comments</th>
             </tr>`;
 
@@ -622,11 +651,17 @@ function initializePOReport() {
             const poBadgeInner = effPo === 'yes'
                 ? `<span class="fu-badge b-ok">YES</span>`
                 : `<span class="fu-badge b-bad">NOT YET</span>`;
-            const poDirty = (isDirty(r, 'po') || isDirty(r, 'poDate')) ? ' dirty' : '';
-            const poBtn = `<button type="button" class="po-editcell${poDirty}" data-sid="${esc(r.id)}" data-field="po" title="Click to set status and confirm date">${poBadgeInner}</button>`;
+            const poDirty = (isDirty(r, 'po') || isDirty(r, 'poDate') || isDirty(r, 'poLanguages')) ? ' dirty' : '';
+            const poBtn = `<button type="button" class="po-editcell${poDirty}" data-sid="${esc(r.id)}" data-field="po" title="Click to set status, confirm date and language">${poBadgeInner}</button>`;
             const poDateLine = (effPo === 'yes' && effPoDate)
                 ? `<div class="sub">${esc(fmtDate(effPoDate))}</div>`
                 : '';
+
+            const langInner = effPo === 'yes'
+                ? poLangTagsHtml(effVal(r, 'poLanguages'))
+                : '<span class="po-no-sub">—</span>';
+            const langDirty = isDirty(r, 'poLanguages') ? ' dirty' : '';
+            const langBtn = `<button type="button" class="po-editcell${langDirty}" data-sid="${esc(r.id)}" data-field="po" title="Click to set the PO language">${langInner}</button>`;
 
             const manualPending = pending[r.id] && 'inquiryDate' in pending[r.id];
             const dtTag = (!manualPending && r.inquiryIsDt && r.inquiryDate)
@@ -654,6 +689,7 @@ function initializePOReport() {
                 <td class="po-sub-cell" data-label="C">${subCell(r, 'C')}</td>
                 <td class="po-sub-mobile" data-label="Subjects"><div class="po-mobile-pills">${mobilePills}</div></td>
                 <td class="po-po" data-label="PO"><div class="po-po-inner">${poBtn}${poDateLine}</div></td>
+                <td class="po-lang-cell" data-label="Language">${langBtn}</td>
                 <td class="po-comments" data-label="Comments">${stateBadge}${commentsInner}</td>
             </tr>`;
         }).join('');
@@ -735,9 +771,9 @@ function runExport() {
 }
 
 function exportSections(secs, selCenterIds) {
-    const TOTAL = 12;
-    const head1 = ['#', 'INQUIRY DATE', 'NAME', 'PHONE NUMBER', 'SCHOOL', 'GRADE', 'SUBJECT', '', '', '', 'PO', ''];
-    const head2 = ['', '', '', '', '', '', 'M', 'R', 'L', 'C', 'Y/N', 'Comments'];
+    const TOTAL = 13;
+    const head1 = ['#', 'INQUIRY DATE', 'NAME', 'PHONE NUMBER', 'SCHOOL', 'GRADE', 'SUBJECT', '', '', '', 'PO', '', ''];
+    const head2 = ['', '', '', '', '', '', 'M', 'R', 'L', 'C', 'Y/N', 'Language', 'Comments'];
     const dataRow = (r, i) => [
         i + 1,
         fmtDate(r.inquiryDate),
@@ -750,6 +786,7 @@ function exportSections(secs, selCenterIds) {
         r.subjects.L ? 'Yes' : '',
         r.subjects.C ? 'Yes' : '',
         r.po === 'yes' ? 'YES' : 'NOT YET',
+        r.po === 'yes' ? normalizePoLanguages(r.poLanguages).join(' & ') : '',
         r.comments
     ];
     const totalStudents = secs.reduce((n, s) => n + s.rows.length, 0);
@@ -785,14 +822,14 @@ function exportSections(secs, selCenterIds) {
             aoa.push(head1.slice(), head2.slice()); rowMeta.push('header1', 'header2');
             for (let c = 0; c <= 5; c++) merges.push({ s: { r: h, c }, e: { r: h + 1, c } });
             merges.push({ s: { r: h, c: 6 }, e: { r: h, c: 9 } });    // SUBJECT
-            merges.push({ s: { r: h, c: 10 }, e: { r: h, c: 11 } }); // PO
+            merges.push({ s: { r: h, c: 10 }, e: { r: h, c: 12 } }); // PO
             sec.rows.forEach((r, n) => { aoa.push(dataRow(r, n)); rowMeta.push('data'); });
         });
         const ws = XLSX.utils.aoa_to_sheet(aoa);
         ws['!merges'] = merges;
         ws['!cols'] = [
             { wch: 5 }, { wch: 14 }, { wch: 20 }, { wch: 18 }, { wch: 14 }, { wch: 8 },
-            { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 12 }, { wch: 44 }
+            { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 12 }, { wch: 18 }, { wch: 44 }
         ];
         ws['!rows'] = rowMeta.map(t => ({
             hpt: t === 'title' ? 24 : t === 'header1' ? 26 : t === 'header2' ? 20 : t === 'spacer' ? 12 : 26

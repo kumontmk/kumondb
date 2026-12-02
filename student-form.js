@@ -4,6 +4,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/f
 import { i18nReady, t } from './student-form-i18n.js';
 import { OVER_F6 } from './grade-rollover.js';
 import { getAcademicYearSafe } from './academic-year.js';
+import { ensurePoLangStyles, ensurePoLangField, applyPoLangs, readPoLangs, updatePoLangHint, normalizePoLanguages, poLangRequiredMsg } from './po-language.js';
 
 const REQUIRED_PERMISSION = 'editStudent';
 
@@ -1978,6 +1979,7 @@ function renderSchedule() {
             parentOrientation: document.getElementById('parentOrientation')?.value || '',
             poDate: document.getElementById('poDate')?.value || '',
             poReason: document.getElementById('poReason')?.value?.trim() || '',
+            poLanguages: document.getElementById('parentOrientation')?.value === 'Yes' ? readPoLangs('poLangGroup') : [],
             phone: {
                 mom: document.getElementById('phoneMom')?.value?.trim() || '',
                 dad: document.getElementById('phoneDad')?.value?.trim() || '',
@@ -2667,6 +2669,9 @@ function renderSchedule() {
                 setVal('poDate', s.poDate);
                 setVal('poReason', s.poReason);
                 if (typeof togglePO === 'function') togglePO();
+                applyPoLangs('poLangField', normalizePoLanguages(s.poLanguages));
+                poLegacyNoLang = s.parentOrientation === 'Yes' && normalizePoLanguages(s.poLanguages).length === 0;
+                syncPoLangVisibility();
                 updateOverallStatus();
                 updateCurrentLevelsSummary();
                 renderTeachersTab(); 
@@ -2807,6 +2812,10 @@ function renderSchedule() {
         if (poVal === 'Yes') {
             const poDateEl = document.getElementById('poDate');
             if (poDateEl && !poDateEl.value) return showError(t('studentForm.poDateRequired'));
+        }
+        if (poVal === 'Yes') {
+            const poLangs = readPoLangs('poLangGroup');
+            if (poLangs.length === 0 && !poLegacyNoLang) return showError(poLangRequiredMsg());
         }
         if (poVal === 'No') {
             const poReasonEl = document.getElementById('poReason');
@@ -3075,6 +3084,24 @@ function renderSchedule() {
     }
 
     const togglePO = initParentOrientation();
+    ensurePoLangStyles();
+    let poLegacyNoLang = false;
+    const poLangField = ensurePoLangField({
+        fieldId: 'poLangField',
+        groupId: 'poLangGroup',
+        anchor: document.getElementById('poDateWrapper') || document.getElementById('parentOrientation')?.closest('.po-field'),
+        place: 'after',
+        collapsible: true
+    });
+    function syncPoLangVisibility() {
+        const yes = document.getElementById('parentOrientation')?.value === 'Yes';
+        if (poLangField) {
+            poLangField.classList.toggle('visible', yes);
+            updatePoLangHint(poLangField);
+        }
+    }
+    document.getElementById('parentOrientation')?.addEventListener('change', syncPoLangVisibility);
+    syncPoLangVisibility();
     initOtherInputs();
 
     const prModal = document.getElementById('dropPauseRequestModal');

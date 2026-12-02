@@ -1,32 +1,32 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pay Slip Generator - Kumon DB</title>
-<link rel="stylesheet" href="payslip.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pay Slip Generator - Kumon DB</title>
+  <link rel="stylesheet" href="payslip.css">
 </head>
 <body>
-  
-<header>
+
+  <header>
     <nav>
-        <button id="backToDashboard">← Centers</button>
+      <button id="backToDashboard" type="button">← Centers</button>
     </nav>
-    <div class="page-title">💵 Pay Slip Generator</div>
-</header>
+    <h1 class="page-title">💵 Pay Slip Generator</h1>
+  </header>
 
-<section id="accessDenied" class="access-denied">
-  <div class="access-denied-content">
-    <h2>🔐 Access Restricted</h2>
-    <p>Checking your access…</p>
-    <a class="btn-link" href="centers.html">← Back to Centers</a>
+  <!-- Access gate -->
+  <div id="accessDenied" class="access-denied">
+    <div class="access-denied-content">
+      <h2>🔐 Access Restricted</h2>
+      <p>Checking your access…</p>
+      <a href="centers.html" class="btn-link">← Back to Centers</a>
+    </div>
   </div>
-</section>
 
-<main id="mainContent" class="hidden">
-  <div class="workspace">
+  <main id="mainContent" class="workspace hidden">
 
-    <div class="controls">
+    <section class="controls">
 
       <!-- Employee & Period -->
       <div class="card">
@@ -55,7 +55,7 @@
           </div>
           <div class="period-foot">
             <span id="periodWarning" class="period-warning hidden">⚠ “From” is after “To”.</span>
-            <button type="button" id="periodResetBtn" class="secondary small">↺ Full month</button>
+            <button id="periodResetBtn" type="button" class="secondary small">↺ Full month</button>
           </div>
           <p class="hint">Defaults to the full selected month — adjust for mid-month starters, leavers or custom pay periods.</p>
         </div>
@@ -66,37 +66,37 @@
         <h2>🏢 Employer's Information</h2>
         <div class="form-group">
           <label for="employerName">Name</label>
-          <input type="text" id="employerName" list="employerList" placeholder="Select or type employer name">
+          <input type="text" id="employerName" list="employerList" placeholder="Employer / center name">
           <datalist id="employerList"></datalist>
         </div>
         <div class="form-group">
           <label for="employerContact">Contact No.</label>
-          <input type="tel" id="employerContact" placeholder="e.g. 28519919">
+          <input type="text" id="employerContact">
         </div>
         <div class="form-group">
           <label for="employerAddress">Office Address</label>
-          <textarea id="employerAddress" rows="2" placeholder="Office address"></textarea>
+          <textarea id="employerAddress" rows="2"></textarea>
         </div>
       </div>
 
-      <!-- Employee info -->
+      <!-- Employee's Information -->
       <div class="card">
         <h2>🪪 Employee's Information</h2>
         <div class="form-group">
           <label for="workerName">Name</label>
-          <input type="text" id="workerName" placeholder="Employee name">
+          <input type="text" id="workerName">
         </div>
         <div class="form-group">
           <label for="workerPosition">Position</label>
-          <input type="text" id="workerPosition" placeholder="e.g. Teacher Assistant">
+          <input type="text" id="workerPosition">
         </div>
         <div class="form-group">
           <label for="ssfNo">Social Security Fund Beneficiary No.</label>
-          <input type="text" id="ssfNo" placeholder="SSF beneficiary no.">
+          <input type="text" id="ssfNo">
         </div>
         <div class="form-group">
           <label for="taxpayerNo">Taxpayer No.</label>
-          <input type="text" id="taxpayerNo" placeholder="Taxpayer no.">
+          <input type="text" id="taxpayerNo">
         </div>
         <p class="hint">Position and numbers auto-fill from the employee record when available; you can always edit them.</p>
       </div>
@@ -105,14 +105,14 @@
       <div class="card">
         <h2>💰 Remuneration</h2>
         <div id="remRows" class="rows"></div>
-        <button type="button" id="addRemBtn" class="secondary small">+ Add Item</button>
+        <button id="addRemBtn" type="button" class="secondary small">+ Add Item</button>
       </div>
 
       <!-- Deductions -->
       <div class="card">
         <h2>✂️ Deductions</h2>
         <div id="dedRows" class="rows"></div>
-        <button type="button" id="addDedBtn" class="secondary small">+ Add Deduction</button>
+        <button id="addDedBtn" type="button" class="secondary small">+ Add Deduction</button>
       </div>
 
       <!-- Totals -->
@@ -123,21 +123,27 @@
         <div class="total-line net"><span>Net Income</span><strong id="netTotal">0</strong></div>
       </div>
 
-      <!-- Saved payslips -->
+      <!-- Saved Payslips: multiple named forms per staff member -->
       <div class="card">
         <h2>🗂 Saved Payslips <span id="savedCount" class="count-pill">0</span></h2>
+        <div class="form-group">
+          <label for="slipName">Form Name</label>
+          <input type="text" id="slipName" maxlength="80" placeholder="Auto: November 2026 Pay">
+          <p class="hint">Name each form for readability — e.g. “November Salary”, “Bonus”, “Advance”. Leave blank to auto-name. Each staff member can have many named forms.</p>
+        </div>
         <div class="form-group">
           <select id="savedSelect">
             <option value="">— Select saved payslip —</option>
           </select>
         </div>
         <div class="btn-row">
-          <button type="button" id="loadSavedBtn" class="secondary">📂 Load</button>
-          <button type="button" id="deleteSavedBtn" class="danger">🗑 Delete</button>
+          <button id="loadSavedBtn" type="button" class="secondary">📂 Load</button>
+          <button id="deleteSavedBtn" type="button" class="danger">🗑 Delete</button>
         </div>
-        <button type="button" id="savePayslipBtn" class="primary big">💾 Save</button>
-        <div id="saveStatus" class="save-status" data-state="idle">Not saved yet</div>
-        <p class="hint">Tip: Ctrl / ⌘ + S saves instantly. Saving again for the same employee + month asks before overwriting.</p>
+        <button id="savePayslipBtn" type="button" class="primary big">💾 Save</button>
+        <button id="saveAsNewBtn" type="button" class="secondary big">📄 Save as New</button>
+        <div id="saveStatus" class="save-status" data-state="idle" aria-live="polite">Not saved yet</div>
+        <p class="hint">Tip: Ctrl / ⌘ + S saves instantly. Save updates the loaded form; Save as New keeps it and stores a separate named copy — saved forms are grouped by employee.</p>
       </div>
 
       <!-- Export & Print -->
@@ -145,62 +151,81 @@
         <h2>📤 Export &amp; Print</h2>
 
         <div class="export-block">
-          <button type="button" id="exportWordBtn" class="primary big export-toggle"
-                  aria-expanded="false" aria-controls="wordSizeRow">
-            <span>⬇ Export Word</span><span class="chev" aria-hidden="true">▾</span>
+          <button id="exportWordBtn" type="button" class="primary big export-toggle" aria-expanded="false">
+            ⬇ Export Word <span class="chev">▾</span>
           </button>
-          <div id="wordSizeRow" class="size-row" role="group" aria-label="Word paper size" aria-hidden="true">
-            <button type="button" class="size-btn" data-size="a4" aria-label="Export Word as A4">
-              <span class="size-ghost a4" aria-hidden="true"></span>
+          <div id="wordSizeRow" class="size-row" aria-hidden="true">
+            <button type="button" class="size-btn" data-size="a4">
+              <span class="size-ghost a4"></span>
               <span class="size-meta"><span class="size-name">A4</span><span class="size-dim">210 × 297 mm</span></span>
             </button>
-            <button type="button" class="size-btn" data-size="a5" aria-label="Export Word as A5">
-              <span class="size-ghost a5" aria-hidden="true"></span>
+            <button type="button" class="size-btn" data-size="a5">
+              <span class="size-ghost a5"></span>
               <span class="size-meta"><span class="size-name">A5</span><span class="size-dim">148 × 210 mm</span></span>
             </button>
           </div>
         </div>
 
-        <button type="button" id="batchExportBtn" class="secondary big">⬇ Batch: All Employees (A4, 1 file)</button>
+        <button id="batchExportBtn" type="button" class="secondary big">⬇ Batch: All Employees (A4, 1 file)</button>
 
         <div class="export-block">
-          <button type="button" id="printBtn" class="secondary big export-toggle"
-                  aria-expanded="false" aria-controls="printSizeRow">
-            <span>🖨 Print / PDF</span><span class="chev" aria-hidden="true">▾</span>
+          <button id="printBtn" type="button" class="primary big export-toggle" aria-expanded="false">
+            🖨 Print / PDF <span class="chev">▾</span>
           </button>
-          <div id="printSizeRow" class="size-row" role="group" aria-label="Print paper size" aria-hidden="true">
-            <button type="button" class="size-btn" data-size="a4" aria-label="Print or save PDF as A4">
-              <span class="size-ghost a4" aria-hidden="true"></span>
+          <div id="printSizeRow" class="size-row" aria-hidden="true">
+            <button type="button" class="size-btn" data-size="a4">
+              <span class="size-ghost a4"></span>
               <span class="size-meta"><span class="size-name">A4</span><span class="size-dim">210 × 297 mm</span></span>
             </button>
-            <button type="button" class="size-btn" data-size="a5" aria-label="Print or save PDF as A5">
-              <span class="size-ghost a5" aria-hidden="true"></span>
+            <button type="button" class="size-btn" data-size="a5">
+              <span class="size-ghost a5"></span>
               <span class="size-meta"><span class="size-name">A5</span><span class="size-dim">148 × 210 mm</span></span>
             </button>
           </div>
         </div>
 
-        <button type="button" id="resetBtn" class="secondary big">♻ Reset</button>
-        <p class="hint">Word and Print / PDF offer A4 (full page) or A5 (half page) — the slip layout scales to fit. In the print dialog, choose “Save as PDF” for a PDF file.</p>
+        <div class="export-block">
+          <div class="form-group">
+            <label for="batchScope">Batch print scope</label>
+            <select id="batchScope">
+              <option value="month">Saved forms — this month</option>
+              <option value="all">Saved forms — all months</option>
+              <option value="auto">All employees — auto-filled (this month)</option>
+            </select>
+          </div>
+          <button id="batchPrintBtn" type="button" class="secondary big export-toggle" aria-expanded="false">
+            🖨 Batch Print: All Payslips <span class="chev">▾</span>
+          </button>
+          <div id="batchPrintSizeRow" class="size-row" aria-hidden="true">
+            <button type="button" class="size-btn" data-size="a4">
+              <span class="size-ghost a4"></span>
+              <span class="size-meta"><span class="size-name">A4</span><span class="size-dim">210 × 297 mm</span></span>
+            </button>
+            <button type="button" class="size-btn" data-size="a5">
+              <span class="size-ghost a5"></span>
+              <span class="size-meta"><span class="size-name">A5</span><span class="size-dim">148 × 210 mm</span></span>
+            </button>
+          </div>
+        </div>
+
+        <button id="resetBtn" type="button" class="secondary big">♻ Reset</button>
+        <p class="hint">Word and Print / PDF offer A4 (full page) or A5 (half page) — the slip layout scales to fit. In the print dialog, choose “Save as PDF” for a PDF file. Batch Print sends every payslip in the chosen scope, one per page.</p>
       </div>
 
-    </div>
+    </section>
 
-    <!-- Preview -->
-    <div class="preview-pane">
+    <!-- Live preview -->
+    <section class="preview-pane">
       <div class="preview-header">📄 Live Preview — A4</div>
       <div class="paper-wrap">
-        <div class="paper">
-          <div id="payslipPreview"></div>
-        </div>
+        <div class="paper" id="payslipPreview"></div>
       </div>
-    </div>
+    </section>
 
-  </div>
-</main>
+  </main>
 
-<div id="toasts" class="toasts"></div>
+  <div id="toasts" class="toasts"></div>
 
-<script type="module" src="payslip.js"></script>
+  <script type="module" src="payslip.js"></script>
 </body>
 </html>

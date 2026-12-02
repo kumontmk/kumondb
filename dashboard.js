@@ -5,6 +5,7 @@ import { auth, requireAuth, logout, db, syncPendingRequests } from './auth.js';
 import { ref, get, update, remove, push, serverTimestamp, onValue, off, onChildAdded, onChildChanged, onChildRemoved } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { OVER_F6 } from './grade-rollover.js';
 import { getAcademicYearSafe, runSafeGradeRollover } from './academic-year.js';
+import { ensurePoLangStyles, ensurePoLangField, applyPoLangs, readPoLangs, normalizePoLanguages, poLangRequiredMsg, poLangTitle, poLangTagsHtml, poLangDayTooltip, poLangReportSuffix } from './po-language.js';
 
 // ============================================
 // GLOBAL STATE
@@ -252,6 +253,10 @@ async function openSchedulePOModal() {
   hiddenId.value = '';
   dateInput.value = '';
   notesInput.value = '';
+  ensurePoLangStyles();
+  const notesAnchor = notesInput.closest('.form-group') || notesInput.parentElement;
+  ensurePoLangField({ fieldId: 'poLangField', groupId: 'poLangGroup', anchor: notesAnchor, place: 'before' });
+  applyPoLangs('poLangField', []);
   saveBtn.disabled = false;
   saveBtn.textContent = t('dashboard.schedulePO.saveBtn');
 
@@ -306,14 +311,17 @@ async function openSchedulePOModal() {
     const poNote = notesInput.value.trim();
     if (!studentId) return alert(t('dashboard.schedulePO.selectStudent'));
     if (!poDate) return alert(t('dashboard.schedulePO.selectDate'));
+    const poLangs = readPoLangs('poLangGroup');
+    if (poLangs.length === 0) return alert(poLangRequiredMsg());
     
     saveBtn.disabled = true;
     saveBtn.textContent = t('common.saving');
     try {
       await update(ref(db, `centers/${centerId}/students/${studentId}`), {
-        parentOrientation: 'Yes',
-        poDate: poDate,
-        poNote: poNote,
+          parentOrientation: 'Yes',
+          poDate: poDate,
+          poNote: poNote,
+          poLanguages: poLangs,
         updatedAt: new Date().toISOString()
       });
       const studentSnap = await get(ref(db, `centers/${centerId}/students/${studentId}`));
@@ -337,7 +345,8 @@ async function openSchedulePOModal() {
         school: s.school || '-',
         subjects: activeSubjects,
         diagnosticTests: s.diagnosticTests || [],
-        poNote: poNote
+        poNote: poNote,
+        poLanguages: poLangs
       });
       renderDualCalendar();
       modal.classList.add('hidden');
@@ -603,6 +612,7 @@ async function applyDashboardPermissions(user) {
 // ============================================
 async function initPOCalendar() {
   if (!centerId) return;
+  ensurePoLangStyles();
   try {
     const snap = await get(ref(db, `centers/${centerId}/students`));
     if (snap.exists()) {
@@ -631,7 +641,8 @@ async function initPOCalendar() {
             school: s.school || '-',
             subjects: activeSubjects,
             diagnosticTests: s.diagnosticTests || [],
-            poNote: s.poNote || ''
+            poNote: s.poNote || '',
+            poLanguages: normalizePoLanguages(s.poLanguages)
           });
         }
       });
@@ -827,7 +838,7 @@ days.forEach(ds => {
     wrName(a).localeCompare(wrName(b)));
   poBlock.push(wrDateLabel(ds, true)); // date on its own line, CN + EN weekday
   sorted.forEach((st, i) => {
-    poBlock.push(`${i + 1}) ${st.grade || ''} ${st.nameCn || st.namePinyin || ''}(${wrSchoolCode(st.school)}) ${(st.subjects || []).map(x => WR_SUBJ_ABBR[x.name] || x.name).join(' & ')} (${wrCenterAbbr()})`);
+    poBlock.push(`${i + 1}) ${st.grade || ''} ${st.nameCn || st.namePinyin || ''}(${wrSchoolCode(st.school)}) ${(st.subjects || []).map(x => WR_SUBJ_ABBR[x.name] || x.name).join(' & ')} (${wrCenterAbbr()})${poLangReportSuffix(st)}`);
   });
 });
 
@@ -1250,6 +1261,8 @@ if (poDataMap[dateStr] && poDataMap[dateStr].length > 0) {
       count: poDataMap[dateStr].length
     })
   );
+  const langTip = poLangDayTooltip(poDataMap[dateStr]);
+  if (langTip) tooltipParts.push(langTip);
 }
 
 if (hasHoliday) {
@@ -1465,6 +1478,10 @@ function openPOModal(dateStr) {
             <strong>${t('dashboard.subjectsLevels')}</strong>
             <div>${subjectsHtml}</div>
           </div>
+        </div>
+        <div class="po-detail-item po-lang-detail">
+          <strong>${poLangTitle()}</strong>
+          <div class="po-lang-tags">${poLangTagsHtml(student.poLanguages)}</div>
         </div>
         <div class="po-detail-item">
           <strong>${t('dashboard.dtResults')}</strong>
