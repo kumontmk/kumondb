@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kumon Inquiry · 免費評估登記</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="inquiry-form.css">
+</head>
+<body>
+<noscript><div class="boot-fail">This form needs JavaScript enabled. 此表格需要啟用 JavaScript。</div></noscript>
+<div id="bootFail" class="boot-fail hidden">inquiry-form.js failed to load — keep it beside this page, then refresh with Ctrl+Shift+R.</div>
+
+<div class="bg" aria-hidden="true">
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  <div class="glyphs">
+    <span class="g" data-d="0.06" style="left:4%;top:16%;font-size:56px;color:#118ab2">＋</span>
+    <span class="g" data-d="0.10" style="left:12%;top:72%;font-size:40px;color:#ef476f">×</span>
+    <span class="g" data-d="0.04" style="left:46%;top:8%;font-size:34px;color:#0aa57e">＝</span>
+    <span class="g" data-d="0.12" style="left:58%;top:84%;font-size:46px;color:#e9a820">÷</span>
+    <span class="g" data-d="0.08" style="left:82%;top:14%;font-size:44px;color:#8b5cf6">Aa</span>
+    <span class="g" data-d="0.05" style="left:90%;top:62%;font-size:52px;color:#118ab2">字</span>
+    <span class="g" data-d="0.11" style="left:70%;top:40%;font-size:30px;color:#ef476f">✓</span>
+    <span class="g" data-d="0.07" style="left:28%;top:44%;font-size:30px;color:#0aa57e">π</span>
+  </div>
+  <div class="grain"></div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <img id="brandLogo" class="brand-logo hidden" alt="Kumon"
+         src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+    <span id="brandWord" class="brand-word">KUMON</span>
+    <span class="brand-tag">Macau 澳門</span>
+  </div>
+  <div class="lang-toggle" role="group" aria-label="Language">
+    <button type="button" id="langEn">EN</button>
+    <button type="button" id="langZh">中文</button>
+  </div>
+</header>
+
+<main class="public-wrap">
+  <aside class="brand-panel">
+    <p class="eyebrow" data-i18n="eyebrow"></p>
+    <h1 data-i18n="h1"></h1>
+    <p class="brand-sub" data-i18n="brandSub"></p>
+    <div class="ws-stack" aria-hidden="true">
+      <div class="ws-card w1"><span class="ws-line">7 + 5 = <b>12</b></span><span class="ws-mark">✓</span><span class="ws-100">100</span></div>
+      <div class="ws-card w2"><span class="ws-line">c·a·t → <b>cat</b></span><span class="ws-mark">✓</span><span class="ws-100">100</span></div>
+      <div class="ws-card w3"><span class="ws-line">漢 字 <b>·</b> 讀 寫</span><span class="ws-mark">✓</span><span class="ws-100">100</span></div>
+    </div>
+    <ol class="rail" id="rail">
+      <li class="rail-item" data-step="1"><span class="rail-dot">1</span><div><span class="rail-t" data-i18n="rail1"></span><span class="rail-d" data-i18n="rail1d"></span></div></li>
+      <li class="rail-item" data-step="2"><span class="rail-dot">2</span><div><span class="rail-t" data-i18n="rail2"></span><span class="rail-d" data-i18n="rail2d"></span></div></li>
+      <li class="rail-item" data-step="3"><span class="rail-dot">3</span><div><span class="rail-t" data-i18n="rail3"></span><span class="rail-d" data-i18n="rail3d"></span></div></li>
+      <li class="rail-item" data-step="4"><span class="rail-dot">4</span><div><span class="rail-t" data-i18n="rail4"></span><span class="rail-d" data-i18n="rail4d"></span></div></li>
+    </ol>
+    <div class="trust">
+      <span class="trust-item">⏱ <span data-i18n="trust1"></span></span>
+      <span class="trust-item">🎒 <span data-i18n="trust2"></span></span>
+      <span class="trust-item">💬 <span data-i18n="trust3"></span></span>
+    </div>
+  </aside>
+
+  <section class="form-panel" id="formPanel">
+    <div id="draftBanner" class="draft hidden">
+      <span data-i18n="draftT"></span>
+      <div class="draft-actions">
+        <button type="button" id="draftResume" class="btn small primary" data-i18n="resume"></button>
+        <button type="button" id="draftFresh" class="btn small ghost" data-i18n="fresh"></button>
+      </div>
+    </div>
+
+    <div class="mob-progress">
+      <div class="mob-top"><span id="mobStepLabel"></span><span id="mobStepName"></span></div>
+      <div class="mob-bar"><span id="mobBarFill"></span></div>
+    </div>
+
+    <form id="inqForm" novalidate>
+      <fieldset class="form-step active" data-step="1" id="step1">
+        <h2 tabindex="-1" data-i18n="step1h"></h2>
+        <div class="field" id="wName">
+          <label for="fName" data-i18n="fName"></label>
+          <input id="fName" type="text" autocomplete="name" data-i18n-ph="fNamePh">
+          <small class="hint" data-i18n="fNameHint"></small>
+        </div>
+        <div class="field-row">
+          <div class="field" id="wDob">
+            <label for="fDob" data-i18n="fDob"></label>
+            <input id="fDob" type="date">
+          </div>
+          <div class="age-wrap">
+            <span class="age-label" data-i18n="age"></span>
+            <output id="ageChip" class="age-chip hidden" aria-live="polite"></output>
+          </div>
+        </div>
+        <div class="field" id="wGrade">
+          <label data-i18n="fGrade"></label>
+          <div id="gradeGrid" class="grade-grid"></div>
+          <div id="gradeOtherWrap" class="hidden reveal"><input id="gradeOther" type="text" data-i18n-ph="gOtherPh"></div>
+        </div>
+        <div class="field" id="wSchool">
+          <label for="fSchool" data-i18n="fSchool"></label>
+          <input id="fSchool" list="schoolList" type="text" data-i18n-ph="fSchoolPh">
+          <datalist id="schoolList"></datalist>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-step" data-step="2" id="step2">
+        <h2 tabindex="-1" data-i18n="step2h"></h2>
+        <div class="field" id="wSubjects">
+          <label data-i18n="fSubjects"></label>
+          <div id="subjGrid" class="subj-grid"></div>
+        </div>
+        <div class="field" id="wCenter">
+          <label data-i18n="fCenter"></label>
+          <div id="centerGrid" class="center-grid"></div>
+        </div>
+        <div class="field" id="wOc">
+          <label data-i18n="fOc"></label>
+          <div id="ocGrid" class="yn-grid"></div>
+          <div id="ocNameWrap" class="hidden reveal">
+            <div class="field" id="wOcName">
+              <label for="ocName" data-i18n="ocName"></label>
+              <input id="ocName" type="text" data-i18n-ph="ocNamePh">
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-step" data-step="3" id="step3">
+        <h2 tabindex="-1" data-i18n="step3h"></h2>
+        <div class="field" id="wPhone">
+          <label for="fPhone" data-i18n="fPhone"></label>
+          <div class="phone-row">
+            <div class="prefix" id="prefixChips"></div>
+            <input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" data-i18n-ph="fPhonePh">
+          </div>
+          <small class="hint" data-i18n="phoneHint"></small>
+        </div>
+        <div class="field" id="wDisc">
+          <label data-i18n="fDisc"></label>
+          <div id="discGrid" class="disc-grid"></div>
+          <div id="callWrap" class="hidden reveal">
+            <div class="field" id="wCall">
+              <label for="fCall" data-i18n="fCall"></label>
+              <input id="fCall" type="text" data-i18n-ph="fCallPh">
+              <div class="call-chips" id="callChips"></div>
+            </div>
+          </div>
+        </div>
+        <div class="field" id="wLangs">
+          <label><span data-i18n="fLangs"></span><span class="lang-count" id="langCount">0 / 2</span></label>
+          <div id="langGrid" class="lang-grid"></div>
+          <small class="hint lang-max hidden" id="langMaxHint" data-i18n="langMax"></small>
+        </div>
+        <div class="field" id="wSrc">
+          <label data-i18n="fSrc"></label>
+          <div id="srcGrid" class="src-grid"></div>
+          <div id="srcOtherWrap" class="hidden reveal">
+            <div class="field" id="wSrcOther"><input id="srcOther" type="text" data-i18n-ph="srcOtherPh"></div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-step" data-step="4" id="step4">
+        <h2 tabindex="-1" data-i18n="step4h"></h2>
+        <div id="reviewBox" class="review"></div>
+        <div class="field consent" id="wConsent">
+          <label class="consent-label"><input type="checkbox" id="fConsent"><span data-i18n="consent"></span></label>
+        </div>
+        <input type="text" id="honey" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div id="submitErr" class="submit-err hidden">
+          <div class="se-t" data-i18n="sendFailT"></div>
+          <div class="se-d" data-i18n="sendFailD"></div>
+          <div class="err-actions">
+            <button type="button" id="retryBtn" class="btn small primary" data-i18n="retry"></button>
+            <button type="button" id="copyAnswersBtn" class="btn small ghost" data-i18n="copyAnswers"></button>
+          </div>
+        </div>
+        <button type="submit" id="submitBtn" class="btn submit"><span data-i18n="submit"></span></button>
+        <p class="privacy" data-i18n="privacy"></p>
+      </fieldset>
+
+      <div class="form-nav">
+        <button type="button" id="navBack" class="btn ghost hidden"></button>
+        <span class="nav-space"></span>
+        <button type="button" id="navNext" class="btn primary"></button>
+      </div>
+    </form>
+
+    <section id="successView" class="success hidden">
+      <svg class="big-check" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="33"/><path d="M22 37l10 10 19-22"/></svg>
+      <h2 data-i18n="successH"></h2>
+      <p class="success-d" data-i18n="successD"></p>
+      <div class="ticket">
+        <div class="ticket-top"><span class="t-label" data-i18n="ref"></span><span class="t-ref" id="successRef"></span></div>
+        <div class="t-name" id="successName"></div>
+        <div class="t-row" id="successCenter"></div>
+        <div class="t-chips" id="successSubjects"></div>
+        <div class="t-langs" id="successLangs"></div>
+      </div>
+      <ol class="next-steps">
+        <li><span class="ns-dot"></span><span data-i18n="next1"></span></li>
+        <li><span class="ns-dot"></span><span data-i18n="next2"></span></li>
+        <li><span class="ns-dot"></span><span data-i18n="next3"></span></li>
+      </ol>
+      <div class="success-actions">
+        <button type="button" id="againBtn" class="btn primary" data-i18n="again"></button>
+        <button type="button" id="printSummaryBtn" class="btn ghost" data-i18n="printSummary"></button>
+      </div>
+      <p class="close-note" data-i18n="closeNote"></p>
+    </section>
+  </section>
+</main>
+
+<footer class="foot"><span>© Kumon Macau · Mei Keng · Pac Tat · Champs</span></footer>
+<div id="toast" class="toast hidden" role="status"></div>
+<canvas id="confettiCanvas"></canvas>
+
+<script>
+setTimeout(function(){ if(!window.__iqfBooted){ var b=document.getElementById('bootFail'); if(b) b.classList.remove('hidden'); } }, 5000);
+</script>
+<script type="module" src="inquiry-form.js"></script>
+</body>
+</html>

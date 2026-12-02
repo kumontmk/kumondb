@@ -1,0 +1,175 @@
+/* 🕵️🔗 INQUIRIES HUB — Verify + Share tabs. Extends inquiries.css, same tokens. */
+.iqh-tabs{position:sticky;top:64px;z-index:900;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;
+  background:rgba(244,247,251,.92);backdrop-filter:blur(8px);border:1px solid var(--border);
+  border-radius:999px;padding:.35rem .5rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.iqh-tab{position:relative;display:inline-flex;align-items:center;gap:.4rem;font:inherit;font-size:.88rem;font-weight:700;
+  color:var(--text-light);background:none;border:none;border-radius:999px;padding:.5rem 1.1rem;cursor:pointer;transition:all .16s ease}
+.iqh-tab:hover{background:var(--primary-light);color:var(--primary-mid)}
+.iqh-tab.active{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(69,123,157,.35)}
+.iqh-tab:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.iqh-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 .4rem;
+  border-radius:999px;background:var(--warning);color:#fff;font-size:.72rem;font-weight:800}
+.iqh-tab.active .iqh-badge{background:#fff;color:var(--warning)}
+.iqh-badge.pulse{animation:iqhPulse 1.4s infinite}
+@keyframes iqhPulse{0%,100%{box-shadow:0 0 0 0 rgba(217,119,6,.5)}50%{box-shadow:0 0 0 6px rgba(217,119,6,0)}}
+.iqh-tabs-note{margin-left:auto;font-size:.74rem;font-weight:700;color:var(--text-light);padding-right:.6rem}
+.iqh-panel{display:none}
+.iqh-panel.active{display:block;animation:fadeIn .25s ease}
+.iqh-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.9rem}
+.iqh-head h2{margin:0 0 .2rem;font-size:1.15rem;color:var(--primary-dark)}
+.iqh-head .hint{margin:0;max-width:640px}
+.iqh-head-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.iqh-queue-stats,.iqh-share-stats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.iqh-showing{margin-bottom:.6rem}
+.iqh-danger-btn{background:var(--danger)}
+.iqh-danger-btn:hover:not(:disabled){background:#b91c1c;filter:none}
+
+/* queue cards */
+.iqh-queue{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:.8rem}
+.iqh-card{position:relative;background:var(--card);border:1px solid var(--border);border-left:4px solid var(--warning);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:.85rem .95rem;display:flex;flex-direction:column;gap:.5rem;
+  animation:fadeIn .3s ease both;transition:transform .16s ease,box-shadow .16s ease}
+.iqh-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift)}
+.iqh-card.st-verified{border-left-color:var(--success)}
+.iqh-card.st-rejected{border-left-color:var(--slate);opacity:.82}
+.iqh-card-top{display:flex;align-items:flex-start;gap:.6rem}
+.iqh-card-top input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);margin-top:.25rem;cursor:pointer;flex-shrink:0}
+.iqh-card-name{font-weight:700;color:var(--primary-dark);font-size:.98rem;cursor:pointer;border-bottom:1px dotted transparent}
+.iqh-card-name:hover{border-bottom-color:var(--primary)}
+.iqh-card-sub{font-size:.75rem;color:var(--text-light);margin-top:.1rem}
+.iqh-card-status{margin-left:auto;flex-shrink:0}
+.iqh-st{display:inline-block;border-radius:6px;padding:.14rem .55rem;font-size:.7rem;font-weight:800;letter-spacing:.03em;border:1px solid transparent;white-space:nowrap}
+.iqh-st.pending{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.iqh-st.verified{background:#d1fae5;color:#065f46;border-color:#a7f3d0}
+.iqh-st.rejected{background:#e2e8f0;color:#475569;border-color:#cbd5e1}
+.iqh-card-meta{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;font-size:.78rem}
+.iqh-card-meta .iq-tel{font-weight:600}
+.iqh-card-line{font-size:.78rem;color:var(--text-light);display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.iqh-card-line b{color:var(--text);font-weight:600}
+.iqh-card-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.15rem;padding-top:.55rem;border-top:1px dashed #eef2f7}
+.iqh-btn-sm{font:inherit;font-size:.76rem;font-weight:700;border-radius:7px;border:1px solid transparent;padding:.35rem .7rem;cursor:pointer;color:#fff;background:var(--primary);transition:filter .15s,transform .15s}
+.iqh-btn-sm:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
+.iqh-btn-sm:disabled{opacity:.5;cursor:not-allowed}
+.iqh-btn-sm.ok{background:var(--success)}
+.iqh-btn-sm.warn{background:#6c757d}
+.iqh-btn-sm.danger{background:var(--danger)}
+.iqh-btn-sm.ghost{background:#fff;color:var(--primary-mid);border-color:var(--border)}
+.iqh-btn-sm.ghost:hover:not(:disabled){border-color:var(--primary)}
+.iqh-src-tag{display:inline-block;background:#eef2f7;border:1px solid var(--border);border-radius:5px;padding:.02rem .4rem;font-size:.68rem;font-weight:700;color:var(--text-light)}
+.iqh-call-tag{display:inline-block;background:#e0ecff;color:#1e40af;border:1px solid #bfdbfe;border-radius:5px;padding:.02rem .45rem;font-size:.68rem;font-weight:700}
+.iqh-f2f-tag{display:inline-block;background:#d1fae5;color:#065f46;border:1px solid #a7f3d0;border-radius:5px;padding:.02rem .45rem;font-size:.68rem;font-weight:700}
+
+/* verify drawer form */
+.iqh-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem .7rem}
+.iqh-form-grid .field{margin:0}
+.iqh-form-grid .field label{font-size:.72rem;font-weight:700;color:var(--text-light)}
+.iqh-form-grid input,.iqh-form-grid select,.iqh-form-grid textarea{font:inherit;font-size:.84rem;color:var(--text);background:#fff;border:1px solid var(--border);border-radius:8px;padding:.45rem .6rem;width:100%}
+.iqh-form-grid input:focus,.iqh-form-grid select:focus,.iqh-form-grid textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(69,123,157,.18)}
+.iqh-form-grid .full{grid-column:1/-1}
+.iqh-form-grid textarea{min-height:64px;resize:vertical}
+.iqh-subj-row{display:flex;gap:.4rem;flex-wrap:wrap}
+.iqh-subj-opt{display:inline-flex;align-items:center;gap:.35rem;cursor:pointer;user-select:none}
+.iqh-subj-opt input{accent-color:var(--primary);width:15px;height:15px;cursor:pointer}
+.iqh-field-err{border-color:var(--danger)!important;box-shadow:0 0 0 3px rgba(220,38,38,.15)!important}
+.iqh-dr-statusrow{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+.iqh-reject-wrap{margin-top:.5rem}
+.iqh-reject-wrap textarea{width:100%;font:inherit;font-size:.83rem;border:1px solid var(--border);border-radius:8px;padding:.45rem .6rem;min-height:52px;resize:vertical}
+.iqh-verified-link{display:inline-flex;align-items:center;gap:.3rem;font-size:.78rem;font-weight:700;color:var(--success-dark)}
+
+/* ============================================================
+   🔧 VERIFY DRAWER ACTION BAR
+   The report drawer's .iq-dr-foot is a single no-wrap row sized
+   for 3 buttons. Verify has 5, so Copy / Delete were pushed off
+   the right edge. Scoped to #iqhDrawer only — the Report drawer,
+   header and every other page keep their exact styling.
+============================================================ */
+#iqhDrawer{overflow:hidden}
+#iqhDrawer .iq-dr-body{min-height:0}
+#iqhDrawer .iq-dr-foot{
+  flex-shrink:0;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.45rem;padding:.7rem 1rem;
+  padding-bottom:calc(.7rem + env(safe-area-inset-bottom,0px));
+  background:#f8fafc;border-top:1px solid var(--border);
+  box-shadow:0 -6px 18px rgba(15,23,42,.07);
+  max-height:46vh;overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:#cbd5e1 #f1f5f9;
+}
+#iqhDrawer .iq-dr-foot::-webkit-scrollbar{width:8px}
+#iqhDrawer .iq-dr-foot::-webkit-scrollbar-track{background:#f1f5f9;border-radius:999px}
+#iqhDrawer .iq-dr-foot::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px;border:2px solid #f1f5f9}
+#iqhDrawer .iq-dr-foot::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+#iqhDrawer .iq-dr-foot .btn{
+  flex:0 0 auto;width:100%;min-width:0;justify-content:center;
+  white-space:normal;overflow-wrap:anywhere;text-align:center;
+  line-height:1.25;font-size:.8rem;padding:.55rem .5rem;
+}
+#iqhDrawer .iq-dr-foot .btn:hover:not(:disabled){transform:none;filter:brightness(1.07)}
+#iqhDrawer .iq-dr-foot .iqh-dr-hint{grid-column:1/-1;font-size:.72rem;color:var(--text-light);font-weight:600}
+/* primary action gets its own full-width row on top */
+#iqhDrVerify,#iqhDrReopen{grid-column:1/-1;order:-1;font-size:.88rem;padding:.65rem .6rem}
+/* the delete button ships as an icon only — label it now that it has a full cell */
+#iqhDrDelete::after{content:'Delete'}
+@supports (height:100dvh){
+  #iqhDrawer{top:0;bottom:auto;height:100dvh}
+}
+
+/* share */
+.iqh-share-grid{display:grid;grid-template-columns:300px 1fr;gap:.9rem;margin-bottom:1rem}
+.iqh-qr-panel{display:flex;flex-direction:column;align-items:center;text-align:center}
+.iqh-qr-panel .iq-panel-head{width:100%}
+.iqh-qr-box{width:236px;height:236px;background:#fff;border:3px solid var(--primary-dark);border-radius:16px;padding:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-lift);margin:.3rem 0 .5rem}
+.iqh-qr-box img,.iqh-qr-box canvas{max-width:100%;max-height:100%;border-radius:4px}
+.iqh-qr-hint{margin:.2rem 0 .7rem}
+.iqh-qr-actions{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center}
+.iqh-mini-label{display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-light);margin:.7rem 0 .3rem}
+.iqh-link-row{display:flex;gap:.5rem;flex-wrap:wrap}
+.iqh-link-row input{flex:1;min-width:180px;font:inherit;font-size:.8rem;color:var(--primary-mid);background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:.5rem .7rem}
+.iqh-link-row select{font:inherit;font-size:.82rem;border:1px solid var(--border);border-radius:8px;padding:.5rem .6rem;background:#fff}
+.iqh-flow{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-top:1rem;background:#f8fafc;border:1px dashed var(--border);border-radius:10px;padding:.6rem .7rem}
+.iqh-flow-step{display:inline-flex;align-items:center;gap:.35rem;font-size:.76rem;font-weight:700;color:var(--text)}
+.iqh-flow-n{width:20px;height:20px;border-radius:50%;background:var(--primary);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800}
+.iqh-flow-arrow{color:var(--text-light);font-weight:800}
+.dot.iqh-d-blue{background:var(--primary)}
+.iqh-lang-row{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+.iqh-lang-chip{display:inline-flex;align-items:center;gap:.35rem;background:#f8fafc;border:1px solid var(--border);border-radius:999px;padding:.25rem .7rem;font-size:.76rem;font-weight:700}
+.iqh-lang-chip b{color:var(--primary-mid)}
+.iqh-bar-col{cursor:default}
+.iqh-bar-col:hover{background:rgba(69,123,157,.08)}
+.seg.iqh-s-blue{background:linear-gradient(180deg,#60a5fa,var(--primary))}
+
+/* poster (print only) */
+#iqhPoster{display:none}
+@media print{
+  body.iqh-print-poster>*:not(#iqhPoster){display:none!important}
+  body.iqh-print-poster #iqhPoster{display:flex!important;position:fixed;inset:0;align-items:center;justify-content:center;background:#fff}
+  .iqh-poster-inner{text-align:center;max-width:640px;padding:2rem}
+  .iqh-poster-brand{font-size:3rem;font-weight:800;letter-spacing:.06em;color:var(--primary)}
+  .iqh-poster-inner h2{font-size:1.7rem;margin:.6rem 0 .2rem;color:var(--primary-dark);line-height:1.35}
+  .iqh-poster-sub{font-weight:700;color:var(--text-light);margin:0 0 1.4rem}
+  .iqh-poster-qr{display:flex;justify-content:center;margin-bottom:1.4rem}
+  .iqh-poster-qr img,.iqh-poster-qr canvas{width:380px;height:380px;border:4px solid var(--primary-dark);border-radius:18px;padding:12px}
+  .iqh-poster-centers{font-weight:800;font-size:1.05rem;color:var(--primary-dark)}
+  .iqh-poster-url{font-size:.8rem;color:var(--text-light);word-break:break-all}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+@media (max-width:900px){
+  .iqh-share-grid{grid-template-columns:1fr}
+  .iqh-qr-panel{align-items:center}
+}
+@media (max-width:768px){
+  .iqh-tabs{top:60px;border-radius:16px}
+  .iqh-tabs-note{display:none}
+  .iqh-tab{padding:.45rem .8rem;font-size:.82rem}
+  .iqh-queue{grid-template-columns:1fr}
+  .iqh-form-grid{grid-template-columns:1fr}
+  .iqh-head-actions{width:100%}
+  .iqh-head-actions .btn{flex:1;justify-content:center}
+  .iqh-link-row input{min-width:100%}
+  #iqhDrawer .iq-dr-foot{padding:.6rem .7rem;padding-bottom:calc(.6rem + env(safe-area-inset-bottom,0px));gap:.4rem}
+  #iqhDrawer .iq-dr-foot .btn{font-size:.78rem;padding:.55rem .4rem}
+}
+@media (max-width:360px){
+  #iqhDrawer .iq-dr-foot{grid-template-columns:1fr}
+  #iqhDrVerify,#iqhDrReopen{grid-column:1}
+}
