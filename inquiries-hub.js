@@ -1,13 +1,164 @@
 /* 🕵️🔗 INQUIRIES HUB — Verify + Share tabs for inquiries.html.
-   Centers: MK / PT (Taipa) + C (Macau peninsula). Contact app (WhatsApp /
-   WeChat + optional WeChat ID) is captured on the public form and carried
-   through the queue, drawer, CSV export and the student's inquiry note. */
+   📧 Manager alerts via EmailJS. The header logo must be a PUBLIC https URL —
+   localhost addresses can never load inside Gmail. The Share tab uploads
+   kumonlogo.png to Firebase Storage, stores the public URL in the database,
+   and copies the matching EmailJS template to your clipboard. */
 import { auth, db } from './auth.js';
-import { ref, get, set, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { ref, get, set, push, update, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+/* ============================================================
+   📧 EMAIL — managers only
+============================================================ */
+const EMAILJS_SERVICE_ID   = 'service_xiorqac';
+const EMAILJS_PUBLIC_KEY   = 'h6ZUxpNW1GViOnq32';
+const EMAILJS_TEMPLATE_DEFAULT = 'template_inquiry';
+const EMAIL_TPL_KEY        = 'iqhEmailTemplate';
+const EMAIL_LOGO_SENT_KEY  = 'iqhLastLogoSent';
+const EMAIL_NOTIFICATIONS_ENABLED = true;
+const AUTHORIZED_EMAIL     = 'kumonchamps@gmail.com';
+const NOTIFY_PREF_KEY      = 'iqhNotifyEnabled';
+const NOTIFY_LOG_KEY       = 'iqhNotifyLog';
+const NOTIFY_ERR_KEY       = 'iqhNotifyLastErr';
+const NOTIFY_CATCHUP_HOURS = 24;
+const NOTIFY_MAX_ATTEMPTS  = 3;
+const LOGO_CONFIG_PATH     = 'inquiryEmailConfig/logo';
+
+/* The exact EmailJS template. Copy it from the Share tab into
+   EmailJS → Inquiry → Content → Edit Content → HTML view. */
+const EMAIL_TEMPLATE_HTML = `<div style="margin:0;padding:0;background:#eef2f7;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef2f7;padding:26px 12px;">
+<tr><td align="center">
+
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #dbe4ee;border-radius:14px;overflow:hidden;font-family:'Segoe UI',Roboto,'PingFang TC','Microsoft JhengHei',Helvetica,Arial,sans-serif;">
+
+  <tr><td style="background:#35618a;background-image:linear-gradient(135deg,#1d3557 0%,#457b9d 58%,#87CEEB 100%);padding:20px 26px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td align="left" valign="middle">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td bgcolor="#ffffff" style="background:#ffffff;border-radius:10px;padding:8px 13px;line-height:0;font-size:0;">
+            <img src="{{logo_url}}" alt="KUMON" height="32" border="0" style="display:block;height:32px;width:auto;max-width:190px;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;font-family:'Segoe UI',Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:3px;color:#1d3557;line-height:32px;">
+          </td>
+        </tr></table>
+      </td>
+      <td align="right" valign="middle" style="font-size:11px;font-weight:700;letter-spacing:1px;color:#dceefb;">澳門 MACAU</td>
+    </tr></table>
+    <div style="margin-top:14px;font-size:22px;font-weight:700;color:#ffffff;">📨 New inquiry received</div>
+    <div style="margin-top:8px;">
+      <span style="display:inline-block;background:#ffd166;color:#7a4b00;font-size:11px;font-weight:800;letter-spacing:1px;padding:4px 11px;border-radius:20px;">AWAITING VERIFICATION</span>
+    </div>
+  </td></tr>
+
+  <tr><td style="padding:24px 26px 6px;">
+    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:#8aa0b6;">STUDENT</div>
+    <div style="margin-top:5px;font-size:24px;font-weight:700;color:#1d3557;line-height:1.25;">{{student_name}}</div>
+    <div style="margin-top:5px;font-size:14px;color:#5a7288;">{{student_age}} &nbsp;·&nbsp; Grade {{student_grade}} &nbsp;·&nbsp; {{school}}</div>
+  </td></tr>
+
+  <tr><td style="padding:16px 26px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#e8f4fb;border:1px solid #b8d8ef;border-radius:10px;">
+      <tr>
+        <td style="padding:12px 16px;">
+          <div style="font-size:10px;font-weight:800;letter-spacing:1px;color:#5a7288;">CENTER</div>
+          <div style="margin-top:3px;font-size:15px;font-weight:700;color:#1d3557;">{{center_name}}</div>
+        </td>
+        <td style="padding:12px 16px;border-left:1px solid #cfe4f4;">
+          <div style="font-size:10px;font-weight:800;letter-spacing:1px;color:#5a7288;">SUBJECTS OF INTEREST</div>
+          <div style="margin-top:3px;font-size:15px;font-weight:700;color:#1d3557;">{{subjects}}</div>
+        </td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:22px 26px 0;">
+    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:#8aa0b6;padding-bottom:8px;border-bottom:2px solid #eef2f7;">CONTACT</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;">
+      <tr>
+        <td width="130" style="padding:9px 0;color:#7b8fa3;font-weight:600;border-bottom:1px solid #f2f6fa;">Phone</td>
+        <td style="padding:9px 0;border-bottom:1px solid #f2f6fa;"><a href="tel:{{phone}}" style="color:#35618a;font-weight:700;text-decoration:none;">{{phone}}</a></td>
+      </tr>
+      <tr>
+        <td style="padding:9px 0;color:#7b8fa3;font-weight:600;border-bottom:1px solid #f2f6fa;">Reach them on</td>
+        <td style="padding:9px 0;color:#1e293b;font-weight:700;border-bottom:1px solid #f2f6fa;">{{contact_app}}</td>
+      </tr>
+      <tr>
+        <td style="padding:9px 0;color:#7b8fa3;font-weight:600;">WeChat ID</td>
+        <td style="padding:9px 0;color:#1e293b;font-weight:700;">{{wechat_id}}</td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:20px 26px 0;">
+    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:#8aa0b6;padding-bottom:8px;border-bottom:2px solid #eef2f7;">ASSESSMENT &amp; BACKGROUND</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;">
+      <tr>
+        <td width="130" style="padding:9px 0;color:#7b8fa3;font-weight:600;border-bottom:1px solid #f2f6fa;">After assessment</td>
+        <td style="padding:9px 0;color:#1e293b;font-weight:700;border-bottom:1px solid #f2f6fa;">{{discussion}}</td>
+      </tr>
+      <tr>
+        <td style="padding:9px 0;color:#7b8fa3;font-weight:600;border-bottom:1px solid #f2f6fa;">Languages</td>
+        <td style="padding:9px 0;color:#1e293b;font-weight:700;border-bottom:1px solid #f2f6fa;">{{languages}}</td>
+      </tr>
+      <tr>
+        <td style="padding:9px 0;color:#7b8fa3;font-weight:600;border-bottom:1px solid #f2f6fa;">Heard about us</td>
+        <td style="padding:9px 0;color:#1e293b;font-weight:700;border-bottom:1px solid #f2f6fa;">{{source}}</td>
+      </tr>
+      <tr>
+        <td style="padding:9px 0;color:#7b8fa3;font-weight:600;">Another center</td>
+        <td style="padding:9px 0;color:#1e293b;font-weight:700;">{{other_center}}</td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:20px 26px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7fafc;border:1px dashed #cfdce8;border-radius:10px;font-size:12px;color:#5a7288;">
+      <tr><td style="padding:11px 16px;">
+        Received <strong style="color:#1d3557;">{{received_at}}</strong>
+        &nbsp;·&nbsp; via <strong style="color:#1d3557;">{{channel}}</strong>
+        &nbsp;·&nbsp; ref <strong style="color:#1d3557;letter-spacing:1px;">{{ref}}</strong>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td align="center" style="padding:24px 26px 8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td bgcolor="#059669" style="border-radius:9px;">
+        <a href="{{verify_url}}" style="display:inline-block;padding:13px 30px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:9px;">✓ &nbsp;Review &amp; verify this inquiry</a>
+      </td>
+    </tr></table>
+    <div style="margin-top:10px;font-size:12px;color:#8aa0b6;">Nothing enters the database until you verify it.</div>
+  </td></tr>
+
+  <tr><td style="padding:18px 26px 22px;">
+    <div style="border-top:1px solid #eef2f7;padding-top:14px;font-size:11px;color:#93a6b8;line-height:1.6;">
+      Sent automatically by Kumon DB to managers only.<br>
+      Mei Keng 美景 &nbsp;·&nbsp; Pac Tat 百達 &nbsp;·&nbsp; Champs 卓思
+    </div>
+  </td></tr>
+
+</table>
+
+</td></tr>
+</table>
+</div>`;
+
+function templateId(){
+  try { return (localStorage.getItem(EMAIL_TPL_KEY) || EMAILJS_TEMPLATE_DEFAULT).trim(); }
+  catch { return EMAILJS_TEMPLATE_DEFAULT; }
+}
+function setTemplateId(v){
+  try { localStorage.setItem(EMAIL_TPL_KEY, String(v||'').trim() || EMAILJS_TEMPLATE_DEFAULT); } catch {}
+  renderNotifyPanel();
+}
+function lastNotifyError(){ try { return localStorage.getItem(NOTIFY_ERR_KEY) || ''; } catch { return ''; } }
+function setLastNotifyError(msg){
+  try { msg ? localStorage.setItem(NOTIFY_ERR_KEY, msg) : localStorage.removeItem(NOTIFY_ERR_KEY); } catch {}
+  renderNotifyPanel();
+}
 
 const LOGO_HIDE_WORDMARK = true;
 const LOGO_CANDIDATES = [
@@ -30,6 +181,17 @@ function resolveLogoUrl() {
     tryNext();
   });
 }
+const isLocalHost = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const isPublicHttps = u => /^https:\/\//i.test(String(u||'')) && !/localhost|127\.0\.0\.1/i.test(String(u||''));
+
+/* 🖼️ The URL that actually goes into the email. */
+async function resolveEmailLogoUrl(){
+  const stored = String(H.emailLogo?.url || '').trim();
+  if (isPublicHttps(stored)) return stored;
+  if (isLocalHost()) return stored;
+  const rel = (await resolveLogoUrl()) || LOGO_CANDIDATES[0];
+  try { return new URL(rel, location.href).href; } catch { return stored; }
+}
 
 const CENTERS = [
   { id:'MK', group:'taipa', en:'Kumon Mei Keng', zh:'公文式氹仔美景', color:'#457b9d', aliases:['mei keng','meikeng','美景'] },
@@ -40,7 +202,6 @@ const centerDef = code => CENTERS.find(c => c.id === code) || null;
 const centerShort = code => { const c = centerDef(code); return c ? `${c.id} · ${c.en.replace('Kumon ','')}` : (code || '—'); };
 const centerLabel = code => { const c = centerDef(code); return c ? `${c.en} ${c.zh}` : (code || '—'); };
 
-/* 💬 contact apps */
 const APPS = {
   whatsapp:{ label:'WhatsApp', cls:'wa', icon:'💬' },
   wechat:{ label:'WeChat 微信', cls:'wc', icon:'🟢' }
@@ -50,84 +211,109 @@ const appsText = r => appsOf(r).map(k => APPS[k].label).join(' · ');
 
 const RULES_JSON = `{
   "rules": {
-    ".read": false,
-    ".write": false,
-
-    "users": {
-      ".read": "auth != null",
-      "$uid": { ".write": "auth != null && (auth.uid === $uid || auth.token.email != null)" }
-    },
-    "employees": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email != null"
-    },
-    "centers": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email != null",
-      "$cid": {
-        "students": { ".indexOn": ["studentNumber", "namePinyin", "overallStatus"] },
-        "inquiryNotes": {
+    "publicFamilyLinks": {
+      "$centerId": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        "$token": {
           ".read": "auth != null",
-          ".write": "auth != null && auth.token.email != null"
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          "students": {
+            ".read": "auth != null",
+            ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
+          },
+          "meta": {
+            ".read": "auth != null",
+            ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
+          },
+          "requests": { ".read": "auth != null", ".write": "auth != null" }
         }
       }
     },
-    "ashrEvents": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email != null",
-      "$event": { "families": { "$family": { ".write": "auth != null" } } }
-    },
     "publicAshrLinks": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email != null"
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      "$eventId": { "$token": { ".read": "auth != null" } }
     },
-    "publicFamilyLinks": {
-      ".read": "auth != null",
-      ".write": "auth != null"
+    "ashrEvents": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      "$eventId": {
+        "settings": { ".read": "auth != null" },
+        "timeslots": { ".read": "auth != null" },
+        "honorees": { ".read": "auth != null" },
+        "families": { ".read": "auth != null", "$familyId": { ".write": "auth != null" } },
+        "checkins": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
+        }
+      }
     },
 
     "publicInquiryQueue": {
-      ".read": "auth != null && auth.token.email != null",
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
       ".indexOn": ["status", "createdDate", "center"],
-      "$id": {
-        ".write": "(auth != null && auth.token.email != null) || (auth != null && !data.exists() && newData.exists())",
-        ".validate": "newData.hasChildren(['name','birthday','phone','center','createdAt','status'])",
-        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
-        "birthday": { ".validate": "newData.isString() && newData.val().length <= 10" },
-        "phone": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
-        "center": { ".validate": "newData.isString() && newData.val().length <= 8" },
-        "createdAt": { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "status": { ".validate": "newData.val() === 'pending' || newData.val() === 'verified' || newData.val() === 'rejected'" },
-        "consent": { ".validate": "newData.isBoolean()" }
+      "$inquiryId": {
+        ".write": "(auth != null && auth.token.firebase.sign_in_provider !== 'anonymous') || (auth != null && !data.exists() && newData.exists())",
+        ".validate": "newData.hasChildren(['name','birthday','phone','center','createdAt','status'])"
       }
     },
     "publicInquiryStats": {
-      ".read": "auth != null && auth.token.email != null",
-      ".write": "auth != null",
-      "totals": { "$key": { ".validate": "newData.isNumber() && newData.val() >= 0" } },
-      "daily": { "$day": { "$key": { ".validate": "newData.isNumber() && newData.val() >= 0" } } },
-      "channels": { "$key": { ".validate": "newData.isNumber() && newData.val() >= 0" } },
-      "health": { "$uid": { ".validate": "newData.isNumber()" } }
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      "totals": { ".read": "auth != null", "$key": { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() >= 0" } },
+      "daily": { ".read": "auth != null", "$day": { "$key": { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() >= 0" } } },
+      "channels": { ".read": "auth != null", "$key": { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() >= 0" } },
+      "health": { "$uid": { ".write": "auth != null", ".validate": "newData.isNumber()" } }
     },
 
-    "$other": {
+    "boothIndex": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
+    },
+    "boothCodes": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email != null"
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
+    },
+    "boothEvents": {
+      "$eventId": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        "config": { ".read": "auth != null" },
+        "games": { ".read": "auth != null" },
+        "counts": {
+          ".read": "auth != null", ".write": "auth != null",
+          "$gameId": { "$slotId": { ".validate": "newData.isNumber() && newData.val() >= 0" } }
+        },
+        "registrations": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          ".write": "auth != null"
+        },
+        "seq": {
+          ".read": "auth != null", ".write": "auth != null",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+        }
+      }
+    },
+
+    "$everythingElse": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
     }
   }
 }`;
 
 const PUBLIC_NODES = `"publicInquiryQueue": {
-  ".read": "auth != null && auth.token.email != null",
+  ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
   ".indexOn": ["status", "createdDate", "center"],
-  "$id": {
-    ".write": "(auth != null && auth.token.email != null) || (auth != null && !data.exists() && newData.exists())",
+  "$inquiryId": {
+    ".write": "(auth != null && auth.token.firebase.sign_in_provider !== 'anonymous') || (auth != null && !data.exists() && newData.exists())",
     ".validate": "newData.hasChildren(['name','birthday','phone','center','createdAt','status'])"
   }
 },
 "publicInquiryStats": {
-  ".read": "auth != null && auth.token.email != null",
-  ".write": "auth != null"
+  ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+  "totals": { ".read": "auth != null", "$key": { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() >= 0" } },
+  "daily": { ".read": "auth != null", "$day": { "$key": { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() >= 0" } } },
+  "channels": { ".read": "auth != null", "$key": { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() >= 0" } },
+  "health": { "$uid": { ".write": "auth != null", ".validate": "newData.isNumber()" } }
 }`;
 
 const $ = id => document.getElementById(id);
@@ -156,11 +342,13 @@ const SRC_COLORS = ['#457b9d','#059669','#d97706','#8b5cf6','#ec4899','#0284c7',
 const ST = { pending:['Awaiting','pending'], verified:['Verified','verified'], rejected:['Rejected','rejected'] };
 
 const H = {
-  queue:{}, stats:{ totals:{}, daily:{}, channels:{} }, centers:[], centerMap:{},
+  queue:{}, stats:{ totals:{}, daily:{}, channels:{} }, centers:[], centerMap:{}, employees:{},
+  emailLogo:{ url:'', source:'', updatedAt:'', updatedBy:'' },
   filters:{ q:'', status:'pending', center:'all', sort:'new' },
   selection:new Set(), viewIds:[], drawerId:'', tab:'report',
   prevPending:null, studentsCache:{}, unsubs:[], qrUrl:'', baseUrl:'',
-  readOk:null, publicWrite:null, probing:false, connOpen:false
+  readOk:null, publicWrite:null, probing:false, connOpen:false,
+  notifying:false, emailjsState:'idle', logoBusy:false
 };
 
 /* ---------- toast + confirm ---------- */
@@ -188,6 +376,465 @@ function confirmBox(title,msg,{ok='Confirm',danger=false}={}){
 async function copyText(text,msg){
   try{await navigator.clipboard.writeText(text);}catch{const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;left:-9999px';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch{}ta.remove();}
   toast(msg||'📋 Copied to clipboard.','ok');
+}
+
+/* ============================================================
+   🖼️ EMAIL HEADER LOGO — must be a public https URL
+============================================================ */
+function subscribeEmailLogo(){
+  H.unsubs.push(onValue(ref(db, LOGO_CONFIG_PATH), snap => {
+    H.emailLogo = snap.val() || { url:'', source:'', updatedAt:'', updatedBy:'' };
+    renderLogoPanel();
+  }, err => console.warn('[logo] config read:', err?.code || err?.message)));
+}
+async function saveEmailLogo(url, source){
+  const payload = { url:String(url||'').trim(), source, updatedAt:new Date().toISOString(), updatedBy:auth.currentUser?.email||'' };
+  await update(ref(db, LOGO_CONFIG_PATH), payload);
+  H.emailLogo = payload;
+  renderLogoPanel();
+}
+/* Downscale so the email asset stays light and crisp on retina. */
+function blobToOptimisedPng(blob, maxW = 380){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxW / (img.naturalWidth || maxW));
+      const w = Math.max(1, Math.round((img.naturalWidth || maxW) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || 60) * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0,0,w,h);
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error('Could not encode image')), 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image')); };
+    img.src = url;
+  });
+}
+async function uploadLogoBlob(blob, label){
+  const optimised = await blobToOptimisedPng(blob);
+  const storage = getStorage(db.app);
+  const path = `emailAssets/inquiry-logo-${Date.now()}.png`;
+  const snap = await uploadBytes(storageRef(storage, path), optimised, {
+    contentType:'image/png', cacheControl:'public, max-age=31536000'
+  });
+  const url = await getDownloadURL(snap.ref);
+  await saveEmailLogo(url, label);
+  return url;
+}
+async function useSiteLogo(){
+  if (H.logoBusy) return;
+  H.logoBusy = true; renderLogoPanel();
+  try {
+    const rel = (await resolveLogoUrl()) || LOGO_CANDIDATES[0];
+    const res = await fetch(rel, { cache:'no-store' });
+    if (!res.ok) throw new Error(`${rel} not found (${res.status})`);
+    const blob = await res.blob();
+    const url = await uploadLogoBlob(blob, rel);
+    toast('🖼️ Logo uploaded — emails will now use it.','ok',5000);
+    return url;
+  } catch (err){
+    const msg = String(err?.message || err);
+    const hint = /storage\/unauthorized|permission/i.test(msg)
+      ? ' Firebase Storage rules blocked the upload — paste a public image URL below instead.'
+      : /not found|404/i.test(msg) ? ' kumonlogo.png was not found next to this page.' : '';
+    toast('⚠ Upload failed — ' + msg + hint, 'err', 10000);
+  } finally { H.logoBusy = false; renderLogoPanel(); }
+}
+async function onLogoFile(e){
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file || H.logoBusy) return;
+  if (!file.type.startsWith('image/')) return toast('⚠ Choose an image file.','err');
+  H.logoBusy = true; renderLogoPanel();
+  try {
+    await uploadLogoBlob(file, file.name);
+    toast('🖼️ Logo uploaded — emails will now use it.','ok',5000);
+  } catch (err){
+    toast('⚠ Upload failed — ' + String(err?.message || err), 'err', 10000);
+  } finally { H.logoBusy = false; renderLogoPanel(); }
+}
+async function saveLogoUrlFromField(){
+  const v = String($('iqhLogoUrl')?.value || '').trim();
+  if (!v) return toast('⚠ Paste a public https image URL.','err');
+  if (!isPublicHttps(v)) return toast('⚠ That is not a public https address — Gmail cannot load it.','err',7000);
+  try { await saveEmailLogo(v, 'manual URL'); toast('🖼️ Logo URL saved.','ok'); }
+  catch (err){ toast('⚠ Could not save — ' + String(err?.message||err),'err',8000); }
+}
+function ensureLogoPanel(){
+  const host = $('iqPanelShare');
+  if (!host || $('iqhLogoCard')) return;
+  injectConnStyles();
+  const el = document.createElement('div');
+  el.id = 'iqhLogoCard';
+  el.className = 'iqh-logo-card';
+  el.innerHTML = `
+    <div class="iqh-logo-head">
+      <span class="iqh-notify-ic">🖼️</span>
+      <span class="iqh-notify-t">Email header logo</span>
+      <span class="iqh-logo-status" id="iqhLogoStatus"></span>
+    </div>
+    <div class="iqh-logo-body">
+      <div class="iqh-logo-preview" id="iqhLogoPreview"></div>
+      <div class="iqh-logo-tools">
+        <p class="iqh-logo-note">Mail clients can only load a public https address. A file on this computer or on localhost will never appear in Gmail — upload it once and every future email uses the public link.</p>
+        <div class="iqh-logo-actions">
+          <button type="button" class="btn iq-save-btn" id="iqhLogoUse">⬆ Upload kumonlogo.png</button>
+          <label class="btn iq-refresh-btn iqh-logo-pick">📁 Choose image<input type="file" id="iqhLogoFile" accept="image/*"></label>
+          <button type="button" class="btn iq-refresh-btn" id="iqhLogoTpl">📋 Copy email template</button>
+        </div>
+        <div class="iqh-logo-urlrow">
+          <input type="text" id="iqhLogoUrl" spellcheck="false" placeholder="https://… public image URL">
+          <button type="button" class="btn iq-refresh-btn" id="iqhLogoUrlSave">Save URL</button>
+        </div>
+        <div class="iqh-logo-meta" id="iqhLogoMeta"></div>
+      </div>
+    </div>`;
+  const notify = $('iqhNotify');
+  if (notify && notify.parentNode === host) host.insertBefore(el, notify.nextSibling);
+  else host.insertBefore(el, host.querySelector('.iqh-share-grid') || null);
+  $('iqhLogoUse').addEventListener('click', useSiteLogo);
+  $('iqhLogoFile').addEventListener('change', onLogoFile);
+  $('iqhLogoTpl').addEventListener('click', () => copyText(EMAIL_TEMPLATE_HTML, '📋 Template copied — paste into EmailJS → Inquiry → Content → Edit Content → HTML view, then Save.'));
+  $('iqhLogoUrlSave').addEventListener('click', saveLogoUrlFromField);
+  $('iqhLogoUrl').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); saveLogoUrlFromField(); } });
+  renderLogoPanel();
+}
+async function renderLogoPanel(){
+  const card = $('iqhLogoCard');
+  if (!card) return;
+  const url = await resolveEmailLogoUrl();
+  const stored = String(H.emailLogo?.url || '').trim();
+  const status = $('iqhLogoStatus');
+  const preview = $('iqhLogoPreview');
+  const meta = $('iqhLogoMeta');
+  const useBtn = $('iqhLogoUse');
+  if (useBtn){ useBtn.disabled = H.logoBusy; useBtn.textContent = H.logoBusy ? '⏳ Uploading…' : '⬆ Upload kumonlogo.png'; }
+  const field = $('iqhLogoUrl');
+  if (field && document.activeElement !== field) field.value = stored;
+
+  let cls = 'warn', txt = 'No logo set — emails show the KUMON text';
+  if (url && isPublicHttps(url)) { cls = 'ok'; txt = 'Public link ready — Gmail can load this'; }
+  else if (url) { cls = 'bad'; txt = 'Local address — mail clients cannot load it'; }
+  if (status){ status.className = 'iqh-logo-status ' + cls; status.textContent = (cls==='ok'?'✓ ':cls==='bad'?'✕ ':'⚠ ') + txt; }
+
+  if (preview){
+    preview.innerHTML = `
+      <div class="iqh-logo-grad">
+        <span class="iqh-logo-plate">${url ? `<img src="${esc(url)}" alt="KUMON">` : '<span class="iqh-logo-alt">KUMON</span>'}</span>
+        <span class="iqh-logo-macau">澳門 MACAU</span>
+      </div>
+      <div class="iqh-logo-caption">${url ? esc(url) : 'Falls back to the KUMON wordmark'}</div>`;
+    const img = preview.querySelector('img');
+    if (img) img.addEventListener('error', () => {
+      img.replaceWith(Object.assign(document.createElement('span'), { className:'iqh-logo-alt', textContent:'KUMON' }));
+      const c = preview.querySelector('.iqh-logo-caption');
+      if (c) c.textContent = '⚠ That URL did not load — upload the file or paste a working public link.';
+    }, { once:true });
+  }
+  if (meta){
+    let last = '';
+    try { last = localStorage.getItem(EMAIL_LOGO_SENT_KEY) || ''; } catch {}
+    const bits = [];
+    if (H.emailLogo?.updatedAt) bits.push(`Saved ${fmtDateTime(H.emailLogo.updatedAt)}${H.emailLogo.updatedBy ? ' by ' + H.emailLogo.updatedBy : ''}${H.emailLogo.source ? ' · ' + H.emailLogo.source : ''}`);
+    if (last) bits.push(`Last email sent with: ${last}`);
+    if (isLocalHost() && !isPublicHttps(stored)) bits.push('This page is on localhost — the site address cannot be used in email. Upload the file above.');
+    meta.textContent = bits.join(' · ');
+  }
+}
+
+/* ============================================================
+   📧 MANAGER EMAIL ALERTS
+============================================================ */
+function getEmpPositions(emp){
+  if (Array.isArray(emp?.positions)) return emp.positions;
+  if (emp?.position) return [emp.position];
+  return [];
+}
+function getManagerEmails(){
+  const tos = new Set([AUTHORIZED_EMAIL.toLowerCase()]);
+  Object.values(H.employees || {}).forEach(e => {
+    if (!e || e.isDisabled) return;
+    const email = String(e.email || '').trim().toLowerCase();
+    if (!email) return;
+    const pos = getEmpPositions(e).map(p => String(p || '').trim().toLowerCase());
+    if (pos.includes('manager') || pos.includes('master admin')) tos.add(email);
+  });
+  return [...tos];
+}
+function notifyEnabled(){
+  if (!EMAIL_NOTIFICATIONS_ENABLED) return false;
+  try { return localStorage.getItem(NOTIFY_PREF_KEY) !== '0'; } catch { return true; }
+}
+function setNotifyEnabled(on){
+  try { localStorage.setItem(NOTIFY_PREF_KEY, on ? '1' : '0'); } catch {}
+  renderNotifyPanel();
+  if (on) processNotifications();
+}
+function notifyLog(){ try { return JSON.parse(localStorage.getItem(NOTIFY_LOG_KEY) || '[]'); } catch { return []; } }
+function pushNotifyLog(entry){
+  try {
+    const list = notifyLog();
+    list.unshift({ at:new Date().toISOString(), ...entry });
+    localStorage.setItem(NOTIFY_LOG_KEY, JSON.stringify(list.slice(0,6)));
+  } catch {}
+  renderNotifyPanel();
+}
+let emailjsPromise = null;
+function loadEmailJs(){
+  if (window.emailjs) { H.emailjsState='ready'; return Promise.resolve(window.emailjs); }
+  if (emailjsPromise) return emailjsPromise;
+  H.emailjsState='loading'; renderNotifyPanel();
+  emailjsPromise = new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js';
+    s.async=true;
+    s.onload=()=>{ if(window.emailjs){H.emailjsState='ready';renderNotifyPanel();resolve(window.emailjs);} else {H.emailjsState='error';renderNotifyPanel();reject(new Error('EmailJS global not found'));} };
+    s.onerror=()=>{ H.emailjsState='error'; renderNotifyPanel(); reject(new Error('EmailJS SDK failed to load')); };
+    document.head.appendChild(s);
+  });
+  return emailjsPromise;
+}
+function emailjsConfigured(){
+  return !EMAILJS_SERVICE_ID.startsWith('YOUR_') && !!templateId() && !EMAILJS_PUBLIC_KEY.startsWith('YOUR_');
+}
+function verifyUrl(){
+  if (location.protocol === 'file:') return 'inquiries.html#verify';
+  return location.origin + location.pathname + '#verify';
+}
+function inquiryEmailParams(r, tos, isTest=false){
+  const name = r.name || '—';
+  const age = (r.ageYears !== '' && r.ageYears != null) ? `${r.ageYears} yr${r.ageMonths ? ' ' + r.ageMonths + ' mo' : ''}` : '—';
+  const subjects = (r.subjects||[]).map(k => (SUBJ.find(x=>x.k===k)||{}).label || k).join(', ') || '—';
+  const languages = (r.languages||[]).map(k => (LANGS.find(x=>x.k===k)||{}).l || k).join(', ') || '—';
+  const source = r.source === 'other' ? (r.sourceOther || 'Other') : ((SRC[r.source]||['',''])[1] || '—');
+  const disc = r.discussion === 'yes' ? 'Face-to-face after assessment' : `Call back: ${r.callbackTime || '—'}`;
+  const apps = appsText(r) || '—';
+  const other = r.otherCenter === 'yes' ? (r.otherCenterName || 'Yes') : 'No';
+  const ref = String(r.id || '').slice(-6).toUpperCase();
+  const senderName = 'Kumon DB · Inquiries';
+  const senderEmail = (auth.currentUser?.email || AUTHORIZED_EMAIL).toLowerCase();
+  const message = [
+    'A new inquiry arrived from the public Kumon form and is awaiting verification.',
+    '',
+    `Student: ${name}`,
+    `Age: ${age}`,
+    `Grade / School: ${r.grade || '—'} · ${r.school || '—'}`,
+    `Subjects of interest: ${subjects}`,
+    `Center: ${centerLabel(r.center)}`,
+    `Contact number: ${r.phone || '—'}`,
+    `Contact app: ${apps}`,
+    r.wechatId ? `WeChat ID: ${r.wechatId}` : '',
+    `After assessment: ${disc}`,
+    `Preferred languages: ${languages}`,
+    `Heard about Kumon via: ${source}`,
+    `Currently at another center: ${other}`,
+    `Received: ${fmtDateTime(r.createdAt)} · channel ${r.channel || 'direct'}`,
+    `Reference: ${ref}`,
+    '',
+    `Verify and add to the database: ${verifyUrl()}`
+  ].filter(Boolean).join('\n');
+  return {
+    name: senderName, email: senderEmail, from_name: senderName, reply_to: senderEmail,
+    to_name: 'Kumon Managers', to_email: tos.join(','),
+    subject: `${isTest ? '[TEST] ' : ''}📨 New inquiry — ${name} (${r.center || '—'})`,
+    action: isTest ? 'Test notification' : 'New public inquiry (AWAITING VERIFICATION)',
+    acted_by: 'Public inquiry form',
+    logo_url: '',
+    student_name: name, student_age: age, student_grade: r.grade || '—', school: r.school || '—',
+    subjects, center: r.center || '—', center_name: centerLabel(r.center),
+    phone: r.phone || '—', contact_app: apps, wechat_id: r.wechatId || '—',
+    discussion: disc, languages, source, other_center: other,
+    received_at: fmtDateTime(r.createdAt), channel: r.channel || 'direct', ref,
+    verify_url: verifyUrl(), message
+  };
+}
+function errText(err){
+  const t = err?.text || err?.message || String(err);
+  const st = err?.status ? ` (HTTP ${err.status})` : '';
+  return `${t}${st}`;
+}
+async function deliverEmail(params){
+  if (!emailjsConfigured()) throw new Error('EmailJS is not configured — set the Template ID.');
+  const sdk = await loadEmailJs();
+  params.logo_url = await resolveEmailLogoUrl();
+  try { localStorage.setItem(EMAIL_LOGO_SENT_KEY, params.logo_url || '(none — KUMON text)'); } catch {}
+  renderLogoPanel();
+  return sdk.send(EMAILJS_SERVICE_ID, templateId(), params, { publicKey: EMAILJS_PUBLIC_KEY });
+}
+async function sendInquiryEmail(r, { manual=false } = {}){
+  const tos = getManagerEmails();
+  if (!tos.length){
+    setLastNotifyError('No manager emails found in the employees list.');
+    pushNotifyLog({ name:r.name, ok:false, note:'No manager emails found' });
+    return false;
+  }
+  if (!manual){
+    let claimed = false;
+    try {
+      const res = await runTransaction(ref(db, `publicInquiryQueue/${r.id}/notifiedAt`), cur => cur ? undefined : new Date().toISOString());
+      claimed = !!res.committed;
+    } catch (err){ console.warn('[notify] claim failed:', err?.message); return false; }
+    if (!claimed) return false;
+  }
+  try {
+    await deliverEmail(inquiryEmailParams(r, tos));
+    setLastNotifyError('');
+    await update(ref(db, `publicInquiryQueue/${r.id}`), {
+      notifiedAt: new Date().toISOString(), notifiedTo: tos.length,
+      notifiedBy: auth.currentUser?.email || '', notifyError: null, notifyAttempts: 0
+    }).catch(()=>{});
+    pushNotifyLog({ name:r.name, ok:true, to:tos.length, manual });
+    toast(manual ? `📧 Emailed ${tos.length} manager(s) about ${r.name}.` : `📧 Managers notified about ${r.name}.`,'ok');
+    return true;
+  } catch (err){
+    const note = errText(err);
+    console.warn('[notify] send failed:', note);
+    setLastNotifyError(note);
+    const attempts = (Number(r.notifyAttempts) || 0) + 1;
+    await update(ref(db, `publicInquiryQueue/${r.id}`), {
+      notifiedAt: null, notifyError: note, notifyAttempts: attempts, notifyFailedAt: new Date().toISOString()
+    }).catch(()=>{});
+    pushNotifyLog({ name:r.name, ok:false, note, manual });
+    if (manual) toast('⚠ Email failed — ' + note, 'err', 9000);
+    return false;
+  }
+}
+async function processNotifications(){
+  if (!notifyEnabled() || H.notifying || !emailjsConfigured()) return;
+  H.notifying = true;
+  try {
+    const cutoff = Date.now() - NOTIFY_CATCHUP_HOURS * 3600000;
+    const list = Object.values(H.queue)
+      .filter(r => (r.status || 'pending') === 'pending')
+      .filter(r => !r.notifiedAt)
+      .filter(r => (Number(r.notifyAttempts) || 0) < NOTIFY_MAX_ATTEMPTS)
+      .filter(r => { const t = Date.parse(r.createdAt || ''); return isFinite(t) && t >= cutoff; })
+      .sort((a,b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    for (const r of list) await sendInquiryEmail(r, { manual:false });
+  } finally { H.notifying = false; }
+}
+async function sendUnsentNow(){
+  const list = Object.values(H.queue)
+    .filter(r => (r.status || 'pending') === 'pending' && !r.notifiedAt)
+    .sort((a,b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  if (!list.length) return toast('Nothing unsent — every awaiting inquiry has been emailed.','ok');
+  const btn = $('iqhNotifyUnsent');
+  if (btn){ btn.disabled = true; btn.textContent = 'Sending…'; }
+  let ok = 0;
+  for (const r of list){ if (await sendInquiryEmail(r, { manual:true })) ok++; }
+  if (btn){ btn.disabled = false; btn.textContent = '📤 Send unsent now'; }
+  renderNotifyPanel();
+  toast(`📧 Sent ${ok} of ${list.length}.`, ok === list.length ? 'ok' : 'err', 6000);
+}
+async function sendTestEmail(){
+  const tos = getManagerEmails();
+  if (!tos.length) return toast('⚠ No manager emails found.','err');
+  const btn = $('iqhNotifyTest');
+  if (btn){ btn.disabled = true; btn.textContent = 'Sending…'; }
+  const sample = {
+    id:'TEST000000', name:'測試學生 Test Student', ageYears:5, ageMonths:2, grade:'K3',
+    school:'澳大附小 ASUM', subjects:['math','english'], center:'MK', phone:'+853 6000 0000',
+    contactApps:['whatsapp'], wechatId:'', discussion:'yes', callbackTime:'',
+    languages:['cantonese','english'], source:'instagram', otherCenter:'no', otherCenterName:'',
+    createdAt:new Date().toISOString(), channel:'qr'
+  };
+  try {
+    await deliverEmail(inquiryEmailParams(sample, tos, true));
+    setLastNotifyError('');
+    pushNotifyLog({ name:'Test email', ok:true, to:tos.length, manual:true });
+    toast(`📧 Test sent to ${tos.length} manager(s) via ${templateId()}.`,'ok',6000);
+  } catch (err){
+    const note = errText(err);
+    setLastNotifyError(note);
+    pushNotifyLog({ name:'Test email', ok:false, note, manual:true });
+    toast('⚠ Test failed — ' + note, 'err', 10000);
+  } finally {
+    if (btn){ btn.disabled = false; btn.textContent = '📧 Send test'; }
+    renderNotifyPanel();
+  }
+}
+function ensureNotifyPanel(){
+  const host = $('iqPanelShare');
+  if (!host || $('iqhNotify')) return;
+  injectConnStyles();
+  const el = document.createElement('div');
+  el.id = 'iqhNotify';
+  el.className = 'iqh-notify';
+  el.innerHTML = `
+    <div class="iqh-notify-row">
+      <span class="iqh-notify-ic">📧</span>
+      <span class="iqh-notify-t">Manager email alerts</span>
+      <span class="iqh-notify-s" id="iqhNotifyStatus"></span>
+      <label class="iqh-switch" title="Email managers when a new inquiry arrives">
+        <input type="checkbox" id="iqhNotifyToggle"><span class="iqh-switch-track"></span>
+      </label>
+      <button type="button" class="btn iq-refresh-btn" id="iqhNotifyTest">📧 Send test</button>
+      <button type="button" class="btn iq-save-btn" id="iqhNotifyUnsent">📤 Send unsent now</button>
+    </div>
+    <div class="iqh-notify-cfg">
+      <span class="iqh-notify-label">Template ID</span>
+      <input type="text" id="iqhTplId" spellcheck="false" autocomplete="off">
+      <button type="button" class="btn iq-refresh-btn" id="iqhTplSave">Save ID</button>
+      <span class="iqh-notify-svc">Service ${esc(EMAILJS_SERVICE_ID)}</span>
+    </div>
+    <div class="iqh-notify-err" id="iqhNotifyErr"></div>
+    <div class="iqh-notify-recips" id="iqhNotifyRecips"></div>
+    <div class="iqh-notify-log" id="iqhNotifyLog"></div>`;
+  const grid = host.querySelector('.iqh-share-grid');
+  host.insertBefore(el, grid || null);
+  $('iqhNotifyToggle').addEventListener('change', e => setNotifyEnabled(e.target.checked));
+  $('iqhNotifyTest').addEventListener('click', sendTestEmail);
+  $('iqhNotifyUnsent').addEventListener('click', sendUnsentNow);
+  $('iqhTplSave').addEventListener('click', () => {
+    setTemplateId($('iqhTplId').value);
+    toast(`Template ID set to ${templateId()}. Press Send test.`,'ok',5000);
+  });
+  $('iqhTplId').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('iqhTplSave').click(); } });
+  renderNotifyPanel();
+}
+function renderNotifyPanel(){
+  const el = $('iqhNotify');
+  if (!el) return;
+  const on = notifyEnabled();
+  const toggle = $('iqhNotifyToggle');
+  if (toggle) toggle.checked = on;
+  el.classList.toggle('off', !on);
+  const tpl = $('iqhTplId');
+  if (tpl && document.activeElement !== tpl) tpl.value = templateId();
+  const sdkTxt = H.emailjsState === 'ready' ? 'SDK ready'
+    : H.emailjsState === 'loading' ? 'loading SDK…'
+    : H.emailjsState === 'error' ? 'SDK failed to load' : 'SDK loads on first send';
+  const unsent = Object.values(H.queue).filter(r => (r.status||'pending') === 'pending' && !r.notifiedAt).length;
+  const status = $('iqhNotifyStatus');
+  if (status) status.textContent = on
+    ? `On · ${sdkTxt}${unsent ? ` · ${unsent} unsent` : ''}`
+    : `Paused${unsent ? ` · ${unsent} unsent` : ''}`;
+  const errBox = $('iqhNotifyErr');
+  if (errBox){
+    const e = lastNotifyError();
+    errBox.innerHTML = e
+      ? `<strong>Last EmailJS error:</strong> ${esc(e)}<br><span class="iqh-notify-fix">Check the Template ID matches EmailJS → Inquiry → Settings exactly, and that Reply To / From Name use {{email}} and {{name}}.</span>`
+      : '';
+    errBox.classList.toggle('hidden', !e);
+  }
+  const recips = $('iqhNotifyRecips');
+  if (recips){
+    const list = getManagerEmails();
+    recips.innerHTML = `<span class="iqh-notify-label">Goes to ${list.length} manager${list.length===1?'':'s'}:</span>` +
+      list.map(e => `<span class="iqh-recip">${esc(e)}</span>`).join('');
+  }
+  const logEl = $('iqhNotifyLog');
+  if (logEl){
+    const log = notifyLog();
+    logEl.innerHTML = log.length
+      ? `<span class="iqh-notify-label">Recent:</span>` + log.map(x =>
+          `<span class="iqh-logline ${x.ok?'ok':'bad'}">${x.ok?'✓':'✕'} ${esc(fmtDateTime(x.at))} · ${esc(x.name||'')} · ${x.ok?`${x.to} recipient(s)${x.manual?' · manual':''}`:esc(x.note||'failed')}</span>`).join('')
+      : '';
+  }
 }
 
 /* ---------- connection panel + shared injected styles ---------- */
@@ -226,11 +873,10 @@ function injectConnStyles(){
   .iqh-chk.ok{background:#d1fae5;border-color:#a7f3d0;color:#065f46}
   .iqh-chk.bad{background:#fee2e2;border-color:#fecaca;color:#991b1b}
 
-  /* 💬 contact app badges + quick actions */
   .iqh-app-tag{display:inline-flex;align-items:center;gap:.25rem;border-radius:6px;padding:.06rem .45rem;
     font-size:.68rem;font-weight:800;border:1px solid transparent;white-space:nowrap}
   .iqh-app-tag.wa{background:#dcf7ee;color:#065f46;border-color:#a7f3d0}
-  .iqh-app-tag.wc{background:#e9f7e6;color:#256d33;border-color:#bb e0c0;border-color:#bbe0c0}
+  .iqh-app-tag.wc{background:#e9f7e6;color:#256d33;border-color:#bbe0c0}
   .iqh-wx-id{display:inline-block;background:#f6fbf7;border:1px dashed #bbe0c0;color:#256d33;
     border-radius:6px;padding:.02rem .45rem;font-size:.7rem;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
   .iqh-contact-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.55rem}
@@ -239,7 +885,81 @@ function injectConnStyles(){
     background:#fff;color:var(--primary-mid);transition:filter .15s,transform .15s}
   .iqh-mini-act:hover{transform:translateY(-1px);filter:brightness(1.04)}
   .iqh-mini-act.wa{background:#dcf7ee;border-color:#a7f3d0;color:#065f46}
-  .iqh-mini-act.wc{background:#e9f7e6;border-color:#bbe0c0;color:#256d33}`;
+  .iqh-mini-act.wc{background:#e9f7e6;border-color:#bbe0c0;color:#256d33}
+
+  .iqh-notify{background:#fff;border:1px solid var(--border);border-left:4px solid var(--primary);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:.85rem 1rem;margin-bottom:1rem;animation:fadeIn .3s ease both}
+  .iqh-notify.off{border-left-color:var(--slate);background:#f8fafc}
+  .iqh-notify-row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+  .iqh-notify-ic{font-size:1.05rem}
+  .iqh-notify-t{font-weight:800;font-size:.92rem;color:var(--primary-dark)}
+  .iqh-notify-s{font-size:.78rem;color:var(--text-light);flex:1;min-width:150px}
+  .iqh-switch{display:inline-flex;align-items:center;cursor:pointer}
+  .iqh-switch input{position:absolute;opacity:0;width:0;height:0}
+  .iqh-switch-track{width:40px;height:22px;border-radius:999px;background:#cbd5e1;position:relative;transition:background .2s}
+  .iqh-switch-track::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;
+    background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .iqh-switch input:checked + .iqh-switch-track{background:var(--success)}
+  .iqh-switch input:checked + .iqh-switch-track::after{transform:translateX(18px)}
+  .iqh-switch input:focus-visible + .iqh-switch-track{outline:2px solid var(--info);outline-offset:2px}
+  .iqh-notify-cfg{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.7rem;
+    padding-top:.6rem;border-top:1px dashed var(--border)}
+  .iqh-notify-cfg input{font:inherit;font-size:.8rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    border:1px solid var(--border);border-radius:8px;padding:.4rem .6rem;min-width:210px;background:#fff;color:var(--text)}
+  .iqh-notify-cfg input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(69,123,157,.18)}
+  .iqh-notify-svc{font-size:.72rem;color:var(--text-light);font-weight:700}
+  .iqh-notify-err{margin-top:.6rem;background:#fee2e2;border:1px solid #fecaca;color:#991b1b;
+    border-radius:8px;padding:.55rem .7rem;font-size:.78rem;line-height:1.5;word-break:break-word}
+  .iqh-notify-err.hidden{display:none}
+  .iqh-notify-fix{color:#7f1d1d;font-weight:600}
+  .iqh-notify-recips{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-top:.6rem}
+  .iqh-notify-label{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--text-light)}
+  .iqh-recip{display:inline-block;background:var(--primary-light);border:1px solid #b8d8ef;color:var(--primary-dark);
+    border-radius:999px;padding:.12rem .6rem;font-size:.72rem;font-weight:700}
+  .iqh-notify-log{display:flex;flex-direction:column;gap:.2rem;margin-top:.5rem}
+  .iqh-notify-log:empty{display:none}
+  .iqh-logline{font-size:.72rem;font-weight:600;color:var(--text-light);word-break:break-word}
+  .iqh-logline.ok{color:var(--success-dark)}
+  .iqh-logline.bad{color:#991b1b}
+  .iqh-notified-tag{display:inline-block;background:#e0ecff;color:#1e40af;border:1px solid #bfdbfe;
+    border-radius:5px;padding:.02rem .35rem;font-size:.62rem;font-weight:800;cursor:default}
+  .iqh-notify-fail{display:inline-block;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;
+    border-radius:5px;padding:.02rem .35rem;font-size:.62rem;font-weight:800;cursor:default}
+
+  /* email header logo manager */
+  .iqh-logo-card{background:#fff;border:1px solid var(--border);border-left:4px solid #8b5cf6;
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:.85rem 1rem;margin-bottom:1rem;animation:fadeIn .3s ease both}
+  .iqh-logo-head{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem}
+  .iqh-logo-status{font-size:.74rem;font-weight:800;border-radius:999px;padding:.2rem .7rem;border:1px solid var(--border)}
+  .iqh-logo-status.ok{background:#d1fae5;border-color:#a7f3d0;color:#065f46}
+  .iqh-logo-status.warn{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+  .iqh-logo-status.bad{background:#fee2e2;border-color:#fecaca;color:#991b1b}
+  .iqh-logo-body{display:grid;grid-template-columns:270px 1fr;gap:1rem;align-items:start}
+  .iqh-logo-preview{min-width:0}
+  .iqh-logo-grad{display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+    background:linear-gradient(135deg,#1d3557 0%,#457b9d 58%,#87CEEB 100%);
+    border-radius:12px 12px 0 0;padding:14px 16px}
+  .iqh-logo-plate{display:inline-flex;align-items:center;background:#fff;border-radius:10px;padding:7px 12px;line-height:0}
+  .iqh-logo-plate img{display:block;height:30px;width:auto;max-width:150px}
+  .iqh-logo-alt{font-size:17px;font-weight:800;letter-spacing:3px;color:#1d3557;line-height:30px;display:block}
+  .iqh-logo-macau{font-size:10px;font-weight:700;letter-spacing:1px;color:#dceefb;white-space:nowrap}
+  .iqh-logo-caption{background:#f8fafc;border:1px solid var(--border);border-top:none;border-radius:0 0 12px 12px;
+    padding:.5rem .65rem;font-size:.68rem;color:var(--text-light);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    word-break:break-all;max-height:76px;overflow:auto;scrollbar-width:thin;scrollbar-color:#cbd5e1 #f1f5f9}
+  .iqh-logo-caption::-webkit-scrollbar{width:7px}
+  .iqh-logo-caption::-webkit-scrollbar-track{background:#f1f5f9}
+  .iqh-logo-caption::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
+  .iqh-logo-note{margin:0 0 .6rem;font-size:.78rem;color:var(--text-light);line-height:1.55}
+  .iqh-logo-actions{display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.6rem}
+  .iqh-logo-pick{position:relative;overflow:hidden;cursor:pointer}
+  .iqh-logo-pick input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+  .iqh-logo-urlrow{display:flex;gap:.45rem;flex-wrap:wrap}
+  .iqh-logo-urlrow input{flex:1;min-width:200px;font:inherit;font-size:.78rem;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid var(--border);
+    border-radius:8px;padding:.45rem .6rem;background:#fff;color:var(--text)}
+  .iqh-logo-urlrow input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(69,123,157,.18)}
+  .iqh-logo-meta{margin-top:.55rem;font-size:.7rem;color:var(--text-light);font-weight:600;word-break:break-word}
+  @media (max-width:820px){ .iqh-logo-body{grid-template-columns:1fr} }`;
   document.head.appendChild(st);
 }
 function connPanel(host){
@@ -262,13 +982,13 @@ function connPanel(host){
     <div class="iqh-conn-body">
       <ol class="iqh-conn-steps">
         <li>Open <a href="https://console.firebase.google.com/project/kumondb-f4377/database/kumondb-f4377-default-rtdb/rules" target="_blank" rel="noopener">Firebase console → Realtime Database → Rules</a>.</li>
-        <li>Paste the full ruleset below (it keeps every existing page working and adds the two public nodes), then press Publish.</li>
+        <li>Paste the ruleset below (it keeps every existing page working and adds the inquiry nodes), then press Publish.</li>
         <li>Make sure Authentication → Sign-in method → Anonymous is enabled.</li>
         <li>Come back here and press Re-test. Parents' saved inquiries send themselves automatically.</li>
       </ol>
       <div class="iqh-conn-tabs">
         <button type="button" class="iqh-conn-tab active" data-rules="full">Full ruleset</button>
-        <button type="button" class="iqh-conn-tab" data-rules="nodes">Just the two new nodes</button>
+        <button type="button" class="iqh-conn-tab" data-rules="nodes">Just the inquiry nodes</button>
       </div>
       <pre class="iqh-conn-pre"></pre>
       <button type="button" class="btn iq-save-btn iqh-conn-copy">📋 Copy rules</button>
@@ -344,7 +1064,7 @@ function setTab(tab){
   $('iqPanelVerify').classList.toggle('active',tab==='verify');
   $('iqPanelShare').classList.toggle('active',tab==='share');
   if(tab==='verify'){$('iqhBadge').classList.remove('pulse');renderQueue();}
-  if(tab==='share'){renderShare();ensureQr();}
+  if(tab==='share'){renderShare();ensureQr();ensureNotifyPanel();ensureLogoPanel();}
   if(tab!=='report') syncConn();
   const url=new URL(location.href);url.hash=tab==='report'?'':tab;history.replaceState({},'',url);
   window.scrollTo({top:0,behavior:'smooth'});
@@ -363,9 +1083,11 @@ function subscribe(){
       $('iqhBadge').classList.add('pulse');
     }
     H.prevPending=pending;
-    renderBadge();renderQueue();renderShareStats();syncConn();
+    renderBadge();renderQueue();renderShareStats();renderNotifyPanel();syncConn();
+    processNotifications();
   },err=>{console.warn('[hub] queue read:',err?.code||err?.message);H.readOk=false;syncConn();$('iqhQueueError').classList.remove('hidden');}));
   H.unsubs.push(onValue(ref(db,'publicInquiryStats'),snap=>{H.stats=snap.val()||{totals:{},daily:{},channels:{}};renderShareStats();renderShareCharts();},()=>{}));
+  H.unsubs.push(onValue(ref(db,'employees'),snap=>{H.employees=snap.val()||{};renderNotifyPanel();},err=>console.warn('[hub] employees read:',err?.code||err?.message)));
 }
 async function loadCenters(){
   try{
@@ -415,6 +1137,11 @@ function queueRows(){
 function appTags(r){
   return appsOf(r).map(k=>`<span class="iqh-app-tag ${APPS[k].cls}">${APPS[k].icon} ${esc(APPS[k].label)}</span>`).join('');
 }
+function notifyTag(r){
+  if (r.notifiedAt) return `<span class="iqh-notified-tag" title="Managers emailed ${esc(fmtDateTime(r.notifiedAt))} to ${esc(String(r.notifiedTo||0))} address(es)">📧 sent</span>`;
+  if (r.notifyError) return `<span class="iqh-notify-fail" title="${esc(r.notifyError)}">📧 failed</span>`;
+  return '';
+}
 function renderQueue(){
   const all=Object.values(H.queue);
   $('iqhQPending').textContent=all.filter(r=>r.status==='pending').length;
@@ -450,7 +1177,7 @@ function renderQueue(){
       </div>
       <div class="iqh-card-meta">${subs}<span class="iq-center-pill" title="${esc(centerLabel(r.center))}">${esc(r.center||'—')}</span>${tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(r.phone)}</a>`:''}</div>
       ${appsOf(r).length||r.wechatId?`<div class="iqh-card-line">${appTags(r)}${r.wechatId?`<span class="iqh-wx-id">ID ${esc(r.wechatId)}</span>`:''}</div>`:''}
-      <div class="iqh-card-line">${disc}<span class="iqh-src-tag">${src[0]} ${esc(r.source==='other'?(r.sourceOther||'Other'):src[1])}</span><span>${esc(fmtDateTime(r.createdAt))}</span></div>
+      <div class="iqh-card-line">${disc}<span class="iqh-src-tag">${src[0]} ${esc(r.source==='other'?(r.sourceOther||'Other'):src[1])}</span><span>${esc(fmtDateTime(r.createdAt))}</span>${notifyTag(r)}</div>
       ${r.status==='verified'&&r.studentId?`<div class="iqh-card-line"><span class="iqh-verified-link">✓ In database · ${esc(r.centerName||r.centerId||'')}</span></div>`:''}
       ${r.status==='rejected'&&r.rejectReason?`<div class="iqh-card-line"><b>Reason:</b> ${esc(r.rejectReason)}</div>`:''}
       <div class="iqh-card-actions">
@@ -656,7 +1383,7 @@ function renderDrawer(){
   $('iqhDrawer').innerHTML=`
     <div class="iq-dr-head">
       <div class="iq-dr-toprow">
-        <div class="iq-dr-badges"><span class="iqh-st ${st[1]}">${st[0]}</span><span class="iq-center-pill" title="${esc(centerLabel(r.center))}">${esc(r.center||'—')}</span></div>
+        <div class="iq-dr-badges"><span class="iqh-st ${st[1]}">${st[0]}</span><span class="iq-center-pill" title="${esc(centerLabel(r.center))}">${esc(r.center||'—')}</span>${notifyTag(r)}</div>
         <div class="iq-dr-nav">
           <button type="button" id="iqhDrPrev"${idx<=0?' disabled':''}>‹</button><span class="iq-dr-pos">${pos}</span>
           <button type="button" id="iqhDrNext"${idx===-1||idx>=H.viewIds.length-1?' disabled':''}>›</button>
@@ -699,6 +1426,13 @@ function renderDrawer(){
         ${kv('Other center',r.otherCenter==='yes'?esc(r.otherCenterName||'Yes'):'No')}
         ${kv('Consent',r.consent?'✓ Given':'—')}
       </dl>${acts.length?`<div class="iqh-contact-actions">${acts.join('')}</div>`:''}</div>
+      <div class="iq-dr-sec"><h4>Manager email</h4>
+        ${r.notifiedAt
+          ? `<div class="iq-dr-sub">📧 Sent ${esc(fmtDateTime(r.notifiedAt))} to ${esc(String(r.notifiedTo||0))} manager address(es)${r.notifiedBy?' by '+esc(r.notifiedBy):''}.</div>`
+          : r.notifyError
+            ? `<div class="iq-dr-sub" style="color:#991b1b;">⚠ Last attempt failed: ${esc(r.notifyError)}</div>`
+            : `<div class="iq-dr-sub">Not emailed yet. Automatic alerts go out while this page is open; you can send it manually below.</div>`}
+      </div>
       ${r.status==='verified'?`<div class="iq-dr-sec"><h4>Database record</h4>
         <span class="iqh-verified-link">✓ Verified ${esc(fmtDateTime(r.verifiedAt))} by ${esc(r.verifiedBy||'staff')}</span>
         <div class="iq-dr-sub">${esc(r.centerName||'')} · student ${esc(r.studentId||'')}</div></div>`:''}
@@ -713,6 +1447,7 @@ function renderDrawer(){
       <button type="button" id="iqhDrReject" class="btn iq-discard-btn">✕ Reject</button>`:''}
       ${r.status==='rejected'?`<button type="button" id="iqhDrReopen" class="btn iq-save-btn">↩ Reopen</button>`:''}
       ${r.status==='verified'&&r.studentId&&r.centerId===sessionStorage.getItem('selectedCenter')?`<a class="btn" href="student-form.html?id=${encodeURIComponent(r.studentId)}&returnUrl=inquiries.html">✏️ Student form</a>`:''}
+      <button type="button" id="iqhDrEmail" class="btn iq-refresh-btn">📧 ${r.notifiedAt?'Resend':'Email'}</button>
       <button type="button" id="iqhDrCopy" class="btn iq-refresh-btn">📋 Copy</button>
       <button type="button" id="iqhDrDelete" class="btn iqh-danger-btn">🗑</button>
     </div>`;
@@ -721,6 +1456,11 @@ function renderDrawer(){
   d.querySelector('#iqhDrPrev').onclick=()=>drawerNav(-1);
   d.querySelector('#iqhDrNext').onclick=()=>drawerNav(1);
   d.querySelector('#iqhCopyWx')?.addEventListener('click',()=>copyText(r.wechatId,'📋 WeChat ID copied.'));
+  d.querySelector('#iqhDrEmail').onclick=async()=>{
+    const b=d.querySelector('#iqhDrEmail'); b.disabled=true; b.textContent='📧 Sending…';
+    await sendInquiryEmail(r,{manual:true});
+    b.disabled=false; b.textContent='📧 Resend';
+  };
   d.querySelector('#iqhDrCopy').onclick=()=>copyText([
     r.name,
     `DOB: ${r.birthday||'—'} · Grade ${r.grade||'—'} · ${r.school||''}`,
@@ -884,21 +1624,22 @@ function renderShareCharts(){
       .map(([l,n,c])=>sbar(l,n,Math.max(1,rows.length),c)).join('');
   $('iqhLangs').innerHTML=LANGS.map(d=>{const n=rows.filter(r=>(r.languages||[]).includes(d.k)).length;return `<span class="iqh-lang-chip">${esc(d.l)} <b>${n}</b></span>`;}).join('');
 }
-function renderShare(){buildLinks();renderShareStats();renderShareCharts();}
+function renderShare(){buildLinks();renderShareStats();renderShareCharts();ensureNotifyPanel();ensureLogoPanel();}
 
 /* ---------- export ---------- */
 function exportQueue(){
   const rows=queueRows();
   if(!rows.length){toast('Nothing to export.','err');return;}
   const cell=v=>{const s=String(v??'');return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
-  const head=['Received','Name','DOB','Age','Grade','School','Subjects','Center','Phone','Contact app','WeChat ID','Face-to-face','Callback','Languages','Source','Other center','Status','Notes','Ref'];
+  const head=['Received','Name','DOB','Age','Grade','School','Subjects','Center','Phone','Contact app','WeChat ID','Face-to-face','Callback','Languages','Source','Other center','Status','Managers emailed','Notes','Ref'];
   const lines=[head.join(',')];
   rows.forEach(r=>lines.push([r.createdDate||String(r.createdAt).slice(0,10),r.name,r.birthday,r.ageYears,r.grade,r.school,
     (r.subjects||[]).map(k=>(SUBJ.find(x=>x.k===k)||{}).label).join('; '),centerLabel(r.center),r.phone,
     appsText(r),r.wechatId||'',
     r.discussion==='yes'?'Yes':'No',r.callbackTime,(r.languages||[]).join('; '),
     r.source==='other'?(r.sourceOther||'Other'):(SRC[r.source]||['',''])[1],
-    r.otherCenter==='yes'?(r.otherCenterName||'Yes'):'No',ST[r.status||'pending'][0],r.notes,r.id].map(cell).join(',')));
+    r.otherCenter==='yes'?(r.otherCenterName||'Yes'):'No',ST[r.status||'pending'][0],
+    r.notifiedAt?fmtDateTime(r.notifiedAt):'',r.notes,r.id].map(cell).join(',')));
   const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Public_Inquiries_${todayIso()}.csv`;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -912,7 +1653,9 @@ onAuthStateChanged(auth,async user=>{
   await loadCenters();
   fillCenterFilter();
   subscribe();
+  subscribeEmailLogo();
   buildLinks();renderShare();renderQueue();renderBadge();
+  ensureNotifyPanel();ensureLogoPanel();
   syncConn();runChecks();
   const hash=location.hash.replace('#','');
   if(hash==='verify'||hash==='share')setTab(hash);
@@ -948,6 +1691,8 @@ onAuthStateChanged(auth,async user=>{
   $('iqhQrPng').onclick=downloadQr;
   $('iqhQrPoster').onclick=printPoster;
   addEventListener('afterprint',()=>document.body.classList.remove('iqh-print-poster'));
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') processNotifications(); });
+  addEventListener('online',()=>processNotifications());
   document.addEventListener('keydown',e=>{
     const typing=['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName);
     if(e.key==='Escape'&&H.drawerId){closeDrawer();return;}
