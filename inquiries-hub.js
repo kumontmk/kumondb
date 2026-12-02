@@ -1,8 +1,7 @@
 /* 🕵️🔗 INQUIRIES HUB — Verify + Share tabs for inquiries.html.
-   📧 Manager alerts via EmailJS. The header logo must be a PUBLIC https URL —
-   localhost addresses can never load inside Gmail. The Share tab uploads
-   kumonlogo.png to Firebase Storage, stores the public URL in the database,
-   and copies the matching EmailJS template to your clipboard. */
+   📧 Manager alerts via EmailJS. The header logo is served from THIS deployed
+   site (public https), so no Firebase Storage / CORS setup is needed.
+   Storage upload remains only as a localhost fallback. */
 import { auth, db } from './auth.js';
 import { ref, get, set, push, update, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -28,8 +27,16 @@ const NOTIFY_CATCHUP_HOURS = 24;
 const NOTIFY_MAX_ATTEMPTS  = 3;
 const LOGO_CONFIG_PATH     = 'inquiryEmailConfig/logo';
 
-/* The exact EmailJS template. Copy it from the Share tab into
-   EmailJS → Inquiry → Content → Edit Content → HTML view. */
+const CORS_JSON = `[
+  {
+    "origin": ["https://kumontmk.github.io"],
+    "method": ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"],
+    "responseHeader": ["Content-Type", "Authorization", "x-goog-resumable"],
+    "maxAgeSeconds": 3600
+  }
+]`;
+const CORS_CMD = 'gsutil cors set cors.json gs://kumondb-f4377.firebasestorage.app';
+
 const EMAIL_TEMPLATE_HTML = `<div style="margin:0;padding:0;background:#eef2f7;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef2f7;padding:26px 12px;">
 <tr><td align="center">
@@ -183,14 +190,29 @@ function resolveLogoUrl() {
 }
 const isLocalHost = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const isPublicHttps = u => /^https:\/\//i.test(String(u||'')) && !/localhost|127\.0\.0\.1/i.test(String(u||''));
-
-/* 🖼️ The URL that actually goes into the email. */
+function probeImage(url){
+  return new Promise(res => {
+    if (!url) return res(false);
+    const img = new Image();
+    const done = v => { img.onload = img.onerror = null; res(v); };
+    img.onload = () => done(img.naturalWidth > 0);
+    img.onerror = () => done(false);
+    img.src = url + (url.includes('?') ? '&' : '?') + 'cb=' + Date.now();
+    setTimeout(() => done(false), 8000);
+  });
+}
+/* 🖼️ The deployed site already serves the logo publicly — use it directly. */
+async function deployedLogoUrl(){
+  if (location.protocol === 'file:') return '';
+  const rel = (await resolveLogoUrl()) || LOGO_CANDIDATES[0];
+  try { return new URL(rel, location.href).href; } catch { return ''; }
+}
 async function resolveEmailLogoUrl(){
   const stored = String(H.emailLogo?.url || '').trim();
   if (isPublicHttps(stored)) return stored;
-  if (isLocalHost()) return stored;
-  const rel = (await resolveLogoUrl()) || LOGO_CANDIDATES[0];
-  try { return new URL(rel, location.href).href; } catch { return stored; }
+  const deployed = await deployedLogoUrl();
+  if (isPublicHttps(deployed)) return deployed;
+  return stored;
 }
 
 const CENTERS = [
@@ -328,6 +350,7 @@ const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov
 const fmtDate = iso => { const p=String(iso||'').slice(0,10).split('-'); return p.length===3?`${+p[2]}-${MONTHS[+p[1]-1]||p[1]}-${p[0]}`:String(iso||''); };
 const fmtDateTime = iso => { if(!iso)return''; const d=new Date(iso); return isNaN(d)?String(iso):`${fmtDate(dkey(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const isDenied = e => /permission_denied|permission denied/i.test(String(e?.code || e?.message || ''));
+const isCorsError = e => /cors|preflight|ERR_FAILED|Failed to fetch|retry-limit|storage\/unknown|network/i.test(String(e?.code || e?.message || e));
 
 const GRADE_ORDER = ['K0','K1','K2','K3','1','2','3','4','5','6','7','8','9','10','11','12','13','Over F6'];
 const SCHOOLS = ['聯國 SON','培華 PUI WA','培道幼稚園 POOI TO','婦聯小白兔托兒所 Creche','氹仔坊衆學校 FONG CHONG','澳大附小 ASUM','澳門培正 Pui Ching Macau','培正路環校部 Pui Ching Middle School-Coloane','濠江英才幼稚園 HKP','澳門三育 SAMYUK-英','澳門三育 SAMYUK-中','聖公會中學 MAC','澳門國際學校 TIS','澳門葡文學校 EPM','庇道學校 BRITO','氹仔中葡學校 LUSO-TAIPA','聖保祿學校 Escola São Paulo','澳門粵華-英文 YUET WA','澳門粵華-中文 YUET WA','鮑思高 DON BOSCO','二龍喉公立學校 Escola Oficial','聖羅撒女子-英文 Santa Rosa','聖羅撒女子-中文 Santa Rosa','嘉諾撒聖心 Sacred Heart','澳門浸信中學 MBC','濠江中學 Hou Kong','教業中學 KAO YIP','鏡平學校 Keang Peng','澳門嶺南中學 Ling Nam','化地瑪聖母女子學校 Fatima','東南學校 Tong Nam',"勞工子弟學校 The Workers'",'澳門慈幼中學 IS','聖公會蔡高中學 Sheng Kung Hui'];
@@ -348,8 +371,17 @@ const H = {
   selection:new Set(), viewIds:[], drawerId:'', tab:'report',
   prevPending:null, studentsCache:{}, unsubs:[], qrUrl:'', baseUrl:'',
   readOk:null, publicWrite:null, probing:false, connOpen:false,
-  notifying:false, emailjsState:'idle', logoBusy:false
+  notifying:false, emailjsState:'idle', logoBusy:false, corsHelp:false, logoProbe:null
 };
+
+/* ---------- favicon (removes the /favicon.ico 404) ---------- */
+function ensureFavicon(){
+  if (document.querySelector('link[rel~="icon"]')) return;
+  const l = document.createElement('link');
+  l.rel = 'icon';
+  l.href = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#457b9d"/><text x="16" y="22" font-family="Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">K</text></svg>');
+  document.head.appendChild(l);
+}
 
 /* ---------- toast + confirm ---------- */
 let toastT=null;
@@ -379,13 +411,26 @@ async function copyText(text,msg){
 }
 
 /* ============================================================
-   🖼️ EMAIL HEADER LOGO — must be a public https URL
+   🖼️ EMAIL HEADER LOGO
 ============================================================ */
+let autoLogoDone = false;
 function subscribeEmailLogo(){
   H.unsubs.push(onValue(ref(db, LOGO_CONFIG_PATH), snap => {
     H.emailLogo = snap.val() || { url:'', source:'', updatedAt:'', updatedBy:'' };
     renderLogoPanel();
-  }, err => console.warn('[logo] config read:', err?.code || err?.message)));
+    ensureEmailLogoAuto();
+  }, err => { console.warn('[logo] config read:', err?.code || err?.message); ensureEmailLogoAuto(); }));
+}
+async function ensureEmailLogoAuto(){
+  if (autoLogoDone) return;
+  autoLogoDone = true;
+  if (isPublicHttps(String(H.emailLogo?.url || ''))) { renderLogoPanel(); return; }
+  const url = await deployedLogoUrl();
+  if (!isPublicHttps(url)) { renderLogoPanel(); return; }
+  if (!(await probeImage(url))) { renderLogoPanel(); return; }
+  try { await saveEmailLogo(url, 'this site (auto)'); }
+  catch (err){ console.warn('[logo] auto-save failed:', err?.message); }
+  renderLogoPanel();
 }
 async function saveEmailLogo(url, source){
   const payload = { url:String(url||'').trim(), source, updatedAt:new Date().toISOString(), updatedBy:auth.currentUser?.email||'' };
@@ -393,7 +438,27 @@ async function saveEmailLogo(url, source){
   H.emailLogo = payload;
   renderLogoPanel();
 }
-/* Downscale so the email asset stays light and crisp on retina. */
+/* Primary action: use the logo this deployed site already serves. */
+async function useSiteLogo(){
+  if (H.logoBusy) return;
+  H.logoBusy = true; renderLogoPanel();
+  try {
+    const url = await deployedLogoUrl();
+    if (isPublicHttps(url)) {
+      if (await probeImage(url)) {
+        await saveEmailLogo(url, 'this site');
+        H.corsHelp = false;
+        toast('🖼️ Logo linked from your site — emails will show it.','ok',5000);
+        return;
+      }
+      toast(`⚠ ${url} did not load. Commit and push kumonlogo.png to your GitHub Pages repo, then press this again.`,'err',10000);
+      return;
+    }
+    await uploadSiteLogoToStorage();
+  } catch (err){
+    toast('⚠ ' + String(err?.message || err),'err',9000);
+  } finally { H.logoBusy = false; renderLogoPanel(); }
+}
 function blobToOptimisedPng(blob, maxW = 380){
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
@@ -414,7 +479,7 @@ function blobToOptimisedPng(blob, maxW = 380){
     img.src = url;
   });
 }
-async function uploadLogoBlob(blob, label){
+async function uploadBlobToStorage(blob, label){
   const optimised = await blobToOptimisedPng(blob);
   const storage = getStorage(db.app);
   const path = `emailAssets/inquiry-logo-${Date.now()}.png`;
@@ -425,24 +490,12 @@ async function uploadLogoBlob(blob, label){
   await saveEmailLogo(url, label);
   return url;
 }
-async function useSiteLogo(){
-  if (H.logoBusy) return;
-  H.logoBusy = true; renderLogoPanel();
-  try {
-    const rel = (await resolveLogoUrl()) || LOGO_CANDIDATES[0];
-    const res = await fetch(rel, { cache:'no-store' });
-    if (!res.ok) throw new Error(`${rel} not found (${res.status})`);
-    const blob = await res.blob();
-    const url = await uploadLogoBlob(blob, rel);
-    toast('🖼️ Logo uploaded — emails will now use it.','ok',5000);
-    return url;
-  } catch (err){
-    const msg = String(err?.message || err);
-    const hint = /storage\/unauthorized|permission/i.test(msg)
-      ? ' Firebase Storage rules blocked the upload — paste a public image URL below instead.'
-      : /not found|404/i.test(msg) ? ' kumonlogo.png was not found next to this page.' : '';
-    toast('⚠ Upload failed — ' + msg + hint, 'err', 10000);
-  } finally { H.logoBusy = false; renderLogoPanel(); }
+async function uploadSiteLogoToStorage(){
+  const rel = (await resolveLogoUrl()) || LOGO_CANDIDATES[0];
+  const res = await fetch(rel, { cache:'no-store' });
+  if (!res.ok) throw new Error(`${rel} not found (${res.status})`);
+  await uploadBlobToStorage(await res.blob(), rel);
+  toast('🖼️ Logo uploaded to Firebase Storage.','ok',5000);
 }
 async function onLogoFile(e){
   const file = e.target.files?.[0];
@@ -451,17 +504,23 @@ async function onLogoFile(e){
   if (!file.type.startsWith('image/')) return toast('⚠ Choose an image file.','err');
   H.logoBusy = true; renderLogoPanel();
   try {
-    await uploadLogoBlob(file, file.name);
+    await uploadBlobToStorage(file, file.name);
+    H.corsHelp = false;
     toast('🖼️ Logo uploaded — emails will now use it.','ok',5000);
   } catch (err){
-    toast('⚠ Upload failed — ' + String(err?.message || err), 'err', 10000);
+    if (isCorsError(err)) {
+      H.corsHelp = true;
+      toast('⚠ Firebase Storage blocked the upload (CORS). Your deployed site can serve the logo instead — press "Use this site\'s logo".','err',11000);
+    } else {
+      toast('⚠ Upload failed — ' + String(err?.message || err), 'err', 9000);
+    }
   } finally { H.logoBusy = false; renderLogoPanel(); }
 }
 async function saveLogoUrlFromField(){
   const v = String($('iqhLogoUrl')?.value || '').trim();
   if (!v) return toast('⚠ Paste a public https image URL.','err');
   if (!isPublicHttps(v)) return toast('⚠ That is not a public https address — Gmail cannot load it.','err',7000);
-  try { await saveEmailLogo(v, 'manual URL'); toast('🖼️ Logo URL saved.','ok'); }
+  try { await saveEmailLogo(v, 'manual URL'); H.corsHelp = false; toast('🖼️ Logo URL saved.','ok'); }
   catch (err){ toast('⚠ Could not save — ' + String(err?.message||err),'err',8000); }
 }
 function ensureLogoPanel(){
@@ -480,17 +539,26 @@ function ensureLogoPanel(){
     <div class="iqh-logo-body">
       <div class="iqh-logo-preview" id="iqhLogoPreview"></div>
       <div class="iqh-logo-tools">
-        <p class="iqh-logo-note">Mail clients can only load a public https address. A file on this computer or on localhost will never appear in Gmail — upload it once and every future email uses the public link.</p>
+        <p class="iqh-logo-note" id="iqhLogoNote"></p>
         <div class="iqh-logo-actions">
-          <button type="button" class="btn iq-save-btn" id="iqhLogoUse">⬆ Upload kumonlogo.png</button>
-          <label class="btn iq-refresh-btn iqh-logo-pick">📁 Choose image<input type="file" id="iqhLogoFile" accept="image/*"></label>
+          <button type="button" class="btn iq-save-btn" id="iqhLogoUse">✓ Use this site's logo</button>
           <button type="button" class="btn iq-refresh-btn" id="iqhLogoTpl">📋 Copy email template</button>
+          <label class="btn iq-discard-btn iqh-logo-pick" title="Only needed on localhost — requires Storage CORS">📁 Upload<input type="file" id="iqhLogoFile" accept="image/*"></label>
         </div>
         <div class="iqh-logo-urlrow">
           <input type="text" id="iqhLogoUrl" spellcheck="false" placeholder="https://… public image URL">
           <button type="button" class="btn iq-refresh-btn" id="iqhLogoUrlSave">Save URL</button>
         </div>
         <div class="iqh-logo-meta" id="iqhLogoMeta"></div>
+        <div class="iqh-cors hidden" id="iqhCors">
+          <div class="iqh-cors-t">Firebase Storage blocked the upload (CORS)</div>
+          <p>You do not need Storage — this site already serves kumonlogo.png publicly. Press “Use this site's logo”. If you still want uploads, save this as cors.json and run the command below in Cloud Shell.</p>
+          <pre id="iqhCorsPre"></pre>
+          <div class="iqh-cors-actions">
+            <button type="button" class="btn iq-refresh-btn" id="iqhCorsCopy">📋 Copy cors.json</button>
+            <button type="button" class="btn iq-discard-btn" id="iqhCorsHide">Hide</button>
+          </div>
+        </div>
       </div>
     </div>`;
   const notify = $('iqhNotify');
@@ -501,6 +569,9 @@ function ensureLogoPanel(){
   $('iqhLogoTpl').addEventListener('click', () => copyText(EMAIL_TEMPLATE_HTML, '📋 Template copied — paste into EmailJS → Inquiry → Content → Edit Content → HTML view, then Save.'));
   $('iqhLogoUrlSave').addEventListener('click', saveLogoUrlFromField);
   $('iqhLogoUrl').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); saveLogoUrlFromField(); } });
+  $('iqhCorsPre').textContent = CORS_JSON + '\n\n' + CORS_CMD;
+  $('iqhCorsCopy').addEventListener('click', () => copyText(CORS_JSON, '📋 cors.json copied — then run: ' + CORS_CMD));
+  $('iqhCorsHide').addEventListener('click', () => { H.corsHelp = false; renderLogoPanel(); });
   renderLogoPanel();
 }
 async function renderLogoPanel(){
@@ -511,12 +582,17 @@ async function renderLogoPanel(){
   const status = $('iqhLogoStatus');
   const preview = $('iqhLogoPreview');
   const meta = $('iqhLogoMeta');
+  const note = $('iqhLogoNote');
   const useBtn = $('iqhLogoUse');
-  if (useBtn){ useBtn.disabled = H.logoBusy; useBtn.textContent = H.logoBusy ? '⏳ Uploading…' : '⬆ Upload kumonlogo.png'; }
+  if (useBtn){ useBtn.disabled = H.logoBusy; useBtn.textContent = H.logoBusy ? '⏳ Working…' : (isLocalHost() ? '⬆ Upload kumonlogo.png' : "✓ Use this site's logo"); }
   const field = $('iqhLogoUrl');
   if (field && document.activeElement !== field) field.value = stored;
+  $('iqhCors')?.classList.toggle('hidden', !H.corsHelp);
+  if (note) note.textContent = isLocalHost()
+    ? 'This page is on localhost, so its address cannot load inside Gmail. Deploy the site and open it there, or upload the file to storage.'
+    : 'Your deployed site already serves kumonlogo.png over public https — that is exactly what Gmail needs. No Firebase Storage or CORS setup required.';
 
-  let cls = 'warn', txt = 'No logo set — emails show the KUMON text';
+  let cls = 'warn', txt = 'No logo yet — emails show the KUMON text';
   if (url && isPublicHttps(url)) { cls = 'ok'; txt = 'Public link ready — Gmail can load this'; }
   else if (url) { cls = 'bad'; txt = 'Local address — mail clients cannot load it'; }
   if (status){ status.className = 'iqh-logo-status ' + cls; status.textContent = (cls==='ok'?'✓ ':cls==='bad'?'✕ ':'⚠ ') + txt; }
@@ -532,7 +608,8 @@ async function renderLogoPanel(){
     if (img) img.addEventListener('error', () => {
       img.replaceWith(Object.assign(document.createElement('span'), { className:'iqh-logo-alt', textContent:'KUMON' }));
       const c = preview.querySelector('.iqh-logo-caption');
-      if (c) c.textContent = '⚠ That URL did not load — upload the file or paste a working public link.';
+      if (c) c.textContent = '⚠ Not reachable: ' + url + ' — commit and push kumonlogo.png to the GitHub Pages repo.';
+      if (status){ status.className = 'iqh-logo-status bad'; status.textContent = '✕ File not published yet'; }
     }, { once:true });
   }
   if (meta){
@@ -541,7 +618,6 @@ async function renderLogoPanel(){
     const bits = [];
     if (H.emailLogo?.updatedAt) bits.push(`Saved ${fmtDateTime(H.emailLogo.updatedAt)}${H.emailLogo.updatedBy ? ' by ' + H.emailLogo.updatedBy : ''}${H.emailLogo.source ? ' · ' + H.emailLogo.source : ''}`);
     if (last) bits.push(`Last email sent with: ${last}`);
-    if (isLocalHost() && !isPublicHttps(stored)) bits.push('This page is on localhost — the site address cannot be used in email. Upload the file above.');
     meta.textContent = bits.join(' · ');
   }
 }
@@ -945,7 +1021,7 @@ function injectConnStyles(){
   .iqh-logo-macau{font-size:10px;font-weight:700;letter-spacing:1px;color:#dceefb;white-space:nowrap}
   .iqh-logo-caption{background:#f8fafc;border:1px solid var(--border);border-top:none;border-radius:0 0 12px 12px;
     padding:.5rem .65rem;font-size:.68rem;color:var(--text-light);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-    word-break:break-all;max-height:76px;overflow:auto;scrollbar-width:thin;scrollbar-color:#cbd5e1 #f1f5f9}
+    word-break:break-all;max-height:86px;overflow:auto;scrollbar-width:thin;scrollbar-color:#cbd5e1 #f1f5f9}
   .iqh-logo-caption::-webkit-scrollbar{width:7px}
   .iqh-logo-caption::-webkit-scrollbar-track{background:#f1f5f9}
   .iqh-logo-caption::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
@@ -959,6 +1035,15 @@ function injectConnStyles(){
     border-radius:8px;padding:.45rem .6rem;background:#fff;color:var(--text)}
   .iqh-logo-urlrow input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(69,123,157,.18)}
   .iqh-logo-meta{margin-top:.55rem;font-size:.7rem;color:var(--text-light);font-weight:600;word-break:break-word}
+  .iqh-cors{margin-top:.7rem;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:.7rem .8rem}
+  .iqh-cors.hidden{display:none}
+  .iqh-cors-t{font-weight:800;font-size:.84rem;color:#9a3412;margin-bottom:.3rem}
+  .iqh-cors p{margin:0 0 .5rem;font-size:.76rem;color:#7c2d12;line-height:1.5}
+  .iqh-cors pre{background:#0f2233;color:#c9e8f5;border-radius:8px;padding:.6rem .7rem;font-size:.68rem;
+    line-height:1.45;overflow:auto;margin:0 0 .5rem;scrollbar-width:thin;scrollbar-color:#457b9d #0f2233}
+  .iqh-cors pre::-webkit-scrollbar{height:8px;width:8px}
+  .iqh-cors pre::-webkit-scrollbar-thumb{background:#457b9d;border-radius:999px}
+  .iqh-cors-actions{display:flex;gap:.4rem;flex-wrap:wrap}
   @media (max-width:820px){ .iqh-logo-body{grid-template-columns:1fr} }`;
   document.head.appendChild(st);
 }
@@ -1650,6 +1735,7 @@ function exportQueue(){
 let hubStarted=false;
 onAuthStateChanged(auth,async user=>{
   if(!user||hubStarted)return; hubStarted=true;
+  ensureFavicon();
   await loadCenters();
   fillCenterFilter();
   subscribe();
