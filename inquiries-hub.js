@@ -47,8 +47,8 @@ const EMAIL_TEMPLATE_HTML = `<div style="margin:0;padding:0;background:#eef2f7;"
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       <td align="left" valign="middle">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td bgcolor="#ffffff" style="background:#ffffff;border-radius:10px;padding:8px 13px;line-height:0;font-size:0;">
-            <img src="{{logo_url}}" alt="KUMON" height="32" border="0" style="display:block;height:32px;width:auto;max-width:190px;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;font-family:'Segoe UI',Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:3px;color:#1d3557;line-height:32px;">
+          <td style="line-height:0;font-size:0;">
+            <img src="{{logo_url}}" alt="KUMON" height="60" border="0" style="display:block;height:60px;width:auto;max-width:320px;border:0;border-radius:10px;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;font-family:'Segoe UI',Helvetica,Arial,sans-serif;font-size:26px;font-weight:800;letter-spacing:3px;color:#ffffff;line-height:60px;">
           </td>
         </tr></table>
       </td>
@@ -1066,9 +1066,9 @@ function injectConnStyles(){
   .iqh-logo-grad{display:flex;align-items:center;justify-content:space-between;gap:.6rem;
     background:linear-gradient(135deg,#1d3557 0%,#457b9d 58%,#87CEEB 100%);
     border-radius:12px 12px 0 0;padding:14px 16px}
-  .iqh-logo-plate{display:inline-flex;align-items:center;background:#fff;border-radius:10px;padding:7px 12px;line-height:0}
-  .iqh-logo-plate img{display:block;height:30px;width:auto;max-width:150px}
-  .iqh-logo-alt{font-size:17px;font-weight:800;letter-spacing:3px;color:#1d3557;line-height:30px;display:block}
+  .iqh-logo-plate{display:inline-flex;align-items:center;background:transparent;border-radius:10px;padding:0;line-height:0}
+  .iqh-logo-plate img{display:block;height:54px;width:auto;max-width:280px;border-radius:10px}
+  .iqh-logo-alt{font-size:22px;font-weight:800;letter-spacing:3px;color:#ffffff;line-height:54px;display:block}
   .iqh-logo-macau{font-size:10px;font-weight:700;letter-spacing:1px;color:#dceefb;white-space:nowrap}
   .iqh-logo-caption{background:#f8fafc;border:1px solid var(--border);border-top:none;border-radius:0 0 12px 12px;
     padding:.5rem .65rem;font-size:.68rem;color:var(--text-light);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
