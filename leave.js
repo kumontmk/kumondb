@@ -469,8 +469,9 @@ function injectAdminControls() {
   const slot = $('adminFilters'), empGroup = $('applyEmpGroup');
   if (!currentUser.isAdmin) { if (slot) slot.innerHTML = ''; if (empGroup) empGroup.innerHTML = ''; return; }
   if (slot) {
-    slot.innerHTML = `<button class="secondary" id="exportLeavesBtn" type="button" title="${escapeHtml(t('exportExcelTitle'))}">${escapeHtml(t('exportExcel'))}</button> <div class="filter-group"><label for="empFilter">${escapeHtml(t('employee'))}</label><select id="empFilter"></select></div> <input type="text" id="searchLeave" placeholder="${escapeHtml(t('searchLeave'))}" />`;
+    slot.innerHTML = `<button class="secondary" id="exportLeavesBtn" type="button" title="${escapeHtml(t('exportExcelTitle'))}">${escapeHtml(t('exportExcel'))}</button> <button class="secondary" id="testLeaveEmailBtn" type="button" title="${escapeHtml(L('testEmailTitle', {}, 'Send a test leave email to managers'))}">📧</button> <div class="filter-group"><label for="empFilter">${escapeHtml(t('employee'))}</label><select id="empFilter"></select></div> <input type="text" id="searchLeave" placeholder="${escapeHtml(t('searchLeave'))}" />`;
     $('exportLeavesBtn').addEventListener('click', exportLeaves);
+    $('testLeaveEmailBtn').addEventListener('click', sendLeaveTestEmail);
     $('empFilter').addEventListener('change', renderLeaveTable);
     $('searchLeave').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderLeaveTable, 200); });
   }
@@ -710,6 +711,7 @@ function renderLeaveTable() {
       const toCell = l.durationType === 'hours' ? `${fmtDateWithDow(l.dateTo)}${l.timeTo ? ' · ' + l.timeTo : ''}` : fmtDateWithDow(l.dateTo);
       let actions = '';
       if (admin && l.status === 'pending') actions += `<button class="primary" data-action="approve" data-id="${escapeHtml(l.id)}" type="button">✅</button><button class="danger" data-action="reject" data-id="${escapeHtml(l.id)}" type="button">❌</button>`;
+      actions += `<button class="secondary" data-action="copy-summary" data-id="${escapeHtml(l.id)}" type="button" title="${escapeHtml(L('copySummaryTitle', {}, 'Copy plain-text summary'))}">📋</button>`;
       const canCancel = (l.status === 'pending' && (admin || l.empId === currentUser.empId)) || (l.status === 'approved' && admin);
       if (canCancel) actions += `<button class="secondary" data-action="cancel" data-id="${escapeHtml(l.id)}" type="button">🚫</button>`;
       if (!actions) actions = `<span style="color:#cbd5e1;">—</span>`;
@@ -898,7 +900,7 @@ async function rejectLeave(id) {
   const l = leaves[id]; if (!l || l.status !== 'pending') return;
   const ok = await askConfirm({ title: L('rejectConfirmTitle', {}, 'Reject leave application?'), message: t('rejectConfirm', { name: l.empName }), confirmText: L('rejectBtn', {}, 'Reject'), danger: true });
   if (!ok) return;
-  try { await update(ref(db, `leaves/${id}`), { status: 'rejected', reviewedBy: currentUser.uid, reviewedAt: new Date().toISOString() }); notifyLeaveEvent(l, 'rejected'); }
+  try { await update(ref(db, `leaves/${id}`), { status: 'rejected', reviewedBy: currentUser.uid, reviewedAt: new Date().toISOString() }); notifyLeaveEvent({ ...l, id }, 'rejected'); }
   catch (err) { console.error(err); notify(t('rejectFailed'), { type: 'error' }); }
 }
 async function cancelLeave(id) {
@@ -1272,24 +1274,109 @@ function getManagerEmails() {
   return [...tos];
 }
 function emailjsConfigured() { return typeof emailjs !== 'undefined' && !EMAILJS_SERVICE_ID.startsWith('YOUR_') && !EMAILJS_TEMPLATE_ID.startsWith('YOUR_') && !EMAILJS_PUBLIC_KEY.startsWith('YOUR_'); }
+// ===== Rich email template helpers (additive — all old params kept) =====
+const LEAVE_LOGO_CONFIG_PATH = 'inquiryEmailConfig/logo';
+let leaveLogoCache = '';
+async function leaveEmailLogoUrl() {
+  if (leaveLogoCache) return leaveLogoCache;
+  let url = '';
+  try {
+    const snap = await get(ref(db, LEAVE_LOGO_CONFIG_PATH));
+    const cfg = snap.val() || {};
+    if (/^https:\/\//i.test(String(cfg.url || ''))) {
+      const u = new URL(cfg.url);
+      if (cfg.v) u.searchParams.set('v', String(cfg.v));
+      url = u.href;
+    }
+  } catch (e) { console.warn('Leave logo config read:', e?.message || e); }
+  if (!url && location.protocol !== 'file:') {
+    try { url = new URL('kumonlogo.png', location.href).href; } catch (e) {}
+  }
+  if (url) leaveLogoCache = url;
+  return url;
+}
+function leavePageUrl() {
+  if (location.protocol === 'file:') return 'leave.html';
+  return location.origin + location.pathname.replace(/[^/]*$/, '') + 'leave.html';
+}
+function leaveSummaryName(leave) {
+  const en = String(leave.empName || '').trim();
+  const cn = String(leave.empChinese || '').trim();
+  return cn && !en.includes(cn) ? `${en} (${cn})` : (en || cn || '-');
+}
+function leaveSummaryWhen(leave) {
+  const from = String(leave.dateFrom || '').slice(0, 10);
+  const to = String(leave.dateTo || from).slice(0, 10);
+  const times = (leave.durationType === 'hours' && leave.timeFrom && leave.timeTo) ? ` ${leave.timeFrom}–${leave.timeTo}` : '';
+  if (!to || to === from) return `on ${dateWithWeekday(from)}${times}`;
+  return `from ${dateWithWeekday(from)} to ${dateWithWeekday(to)}`;
+}
+function leaveSummaryText(leave) {
+  const dur = leave.durationType === 'hours' ? `${leave.amount} hr(s)` : `${leave.amount} day(s)`;
+  return `${leaveSummaryName(leave)} cannot come ${leaveSummaryWhen(leave)}\n   Duration:  ${dur}\n   Reason:    ${leave.reason || '-'}`;
+}
+const LEAVE_EMAIL_META = {
+  new:          { title: '🏖️ New leave request',            badgeBg: '#ffd166', badgeFg: '#7a4b00' },
+  approved:     { title: '✅ Leave approved',                badgeBg: '#d1fae5', badgeFg: '#065f46' },
+  rejected:     { title: '❌ Leave rejected',                badgeBg: '#fee2e2', badgeFg: '#991b1b' },
+  cx_new:       { title: '🚫 Cancellation requested',        badgeBg: '#ffd166', badgeFg: '#7a4b00' },
+  cx_approved:  { title: '✅ Leave cancellation approved',   badgeBg: '#d1fae5', badgeFg: '#065f46' },
+  cx_rejected:  { title: '❌ Cancellation request rejected', badgeBg: '#fee2e2', badgeFg: '#991b1b' },
+  cx_withdrawn: { title: '↩️ Cancellation request withdrawn', badgeBg: '#e2e8f0', badgeFg: '#475569' }
+};
+async function buildLeaveEmailParams(leave, eventType, tos, metaKey = eventType, summaryOverride = null) {
+  const subjects = { new: `🏖️ New Leave Request — ${leave.empName} (${leave.typeLabel})`, approved: `✅ Leave APPROVED — ${leave.empName} (${leave.typeLabel})`, rejected: `❌ Leave REJECTED — ${leave.empName} (${leave.typeLabel})` };
+  const actionLabel = { new: 'New application (PENDING)', approved: 'APPROVED', rejected: 'REJECTED' }[eventType] || eventType;
+  const meta = LEAVE_EMAIL_META[metaKey] || LEAVE_EMAIL_META.new;
+  return {
+    to_email: tos.join(','), subject: subjects[eventType] || subjects.new, action: actionLabel,
+    acted_by: eventType === 'new' ? (leave.appliedByName || '-') : (currentUser?.email || '-'),
+    employee_name: leave.empName || '-', leave_type: leave.typeLabel || leave.type || '-',
+    dates: dateRangeWithWeekday(leave.dateFrom, leave.dateTo),
+    applied_at: appliedStamp(leave.appliedAt),
+    duration: leave.durationType === 'hours' ? `${leave.amount} hr(s) (${leave.timeFrom}–${leave.timeTo})` : `${leave.amount} day(s)`,
+    reason: leave.reason || '-', applied_by: leave.appliedByName || '-',
+    logo_url: await leaveEmailLogoUrl(),
+    event_title: meta.title, badge_bg: meta.badgeBg, badge_fg: meta.badgeFg,
+    employee_chinese: leave.empChinese || '—',
+    emp_centers: (leave.empId && wrCenterCodes(leave.empId)) || '—',
+    rest_excluded: leave.restDaysExcluded || '—',
+    summary_text: summaryOverride || leaveSummaryText(leave),
+    leave_url: leavePageUrl(),
+    ref: String(leave.id || '').slice(-6).toUpperCase() || '—'
+  };
+}
 async function notifyLeaveEvent(leave, eventType) {
   if (!EMAIL_NOTIFICATIONS_ENABLED || !emailjsConfigured()) return;
   try {
     const tos = new Set(getManagerEmails());
     const empEmail = employees[leave.empId]?.email?.trim().toLowerCase(); if (empEmail) tos.add(empEmail);
     const uniqueTos = [...tos]; if (!uniqueTos.length) return;
-    const subjects = { new: `🏖️ New Leave Request — ${leave.empName} (${leave.typeLabel})`, approved: `✅ Leave APPROVED — ${leave.empName} (${leave.typeLabel})`, rejected: `❌ Leave REJECTED — ${leave.empName} (${leave.typeLabel})` };
-    const actionLabel = { new: 'New application (PENDING)', approved: 'APPROVED', rejected: 'REJECTED' }[eventType] || eventType;
-    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-      to_email: uniqueTos.join(','), subject: subjects[eventType] || subjects.new, action: actionLabel,
-      acted_by: eventType === 'new' ? (leave.appliedByName || '-') : (currentUser?.email || '-'),
-      employee_name: leave.empName || '-', leave_type: leave.typeLabel || leave.type || '-',
-      dates: dateRangeWithWeekday(leave.dateFrom, leave.dateTo),
-      applied_at: appliedStamp(leave.appliedAt),
-      duration: leave.durationType === 'hours' ? `${leave.amount} hr(s) (${leave.timeFrom}–${leave.timeTo})` : `${leave.amount} day(s)`,
-      reason: leave.reason || '-', applied_by: leave.appliedByName || '-'
-    }, { publicKey: EMAILJS_PUBLIC_KEY });
+    const params = await buildLeaveEmailParams(leave, eventType, uniqueTos);
+    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params, { publicKey: EMAILJS_PUBLIC_KEY });
   } catch (err) { console.warn('Leave notification failed:', err?.text || err); }
+}
+async function sendLeaveTestEmail() {
+  if (!EMAIL_NOTIFICATIONS_ENABLED || !emailjsConfigured()) return notify(L('emailNotConfigured', {}, '⚠️ EmailJS is not loaded/configured on this page.'), { type: 'warning' });
+  const btn = $('testLeaveEmailBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  const sample = {
+    id: 'TEST000000', empId: currentUser?.empId || '', empName: 'Test Employee', empChinese: '測試員工',
+    type: 'annual', typeLabel: TYPE_META.annual.label, durationType: 'days',
+    dateFrom: todayStr(), dateTo: todayStr(), amount: 1, deductDays: 1,
+    reason: '要返實習學校 (template preview)', restDaysExcluded: '',
+    appliedByName: cxCurrentUserName(), appliedAt: new Date().toISOString()
+  };
+  try {
+    const tos = getManagerEmails();
+    if (!tos.length) return notify(L('noManagerEmails', {}, '⚠️ No manager emails found.'), { type: 'warning' });
+    const params = await buildLeaveEmailParams(sample, 'new', tos);
+    params.subject = '[TEST] ' + params.subject;
+    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params, { publicKey: EMAILJS_PUBLIC_KEY });
+    notify(L('testEmailSent', { count: tos.length }, '✅ Test email sent to {{count}} manager(s).'));
+  } catch (err) {
+    notify(L('testEmailFailed', { message: err?.text || err?.message || err }, '❌ Test email failed: {{message}}'), { type: 'error' });
+  } finally { if (btn) { btn.disabled = false; btn.textContent = '📧'; } }
 }
 
 // ============ SUBMIT LEAVE ============
@@ -1367,7 +1454,7 @@ async function submitLeave() {
   const btn = $('submitLeaveBtn');
   if (btn) { btn.disabled = true; btn.textContent = t('submitting'); }
   try {
-    for (const data of leaveRecordsToPush) { await push(ref(db, 'leaves'), data); notifyLeaveEvent(data, 'new'); }
+    for (const data of leaveRecordsToPush) { const r = await push(ref(db, 'leaves'), data); notifyLeaveEvent({ ...data, id: r?.key || '' }, 'new'); }
     closeModal('applyModal');
     if (leaveRecordsToPush.length > 1) notify(t('splitLeaveSuccessParts', { parts: leaveRecordsToPush.map(r => `${r.amount} ${r.durationType === 'hours' ? t('hrUnit') : t('dayUnit')} ${r.typeLabel}`).join(' + ') }));
     else notify(t('submitted'));
@@ -1520,7 +1607,16 @@ function wireEvents() {
   $('mpCloseBtn')?.addEventListener('click', closeMonthPicker);
   document.addEventListener('click', e => { const wrap = $('monthPicker'); if (wrap && !wrap.contains(e.target)) closeMonthPicker(); });
   document.querySelectorAll('.status-pills .pill').forEach(p => { p.addEventListener('click', () => { document.querySelectorAll('.status-pills .pill').forEach(x => x.classList.remove('active')); p.classList.add('active'); statusFilter = p.dataset.status; renderLeaveTable(); }); });
-  $('leaveTable')?.addEventListener('click', e => { const btn = e.target.closest('button[data-action]'); if (!btn) return; const { action, id } = btn.dataset; if (action === 'approve') openApproveModal(id); else if (action === 'reject') rejectLeave(id); else if (action === 'cancel') cancelLeave(id); else if (action === 'view-att') openAttachmentViewer(id); else if (action === 'del-att') deleteAttachment(id); });
+  $('leaveTable')?.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-action]'); if (!btn) return;
+  const { action, id } = btn.dataset;
+  if (action === 'approve') openApproveModal(id);
+  else if (action === 'reject') rejectLeave(id);
+  else if (action === 'cancel') cancelLeave(id);
+  else if (action === 'view-att') openAttachmentViewer(id);
+  else if (action === 'del-att') deleteAttachment(id);
+  else if (action === 'copy-summary') { const l = leaves[id]; if (l) copyToClipboard(leaveSummaryText({ id, ...l }), btn); }
+});
   $('prevMonth')?.addEventListener('click', () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1); renderOverview(); });
   $('nextMonth')?.addEventListener('click', () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1); renderOverview(); });
   $('todayBtn')?.addEventListener('click', () => { viewDate = new Date(); renderOverview(); });
@@ -2066,7 +2162,18 @@ function appliedStamp(when) {
   return iso + ' (' + WEEKDAY_NAMES[d.getDay()] + ') ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
-function cxNotify(leave, req, eventType) {
+function cxSummaryText(leave, req, eventType) {
+  const name = leaveSummaryName(leave);
+  const dates = ((req.dates && req.dates.length) ? req.dates : [leave.dateFrom]).filter(Boolean).slice().sort();
+  const first = dates[0] || '', last = dates[dates.length - 1] || first;
+  const when = first === last ? `on ${dateWithWeekday(first)}` : `from ${dateWithWeekday(first)} to ${dateWithWeekday(last)}`;
+  if (eventType === 'approved') {
+    const restored = leave.durationType === 'hours' ? `${leave.amount} hr(s)` : `${dates.length} day(s)`;
+    return `${name} CAN come ${when} — leave cancelled\n   Restored:  ${restored} of ${leave.typeLabel || leave.type || ''}\n   Reason:    ${req.reason || '-'}`;
+  }
+  return `${name} asked to cancel leave ${when}\n   Scope:     ${cxScopeText(leave, req)}\n   Reason:    ${req.reason || '-'}`;
+}
+async function cxNotify(leave, req, eventType) {
   if (!EMAIL_NOTIFICATIONS_ENABLED || !emailjsConfigured()) return;
   try {
     const tos = new Set(getManagerEmails());
@@ -2074,8 +2181,18 @@ function cxNotify(leave, req, eventType) {
     const uniqueTos = [...tos]; if (!uniqueTos.length) return;
     const subjects = { new: `🚫 Cancellation REQUEST — ${leave.empName} (${leave.typeLabel || leave.type})`, approved: `✅ Leave cancellation APPROVED — ${leave.empName}`, rejected: `❌ Cancellation request REJECTED — ${leave.empName}`, withdrawn: `↩️ Cancellation request withdrawn — ${leave.empName}` };
     const actions = { new: 'Cancellation requested (PENDING)', approved: 'Cancellation APPROVED', rejected: 'Cancellation request REJECTED', withdrawn: 'Cancellation request WITHDRAWN' };
-    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: uniqueTos.join(','), subject: subjects[eventType] || subjects.new, action: actions[eventType] || eventType, acted_by: cxCurrentUserName(), employee_name: leave.empName || '-', leave_type: leave.typeLabel || leave.type || '-', dates: dateRangeWithWeekday(leave.dateFrom, leave.dateTo),
-    applied_at: appliedStamp(req.requestedAt || leave.appliedAt), duration: cxScopeText(leave, req), reason: req.reason || leave.reason || '-', applied_by: req.requestedByName || '-' }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(err => console.warn('CX notification failed:', err?.text || err));
+    const params = await buildLeaveEmailParams(leave, eventType, uniqueTos, 'cx_' + eventType, cxSummaryText(leave, req, eventType));
+    Object.assign(params, {
+      subject: subjects[eventType] || subjects.new,
+      action: actions[eventType] || eventType,
+      acted_by: cxCurrentUserName(),
+      applied_at: appliedStamp(req.requestedAt || leave.appliedAt),
+      duration: cxScopeText(leave, req),
+      reason: req.reason || leave.reason || '-',
+      applied_by: req.requestedByName || '-',
+      ref: String(leave.id || cxReviewLeaveId || cxCurrentLeaveId || '').slice(-6).toUpperCase() || '—'
+    });
+    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params, { publicKey: EMAILJS_PUBLIC_KEY }).catch(err => console.warn('CX notification failed:', err?.text || err));
   } catch (err) { console.warn('CX notification failed:', err); }
 }
 function wireCxEvents() {
