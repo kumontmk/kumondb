@@ -173,7 +173,8 @@ const LOGO_CANDIDATES = [
   'img/kumonlogo.png','kumonLogo.png','resources/kumonLogo.png','resources/kumonlogo.PNG'
 ];
 let logoUrlCache = null;
-function resolveLogoUrl() {
+function resolveLogoUrl(force = false) {
+  if (force) logoUrlCache = null;
   if (logoUrlCache !== null) return Promise.resolve(logoUrlCache);
   return new Promise(resolve => {
     let i = 0;
@@ -183,7 +184,7 @@ function resolveLogoUrl() {
       const probe = new Image();
       probe.onload = () => { logoUrlCache = url; resolve(url); };
       probe.onerror = tryNext;
-      probe.src = url;
+      probe.src = url + '?cb=' + Date.now();
     };
     tryNext();
   });
@@ -202,16 +203,47 @@ function probeImage(url){
   });
 }
 /* 🖼️ The deployed site already serves the logo publicly — use it directly. */
-async function deployedLogoUrl(){
+async function deployedLogoUrl(force = false){
   if (location.protocol === 'file:') return '';
-  const rel = (await resolveLogoUrl()) || LOGO_CANDIDATES[0];
+  const rel = (await resolveLogoUrl(force)) || LOGO_CANDIDATES[0];
   try { return new URL(rel, location.href).href; } catch { return ''; }
+}
+function sameLogoFile(a, b){
+  try { const x = new URL(a), y = new URL(b); return x.origin === y.origin && x.pathname === y.pathname; }
+  catch { return false; }
+}
+/* Gmail caches images by exact URL — a ?v= stamp forces it to fetch the new file. */
+function versionedLogoUrl(url){
+  const u = String(url||'').trim();
+  if (!u) return '';
+  const v = H.emailLogo?.v || Date.parse(H.emailLogo?.updatedAt || '') || 0;
+  if (!v) return u;
+  try {
+    const p = new URL(u);
+    const versionable = p.origin === location.origin || /firebasestorage\.googleapis\.com$/i.test(p.hostname);
+    if (!versionable) return u;
+    p.searchParams.set('v', String(v));
+    return p.href;
+  } catch { return u; }
+}
+/* Fingerprint the actual bytes so a replaced file is detected automatically. */
+async function logoSignature(url){
+  try {
+    const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'sig=' + Date.now(), { cache:'no-store' });
+    if (!res.ok) return '';
+    const buf = await res.arrayBuffer();
+    if (crypto?.subtle?.digest) {
+      const h = await crypto.subtle.digest('SHA-256', buf);
+      return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2,'0')).join('').slice(0,32);
+    }
+    return 'len-' + buf.byteLength;
+  } catch { return ''; }
 }
 async function resolveEmailLogoUrl(){
   const stored = String(H.emailLogo?.url || '').trim();
-  if (isPublicHttps(stored)) return stored;
+  if (isPublicHttps(stored)) return versionedLogoUrl(stored);
   const deployed = await deployedLogoUrl();
-  if (isPublicHttps(deployed)) return deployed;
+  if (isPublicHttps(deployed)) return versionedLogoUrl(deployed);
   return stored;
 }
 
@@ -424,16 +456,34 @@ function subscribeEmailLogo(){
 async function ensureEmailLogoAuto(){
   if (autoLogoDone) return;
   autoLogoDone = true;
-  if (isPublicHttps(String(H.emailLogo?.url || ''))) { renderLogoPanel(); return; }
-  const url = await deployedLogoUrl();
-  if (!isPublicHttps(url)) { renderLogoPanel(); return; }
-  if (!(await probeImage(url))) { renderLogoPanel(); return; }
-  try { await saveEmailLogo(url, 'this site (auto)'); }
+  const stored = String(H.emailLogo?.url || '').trim();
+  const deployed = await deployedLogoUrl();
+  if (isPublicHttps(stored)) {
+    /* Same file on this site? Re-fingerprint it — if the bytes changed,
+       bump the version so every mail client reloads the new logo. */
+    if (deployed && sameLogoFile(stored, deployed)) {
+      const sig = await logoSignature(deployed);
+      if (sig && sig !== String(H.emailLogo?.sig || '')) {
+        try { await saveEmailLogo(deployed, 'this site (auto-refreshed)', sig); }
+        catch (err){ console.warn('[logo] auto-refresh failed:', err?.message); }
+      }
+    }
+    renderLogoPanel();
+    return;
+  }
+  if (!isPublicHttps(deployed)) { renderLogoPanel(); return; }
+  if (!(await probeImage(deployed))) { renderLogoPanel(); return; }
+  const sig = await logoSignature(deployed);
+  try { await saveEmailLogo(deployed, 'this site (auto)', sig); }
   catch (err){ console.warn('[logo] auto-save failed:', err?.message); }
   renderLogoPanel();
 }
-async function saveEmailLogo(url, source){
-  const payload = { url:String(url||'').trim(), source, updatedAt:new Date().toISOString(), updatedBy:auth.currentUser?.email||'' };
+async function saveEmailLogo(url, source, sig = ''){
+  const payload = {
+    url: String(url||'').trim(), source,
+    v: Date.now(), sig: sig || '',
+    updatedAt: new Date().toISOString(), updatedBy: auth.currentUser?.email || ''
+  };
   await update(ref(db, LOGO_CONFIG_PATH), payload);
   H.emailLogo = payload;
   renderLogoPanel();
@@ -443,15 +493,16 @@ async function useSiteLogo(){
   if (H.logoBusy) return;
   H.logoBusy = true; renderLogoPanel();
   try {
-    const url = await deployedLogoUrl();
+    const url = await deployedLogoUrl(true);
     if (isPublicHttps(url)) {
       if (await probeImage(url)) {
-        await saveEmailLogo(url, 'this site');
+        const sig = await logoSignature(url);
+        await saveEmailLogo(url, 'this site', sig);
         H.corsHelp = false;
-        toast('🖼️ Logo linked from your site — emails will show it.','ok',5000);
+        toast('🖼️ Logo link refreshed — emails will load the current kumonlogo.png.','ok',6000);
         return;
       }
-      toast(`⚠ ${url} did not load. Commit and push kumonlogo.png to your GitHub Pages repo, then press this again.`,'err',10000);
+      toast(`⚠ ${url} did not load. Commit and push kumonlogo.png to your GitHub Pages repo, wait a minute, then press this again.`,'err',11000);
       return;
     }
     await uploadSiteLogoToStorage();
@@ -588,9 +639,9 @@ async function renderLogoPanel(){
   const field = $('iqhLogoUrl');
   if (field && document.activeElement !== field) field.value = stored;
   $('iqhCors')?.classList.toggle('hidden', !H.corsHelp);
-  if (note) note.textContent = isLocalHost()
-    ? 'This page is on localhost, so its address cannot load inside Gmail. Deploy the site and open it there, or upload the file to storage.'
-    : 'Your deployed site already serves kumonlogo.png over public https — that is exactly what Gmail needs. No Firebase Storage or CORS setup required.';
+if (note) note.textContent = isLocalHost()
+  ? 'This page is on localhost, so its address cannot load inside Gmail. Deploy the site and open it there, or upload the file to storage.'
+  : 'Emails load kumonlogo.png directly from this site. The link is versioned automatically whenever the file changes, so Gmail always shows the current logo. Press the button to force a refresh right now.';
 
   let cls = 'warn', txt = 'No logo yet — emails show the KUMON text';
   if (url && isPublicHttps(url)) { cls = 'ok'; txt = 'Public link ready — Gmail can load this'; }
