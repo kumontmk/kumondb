@@ -4,11 +4,13 @@ import { ref, get, set, update, onValue } from "https://www.gstatic.com/firebase
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t as tCore, applyI18n } from './ashr-i18n.js';
 import { mountStage, matchScan, searchHonorees, medalFor } from './ashr-stage.js';
+import { initStageEditor } from './ashr-stage-editor.js';
 
 const t = (key, fallback) => {
   const v = tCore(key);
   return (v && v !== key) ? v : fallback;
 };
+
 await i18nReady.catch(() => {});
 
 // ============================================
@@ -16,6 +18,7 @@ await i18nReady.catch(() => {});
 // ============================================
 const DEFAULT_ASPECT = '21:9';
 const ASPECT_OPTIONS = ['4:3', '16:9', '16:10', '21:9', '32:9'];
+
 let currentEventId = localStorage.getItem('ashr_eventId') || '2026';
 let eventSettings = {},
   honorees = {},
@@ -28,6 +31,7 @@ let queue = [],
 let effectsOn = localStorage.getItem(`ashr_fx_${currentEventId}`) !== '0';
 let soundOn = localStorage.getItem(`ashr_sound_${currentEventId}`) === '1';
 let aspectRatio = localStorage.getItem(`ashr_aspect_${currentEventId}`) || DEFAULT_ASPECT;
+let currentLayout = null; // 🎛 saved stage layout (single source: presentation.layout)
 let stage = null,
   html5QrCode = null;
 let unsubs = [],
@@ -38,6 +42,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
+
 const aspectKey = () => `ashr_aspect_${currentEventId}`;
 
 function eventDisplayName() {
@@ -66,6 +71,7 @@ async function loadAllCenters() {
     }
   } catch (err) { console.error('Failed to load centers:', err); }
 }
+
 function dbStudentFor(h) {
   const num = String(h.studentNumber || '').trim();
   const sid = String(h.studentId || '').trim();
@@ -75,33 +81,36 @@ function dbStudentFor(h) {
     || allStudentsFlat.find(s => num && String(s.studentNumber || '').trim() === num)
     || null;
 }
+
 // 🎓 Level code only — drop the trailing worksheet number (H50 → H, AII170 → AII)
 function levelLettersOnly(v) {
-const s = String(v ?? '').trim();
-if (!s) return '';
-const stripped = s.replace(/[\s\-–]*\d+\s*$/, '').trim();
-return stripped || s; // if it was only digits, keep original rather than show nothing
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  const stripped = s.replace(/[\s-–]*\d+$/, '').trim();
+  return stripped || s; // if it was only digits, keep original rather than show nothing
 }
 
 // 🏫 Grade: DB stores K1–K3 and 1–12 → display K1–K3, P1–P6, F1–F6
 function normalizeSchoolGrade(v) {
-const raw = String(v ?? '').trim();
-if (!raw) return '';
-const s = raw.toUpperCase().replace(/\s+/g, '');
-if (/^K[1-3]$/.test(s) || /^P[1-6]$/.test(s) || /^F[1-6]$/.test(s)) return s;
-const m = s.match(/^(\d{1,2})(?:\.0+)?$/);
-if (m) {
-const n = Number(m[1]);
-if (n >= 1 && n <= 6) return 'P' + n;
-if (n >= 7 && n <= 12) return 'F' + (n - 6);
+  const raw = String(v ?? '').trim();
+  if (!raw) return '';
+  const s = raw.toUpperCase().replace(/\s+/g, '');
+  if (/^K[1-3]$/.test(s) || /^P[1-6]$/.test(s) || /^F[1-6]$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})(?:\.0+)?$/);
+  if (m) {
+    const n = Number(m[1]);
+    if (n >= 1 && n <= 6) return 'P' + n;
+    if (n >= 7 && n <= 12) return 'F' + (n - 6);
+  }
+  return raw; // unknown format — show as stored
 }
-return raw; // unknown format — show as stored
-}
+
 function schoolGradeText(s) {
-if (!s) return '';
-const v = s.schoolGrade ?? s.schoolgrade ?? s.school_grade ?? s.grade ?? s.schoolYear ?? s.schoolClass ?? '';
-return normalizeSchoolGrade(v);
+  if (!s) return '';
+  const v = s.schoolGrade ?? s.schoolgrade ?? s.school_grade ?? s.grade ?? s.schoolYear ?? s.schoolClass ?? '';
+  return normalizeSchoolGrade(v);
 }
+
 function canonSubject(subject) {
   const s = String(subject || '').toLowerCase();
   if (s.includes('math')) return 'math';
@@ -109,6 +118,7 @@ function canonSubject(subject) {
   if (s.includes('erp') || s.includes('efl') || s.includes('english')) return 'english';
   return '';
 }
+
 function subjectLevelMap(s) {
   const out = {};
   if (!s) return out;
@@ -137,19 +147,20 @@ function subjectLevelMap(s) {
   Object.entries(norm).forEach(([k, v]) => put(canonSubject(k), v));
   return out;
 }
+
 function stageLevelText(h, s) {
-const map = subjectLevelMap(s);
-const wanted = new Set();
-(h.awards || []).forEach(a => { const k = canonSubject(a.subject); if (k) wanted.add(k); });
-(h.completions || []).forEach(c => {
-const k = canonSubject(c.subject || c.subjectCanon || c.subjectOriginal);
-if (k) wanted.add(k);
-});
-const labels = { math: 'Math', english: 'English', chinese: 'Chinese' };
-return ['math', 'english', 'chinese']
-.filter(k => wanted.has(k) && map[k])
-.map(k => `${labels[k]} ${levelLettersOnly(map[k])}`)
-.join('  ·  ');
+  const map = subjectLevelMap(s);
+  const wanted = new Set();
+  (h.awards || []).forEach(a => { const k = canonSubject(a.subject); if (k) wanted.add(k); });
+  (h.completions || []).forEach(c => {
+    const k = canonSubject(c.subject || c.subjectCanon || c.subjectOriginal);
+    if (k) wanted.add(k);
+  });
+  const labels = { math: 'Math', english: 'English', chinese: 'Chinese' };
+  return ['math', 'english', 'chinese']
+    .filter(k => wanted.has(k) && map[k])
+    .map(k => `${labels[k]} ${levelLettersOnly(map[k])}`)
+    .join('  ·  ');
 }
 
 // ============================================
@@ -172,6 +183,15 @@ onAuthStateChanged(auth, async (user) => {
   await setupEventSelect();
   setupControls();
   setupCamera();
+  // 🎛 Stage Layout Editor — button under the live preview
+  initStageEditor({
+    getEventId: () => currentEventId,
+    getAspect: () => aspectRatio,
+    getPresState: () => presState,
+    getLayout: () => currentLayout,
+    saveLayout: saveStageLayout,
+    notify: (msg, type) => showToast(msg, type)
+  });
   subscribe(currentEventId);
   $('page-loader').classList.add('hidden');
   $('mainContent').style.display = 'block';
@@ -202,6 +222,7 @@ function subscribe(eventId) {
   });
   on(`ashrEvents/${eventId}/presentation`, s => {
     presState = s.val() || null;
+    currentLayout = (presState && presState.layout) || null;
     stage.apply(presState || {
       mode: 'backdrop',
       aspect: aspectRatio
@@ -211,8 +232,35 @@ function subscribe(eventId) {
   });
   on('.info/connected', s => $('connDot').classList.toggle('on', s.val() === true));
 }
+
 function presRef() {
   return ref(db, `ashrEvents/${currentEventId}/presentation`);
+}
+
+// ============================================
+// 🎛 SAVE STAGE LAYOUT
+// Rides inside the presentation node so the audience display's
+// existing listener applies it instantly — no seq bump, so saving
+// never re-triggers confetti or entrance animations on screen.
+// ============================================
+async function saveStageLayout(layout) {
+  if (presState && presState.mode) {
+    await update(presRef(), { layout });
+  } else {
+    await set(presRef(), {
+      mode: 'backdrop',
+      honoreeKey: null,
+      student: null,
+      seq: Date.now(),
+      eventName: eventDisplayName(),
+      aspect: aspectRatio,
+      effects: effectsOn,
+      sound: soundOn,
+      layout,
+      updatedAt: new Date().toISOString(),
+      updatedBy: auth.currentUser?.email || ''
+    });
+  }
 }
 
 // ============================================
@@ -238,10 +286,12 @@ async function showStudent(key) {
     : hasAward ? 'Bronze'
     : hasComp ? 'Completer'
     : 'Bronze';
+
   // 🏫 Grade + level of the awarded/completed subject(s) only
   const dbStudent = dbStudentFor(h);
   const schoolGrade = schoolGradeText(dbStudent);
   const currentLevel = stageLevelText(h, dbStudent);
+
   try {
     await set(presRef(), {
       mode: 'student',
@@ -249,6 +299,7 @@ async function showStudent(key) {
       seq: Date.now(),
       eventName: eventDisplayName(),
       aspect: aspectRatio,
+      layout: currentLayout,
       student: {
         nameCn: h.nameCn || '',
         nameEn: h.nameEn || '',
@@ -281,6 +332,7 @@ async function showStudent(key) {
     feedback(`${t('toast.err', 'Error')}: ${err.message}`, 'error');
   }
 }
+
 async function sendMode(mode) {
   try {
     await set(presRef(), {
@@ -290,6 +342,7 @@ async function sendMode(mode) {
       seq: Date.now(),
       eventName: eventDisplayName(),
       aspect: aspectRatio,
+      layout: currentLayout,
       effects: effectsOn,
       sound: soundOn,
       updatedAt: new Date().toISOString(),
@@ -340,6 +393,7 @@ function processInput(raw) {
     'error'
   );
 }
+
 function renderSearchDrop(q) {
   const drop = $('searchDrop');
   const results = searchHonorees(honorees, q, 10);
@@ -362,17 +416,7 @@ function renderSearchDrop(q) {
     const arrived = checkins[r.key]
       ? `<span class="arrived">✓ ${t('pres.here', 'checked in')}</span>`
       : '';
-    div.innerHTML = `
-      <div class="ri-main">
-        <strong>${esc(r.nameCn || r.nameEn || '')}</strong>
-        <small>${esc(r.nameEn && r.nameCn ? r.nameEn : '')}</small>
-        ${arrived}
-        <div class="ri-meta">${esc(r.centerName || '')} · #${esc(r.studentNumber || '')}</div>
-        <div class="ri-awards">${medals}</div>
-      </div>
-      <button class="btn-small primary ri-show">▶ ${t('pres.show', 'Show')}</button>
-      <button class="btn-small secondary ri-queue">＋ ${t('pres.queue', 'Queue')}</button>
-    `;
+    div.innerHTML = `<div class="ri-main"><strong>${esc(r.nameCn || r.nameEn || '')}</strong> <small>${esc(r.nameEn && r.nameCn ? r.nameEn : '')}</small> ${arrived}<div class="ri-meta">${esc(r.centerName || '')} · #${esc(r.studentNumber || '')}</div><div class="ri-awards">${medals}</div></div><button class="btn-small primary ri-show">▶ ${t('pres.show', 'Show')}</button><button class="btn-small secondary ri-queue">＋ ${t('pres.queue', 'Queue')}</button>`;
     div.querySelector('.ri-show').onclick = e => {
       e.stopPropagation();
       hideDrop();
@@ -391,6 +435,7 @@ function renderSearchDrop(q) {
   });
   drop.classList.remove('hidden');
 }
+
 function hideDrop() {
   $('searchDrop').classList.add('hidden');
 }
@@ -401,6 +446,7 @@ function hideDrop() {
 function qKey() {
   return `ashr_pq_${currentEventId}`;
 }
+
 function loadQueueStorage() {
   try {
     const d = JSON.parse(localStorage.getItem(qKey()) || '{}');
@@ -411,9 +457,11 @@ function loadQueueStorage() {
     queueIndex = 0;
   }
 }
+
 function saveQueue() {
   localStorage.setItem(qKey(), JSON.stringify({ items: queue, index: queueIndex }));
 }
+
 function addToQueue(key) {
   const at = queue.indexOf(key);
   if (at >= 0) {
@@ -426,6 +474,7 @@ function addToQueue(key) {
   const h = honorees[key];
   feedback(`➕ ${t('pres.queued', 'Queued')}: ${h ? (h.nameCn || h.nameEn) : key}`, 'success');
 }
+
 function renderQueue() {
   const list = $('queueList');
   list.innerHTML = '';
@@ -448,17 +497,7 @@ function renderQueue() {
       if (compCount) parts.push(`${compCount} completion(s)`);
       detailText = `${h.centerName || ''}${parts.length ? ' · ' + parts.join(' · ') : ''}`;
     }
-    li.innerHTML = `
-      <span class="q-num">${i + 1}</span>
-      <div class="q-info">
-        <strong>${esc(h ? (h.nameCn || h.nameEn) : key)}</strong>
-        <small>${esc(h ? detailText : t('pres.removed', 'no longer in honorees'))}</small>
-      </div>
-      <button class="btn-small primary q-show" title="Show now">▶</button>
-      <button class="btn-small secondary q-up" title="Move up">↑</button>
-      <button class="btn-small secondary q-down" title="Move down">↓</button>
-      <button class="btn-small danger q-del" title="Remove">✕</button>
-    `;
+    li.innerHTML = `<span class="q-num">${i + 1}</span><div class="q-info"><strong>${esc(h ? (h.nameCn || h.nameEn) : key)}</strong><small>${esc(h ? detailText : t('pres.removed', 'no longer in honorees'))}</small></div><button class="btn-small primary q-show" title="Show now">▶</button><button class="btn-small secondary q-up" title="Move up">↑</button><button class="btn-small secondary q-down" title="Move down">↓</button><button class="btn-small danger q-del" title="Remove">✕</button>`;
     li.querySelector('.q-show').onclick = () => {
       queueIndex = i + 1;
       saveQueue();
@@ -479,6 +518,7 @@ function renderQueue() {
     ? `${Math.min(queueIndex, queue.length)} / ${queue.length} ${t('pres.shown', 'shown')}`
     : '';
 }
+
 function moveQueue(i, dir) {
   const j = i + dir;
   if (j < 0 || j >= queue.length) return;
@@ -490,6 +530,7 @@ function moveQueue(i, dir) {
   saveQueue();
   renderQueue();
 }
+
 function showNext() {
   if (!queue.length) {
     feedback(`ℹ️ ${t('pres.qEmptyShort', 'Queue is empty')}`, 'info');
@@ -505,6 +546,7 @@ function showNext() {
   renderQueue();
   showStudent(key);
 }
+
 function showPrev() {
   if (queueIndex <= 0) {
     feedback(`🏁 ${t('pres.qStart', 'Already at the start')}`, 'info');
@@ -522,6 +564,7 @@ function showPrev() {
 function rKey() {
   return `ashr_recent_${currentEventId}`;
 }
+
 function loadRecentStorage() {
   try {
     recent = JSON.parse(localStorage.getItem(rKey()) || '[]');
@@ -529,11 +572,13 @@ function loadRecentStorage() {
     recent = [];
   }
 }
+
 function pushRecent(key) {
   recent = [key, ...recent.filter(k => k !== key)].slice(0, 10);
   localStorage.setItem(rKey(), JSON.stringify(recent));
   renderRecent();
 }
+
 function renderRecent() {
   const wrap = $('recentChips');
   wrap.innerHTML = '';
@@ -571,6 +616,7 @@ function updateNowBar() {
     ? new Date(presState.updatedAt).toLocaleTimeString()
     : '';
 }
+
 function syncToggles() {
   if (!presState) return;
   syncingToggles = true;
@@ -590,6 +636,7 @@ function syncToggles() {
   }
   syncingToggles = false;
 }
+
 let fbTimer = null;
 function feedback(html, type = 'info') {
   const el = $('presFeedback');
@@ -600,6 +647,7 @@ function feedback(html, type = 'info') {
     el.innerHTML = '';
   }, 4500);
 }
+
 let toastTimer = null;
 function showToast(msg, type = 'success') {
   const toast = $('toast');
@@ -625,12 +673,14 @@ function setupControls() {
   document.addEventListener('click', e => {
     if (!e.target.closest('#searchDrop') && e.target !== input) hideDrop();
   });
+
   $('nextBtn').onclick = showNext;
   $('prevBtn').onclick = showPrev;
   $('clearBtn').onclick = () => sendMode('backdrop');
   $('blankBtn').onclick = () => sendMode('blank');
   $('openDisplayBtn').onclick = () =>
     window.open(`ashr-display.html?e=${encodeURIComponent(currentEventId)}`, '_blank');
+
   $('fxToggle').addEventListener('change', async e => {
     effectsOn = e.target.checked;
     localStorage.setItem(`ashr_fx_${currentEventId}`, effectsOn ? '1' : '0');
@@ -642,6 +692,7 @@ function setupControls() {
       }
     }
   });
+
   $('soundToggle').addEventListener('change', async e => {
     soundOn = e.target.checked;
     localStorage.setItem(`ashr_sound_${currentEventId}`, soundOn ? '1' : '0');
@@ -659,6 +710,7 @@ function setupControls() {
       }
     }
   });
+
   const aspectSelect = $('aspectSelect');
   if (aspectSelect) {
     aspectSelect.addEventListener('change', async e => {
@@ -674,6 +726,7 @@ function setupControls() {
       }
     });
   }
+
   $('qAddShownBtn').onclick = () => {
     if (presState?.mode === 'student' && presState.honoreeKey) {
       addToQueue(presState.honoreeKey);
@@ -681,11 +734,13 @@ function setupControls() {
       feedback(`ℹ️ ${t('pres.noOne', 'No student is on screen right now')}`, 'info');
     }
   };
+
   $('qResetBtn').onclick = () => {
     queueIndex = 0;
     saveQueue();
     renderQueue();
   };
+
   $('qClearBtn').onclick = () => {
     if (!queue.length) return;
     if (confirm(t('pres.qClearConfirm', 'Clear the whole queue?'))) {
@@ -695,11 +750,13 @@ function setupControls() {
       renderQueue();
     }
   };
+
   $('recentClearBtn').onclick = () => {
     recent = [];
     localStorage.setItem(rKey(), '[]');
     renderRecent();
   };
+
   // Global shortcuts (when not typing in a field)
   document.addEventListener('keydown', e => {
     if (e.target.matches('input, textarea, select')) return;
@@ -715,6 +772,7 @@ function setupControls() {
       sendMode('blank');
     }
   });
+
   renderQueue();
   renderRecent();
 }
@@ -749,6 +807,7 @@ async function setupEventSelect() {
     }
   };
 }
+
 function switchEvent(id, isNew = false) {
   currentEventId = id;
   localStorage.setItem('ashr_eventId', id);
@@ -764,6 +823,7 @@ function switchEvent(id, isNew = false) {
   }
   honoreesLoaded = false;
   presState = null;
+  currentLayout = null;
   loadPrefs();
   loadQueueStorage();
   loadRecentStorage();
@@ -779,6 +839,7 @@ function switchEvent(id, isNew = false) {
     aspect: aspectRatio
   });
 }
+
 function loadPrefs() {
   effectsOn = localStorage.getItem(`ashr_fx_${currentEventId}`) !== '0';
   soundOn = localStorage.getItem(`ashr_sound_${currentEventId}`) === '1';
@@ -794,6 +855,7 @@ function setupCamera() {
   $('camBtn').onclick = startCamera;
   $('closeCameraModal').onclick = stopCamera;
 }
+
 async function startCamera() {
   if (typeof Html5Qrcode === 'undefined') {
     showToast('Scanner library missing — check the html5-qrcode script tag', 'error');
@@ -849,6 +911,7 @@ async function startCamera() {
     $('cameraModal').classList.add('hidden');
   }
 }
+
 async function stopCamera() {
   $('cameraModal').classList.add('hidden');
   if (html5QrCode) {
@@ -857,6 +920,7 @@ async function stopCamera() {
     } catch (e) {}
   }
 }
+
 window.addEventListener('beforeunload', () => {
   unsubs.forEach(fn => fn());
   if (html5QrCode && html5QrCode.isScanning) {

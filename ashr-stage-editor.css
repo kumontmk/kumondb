@@ -1,0 +1,574 @@
+/* ============================================================
+   🎛 ASHR STAGE LAYOUT EDITOR — dark control-room modal
+   Palette echoes the stage itself: deep slate, sky, ceremony gold.
+   Scoped entirely under .sed-* so the rest of the app is untouched.
+   ============================================================ */
+
+/* ---------- Open button under the live preview ---------- */
+.sed-open-row {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  margin-top: .7rem;
+}
+
+.sed-open-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  width: 100%;
+  padding: .65rem 1rem;
+  border-radius: 10px;
+  border: 1px solid rgba(253, 224, 71, .35);
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #16233f 100%);
+  color: #fde047;
+  font: inherit;
+  font-weight: 700;
+  font-size: .95rem;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+
+.sed-open-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(253, 224, 71, .7);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, .35), 0 0 12px rgba(253, 224, 71, .18);
+}
+
+.sed-open-btn:active { transform: translateY(0); }
+
+.sed-open-ico { font-size: 1.05em; }
+
+.sed-open-hint {
+  font-size: .74rem;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+/* ---------- Overlay & dialog ---------- */
+body.sed-lock { overflow: hidden; }
+
+.sed-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background:
+    radial-gradient(90% 90% at 15% 0%, rgba(30, 58, 95, .55), rgba(2, 6, 23, .82)),
+    rgba(2, 6, 23, .78);
+  backdrop-filter: blur(4px);
+  animation: sedFade .18s ease both;
+}
+
+.sed-overlay.hidden { display: none; }
+
+@keyframes sedFade { from { opacity: 0; } to { opacity: 1; } }
+
+.sed-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1400px, 100%);
+  height: min(880px, 100%);
+  background: #0b1220;
+  color: #e2e8f0;
+  border: 1px solid #24344f;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 0 1px rgba(135, 206, 235, .06);
+  overflow: hidden;
+  outline: none;
+  font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', Roboto, sans-serif;
+  animation: sedPop .22s cubic-bezier(.2, .9, .3, 1.1) both;
+}
+
+@keyframes sedPop {
+  from { opacity: 0; transform: scale(.965) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Header ---------- */
+.sed-head {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: .85rem 1.1rem;
+  border-bottom: 1px solid #1c2a44;
+  background: linear-gradient(90deg, #0f172a, #101d36 55%, #0f172a);
+  position: relative;
+}
+
+.sed-head::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #87CEEB 30%, #fde047 70%, transparent);
+  opacity: .55;
+  pointer-events: none;
+}
+
+.sed-title { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.sed-title-ico { font-size: 1.5rem; }
+.sed-title h3 { margin: 0; font-size: 1.05rem; font-weight: 800; color: #f8fafc; }
+.sed-title small { display: block; color: #94a3b8; font-size: .74rem; font-weight: 500; }
+
+.sed-event-chip {
+  margin-left: auto;
+  background: rgba(135, 206, 235, .12);
+  border: 1px solid rgba(135, 206, 235, .4);
+  color: #87CEEB;
+  padding: .25rem .7rem;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sed-close {
+  background: transparent;
+  border: 1px solid #2c3e5f;
+  color: #94a3b8;
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  font-size: .9rem;
+  cursor: pointer;
+  transition: all .15s;
+  flex: 0 0 auto;
+}
+
+.sed-close:hover { color: #f87171; border-color: #f87171; background: rgba(248, 113, 113, .08); }
+
+/* ---------- Body grid ---------- */
+.sed-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 370px;
+}
+
+.sed-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: .7rem;
+  padding: 1rem 1.1rem;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background:
+    radial-gradient(70% 60% at 80% 10%, rgba(30, 58, 95, .35), transparent 70%),
+    #070d1a;
+}
+
+.sed-toolbar {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  flex-wrap: wrap;
+}
+
+.sed-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .78rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.sed-tool select {
+  background: #101d36;
+  color: #e2e8f0;
+  border: 1px solid #2c3e5f;
+  border-radius: 8px;
+  padding: .35rem .5rem;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sed-tool select:focus { outline: 2px solid #87CEEB; outline-offset: 1px; }
+.sed-tool select option:disabled { color: #475569; }
+
+.sed-tool-hint {
+  margin-left: auto;
+  font-size: .74rem;
+  color: #fde047;
+  background: rgba(253, 224, 71, .08);
+  border: 1px solid rgba(253, 224, 71, .25);
+  padding: .25rem .6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.sed-stage-host {
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #1c2a44;
+  flex: 0 0 auto;
+}
+
+.sed-preview-note {
+  font-size: .74rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+/* ---------- Interactive editor stage ---------- */
+.sed-stage { touch-action: none; }
+
+.sed-stage .st-name-cn,
+.sed-stage .st-name-en,
+.sed-stage .st-meta,
+.sed-stage .st-awards,
+.sed-stage .st-block { cursor: grab; }
+
+.sed-stage.sed-dragging,
+.sed-stage.sed-dragging * { cursor: grabbing !important; }
+
+.sed-stage .st-name-cn:hover,
+.sed-stage .st-name-en:hover,
+.sed-stage .st-meta:hover,
+.sed-stage .st-awards:hover {
+  outline: 1.5px dashed rgba(135, 206, 235, .5);
+  outline-offset: 4px;
+}
+
+.sed-stage .sed-sel {
+  outline: 2px dashed #87CEEB !important;
+  outline-offset: 4px;
+}
+
+/* Scrim guide (visible only while the Name Backdrop group is active) */
+.sed-scrim-guide {
+  position: absolute;
+  border: 2px dashed rgba(253, 224, 71, .75);
+  border-radius: 50%;
+  pointer-events: none;
+  display: none;
+  box-shadow: inset 0 0 30px rgba(253, 224, 71, .07);
+}
+
+.sed-stage.sed-guide-on .sed-scrim-guide { display: block; }
+
+.sed-scrim-handle {
+  position: absolute;
+  left: 50%; top: 50%;
+  translate: -50% -50%;
+  width: 30px; height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fde047;
+  color: #78350f;
+  font-size: .95rem;
+  font-weight: 800;
+  border: 2px solid #0b1220;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .5), 0 0 12px rgba(253, 224, 71, .5);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+/* ---------- Controls panel ---------- */
+.sed-controls {
+  border-left: 1px solid #1c2a44;
+  background: #0b1220;
+  overflow-y: auto;
+  padding: .8rem;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  min-height: 0;
+}
+
+.sed-group {
+  background: #101d36;
+  border: 1.5px solid #1e2f4e;
+  border-radius: 12px;
+  padding: .6rem .7rem .7rem;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.sed-group.active {
+  border-color: #87CEEB;
+  box-shadow: 0 0 0 1px rgba(135, 206, 235, .35), 0 0 16px rgba(135, 206, 235, .12);
+}
+
+.sed-ghead {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  cursor: pointer;
+  padding-bottom: .45rem;
+}
+
+.sed-gicon { font-size: 1.15rem; flex: 0 0 auto; }
+
+.sed-gtitles { flex: 1; min-width: 0; line-height: 1.2; }
+.sed-gtitles h4 { margin: 0; font-size: .88rem; font-weight: 800; color: #f1f5f9; }
+.sed-gtitles small { color: #7c8db0; font-size: .68rem; }
+
+.sed-greset {
+  background: transparent;
+  border: 1px solid #2c3e5f;
+  color: #94a3b8;
+  width: 26px; height: 26px;
+  border-radius: 7px;
+  font-size: .8rem;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: all .15s;
+}
+
+.sed-greset:hover { color: #fde047; border-color: #fde047; background: rgba(253, 224, 71, .08); }
+
+.sed-fields { display: flex; flex-direction: column; gap: .4rem; }
+
+.sed-field {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: .5rem;
+}
+
+.sed-field label {
+  font-size: .72rem;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.sed-numwrap {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  background: #0b1220;
+  border: 1px solid #2c3e5f;
+  border-radius: 7px;
+  padding: .15rem .35rem;
+}
+
+.sed-numwrap input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: #fde047;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: right;
+  -moz-appearance: textfield;
+}
+
+.sed-numwrap input::-webkit-outer-spin-button,
+.sed-numwrap input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.sed-numwrap input:focus { outline: none; }
+.sed-numwrap:focus-within { border-color: #87CEEB; }
+.sed-numwrap i { font-style: normal; font-size: .68rem; color: #64748b; }
+
+/* ---------- Alignment segmented switch ---------- */
+.sed-align-field { grid-template-columns: 62px minmax(0, 1fr); }
+
+.sed-seg {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: #0b1220;
+  border: 1px solid #2c3e5f;
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.sed-seg button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  padding: .32rem 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+
+.sed-seg button:hover { background: #16233f; color: #e2e8f0; }
+
+.sed-seg button:focus-visible { outline: 2px solid #87CEEB; outline-offset: 1px; }
+
+.sed-seg button.on {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #78350f;
+  box-shadow: 0 0 10px rgba(253, 224, 71, .35);
+}
+
+.sed-seg button.on:hover { background: linear-gradient(135deg, #fde047, #f59e0b); color: #78350f; }
+
+.sed-seg svg { display: block; }
+
+/* Range sliders — ceremony gold thumb on slate track */
+.sed-field input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sed-field input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1e2f4e, #2c3e5f);
+}
+
+.sed-field input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  border: 2px solid #0b1220;
+  box-shadow: 0 0 8px rgba(253, 224, 71, .45);
+  transition: box-shadow .15s;
+}
+
+.sed-field input[type="range"]:hover::-webkit-slider-thumb,
+.sed-field input[type="range"]:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 14px rgba(253, 224, 71, .8);
+}
+
+.sed-field input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1e2f4e, #2c3e5f);
+}
+
+.sed-field input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  border: 2px solid #0b1220;
+  box-shadow: 0 0 8px rgba(253, 224, 71, .45);
+}
+
+.sed-field input[type="range"]:focus { outline: none; }
+
+/* ---------- Footer ---------- */
+.sed-foot {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .75rem 1.1rem;
+  border-top: 1px solid #1c2a44;
+  background: #0f172a;
+  flex-wrap: wrap;
+}
+
+.sed-status { flex: 1; min-width: 160px; font-size: .78rem; font-weight: 700; }
+.sed-status.clean { color: #34d399; }
+.sed-status.dirty { color: #fbbf24; }
+.sed-status.busy { color: #87CEEB; }
+.sed-status.error { color: #f87171; }
+
+.sed-btn {
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  padding: .55rem 1.1rem;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all .15s;
+  border: 1px solid transparent;
+}
+
+.sed-btn.ghost {
+  background: transparent;
+  border-color: #2c3e5f;
+  color: #cbd5e1;
+}
+
+.sed-btn.ghost:hover { border-color: #87CEEB; color: #87CEEB; }
+
+.sed-btn.ghost-danger {
+  background: transparent;
+  border-color: rgba(248, 113, 113, .35);
+  color: #f87171;
+}
+
+.sed-btn.ghost-danger:hover { background: rgba(248, 113, 113, .1); border-color: #f87171; }
+
+.sed-btn.save {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #78350f;
+  border-color: rgba(253, 224, 71, .8);
+  box-shadow: 0 4px 14px rgba(245, 158, 11, .3);
+}
+
+.sed-btn.save:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, .45);
+}
+
+.sed-btn.save:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---------- Scrollbars in the editor's own language ---------- */
+.sed-controls,
+.sed-preview-col {
+  scrollbar-width: thin;
+  scrollbar-color: #2c3e5f #0b1220;
+}
+
+.sed-controls::-webkit-scrollbar,
+.sed-preview-col::-webkit-scrollbar { width: 10px; }
+
+.sed-controls::-webkit-scrollbar-track,
+.sed-preview-col::-webkit-scrollbar-track { background: #0b1220; }
+
+.sed-controls::-webkit-scrollbar-thumb,
+.sed-preview-col::-webkit-scrollbar-thumb {
+  background: #2c3e5f;
+  border-radius: 999px;
+  border: 2px solid #0b1220;
+}
+
+.sed-controls::-webkit-scrollbar-thumb:hover,
+.sed-preview-col::-webkit-scrollbar-thumb:hover { background: #87CEEB; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 980px) {
+  .sed-overlay { padding: 8px; }
+  .sed-dialog { height: 100%; border-radius: 12px; }
+  .sed-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .sed-preview-col { overflow: visible; flex: 0 0 auto; }
+  .sed-controls {
+    border-left: none;
+    border-top: 1px solid #1c2a44;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+  .sed-title small { display: none; }
+  .sed-tool-hint { display: none; }
+  .sed-foot { gap: .45rem; }
+  .sed-status { flex-basis: 100%; order: -1; min-width: 0; }
+  .sed-btn { flex: 1; padding: .55rem .6rem; }
+  .sed-btn.ghost-danger { flex-basis: 100%; }
+}

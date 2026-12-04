@@ -1,13 +1,16 @@
 // ashr-stage.js — shared selectable aspect stage renderer
 // Used by ashr-display.html (audience screen) and ashr-present.html (live preview)
+
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 }
+
 export function medalFor(tier) {
   return tier === 'Gold' ? '🥇' : tier === 'Silver' ? '🥈' : tier === 'Bronze' ? '🥉' : '';
 }
+
 export const starsFor = n => '★'.repeat(Math.max(0, Math.min(5, Number(n) || 0)));
 
 // ✅ Same short-code algorithm as ashr.js so printed barcodes match
@@ -93,12 +96,14 @@ export function burstConfetti(canvas, { count = 120 } = {}) {
   const W = canvas.width;
   const H = canvas.height;
   if (!W || !H) return;
+
   const colors = ['#FFD700', '#fde047', '#87CEEB', '#4682B4', '#ffffff', '#fb923c'];
   const parts = canvas._parts = canvas._parts || [];
   const cannons = [
     { x: W * 0.05, y: H * 0.99, ang: -Math.PI / 3.1 },
     { x: W * 0.95, y: H * 0.99, ang: -Math.PI + Math.PI / 3.1 }
   ];
+
   for (let i = 0; i < count; i++) {
     const c = cannons[i % cannons.length];
     const speed = H * (0.013 + Math.random() * 0.016);
@@ -118,7 +123,9 @@ export function burstConfetti(canvas, { count = 120 } = {}) {
       decay: 0.006 + Math.random() * 0.006
     });
   }
+
   if (canvas._raf) return; // loop already running — new particles just join it
+
   const step = () => {
     ctx.clearRect(0, 0, W, H);
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -161,6 +168,7 @@ export function burstConfetti(canvas, { count = 120 } = {}) {
    Display must call unlockAudio() once via a click.
    ============================================ */
 let audioCtx = null;
+
 export function unlockAudio() {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -172,6 +180,7 @@ export function unlockAudio() {
     return false;
   }
 }
+
 export function playFanfare(tier) {
   if (!audioCtx || audioCtx.state !== 'running') return;
   const base = [523.25, 659.25, 783.99];
@@ -198,10 +207,96 @@ export function playFanfare(tier) {
 }
 
 /* ============================================
+   🎛 STAGE LAYOUT (editor-adjustable geometry)
+   All values are percentages so a saved layout
+   scales identically across every aspect ratio.
+   Defaults reproduce the original CSS exactly.
+   align: 'left' | 'center' | 'right'
+     block  → places the whole column in the stage
+     others → justify the element inside the block
+   ============================================ */
+export const STAGE_LAYOUT_DEFAULTS = {
+  block:  { x: 0,   y: 0,  w: 52, align: 'left' },
+  nameCn: { s: 100, x: 0,  y: 0,  align: 'left' },
+  nameEn: { s: 100, x: 0,  y: 0,  align: 'left' },
+  meta:   { s: 100, x: 0,  y: 0,  align: 'left' },
+  awards: { s: 100, x: 0,  y: 0,  gap: 100, align: 'left' },
+  scrim:  { a: 45,  x: 6,  y: 78, w: 65, h: 75, fade: 70 }
+};
+
+export const LAYOUT_LIMITS = {
+  block:  { x: [-100, 100], y: [-100, 100], w: [20, 95] },
+  nameCn: { s: [40, 220], x: [-100, 100], y: [-100, 100] },
+  nameEn: { s: [40, 220], x: [-100, 100], y: [-100, 100] },
+  meta:   { s: [40, 220], x: [-100, 100], y: [-100, 100] },
+  awards: { s: [40, 220], x: [-100, 100], y: [-100, 100], gap: [0, 300] },
+  scrim:  { a: [0, 100], x: [-50, 150], y: [-50, 150], w: [10, 160], h: [10, 160], fade: [20, 100] }
+};
+
+export const ALIGN_VALUES = ['left', 'center', 'right'];
+
+const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export function normalizeLayout(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const out = {};
+  for (const [g, fields] of Object.entries(STAGE_LAYOUT_DEFAULTS)) {
+    out[g] = {};
+    for (const [k, def] of Object.entries(fields)) {
+      if (typeof def === 'string') {
+        const v = src[g]?.[k];
+        out[g][k] = ALIGN_VALUES.includes(v) ? v : def;
+        continue;
+      }
+      const [lo, hi] = LAYOUT_LIMITS[g][k];
+      const v = Number(src[g]?.[k]);
+      out[g][k] = Math.round(clampNum(Number.isFinite(v) ? v : def, lo, hi) * 100) / 100;
+    }
+  }
+  return out;
+}
+
+// CSS variable map: [varName, group, key, format]
+const LAYOUT_VARS = [
+  ['--ly-block-x',   'block',  'x',    'frac'],
+  ['--ly-block-y',   'block',  'y',    'frac'],
+  ['--ly-block-w',   'block',  'w',    'pct'],
+  ['--ly-cn-s',      'nameCn', 's',    'mul'],
+  ['--ly-cn-x',      'nameCn', 'x',    'frac'],
+  ['--ly-cn-y',      'nameCn', 'y',    'frac'],
+  ['--ly-en-s',      'nameEn', 's',    'mul'],
+  ['--ly-en-x',      'nameEn', 'x',    'frac'],
+  ['--ly-en-y',      'nameEn', 'y',    'frac'],
+  ['--ly-meta-s',    'meta',   's',    'mul'],
+  ['--ly-meta-x',    'meta',   'x',    'frac'],
+  ['--ly-meta-y',    'meta',   'y',    'frac'],
+  ['--ly-aw-s',      'awards', 's',    'mul'],
+  ['--ly-aw-x',      'awards', 'x',    'frac'],
+  ['--ly-aw-y',      'awards', 'y',    'frac'],
+  ['--ly-aw-gap',    'awards', 'gap',  'mul'],
+  ['--ly-scrim-a',   'scrim',  'a',    'mul'],
+  ['--ly-scrim-x',   'scrim',  'x',    'pct'],
+  ['--ly-scrim-y',   'scrim',  'y',    'pct'],
+  ['--ly-scrim-w',   'scrim',  'w',    'pct'],
+  ['--ly-scrim-h',   'scrim',  'h',    'pct'],
+  ['--ly-scrim-fade','scrim',  'fade', 'pct']
+];
+
+// Alignment map: [group, flex-position var, text-align var (or null)]
+const ALIGN_VARS = [
+  ['block',  '--ly-block-pos',  null],
+  ['nameCn', '--ly-cn-align',   '--ly-cn-ta'],
+  ['nameEn', '--ly-en-align',   '--ly-en-ta'],
+  ['meta',   '--ly-meta-align', '--ly-meta-ta'],
+  ['awards', '--ly-aw-align',   null]
+];
+const ALIGN_FLEX = { left: 'flex-start', center: 'center', right: 'flex-end' };
+
+/* ============================================
    🖼 STAGE CONTROLLER
    ============================================ */
 export function mountStage(host, opts = {}) {
-  host.innerHTML = `<div class="stage${opts.mini ? ' stage-mini' : ''}" data-aspect="16:9"> <div class="stage-backdrop"></div> <div class="stage-scrim"></div> <div class="stage-content"> <div class="st-block"> <div class="st-name-cn"></div> <div class="st-name-en"></div> <div class="st-meta"></div> <div class="st-awards"></div> </div> </div> <canvas class="stage-confetti"></canvas> <div class="stage-black"></div> </div>`;
+  host.innerHTML = `<div class="stage${opts.mini ? ' stage-mini' : ''}" data-aspect="16:9"><div class="stage-backdrop"></div><div class="stage-scrim"></div><div class="stage-content"><div class="st-block"><div class="st-name-cn"></div><div class="st-name-en"></div><div class="st-meta"></div><div class="st-awards"></div></div></div><canvas class="stage-confetti"></canvas><div class="stage-black"></div></div>`;
   const root = host.querySelector('.stage');
   const ctrl = new StageController(root, opts);
   const fit = () => {
@@ -217,16 +312,20 @@ export function mountStage(host, opts = {}) {
   requestAnimationFrame(fit);
   return ctrl;
 }
+
 class StageController {
   constructor(root, opts) {
     this.root = root;
     this.opts = opts;
     this.seq = null;
     this.aspect = '16:9';
+    this._layoutSig = null;
   }
+
   setAspect(aspect) {
     this._applyAspect(aspect);
   }
+
   _applyAspect(aspect) {
     if (!aspect) return;
     const allowed = ['4:3', '16:9', '16:10', '21:9', '32:9'];
@@ -239,31 +338,74 @@ class StageController {
       requestAnimationFrame(() => this._fit());
     }
   }
+
+  // 🎛 Apply an editor layout. Undefined/null restores the original defaults.
+  // Default values remove the variable so the stock CSS fallback renders
+  // byte-identically to the un-edited stage.
+  applyLayout(layout) {
+    const L = normalizeLayout(layout);
+    const sig = JSON.stringify(L);
+    if (sig === this._layoutSig) return;
+    this._layoutSig = sig;
+    const st = this.root.style;
+    const fmt = {
+      frac: v => String(v / 100),
+      mul:  v => String(v / 100),
+      pct:  v => v + '%'
+    };
+    for (const [name, g, k, f] of LAYOUT_VARS) {
+      const val = L[g][k];
+      if (val === STAGE_LAYOUT_DEFAULTS[g][k]) {
+        st.removeProperty(name);
+      } else {
+        st.setProperty(name, fmt[f](val));
+      }
+    }
+    for (const [g, posVar, taVar] of ALIGN_VARS) {
+      const a = L[g].align;
+      if (a === 'left') {
+        st.removeProperty(posVar);
+        if (taVar) st.removeProperty(taVar);
+      } else {
+        st.setProperty(posVar, ALIGN_FLEX[a]);
+        if (taVar) st.setProperty(taVar, a);
+      }
+    }
+  }
+
   apply(state = {}) {
     this._applyAspect(state.aspect);
+    this.applyLayout(state.layout);
+
     const mode =
       (state.mode === 'student' && state.student) ? 'student'
       : state.mode === 'blank' ? 'blank'
       : 'backdrop';
+
     this.root.classList.toggle('is-blank', mode === 'blank');
     this.root.classList.toggle('has-student', mode === 'student');
+
     const content = this.root.querySelector('.stage-content');
     if (mode !== 'student') {
       content.classList.add('is-hidden');
       this.seq = null;
       return;
     }
+
     const isNew = state.seq !== this.seq;
     this._fill(state);
     content.classList.remove('is-hidden');
+
     if (isNew) {
       this.seq = state.seq;
       this.root.classList.remove('anim-in');
       void this.root.offsetWidth; // restart CSS animations
       this.root.classList.add('anim-in');
+
       const student = state.student || {};
       const awards = student.awards || [];
       const completions = student.completions || [];
+
       if (state.effects !== false) {
         const gold = awards.some(a => a.tier === 'Gold');
         const completer = completions.length > 0;
@@ -288,6 +430,7 @@ class StageController {
       }
     }
   }
+
   _fill(state) {
     const s = state.student || {};
     const q = sel => this.root.querySelector(sel);
@@ -296,36 +439,31 @@ class StageController {
     // 🏫 Grade + current level of the awarded/completed subject(s).
     // Hidden automatically when both are empty (CSS :empty).
     q('.st-meta').textContent = [s.schoolGrade, s.currentLevel].filter(Boolean).join('  ·  ');
+
     const awards = s.awards || [];
     const completions = s.completions || [];
+
     // 🎓 Completers render FIRST, then ASHR awards
     const badges = [
       ...completions.map(c => {
         const subject = c.subject || c.subjectCanon || c.subjectOriginal || '';
         return {
           kind: 'completer',
-          html: `
-            <span class="st-medal">🎓</span>
-            <span class="st-subj">${escapeHtml(subject)} Completer</span>
-          `
+          html: `<span class="st-medal">🎓</span><span class="st-subj">${escapeHtml(subject)} Completer</span>`
         };
       }),
       ...awards.map(a => ({
         kind: String(a.tier || 'bronze').toLowerCase(),
-        html: `
-          <span class="st-medal">${medalFor(a.tier)}</span>
-          <span class="st-subj">${escapeHtml(a.subject || '')}</span>
-          <span class="st-stars">${starsFor(a.stars)}</span>
-        `
+        html: `<span class="st-medal">${medalFor(a.tier)}</span><span class="st-subj">${escapeHtml(a.subject || '')}</span><span class="st-stars">${starsFor(a.stars)}</span>`
       }))
     ];
+
     // Compact modes so the stack fits different aspect ratios
     this.root.classList.toggle('awards-many', badges.length >= 4);
     this.root.classList.toggle('awards-max', badges.length >= 7);
-    q('.st-awards').innerHTML = badges.map((b, i) => `
-      <div class="st-award tier-${b.kind}" style="animation-delay:${(0.3 + i * 0.16).toFixed(2)}s">
-        ${b.html}
-      </div>
-    `).join('');
+
+    q('.st-awards').innerHTML = badges.map((b, i) =>
+      `<div class="st-award tier-${b.kind}" style="animation-delay:${(0.3 + i * 0.16).toFixed(2)}s">${b.html}</div>`
+    ).join('');
   }
 }

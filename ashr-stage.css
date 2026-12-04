@@ -1,10 +1,13 @@
 /* ============================================================
-🎬 ASHR STAGE — shared selectable aspect ceremony screen styles
-Used by ashr-display.html and the presenter's live preview.
-All sizes scale from:
---sw = stage width
---sh = stage height
-============================================================ */
+   🎬 ASHR STAGE — shared selectable aspect ceremony screen styles
+   Used by ashr-display.html and the presenter's live preview.
+   All sizes scale from:
+     --sw = stage width
+     --sh = stage height
+   🎛 Editor overrides arrive as --ly-* variables. Every fallback
+   below equals the original value, so an un-edited stage renders
+   exactly as before.
+   ============================================================ */
 
 :root {
   --stage-font: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', Roboto, sans-serif;
@@ -17,10 +20,8 @@ All sizes scale from:
   background: #020617;
   overflow: hidden;
   min-height: 0;
-
   --sw: 960px;
   --sh: 540px;
-
   font-family: var(--stage-font);
   user-select: none;
 }
@@ -31,45 +32,16 @@ All sizes scale from:
 }
 
 /* Aspect ratio presets */
-.stage[data-aspect="4:3"] {
-  aspect-ratio: 4 / 3;
-}
-
-.stage:not(.stage-mini)[data-aspect="4:3"] {
-  width: min(100vw, calc(100vh * (4 / 3)));
-}
-
-.stage[data-aspect="16:9"] {
-  aspect-ratio: 16 / 9;
-}
-
-.stage:not(.stage-mini)[data-aspect="16:9"] {
-  width: min(100vw, calc(100vh * (16 / 9)));
-}
-
-.stage[data-aspect="16:10"] {
-  aspect-ratio: 16 / 10;
-}
-
-.stage:not(.stage-mini)[data-aspect="16:10"] {
-  width: min(100vw, calc(100vh * (16 / 10)));
-}
-
-.stage[data-aspect="21:9"] {
-  aspect-ratio: 21 / 9;
-}
-
-.stage:not(.stage-mini)[data-aspect="21:9"] {
-  width: min(100vw, calc(100vh * (21 / 9)));
-}
-
-.stage[data-aspect="32:9"] {
-  aspect-ratio: 32 / 9;
-}
-
-.stage:not(.stage-mini)[data-aspect="32:9"] {
-  width: min(100vw, calc(100vh * (32 / 9)));
-}
+.stage[data-aspect="4:3"] { aspect-ratio: 4 / 3; }
+.stage:not(.stage-mini)[data-aspect="4:3"] { width: min(100vw, calc(100vh * (4 / 3))); }
+.stage[data-aspect="16:9"] { aspect-ratio: 16 / 9; }
+.stage:not(.stage-mini)[data-aspect="16:9"] { width: min(100vw, calc(100vh * (16 / 9))); }
+.stage[data-aspect="16:10"] { aspect-ratio: 16 / 10; }
+.stage:not(.stage-mini)[data-aspect="16:10"] { width: min(100vw, calc(100vh * (16 / 10))); }
+.stage[data-aspect="21:9"] { aspect-ratio: 21 / 9; }
+.stage:not(.stage-mini)[data-aspect="21:9"] { width: min(100vw, calc(100vh * (21 / 9))); }
+.stage[data-aspect="32:9"] { aspect-ratio: 32 / 9; }
+.stage:not(.stage-mini)[data-aspect="32:9"] { width: min(100vw, calc(100vh * (32 / 9))); }
 
 /* Backdrop (fallback gradient shows if backdrop.jpg is missing) */
 .stage-backdrop {
@@ -87,12 +59,12 @@ All sizes scale from:
   inset: 0;
   opacity: 0;
   transition: opacity .6s;
-
   /* Wide, soft, transparent scrim for the left/lower content block */
   background: radial-gradient(
-    ellipse 65% 75% at 6% 78%,
-    rgba(2, 6, 23, .45),
-    rgba(2, 6, 23, 0) 70%
+    ellipse var(--ly-scrim-w, 65%) var(--ly-scrim-h, 75%)
+    at var(--ly-scrim-x, 6%) var(--ly-scrim-y, 78%),
+    rgba(2, 6, 23, var(--ly-scrim-a, .45)),
+    rgba(2, 6, 23, 0) var(--ly-scrim-fade, 70%)
   );
 }
 
@@ -104,19 +76,15 @@ All sizes scale from:
 .stage-content {
   position: absolute;
   inset: 0;
-
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: var(--ly-block-pos, flex-start);
   justify-content: flex-start;
-
   padding:
     min(calc(var(--sw) * .22), calc(var(--sh) * .40))
     min(calc(var(--sw) * .08), calc(var(--sh) * .14))
     min(calc(var(--sw) * .05), calc(var(--sh) * .09));
-
   overflow: hidden;
-
   transition: opacity .45s ease, transform .45s ease;
 }
 
@@ -130,37 +98,44 @@ All sizes scale from:
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-
   gap: min(calc(var(--sw) * .008), calc(var(--sh) * .015));
-
-  max-width: 52%;
+  width: var(--ly-block-w, 52%);
+  max-width: 100%;
   max-height: 100%;
   min-height: 0;
-
   text-align: left;
+  translate:
+    calc(var(--sw) * var(--ly-block-x, 0))
+    calc(var(--sh) * var(--ly-block-y, 0));
 }
 
 .st-name-cn {
-  font-size: min(calc(var(--sw) * .052), calc(var(--sh) * .095));
+  font-size: calc(min(calc(var(--sw) * .052), calc(var(--sh) * .095)) * var(--ly-cn-s, 1));
   font-weight: 800;
   line-height: 1.15;
-
   color: #fff;
-
   text-shadow:
     0 4px 20px rgba(0, 0, 0, .5),
     0 1px 3px rgba(0, 0, 0, .4);
+  align-self: var(--ly-cn-align, flex-start);
+  text-align: var(--ly-cn-ta, left);
+  translate:
+    calc(var(--sw) * var(--ly-cn-x, 0))
+    calc(var(--sh) * var(--ly-cn-y, 0));
 }
 
 .st-name-en {
-  font-size: min(calc(var(--sw) * .019), calc(var(--sh) * .034));
+  font-size: calc(min(calc(var(--sw) * .019), calc(var(--sh) * .034)) * var(--ly-en-s, 1));
   font-weight: 600;
   letter-spacing: .14em;
   text-transform: uppercase;
-
   color: rgba(241, 245, 249, .92);
-
   text-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+  align-self: var(--ly-en-align, flex-start);
+  text-align: var(--ly-en-ta, left);
+  translate:
+    calc(var(--sw) * var(--ly-en-x, 0))
+    calc(var(--sh) * var(--ly-en-y, 0));
 }
 
 .st-name-en:empty {
@@ -171,40 +146,37 @@ All sizes scale from:
 .st-awards {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-
-  gap: min(calc(var(--sw) * .008), calc(var(--sh) * .015));
+  align-items: var(--ly-aw-align, flex-start);
+  align-self: var(--ly-aw-align, flex-start);
+  gap: calc(min(calc(var(--sw) * .008), calc(var(--sh) * .015)) * var(--ly-aw-gap, 1));
   margin-top: min(calc(var(--sw) * .018), calc(var(--sh) * .032));
-
   min-height: 0;
+  translate:
+    calc(var(--sw) * var(--ly-aw-x, 0))
+    calc(var(--sh) * var(--ly-aw-y, 0));
 }
 
 .st-award {
   display: inline-flex;
   align-items: center;
   gap: .4em;
-
-  font-size: min(calc(var(--sw) * .014), calc(var(--sh) * .026));
+  font-size: calc(min(calc(var(--sw) * .014), calc(var(--sh) * .026)) * var(--ly-aw-s, 1));
   font-weight: 800;
-
   padding: .3em .85em;
   border-radius: 999px;
-
   border: 2px solid rgba(255, 255, 255, .55);
-
   box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
-
   white-space: nowrap;
 }
 
 /* Compact mode for 4+ awards */
 .stage.awards-many .st-award {
-  font-size: min(calc(var(--sw) * .012), calc(var(--sh) * .022));
+  font-size: calc(min(calc(var(--sw) * .012), calc(var(--sh) * .022)) * var(--ly-aw-s, 1));
   padding: .25em .7em;
 }
 
 .stage.awards-many .st-awards {
-  gap: min(calc(var(--sw) * .006), calc(var(--sh) * .011));
+  gap: calc(min(calc(var(--sw) * .006), calc(var(--sh) * .011)) * var(--ly-aw-gap, 1));
   margin-top: min(calc(var(--sw) * .012), calc(var(--sh) * .021));
 }
 
@@ -214,12 +186,12 @@ All sizes scale from:
 }
 
 .stage.awards-max .st-award {
-  font-size: min(calc(var(--sw) * .011), calc(var(--sh) * .020));
+  font-size: calc(min(calc(var(--sw) * .011), calc(var(--sh) * .020)) * var(--ly-aw-s, 1));
   padding: .22em .6em;
 }
 
 .stage.awards-max .st-awards {
-  gap: min(calc(var(--sw) * .005), calc(var(--sh) * .008));
+  gap: calc(min(calc(var(--sw) * .005), calc(var(--sh) * .008)) * var(--ly-aw-gap, 1));
   margin-top: min(calc(var(--sw) * .010), calc(var(--sh) * .016));
 }
 
@@ -268,7 +240,6 @@ All sizes scale from:
     opacity: 0;
     transform: translateY(min(calc(var(--sw) * .04), calc(var(--sh) * .07)));
   }
-
   to {
     opacity: 1;
     transform: none;
@@ -276,20 +247,9 @@ All sizes scale from:
 }
 
 @keyframes stPop {
-  0% {
-    opacity: 0;
-    transform: scale(.4);
-  }
-
-  70% {
-    opacity: 1;
-    transform: scale(1.07);
-  }
-
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
+  0% { opacity: 0; transform: scale(.4); }
+  70% { opacity: 1; transform: scale(1.07); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes goldPulse {
@@ -298,7 +258,6 @@ All sizes scale from:
       0 4px 14px rgba(0, 0, 0, .25),
       0 0 0 rgba(253, 224, 71, 0);
   }
-
   50% {
     box-shadow:
       0 4px 14px rgba(0, 0, 0, .25),
@@ -338,7 +297,7 @@ All sizes scale from:
 
 /* ============================================
    🎓 COMPLETER STAGE PILL
-============================================ */
+   ============================================ */
 .tier-completer {
   background: linear-gradient(135deg, #6ee7b7, #10b981);
   color: #064e3b;
@@ -357,21 +316,30 @@ All sizes scale from:
    🏫 SCHOOL GRADE & CURRENT LEVEL META LINE
    ============================================ */
 .st-meta {
-  font-size: min(calc(var(--sw) * .016), calc(var(--sh) * .029));
+  font-size: calc(min(calc(var(--sw) * .016), calc(var(--sh) * .029)) * var(--ly-meta-s, 1));
   font-weight: 700;
   letter-spacing: .08em;
   color: #fde68a;
   text-shadow: 0 2px 10px rgba(0, 0, 0, .55);
+  align-self: var(--ly-meta-align, flex-start);
+  text-align: var(--ly-meta-ta, left);
+  translate:
+    calc(var(--sw) * var(--ly-meta-x, 0))
+    calc(var(--sh) * var(--ly-meta-y, 0));
 }
+
 .st-meta:empty {
   display: none;
 }
+
 .stage.awards-many .st-meta {
-  font-size: min(calc(var(--sw) * .014), calc(var(--sh) * .025));
+  font-size: calc(min(calc(var(--sw) * .014), calc(var(--sh) * .025)) * var(--ly-meta-s, 1));
 }
+
 .stage.awards-max .st-meta {
-  font-size: min(calc(var(--sw) * .012), calc(var(--sh) * .022));
+  font-size: calc(min(calc(var(--sw) * .012), calc(var(--sh) * .022)) * var(--ly-meta-s, 1));
 }
+
 .stage.anim-in .st-meta {
   animation: stRise 0.7s ease .3s both;
 }
