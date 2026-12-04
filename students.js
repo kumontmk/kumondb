@@ -26,6 +26,9 @@ onAuthStateChanged(auth, async (user) => {
         const isAdmin = user.email?.toLowerCase() === 'kumonchamps@gmail.com';
         const dashPerms = userData.permissions?.dashboardCards || {};
         const hasAccess = isAdmin || dashPerms[REQUIRED_PERMISSION] === true;
+        try {
+            sessionStorage.setItem('kumonPermCache:' + user.uid, JSON.stringify({ ts: Date.now(), permissions: userData.permissions || {} }));
+        } catch (e) {}
         if (hasAccess) {
             document.getElementById('accessDenied')?.classList.add('hidden');
             document.getElementById('mainContent')?.classList.remove('hidden');
@@ -63,6 +66,17 @@ async function initializePage(isAdmin = false) {
     const ITEMS_PER_PAGE = 100;
     let allStudentsData = [];
     let filteredStudentsData = [];
+    const rawStudentsById = {};
+    function openStudentWithSnapshot(id) {
+        try {
+            const raw = rawStudentsById[id];
+            if (raw) {
+                sessionStorage.setItem('kumonStudentSnapshot', JSON.stringify({ id, ts: Date.now(), data: raw }));
+            }
+        } catch (e) { /* storage unavailable — form falls back to normal fetch */ }
+        window.location.href = `student-form.html?id=${id}`;
+    }
+
 
     // ==========================================
     // 📥 EXCEL IMPORT CONFIGURATION & LOGIC
@@ -269,6 +283,7 @@ async function initializePage(isAdmin = false) {
             snapshot.forEach(child => {
                 const student = child.val();
                 const id = child.key;
+                rawStudentsById[id] = student;
                 const overallStatus = computeOverallStatus(student);
                 if (student.subjects && Array.isArray(student.subjects)) {
                     student.subjects.forEach(sub => {
@@ -365,12 +380,16 @@ async function initializePage(isAdmin = false) {
                     <td data-label="Grade">${row.grade || '-'}</td>
                     <td data-label="DOB">${dobDisplay}</td>
                     <td data-label="Enrol">${enrolDisplay}</td>
-                    <td class="actions-cell"><button class="secondary" onclick="window.location.href='student-form.html?id=${row.id}'">✏️</button></td>
+                <td class="actions-cell"><button class="secondary">✏️</button></td>
                 `;
                 tr.style.cursor = 'pointer';
+                tr.querySelector('.actions-cell button')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openStudentWithSnapshot(row.id);
+                });
                 tr.onclick = (e) => {
                     if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
-                    window.location.href = `student-form.html?id=${row.id}`;
+                    openStudentWithSnapshot(row.id);
                 };
                 tbody.appendChild(tr);
             });

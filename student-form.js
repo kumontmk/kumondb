@@ -6,26 +6,65 @@ import { OVER_F6 } from './grade-rollover.js';
 import { getAcademicYearSafe } from './academic-year.js';
 import { ensurePoLangStyles, ensurePoLangField, applyPoLangs, readPoLangs, updatePoLangHint, normalizePoLanguages, poLangRequiredMsg } from './po-language.js';
 
+
 const REQUIRED_PERMISSION = 'editStudent';
 
 // Wait for i18n to be ready
 await i18nReady.catch(() => {});
 
 // 🔐 PERMISSION CHECK
+const PERM_CACHE_TTL = 5 * 60000;
+function readPermCache(uid) {
+    try {
+        const c = JSON.parse(sessionStorage.getItem('kumonPermCache:' + uid) || 'null');
+        if (c && c.ts && (Date.now() - c.ts) < PERM_CACHE_TTL && c.permissions) return c.permissions;
+    } catch (e) {}
+    return null;
+}
+function writePermCache(uid, permissions) {
+    try {
+        sessionStorage.setItem('kumonPermCache:' + uid, JSON.stringify({ ts: Date.now(), permissions: permissions || {} }));
+    } catch (e) {}
+}
+function formPermissionGranted(isAdmin, permissions) {
+    const dashPerms = permissions?.dashboardCards || {};
+    return isAdmin || dashPerms[REQUIRED_PERMISSION] === true || dashPerms['editStudentDetails'] === true;
+}
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
         window.location.href = 'index.html';
         return;
     }
+    const isAdmin = user.email?.toLowerCase() === 'kumonchamps@gmail.com';
+    let booted = false;
+    const grantAccess = () => {
+        if (booted) return;
+        booted = true;
+        document.getElementById('accessDenied')?.classList.add('hidden');
+        document.getElementById('mainContent')?.classList.remove('hidden');
+        document.getElementById('page-loader')?.classList.add('hidden');
+        initApp();
+    };
+    const denyAccess = () => {
+        document.getElementById('mainContent')?.classList.add('hidden');
+        document.getElementById('accessDenied')?.classList.remove('hidden');
+        document.getElementById('page-loader')?.classList.add('hidden');
+        document.getElementById('backToStudentsBtn')?.addEventListener('click', () => {
+            window.location.href = 'students.html';
+        });
+    };
+    // ⚡ Warm boot: trust this session's permission snapshot for instant paint.
+    // Firebase Security Rules remain the real enforcement; we revalidate below.
+    const cachedPerms = readPermCache(user.uid);
+    if (cachedPerms && formPermissionGranted(isAdmin, cachedPerms)) {
+        grantAccess();
+    }
     try {
         let userData = null;
-        const isAdmin = user.email?.toLowerCase() === 'kumonchamps@gmail.com';
-
         const userSnap = await get(ref(db, `users/${user.uid}`));
         if (userSnap.exists()) {
             userData = userSnap.val();
         }
-
         if (!userData || !userData.permissions) {
             const empSnap = await get(ref(db, 'employees'));
             const empData = empSnap.val();
@@ -36,27 +75,15 @@ onAuthStateChanged(auth, async (user) => {
                 }
             }
         }
-
-        const dashPerms = userData?.permissions?.dashboardCards || {};
-        // Check against the REQUIRED_PERMISSION constant, with a fallback for 'editStudentDetails'
-        const hasAccess = isAdmin || dashPerms[REQUIRED_PERMISSION] === true || dashPerms['editStudentDetails'] === true;
-        
-        if (hasAccess) {
-            document.getElementById('accessDenied')?.classList.add('hidden');
-            document.getElementById('mainContent')?.classList.remove('hidden');
-            document.getElementById('page-loader')?.classList.add('hidden');
-            initApp();
+        writePermCache(user.uid, userData?.permissions || {});
+        if (formPermissionGranted(isAdmin, userData?.permissions)) {
+            grantAccess();
         } else {
-            document.getElementById('accessDenied')?.classList.remove('hidden');
-            document.getElementById('mainContent')?.classList.add('hidden');
-            document.getElementById('page-loader')?.classList.add('hidden');
-            document.getElementById('backToStudentsBtn')?.addEventListener('click', () => {
-                navigateBack();
-            });
+            denyAccess();
         }
     } catch (err) {
         console.error("Permission check error:", err);
-        window.location.href = 'index.html';
+        if (!booted) window.location.href = 'index.html';
     }
 });
 
@@ -307,10 +334,20 @@ function initApp() {
 
         return 'Pause';
     }
-
+    // ⚡ One shared download of /centers, reused by the center list and family cache
+    let rawCentersPromise = null;
+    function getRawCenters() {
+        if (!rawCentersPromise) {
+            rawCentersPromise = get(ref(db, 'centers')).catch(err => {
+                rawCentersPromise = null; // allow retry on failure
+                throw err;
+            });
+        }
+        return rawCentersPromise;
+    }
     async function fetchFamilyStudents() {
     try {
-        const snap = await get(ref(db, 'centers'));
+        const snap = await getRawCenters();
 
         familyStudentsCache = [];
         if (!snap.exists()) return;
@@ -976,7 +1013,12 @@ function initApp() {
             if (navBar) navBar.style.display = 'none';
             return;
         }
-        allStudentsList = sortStudentList(await fetchStudentList());
+        const prevBtnInit = document.getElementById('prevStudentBtn');
+        const nextBtnInit = document.getElementById('nextStudentBtn');
+        const indicatorInit = document.getElementById('studentPositionIndicator');
+        if (prevBtnInit) prevBtnInit.disabled = true;
+        if (nextBtnInit) nextBtnInit.disabled = true;
+        if (indicatorInit) indicatorInit.textContent = '…';
         if (searchInput) {
             searchInput.value = searchParam; 
             searchInput.addEventListener('input', (e) => {
@@ -1035,19 +1077,22 @@ function initApp() {
             if (e.key === 'ArrowLeft') navigateToStudent(-1);
             if (e.key === 'ArrowRight') navigateToStudent(1);
         });
-        if (searchParam) {
-            const lowerTerm = searchParam.toLowerCase();
-            filteredStudentsList = allStudentsList.filter(s => 
-                (s.namePinyin || '').toLowerCase().includes(lowerTerm) ||
-                (s.nameCn || '').toLowerCase().includes(lowerTerm) ||
-                (s.studentNumber || '').toLowerCase().includes(lowerTerm)
-            );
+        const loadNavList = async () => {
+            allStudentsList = sortStudentList(await fetchStudentList());
+            const term = (searchInput?.value || '').trim().toLowerCase();
+            filteredStudentsList = term
+                ? allStudentsList.filter(s =>
+                    (s.namePinyin || '').toLowerCase().includes(term) ||
+                    (s.nameCn || '').toLowerCase().includes(term) ||
+                    (s.studentNumber || '').toLowerCase().includes(term))
+                : [...allStudentsList];
             currentListIndex = filteredStudentsList.findIndex(s => s.id === studentId);
             updateNavUI();
+        };
+        if ('requestIdleCallback' in window) {
+            requestIdleCallback(() => { loadNavList(); }, { timeout: 2500 });
         } else {
-            filteredStudentsList = [...allStudentsList];
-            currentListIndex = filteredStudentsList.findIndex(s => s.id === studentId);
-            updateNavUI();
+            setTimeout(loadNavList, 1200);
         }
     }
 
@@ -2357,7 +2402,13 @@ function renderSchedule() {
         if (!timeslotsList || timeslotsList.children.length >= 6) return showError(t('studentForm.maxTimeslots'));
         let h = '01', m = '00', day = data.day || 'Monday';
         if (data.time) { const p = data.time.split(':'); if(p.length===2) { h = p[0]; m = p[1]; } }
-        const centerOptions = allCenters.map(c => 
+        const prettyCenter = (id) => String(id || '').replace(/^kumon-/i, '').replace(/-/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+        const centerList = allCenters.length
+            ? allCenters
+            : [{ id: centerId, name: prettyCenter(centerId) }].concat(
+                data.center && data.center !== centerId ? [{ id: data.center, name: prettyCenter(data.center) }] : []
+            );
+        const centerOptions = centerList.map(c =>
             `<option value="${c.id}" ${(data.center || centerId) === c.id ? 'selected' : ''}>${c.name}</option>`
         ).join('');
         const row = document.createElement('div');
@@ -2545,154 +2596,206 @@ function renderSchedule() {
     document.getElementById('addDTBtn')?.addEventListener('click', () => addDTRow());
     document.getElementById('addATBtn')?.addEventListener('click', () => addATRow());
 
-    async function loadStudentData() {
-        try {
-            if (!centerId || !studentId) {
-                showError(t('studentForm.missingId'));
-                hideLoader();  
-                return;
+    function normalizeStudentRecord(raw) {
+    const s = raw || {};
+    if (s.subjects && !Array.isArray(s.subjects)) s.subjects = Object.values(s.subjects);
+    if (s.diagnosticTests && !Array.isArray(s.diagnosticTests)) s.diagnosticTests = Object.values(s.diagnosticTests);
+    if (s.achievementTests && !Array.isArray(s.achievementTests)) s.achievementTests = Object.values(s.achievementTests);
+    (s.subjects || []).forEach(sub => {
+        if (sub?.progress && !Array.isArray(sub.progress)) sub.progress = Object.values(sub.progress);
+        (sub.progress || []).forEach(p => {
+            if (p?.tests && !Array.isArray(p.tests)) p.tests = Object.values(p.tests);
+        });
+    });
+    return s;
+}
+
+function resetRenderedStudentForm() {
+    const subjectsContainer = document.getElementById('subjectsContainer');
+    if (subjectsContainer) subjectsContainer.innerHTML = '';
+    subjectCount = 0;
+    const dtBody = document.getElementById('dtTableBody');
+    if (dtBody) dtBody.innerHTML = '';
+    const atBody = document.getElementById('atTableBody');
+    if (atBody) atBody.innerHTML = '';
+    ['studentNumber','nickname','namePinyin','nameCn','email','address','gender','kcNo','birthday',
+     'phoneMom','phoneDad','phoneOwn','parentOrientation','poDate','poReason'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    ['grade','school','nationality'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) sel.value = '';
+        const other = document.getElementById(id + 'Other');
+        if (other) { other.value = ''; other.classList.remove('visible'); }
+    });
+    if (qrInput) qrInput.value = '';
+    const generatedInput = document.getElementById('generatedQrCodeInput');
+    if (generatedInput) generatedInput.value = '';
+}
+
+function renderStudentRecord(s) {
+    currentStudentData = s;
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+    const setFieldWithOther = (id, value) => {
+        const select = document.getElementById(id);
+        const otherInput = document.getElementById(id + 'Other');
+        if (!select) return;
+        let found = false;
+        if (select.options) {
+            for (let i = 0; i < select.options.length; i++) {
+                if (select.options[i].value === value) { found = true; break; }
             }
-            const snap = await get(ref(db, `centers/${centerId}/students/${studentId}`));
-            if (snap.exists()) {
-                let s = snap.val();
-
-                // Firebase can sometimes return arrays as objects.
-                // Normalize before rendering/editing.
-                if (s.subjects && !Array.isArray(s.subjects)) {
-                    s.subjects = Object.values(s.subjects);
-                }
-
-                if (s.diagnosticTests && !Array.isArray(s.diagnosticTests)) {
-                    s.diagnosticTests = Object.values(s.diagnosticTests);
-                }
-
-                if (s.achievementTests && !Array.isArray(s.achievementTests)) {
-                    s.achievementTests = Object.values(s.achievementTests);
-                }
-
-                (s.subjects || []).forEach(sub => {
-                    if (sub?.progress && !Array.isArray(sub.progress)) {
-                        sub.progress = Object.values(sub.progress);
-                    }
-
-                    (sub.progress || []).forEach(p => {
-                        if (p?.tests && !Array.isArray(p.tests)) {
-                            p.tests = Object.values(p.tests);
-                        }
-                    });
-                });
-
-                if (processPendingRequests(s)) {
-                    s.updatedAt = new Date().toISOString();
-                    await update(ref(db, `centers/${centerId}/students/${studentId}`), s);
-                    console.log(t('studentForm.pendingExecuted'));
-                }
-                if (processResumeRequests(s)) {
-                    s.updatedAt = new Date().toISOString();
-                    await update(ref(db, `centers/${centerId}/students/${studentId}`), s);
-                    console.log(t('studentForm.resumeExecuted'));
-                }
-                currentStudentData = s;
-                // Grade rollover lives on the dashboard (Aug 15 only). Opening a student never changes the grade.
-                const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
-                const setFieldWithOther = (id, value) => {
-                    const select = document.getElementById(id);
-                    const otherInput = document.getElementById(id + 'Other');
-                    if (!select) return;
-                    let found = false;
-                    if (select.options) {
-                        for (let i = 0; i < select.options.length; i++) {
-                            if (select.options[i].value === value) { found = true; break; }
-                        }
-                    }
-                    if (found) {
-                        select.value = value;
-                        if (otherInput) otherInput.classList.remove('visible');
-                    } else {
-                        select.value = 'Other';
-                        if (otherInput) {
-                            otherInput.value = value || '';
-                            otherInput.classList.add('visible');
-                        }
-                    }
-                };
-                ['studentNumber','nickname','namePinyin','nameCn','email','address','gender'].forEach(id => setVal(id, s[id]));
-                setVal('kcNo', s.kcNo || '');
-                if (s.grade) setFieldWithOther('grade', s.grade);
-                if (s.school) setFieldWithOther('school', s.school);
-                if (s.nationality) setFieldWithOther('nationality', s.nationality);
-                setVal('birthday', s.birthday);
-                updateAgeDisplay();
-                // QR Code migration + load
-                const legacyRegisteredQr = s.registeredQrCode ?? ((s.qrCodeMode || 'registered') === 'registered' ? (s.qrCode || '') : '');
-                const loadedGeneratedQr = s.generatedQrCode || '';
-                const loadedQrMode = s.qrCodeMode || (loadedGeneratedQr && !legacyRegisteredQr ? 'generated' : 'registered');
-
-                if (qrInput) qrInput.value = legacyRegisteredQr || '';
-
-                const generatedInput = document.getElementById('generatedQrCodeInput');
-                if (generatedInput) generatedInput.value = loadedGeneratedQr;
-
-                const loadedModeRadio = document.querySelector(`input[name="studentQrMode"][value="${loadedQrMode}"]`);
-                if (loadedModeRadio) loadedModeRadio.checked = true;
-                try {
-                    await updateStudentQrUI();
-                } catch (err) {
-                    console.error('QR UI update error:', err);
-                }
-                if (s.phone) {
-                    ['mom','dad','own'].forEach(k => {
-                        const el = document.getElementById(`phone${k.charAt(0).toUpperCase()+k.slice(1)}`);
-                        if (el) el.value = s.phone[k] || '';
-                    });
-                }
-                if (s.diagnosticTests && Array.isArray(s.diagnosticTests)) {
-                    s.diagnosticTests.forEach(dt => addDTRow(dt));
-                }
-                if (s.subjects?.length) {
-                    s.subjects.forEach(sub => {
-                        if (sub.kcNo && !s.kcNo) {
-                            s.kcNo = sub.kcNo;
-                            setVal('kcNo', s.kcNo);
-                        }
-                        if (!sub.worksheetType && s.worksheetType) {
-                            sub.worksheetType = s.worksheetType;
-                        }
-                        addSubjectField(sub);
-                        const entries = document.querySelectorAll('.subject-entry');
-                        if (entries.length) applySubjectUI(entries[entries.length - 1]);
-                    });
-                } else {
-                    addSubjectField();
-                }
-                setVal('parentOrientation', s.parentOrientation);
-                setVal('poDate', s.poDate);
-                setVal('poReason', s.poReason);
-                if (typeof togglePO === 'function') togglePO();
-                applyPoLangs('poLangField', normalizePoLanguages(s.poLanguages));
-                poLegacyNoLang = s.parentOrientation === 'Yes' && normalizePoLanguages(s.poLanguages).length === 0;
-                syncPoLangVisibility();
-                updateOverallStatus();
-                updateCurrentLevelsSummary();
-                renderTeachersTab(); 
-                await loadStudentSiblingLinks(studentId);
-                renderFamilyTab();
-
-                // Make sure AT/DT tab data is rendered after loading from DB
-                renderATTable();
-
-                originalFormData = collectFormData();
-            } else {
-                showError(t('studentForm.studentNotFound'));
-                setTimeout(() => navigateBack(), 1500);
-            }
-        } catch (err) {
-            console.error('Load Error:', err);
-            showError(`${t('studentForm.loadError')}${err.message}`);
-        } finally {
-            hideLoader();
         }
+        if (found) {
+            select.value = value;
+            if (otherInput) otherInput.classList.remove('visible');
+        } else {
+            select.value = 'Other';
+            if (otherInput) {
+                otherInput.value = value || '';
+                otherInput.classList.add('visible');
+            }
+        }
+    };
+    ['studentNumber','nickname','namePinyin','nameCn','email','address','gender'].forEach(id => setVal(id, s[id]));
+    setVal('kcNo', s.kcNo || '');
+    if (s.grade) setFieldWithOther('grade', s.grade);
+    if (s.school) setFieldWithOther('school', s.school);
+    if (s.nationality) setFieldWithOther('nationality', s.nationality);
+    setVal('birthday', s.birthday);
+    updateAgeDisplay();
+    // QR Code migration + load
+    const legacyRegisteredQr = s.registeredQrCode ?? ((s.qrCodeMode || 'registered') === 'registered' ? (s.qrCode || '') : '');
+    const loadedGeneratedQr = s.generatedQrCode || '';
+    const loadedQrMode = s.qrCodeMode || (loadedGeneratedQr && !legacyRegisteredQr ? 'generated' : 'registered');
+    if (qrInput) qrInput.value = legacyRegisteredQr || '';
+    const generatedInput = document.getElementById('generatedQrCodeInput');
+    if (generatedInput) generatedInput.value = loadedGeneratedQr;
+    const loadedModeRadio = document.querySelector(`input[name="studentQrMode"][value="${loadedQrMode}"]`);
+    if (loadedModeRadio) loadedModeRadio.checked = true;
+    updateStudentQrUI().catch(err => console.error('QR UI update error:', err));
+    if (s.phone) {
+        ['mom','dad','own'].forEach(k => {
+            const el = document.getElementById(`phone${k.charAt(0).toUpperCase()+k.slice(1)}`);
+            if (el) el.value = s.phone[k] || '';
+        });
     }
+    if (s.diagnosticTests && Array.isArray(s.diagnosticTests)) {
+        s.diagnosticTests.forEach(dt => addDTRow(dt));
+    }
+    if (s.subjects?.length) {
+        s.subjects.forEach(sub => {
+            if (sub.kcNo && !s.kcNo) {
+                s.kcNo = sub.kcNo;
+                setVal('kcNo', s.kcNo);
+            }
+            if (!sub.worksheetType && s.worksheetType) {
+                sub.worksheetType = s.worksheetType;
+            }
+            addSubjectField(sub);
+            const entries = document.querySelectorAll('.subject-entry');
+            if (entries.length) applySubjectUI(entries[entries.length - 1]);
+        });
+    } else {
+        addSubjectField();
+    }
+    setVal('parentOrientation', s.parentOrientation);
+    setVal('poDate', s.poDate);
+    setVal('poReason', s.poReason);
+    if (typeof togglePO === 'function') togglePO();
+    applyPoLangs('poLangField', normalizePoLanguages(s.poLanguages));
+    poLegacyNoLang = s.parentOrientation === 'Yes' && normalizePoLanguages(s.poLanguages).length === 0;
+    syncPoLangVisibility();
+    updateOverallStatus();
+    updateCurrentLevelsSummary();
+    renderTeachersTab();
+    renderATTable();
+}
+
+async function loadStudentData() {
+    let paintedFromCache = false;
+    let cachedJson = '';
+    let linksLoaded = false;
+    const mergeLinksIntoBaseline = () => {
+        if (!originalFormData) return;
+        const links = Object.entries(pendingSiblingLinks)
+            .map(([sid, info]) => ({
+                studentId: sid,
+                relationship: normalizeRelationshipKey(info.relationship),
+                centerId: info.centerId || centerId
+            }))
+            .sort((a, b) => a.studentId.localeCompare(b.studentId));
+        originalFormData.familySiblingLinks = links;
+        originalFormData.familySiblingIds = links.map(x => x.studentId).join(',');
+    };
+    try {
+        if (!centerId || !studentId) {
+            showError(t('studentForm.missingId'));
+            hideLoader();
+            return;
+        }
+        // ⚡ INSTANT PAINT — reuse the exact record the students page already downloaded.
+        try {
+            const packed = JSON.parse(sessionStorage.getItem('kumonStudentSnapshot') || 'null');
+            if (packed && packed.id === studentId && packed.data && (Date.now() - (packed.ts || 0)) < 5 * 60000) {
+                const cached = normalizeStudentRecord(packed.data);
+                cachedJson = JSON.stringify(cached);
+                renderStudentRecord(cached);
+                originalFormData = collectFormData();
+                paintedFromCache = true;
+                hideLoader();
+            }
+        } catch (e) {
+            console.warn('Snapshot paint skipped:', e);
+        }
+        // Sibling links are a tiny read; merge them into the baseline so they never count as edits.
+        loadStudentSiblingLinks(studentId).then(() => {
+            linksLoaded = true;
+            renderFamilyTab();
+            mergeLinksIntoBaseline();
+        }).catch(err => console.error('Sibling links load:', err));
+        // 🔁 Revalidate against the server in the background.
+        const snap = await get(ref(db, `centers/${centerId}/students/${studentId}`));
+        if (snap.exists()) {
+            const s = normalizeStudentRecord(snap.val());
+            if (processPendingRequests(s)) {
+                s.updatedAt = new Date().toISOString();
+                await update(ref(db, `centers/${centerId}/students/${studentId}`), s);
+                console.log(t('studentForm.pendingExecuted'));
+            }
+            if (processResumeRequests(s)) {
+                s.updatedAt = new Date().toISOString();
+                await update(ref(db, `centers/${centerId}/students/${studentId}`), s);
+                console.log(t('studentForm.resumeExecuted'));
+            }
+            const freshJson = JSON.stringify(s);
+            if (!paintedFromCache) {
+                renderStudentRecord(s);
+                originalFormData = collectFormData();
+                if (linksLoaded) mergeLinksIntoBaseline();
+            } else if (freshJson !== cachedJson) {
+                const pristine = originalFormData &&
+                    JSON.stringify(collectFormData()) === JSON.stringify(originalFormData);
+                if (pristine) {
+                    resetRenderedStudentForm();
+                    renderStudentRecord(s);
+                    originalFormData = collectFormData();
+                    if (linksLoaded) mergeLinksIntoBaseline();
+                }
+                // If the user already started editing, keep their work on screen untouched.
+            }
+        } else {
+            showError(t('studentForm.studentNotFound'));
+            setTimeout(() => navigateBack(), 1500);
+        }
+    } catch (err) {
+        console.error('Load Error:', err);
+        if (!paintedFromCache) showError(`${t('studentForm.loadError')}${err.message}`);
+    } finally {
+        hideLoader();
+    }
+}
 
     const deleteBtn = document.getElementById('deleteBtn');
     const transferBtnTmp = document.getElementById('transferBtn');
@@ -3279,7 +3382,7 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
 
     async function fetchCenters() {
         try {
-            const snap = await get(ref(db, 'centers'));
+            const snap = await getRawCenters();
             if (snap.exists()) {
                 allCenters = Object.entries(snap.val()).map(([id, data]) => ({
                     id: id,
@@ -3289,6 +3392,17 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
         } catch (err) {
             console.error("Error fetching centers:", err);
         }
+    }
+
+    function refreshCenterSelects() {
+        if (!allCenters.length) return;
+        document.querySelectorAll('.ts-center').forEach(sel => {
+            const current = sel.value || centerId;
+            sel.innerHTML = allCenters.map(c =>
+                `<option value="${c.id}" ${current === c.id ? 'selected' : ''}>${c.name}</option>`
+            ).join('');
+            sel.value = allCenters.some(c => c.id === current) ? current : centerId;
+        });
     }
 
     let duplicateCheckTimeout = null;
@@ -3461,9 +3575,18 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
         }
     }
 
+    let teachersLoaded = false;
     function renderTeachersTab() {
         const container = document.getElementById('teachers-list-container');
         if (!container) return;
+        // Keep any checkbox choices already on screen when re-rendering
+        const liveChecks = {};
+        const seenSubjects = new Set();
+        container.querySelectorAll('.teacher-checkbox').forEach(cb => {
+            const s = cb.dataset.subject;
+            if (!seenSubjects.has(s)) { seenSubjects.add(s); liveChecks[s] = []; }
+            if (cb.checked) liveChecks[s].push(cb.dataset.uid);
+        });
         container.innerHTML = '';
         const currentSubjects = new Set();
         document.querySelectorAll('.subject-entry').forEach(entry => {
@@ -3475,7 +3598,11 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
             container.innerHTML = `<p class="hint">${t('studentForm.addSubjectsForTeachers')}</p>`;
             return;
         }
-        const assignedTeachers = currentStudentData?.assignedTeachers || {};
+        if (!teachersLoaded && allTeachersCache.length === 0) {
+            container.innerHTML = `<p class="hint">${tr('studentForm.loadingTeachers', 'Loading teachers…')}</p>`;
+            return;
+        }
+        const assignedTeachers = { ...(currentStudentData?.assignedTeachers || {}), ...liveChecks };
         currentSubjects.forEach(subj => {
             const reqPosition = SUBJECT_TO_POSITION[subj];
             if (!reqPosition) return;
@@ -3511,74 +3638,93 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
             }
             container.appendChild(section);
         });
-    }   
+    } 
 
- setupTeachersTab();
- function applyBoothDtHandoff() {
-     let h = null;
-     try { h = JSON.parse(sessionStorage.getItem('boothDtHandoff') || 'null'); sessionStorage.removeItem('boothDtHandoff'); } catch {}
-     if (!h || !h.student) return false;
-     if (h.ts && Date.now() - h.ts > 15 * 60000) return false;
-     const s = h.student;
-     const setV = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
-     const setSel = (id, v) => {
-         if (!v) return;
-         const sel = document.getElementById(id);
-         const oth = document.getElementById(id + 'Other');
-         if (!sel) return;
-         let found = false;
-         for (const o of sel.options) { if (o.value === v) { found = true; break; } }
-         if (found) { sel.value = v; oth?.classList.remove('visible'); }
-         else { sel.value = 'Other'; if (oth) { oth.value = v; oth.classList.add('visible'); oth.required = true; sel.required = false; } }
-     };
-     setV('nameCn', s.nameCn);
-     setV('namePinyin', s.namePinyin);
-     setSel('grade', s.grade);
-     setSel('school', s.school);
-     setV('birthday', s.birthday);
-     setV('phoneMom', s.phone);
-     setV('kcNo', s.kcNo);
-     updateAgeDisplay();
-     const po = document.getElementById('parentOrientation');
-     if (po) { po.value = 'No'; po.dispatchEvent(new Event('change')); }
-     const pr = document.getElementById('poReason');
-     if (pr) pr.value = 'Pending Inquiry (Booth DT)';
-     const dts = Array.isArray(h.diagnosticTests) ? h.diagnosticTests : [];
-     const subjNames = [...new Set(dts.map(d => d.subject).filter(Boolean))];
-     const rows = [];
-     let hasEng = false, hasChi = false;
-     subjNames.forEach(n => {
-         if (n === 'English ERP' || n === 'English EFL') { if (hasEng) return; hasEng = true; }
-         if (n.includes('Chinese')) { if (hasChi) return; hasChi = true; }
-         if (rows.length < 3) rows.push(n);
-     });
-     const today = h.date || new Date().toISOString().split('T')[0];
-     if (rows.length) rows.forEach(n => addSubjectField({ name:n, status:'inquiry', inquiryDate:(dts.find(d => d.subject === n)?.date) || today }));
-     else addSubjectField({ status:'inquiry', inquiryDate:today });
-     dts.forEach(d => addDTRow(d));
-     document.querySelector('.tab-btn[data-tab="dt-at"]')?.click();
-     showToast('📥 Booth DT loaded — complete nationality & save 已載入攤位 DT — 請補國籍並儲存', 'success', 6000);
-     return true;
- }
- Promise.all([
-     fetchTeachers(),
-     fetchCenters(),
-     fetchFamilyStudents()
-]).then(async () => {
-await syncPendingRequests(centerId);
-if (isEdit) {
-         loadStudentData();
-     } else {
-         const handed = applyBoothDtHandoff();
-         if (!handed) addSubjectField();
-         renderTeachersTab();
-         pendingSiblingLinks = {};
-         originalSiblingLinks = {};
-         familySelectedSiblingId = '';
-         renderFamilyTab();
-         hideLoader();
-     }
- });
+    setupTeachersTab();
+    function applyBoothDtHandoff() {
+        let h = null;
+        try { h = JSON.parse(sessionStorage.getItem('boothDtHandoff') || 'null'); sessionStorage.removeItem('boothDtHandoff'); } catch {}
+        if (!h || !h.student) return false;
+        if (h.ts && Date.now() - h.ts > 15 * 60000) return false;
+        const s = h.student;
+        const setV = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+        const setSel = (id, v) => {
+            if (!v) return;
+            const sel = document.getElementById(id);
+            const oth = document.getElementById(id + 'Other');
+            if (!sel) return;
+            let found = false;
+            for (const o of sel.options) { if (o.value === v) { found = true; break; } }
+            if (found) { sel.value = v; oth?.classList.remove('visible'); }
+            else { sel.value = 'Other'; if (oth) { oth.value = v; oth.classList.add('visible'); oth.required = true; sel.required = false; } }
+        };
+        setV('nameCn', s.nameCn);
+        setV('namePinyin', s.namePinyin);
+        setSel('grade', s.grade);
+        setSel('school', s.school);
+        setV('birthday', s.birthday);
+        setV('phoneMom', s.phone);
+        setV('kcNo', s.kcNo);
+        updateAgeDisplay();
+        const po = document.getElementById('parentOrientation');
+        if (po) { po.value = 'No'; po.dispatchEvent(new Event('change')); }
+        const pr = document.getElementById('poReason');
+        if (pr) pr.value = 'Pending Inquiry (Booth DT)';
+        const dts = Array.isArray(h.diagnosticTests) ? h.diagnosticTests : [];
+        const subjNames = [...new Set(dts.map(d => d.subject).filter(Boolean))];
+        const rows = [];
+        let hasEng = false, hasChi = false;
+        subjNames.forEach(n => {
+            if (n === 'English ERP' || n === 'English EFL') { if (hasEng) return; hasEng = true; }
+            if (n.includes('Chinese')) { if (hasChi) return; hasChi = true; }
+            if (rows.length < 3) rows.push(n);
+        });
+        const today = h.date || new Date().toISOString().split('T')[0];
+        if (rows.length) rows.forEach(n => addSubjectField({ name:n, status:'inquiry', inquiryDate:(dts.find(d => d.subject === n)?.date) || today }));
+        else addSubjectField({ status:'inquiry', inquiryDate:today });
+        dts.forEach(d => addDTRow(d));
+        document.querySelector('.tab-btn[data-tab="dt-at"]')?.click();
+        showToast('📥 Booth DT loaded — complete nationality & save 已載入攤位 DT — 請補國籍並儲存', 'success', 6000);
+        return true;
+    }
+    // 🚀 FAST BOOT — load the clicked student immediately; everything else fills in behind it.
+    if (isEdit) {
+        loadStudentData();
+    } else {
+        const handed = applyBoothDtHandoff();
+        if (!handed) addSubjectField();
+        pendingSiblingLinks = {};
+        originalSiblingLinks = {};
+        familySelectedSiblingId = '';
+        renderFamilyTab();
+        hideLoader();
+    }
+    renderTeachersTab();
+
+    // Background loads — automatic, nothing to click, none of these block the form.
+    fetchTeachers()
+        .catch(err => console.error('Teachers load:', err))
+        .finally(() => {
+            const pristine = isEdit && originalFormData &&
+                JSON.stringify(collectFormData()) === JSON.stringify(originalFormData);
+            teachersLoaded = true;
+            renderTeachersTab();
+            // Re-baseline so saved teacher checks don't count as "unsaved changes"
+            if (pristine) originalFormData = collectFormData();
+        });
+
+    fetchCenters()
+        .then(() => { refreshCenterSelects(); renderSchedule(); })
+        .catch(err => console.error('Centers load:', err));
+
+    fetchFamilyStudents()
+        .then(() => { renderFamilyTab(); })
+        .catch(err => console.error('Family cache load:', err));
+
+    // Center-wide pending drop/pause sync no longer gates the form.
+    // students.html already runs it on page load, and loadStudentData
+    // processes this student's own pending/resume requests before rendering.
+    syncPendingRequests(centerId).catch(err => console.error('Pending sync:', err));
     
     document.getElementById('logoutBtn')?.addEventListener('click', logout);
 }
