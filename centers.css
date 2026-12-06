@@ -1296,4 +1296,19 @@ nav {
   }
 }
 
+/* --- Copy as Text export (added) --- */
+.cs-txt-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.55)}
+.cs-txt-overlay[hidden]{display:none}
+.cs-txt-dialog{display:flex;flex-direction:column;width:min(760px,100%);max-height:88vh;background:#fff;border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.25);overflow:hidden;font-family:inherit}
+.cs-txt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #e5e7eb;color:#0f172a;font-weight:600}
+.cs-txt-x{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:#64748b}
+.cs-txt-area{flex:1;min-height:240px;margin:0;padding:14px 16px;border:0;resize:none;outline:none;color:#0f172a;white-space:pre;overflow:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace}
+.cs-txt-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #e5e7eb;background:#f8fafc}
+.cs-txt-hint{font-size:12px;color:#64748b}
+.cs-txt-btns{display:flex;gap:8px}
+.cs-txt-btn{padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-size:13px;cursor:pointer}
+.cs-txt-btn:hover{background:#f1f5f9}
+.cs-txt-primary{background:#0d6efd;border-color:#0d6efd;color:#fff}
+.cs-txt-primary:hover{background:#0b5ed7}
+
 body:not(.is-manager-or-admin) .manager-only { display: none !important; }

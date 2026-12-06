@@ -3605,3 +3605,616 @@ initPauseDualCard();
 csRenderAllBase();
 renderPauseDual();
 };
+
+/* ============================================================
+   CENTER STATS - PLAIN TEXT EXPORT  v2  (add-on, self-contained)
+   Sources: data hook > Chart.js / ECharts > stat tiles > tables >
+   div grids > saved records (localStorage + globals) > visible text.
+   Nothing existing is renamed, removed or restyled.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const CFG = {
+    buttonId:     'cs-copy-text',
+    buttonLabel:  'Copy as Text',
+    title:        'KUMON - CENTER STATS',
+    previewFirst: false,
+    maxColWidth:  28,
+    gutter:       '  ',
+    roots:        ['#center-stats', '#centerStats', '.center-stats', '#stats', '.stats', 'main', '.container', 'body'],
+    cardSel:      '.stat-card, .stats-card, .kpi-card, .metric-card, .summary-card, .stat-box, .stat-item, .stat',
+    ignoreSel:    '[data-no-export], .no-export'
+  };
+
+  let dataHook = null;
+  const extraSections = [];
+
+  /* ---------------- helpers ---------------- */
+  const clean = s => (s == null ? '' : String(s)).replace(/\s+/g, ' ').trim();
+  const shown = el => !!(el && el.getClientRects && el.getClientRects().length && !el.closest(CFG.ignoreSel + ', .cs-txt-overlay'));
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const pad   = (s, w, right) => (right ? s.padStart(w) : s.padEnd(w));
+  const numLike = s => {
+    const t = clean(s);
+    if (!t || !/\d/.test(t)) return false;
+    return /^[-+(]?[\s$€£₱¥]*\d[\d.,]*\s*%?\)?$/.test(t);
+  };
+  const humanize = k => clean(String(k).replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'))
+    .replace(/\b\w/g, c => c.toUpperCase());
+  const fmtVal = v => {
+    if (v == null) return '-';
+    if (typeof v === 'number') return Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '-';
+    if (Array.isArray(v)) return fmtVal(v[1] != null ? v[1] : v[0]);
+    if (typeof v === 'object') {
+      if ('y' in v) return fmtVal(v.y);
+      if ('value' in v) return fmtVal(v.value);
+      return clean(JSON.stringify(v)).slice(0, 40);
+    }
+    let s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) s = s.slice(0, 10);
+    return clean(s);
+  };
+
+  function wrapCell(text, width) {
+    const words = clean(text).split(' ');
+    const lines = [];
+    let line = '';
+    words.forEach(word => {
+      let w = word;
+      while (w.length > width) {
+        if (line) { lines.push(line); line = ''; }
+        lines.push(w.slice(0, width));
+        w = w.slice(width);
+      }
+      if (!w) return;
+      if (!line) line = w;
+      else if ((line + ' ' + w).length <= width) line += ' ' + w;
+      else { lines.push(line); line = w; }
+    });
+    if (line) lines.push(line);
+    return lines.length ? lines : [''];
+  }
+
+  function pickRoot() {
+    for (const sel of CFG.roots) {
+      const el = document.querySelector(sel);
+      if (el && el.querySelector('table, canvas, [role="grid"], ' + CFG.cardSel)) return el;
+    }
+    return document.querySelector('main') || document.body;
+  }
+
+  function headingFor(el, root) {
+    let node = el;
+    while (node && node !== root) {
+      let p = node.previousElementSibling;
+      while (p) {
+        if (/^H[1-6]$/.test(p.tagName) && clean(p.textContent)) return clean(p.textContent);
+        const h = p.querySelector && p.querySelector('h2, h3, h4, .card-title, .section-title');
+        if (h && clean(h.textContent)) return clean(h.textContent);
+        p = p.previousElementSibling;
+      }
+      node = node.parentElement;
+    }
+    return '';
+  }
+
+  /* ---------------- aligned-column renderer ---------------- */
+  function renderMatrix(header, rows, foot) {
+    rows = rows || []; foot = foot || [];
+    const grid = [...rows, ...foot].filter(Array.isArray);
+    const cols = Math.max(header ? header.length : 0, ...grid.map(r => r.length), 0);
+    if (!cols) return null;
+
+    const widths = [], right = [];
+    for (let c = 0; c < cols; c++) {
+      const cells  = grid.map(r => clean(r[c]));
+      const filled = cells.filter(v => v && v !== '-');
+      right[c] = filled.length > 0 && filled.filter(numLike).length / filled.length >= 0.6;
+      let w = 3;
+      [...(header ? [header[c]] : []), ...cells].forEach(v => { w = Math.max(w, clean(v).length); });
+      widths[c] = clamp(w, 3, CFG.maxColWidth);
+    }
+    const total = widths.reduce((a, b) => a + b, 0) + CFG.gutter.length * (cols - 1);
+    const rule  = '-'.repeat(total);
+
+    const renderRow = vals => {
+      const cellLines = widths.map((w, c) => wrapCell(vals[c] || '', w));
+      const depth = Math.max(...cellLines.map(l => l.length));
+      const out = [];
+      for (let i = 0; i < depth; i++) {
+        out.push(widths.map((w, c) => pad(cellLines[c][i] || '', w, right[c]))
+          .join(CFG.gutter).replace(/\s+$/, ''));
+      }
+      return out;
+    };
+    const asLines = r => (Array.isArray(r) ? renderRow(r) : [clean(r.text)]);
+
+    const out = [];
+    if (header) out.push(...renderRow(header), rule);
+    rows.forEach(r => out.push(...asLines(r)));
+    if (foot.length) { out.push(rule); foot.forEach(r => out.push(...asLines(r))); }
+    return { text: out.join('\n'), width: total };
+  }
+
+  function renderPairs(pairs) {
+    const lw = Math.max(...pairs.map(p => p[0].length));
+    const vw = Math.max(...pairs.map(p => p[1].length));
+    return {
+      text: pairs.map(([l, v]) => (l.padEnd(lw) + CFG.gutter + v.padStart(vw)).replace(/\s+$/, '')).join('\n'),
+      width: lw + CFG.gutter.length + vw
+    };
+  }
+
+  /* ---------------- stat tiles (class-name independent) ---------------- */
+  function readTiles(root) {
+    const els = [...root.querySelectorAll('div, li, article, section, span, p, dl')].filter(el =>
+      shown(el) && !el.closest('nav, header, footer, button, a, table, canvas, select, label, ' + CFG.ignoreSel));
+    const rich = els.filter(el => {
+      const t = clean(el.textContent);
+      return t.length > 1 && t.length <= 80 && /\d/.test(t) && /[A-Za-z]{3,}/.test(t);
+    });
+    const tiles = rich.filter(el => !rich.some(o => o !== el && el.contains(o)));
+    const pairs = [], seen = new Set();
+    tiles.forEach(el => {
+      const lines = (el.innerText || el.textContent || '').split('\n').map(clean).filter(Boolean);
+      let label = '', value = '';
+      if (lines.length >= 2) {
+        const vi = lines.findIndex(l => numLike(l));
+        if (vi >= 0) { value = lines[vi]; label = lines.filter((_, i) => i !== vi).join(' '); }
+      } else if (lines.length === 1) {
+        const t = lines[0];
+        const colon = t.match(/^(.+?)\s*[:\-]\s*(.+)$/);
+        const lead  = t.match(/^([\d.,]+%?)\s+(.{3,})$/);
+        const trail = t.match(/^(.{3,}?)\s+([\d.,]+%?)$/);
+        if (colon && numLike(colon[2])) { label = colon[1]; value = colon[2]; }
+        else if (lead && numLike(lead[1])) { value = lead[1]; label = lead[2]; }
+        else if (trail && numLike(trail[2])) { label = trail[1]; value = trail[2]; }
+      }
+      label = clean(label); value = clean(value);
+      if (!label || !numLike(value) || !/[A-Za-z]{3,}/.test(label) || label.length > 48) return;
+      const k = label.toLowerCase() + '|' + value;
+      if (seen.has(k)) return;
+      seen.add(k);
+      pairs.push([label, value]);
+    });
+    return pairs.slice(0, 40);
+  }
+
+  /* ---------------- charts ---------------- */
+  function readCharts(root) {
+    const blocks = [];
+    const push = (el, labels, datasets) => {
+      if (!datasets.length) return;
+      const n = Math.max(labels.length, ...datasets.map(d => d.data.length), 0);
+      if (!n) return;
+      const header = ['Label', ...datasets.map((d, i) =>
+        d.label || (datasets.length === 1 ? 'Value' : 'Series ' + (i + 1)))];
+      const rows = [];
+      const lim = Math.min(n, 300);
+      for (let i = 0; i < lim; i++) {
+        const lab = labels[i] != null ? labels[i]
+          : (datasets[0].data[i] && typeof datasets[0].data[i] === 'object' ? datasets[0].data[i].x : i + 1);
+        rows.push([fmtVal(lab), ...datasets.map(d => fmtVal(d.data[i]))]);
+      }
+      if (n > lim) rows.push({ span: true, text: '... first ' + lim + ' of ' + n + ' points shown' });
+      const m = renderMatrix(header, rows);
+      if (m) blocks.push({ title: headingFor(el, root) || 'Chart', text: m.text, width: m.width });
+    };
+
+    const C = window.Chart;
+    if (C) {
+      const list = [];
+      if (typeof C.getChart === 'function') {
+        document.querySelectorAll('canvas').forEach(cv => { const ch = C.getChart(cv); if (ch) list.push([cv, ch]); });
+      } else if (C.instances) {
+        Object.values(C.instances).forEach(ch => { if (ch && ch.canvas) list.push([ch.canvas, ch]); });
+      }
+      list.forEach(([el, ch]) => {
+        if (!shown(el)) return;
+        const d = ch.data || {};
+        push(el, (d.labels || []).map(fmtVal),
+          (d.datasets || []).map(ds => ({ label: clean(ds.label), data: ds.data || [] })));
+      });
+    }
+    if (window.echarts && typeof window.echarts.getInstanceByDom === 'function') {
+      document.querySelectorAll('[_echarts_instance_]').forEach(el => {
+        if (!shown(el)) return;
+        const inst = window.echarts.getInstanceByDom(el);
+        if (!inst) return;
+        const opt = inst.getOption() || {};
+        const axis = (opt.xAxis && opt.xAxis[0]) || (opt.yAxis && opt.yAxis[0]) || {};
+        push(el, (axis.data || []).map(fmtVal),
+          (opt.series || []).filter(s => Array.isArray(s.data)).map(s => ({ label: clean(s.name), data: s.data })));
+      });
+    }
+    return blocks;
+  }
+
+  /* ---------------- tables ---------------- */
+  function readTable(table) {
+    const trs = [...table.querySelectorAll('tr')].filter(shown);
+    if (!trs.length) return null;
+    const head = [], body = [], foot = [];
+    trs.forEach(tr => {
+      const cells = [...tr.cells];
+      if (!cells.length) return;
+      const vals = cells.map(c => clean(c.textContent));
+      const rec = { vals, span: cells.length === 1 && (cells[0].colSpan || 1) > 1 };
+      if (tr.closest('thead')) head.push(rec);
+      else if (tr.closest('tfoot')) foot.push(rec);
+      else if (!body.length && cells.every(c => c.tagName === 'TH')) head.push(rec);
+      else body.push(rec);
+    });
+    let header = null;
+    if (head.length) {
+      const n = Math.max(...head.map(r => r.vals.length));
+      header = Array.from({ length: n }, (_, c) => head.map(r => r.vals[c] || '').filter(Boolean).join(' / '));
+    }
+    const toRow = r => (r.span ? { span: true, text: r.vals.join(' ') } : r.vals);
+    let rows = body.map(toRow), footer = foot.map(toRow);
+    const grid = [...rows, ...footer].filter(Array.isArray);
+    const cols = Math.max(header ? header.length : 0, ...grid.map(r => r.length), 0);
+    if (!cols) return null;
+    const keep = [];
+    for (let c = 0; c < cols; c++) {
+      const h = header ? clean(header[c]) : '';
+      if (/^(actions?|options?|manage|tools|edit|delete)$/i.test(h)) continue;
+      if (!h && !grid.map(r => clean(r[c])).filter(Boolean).length) continue;
+      keep.push(c);
+    }
+    if (!keep.length) return null;
+    const pick = r => (Array.isArray(r) ? keep.map(c => (r[c] == null ? '' : r[c])) : r);
+    header = header ? keep.map(c => header[c] || '') : null;
+    rows = rows.map(pick); footer = footer.map(pick);
+    if (!rows.length && !footer.length) return null;
+    return { header, rows, foot: footer };
+  }
+
+  function readTables(root) {
+    const blocks = [];
+    [...root.querySelectorAll('table')].filter(t => shown(t) && !t.closest('table')).forEach(t => {
+      const data = readTable(t);
+      if (!data) return;
+      const m = renderMatrix(data.header, data.rows, data.foot);
+      if (m) blocks.push({ title: clean(t.dataset.title) || headingFor(t, root) || 'Table', text: m.text, width: m.width });
+    });
+    return blocks;
+  }
+
+  /* ---------------- div grids ---------------- */
+  function readGrids(root) {
+    const blocks = [];
+    root.querySelectorAll('[role="grid"], [role="table"]').forEach(g => {
+      if (!shown(g) || g.tagName === 'TABLE') return;
+      const rows = [...g.querySelectorAll('[role="row"]')].filter(shown).map(r =>
+        [...r.querySelectorAll('[role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]')]
+          .map(c => clean(c.textContent)));
+      if (rows.length < 2) return;
+      const m = renderMatrix(rows[0], rows.slice(1));
+      if (m) blocks.push({ title: headingFor(g, root) || 'Data grid', text: m.text, width: m.width });
+    });
+    return blocks;
+  }
+
+  /* ---------------- saved records ---------------- */
+  function readSavedData() {
+    const blocks = [], seen = new Set();
+    const consider = (name, val) => {
+      if (val == null || typeof val !== 'object') return;
+      if (Array.isArray(val)) {
+        const objs = val.filter(v => v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Node));
+        if (objs.length < 2) return;
+        const sig = objs.length + '|' + JSON.stringify(objs[0]).slice(0, 120);
+        if (seen.has(sig)) return;
+        seen.add(sig);
+        const keys = [];
+        objs.slice(0, 8).forEach(o => Object.keys(o).forEach(k => {
+          if (keys.length < 9 && !keys.includes(k) && objs.some(x => x[k] == null || typeof x[k] !== 'object')) keys.push(k);
+        }));
+        if (keys.length < 2) return;
+        const rows = objs.slice(0, 400).map(o => keys.map(k => fmtVal(o[k])));
+        if (objs.length > 400) rows.push({ span: true, text: '... first 400 of ' + objs.length + ' records shown' });
+        const m = renderMatrix(keys.map(humanize), rows);
+        if (m) blocks.push({ title: humanize(name).toUpperCase() + ' (' + objs.length + ' RECORDS)', text: m.text, width: m.width });
+      } else {
+        if (val instanceof Node || val instanceof Window) return;
+        const entries = Object.entries(val).filter(([, v]) => v != null && typeof v !== 'object');
+        if (entries.length < 2 || entries.filter(([, v]) => numLike(fmtVal(v))).length < 2) return;
+        const sig = 'o|' + JSON.stringify(val).slice(0, 120);
+        if (seen.has(sig)) return;
+        seen.add(sig);
+        const p = renderPairs(entries.map(([k, v]) => [humanize(k), fmtVal(v)]));
+        blocks.push({ title: humanize(name).toUpperCase(), text: p.text, width: p.width });
+      }
+    };
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (/token|auth|session|password|csrf/i.test(key)) continue;
+        let val;
+        try { val = JSON.parse(localStorage.getItem(key)); } catch (e) { continue; }
+        consider(key, val);
+      }
+    } catch (e) { /* storage unavailable */ }
+    const skip = /^(window|self|top|parent|frames|document|location|navigator|history|screen|localStorage|sessionStorage|console|performance|caches|crypto|customElements|indexedDB|visualViewport|external|clientInformation|styleMedia|trustedTypes|scheduler|cookieStore|chrome|Chart|echarts|csTextExport|on\w+|webkit\w+)$/;
+    let found = 0;
+    for (const key of Object.getOwnPropertyNames(window)) {
+      if (found >= 4) break;
+      if (skip.test(key) || /^[A-Z_0-9]+$/.test(key)) continue;
+      let val;
+      try { val = window[key]; } catch (e) { continue; }
+      if (!val || typeof val !== 'object' || val.nodeType) continue;
+      const before = blocks.length;
+      try { consider(key, val); } catch (e) { /* ignore */ }
+      if (blocks.length > before) found++;
+    }
+    return blocks;
+  }
+
+  /* ---------------- filters ---------------- */
+  function fieldLabel(f) {
+    if (f.dataset.label) return clean(f.dataset.label);
+    if (f.getAttribute('aria-label')) return clean(f.getAttribute('aria-label'));
+    if (f.id) {
+      const l = document.querySelector('label[for="' + f.id.replace(/"/g, '\\"') + '"]');
+      if (l && clean(l.textContent)) return clean(l.textContent);
+    }
+    const wrap = f.closest('label');
+    if (wrap) {
+      const c = wrap.cloneNode(true);
+      c.querySelectorAll('input, select, textarea, option').forEach(n => n.remove());
+      if (clean(c.textContent)) return clean(c.textContent);
+    }
+    let p = f.previousElementSibling;
+    while (p && !clean(p.textContent)) p = p.previousElementSibling;
+    if (p && clean(p.textContent).length <= 40) return clean(p.textContent);
+    return humanize(f.name || f.id || 'Filter');
+  }
+
+  function readFilters(root) {
+    const out = [];
+    [...root.querySelectorAll('select, input[type="date"], input[type="month"]')].filter(shown).forEach(f => {
+      const value = f.tagName === 'SELECT'
+        ? [...f.selectedOptions].map(o => clean(o.textContent)).join(', ')
+        : clean(f.value);
+      if (!value) return;
+      let label = fieldLabel(f);
+      if (label.length > 44) label = label.slice(0, 41) + '...';
+      out.push([label, value]);
+    });
+    const tab = root.querySelector('[role="tab"][aria-selected="true"]');
+    if (tab && clean(tab.textContent)) out.push(['View', clean(tab.textContent)]);
+    return out;
+  }
+
+  /* ---------------- guaranteed fallback: visible page text ---------------- */
+  function visibleFallback(root) {
+    const drop = /^(export|copy|add|edit|delete|save|cancel|close|search|print|download|pdf|excel|csv|back|next|prev|previous|menu|home|logout|sign|submit|update|refresh|reset|clear|select all|actions?|options?|yes|no|ok)\b/i;
+    const raw = (root.innerText || '').split('\n').map(clean).filter(Boolean);
+    const lines = [];
+    raw.forEach(l => {
+      if (l.length > 160) l = l.slice(0, 157) + '...';
+      if (drop.test(l) && l.length < 24) return;
+      if (l === lines[lines.length - 1]) return;
+      lines.push(l);
+    });
+    const merged = [];
+    for (let i = 0; i < lines.length; i++) {
+      const a = lines[i], b = lines[i + 1];
+      if (b && numLike(b) && /[A-Za-z]{3,}/.test(a) && !numLike(a) && a.length <= 40) { merged.push([a, b]); i++; }
+      else merged.push(a);
+    }
+    const pairs = merged.filter(Array.isArray);
+    const texts = merged.filter(x => !Array.isArray(x));
+    const blocks = [];
+    if (pairs.length) { const p = renderPairs(pairs); blocks.push({ title: 'SUMMARY', text: p.text, width: p.width }); }
+    if (texts.length) blocks.push({
+      title: 'PAGE CONTENT',
+      text: texts.map(t => wrapCell(t, 72).join('\n')).join('\n'),
+      width: Math.min(72, Math.max(...texts.map(t => Math.min(t.length, 72)), 10))
+    });
+    return blocks;
+  }
+
+  /* ---------------- report ---------------- */
+  function buildReport() {
+    const root = pickRoot();
+    const blocks = [];
+    const counts = [];
+
+    if (dataHook) {
+      try {
+        const d = dataHook();
+        const secs = Array.isArray(d) ? d : (d && d.sections) || [];
+        secs.forEach(s => {
+          if (typeof s === 'string') blocks.push({ title: '', text: s, width: Math.max(...s.split('\n').map(l => l.length), 10) });
+          else if (s && s.rows) { const m = renderMatrix(s.header || null, s.rows, s.foot); if (m) blocks.push({ title: s.title || '', text: m.text, width: m.width }); }
+          else if (s && s.pairs) { const p = renderPairs(s.pairs); blocks.push({ title: s.title || '', text: p.text, width: p.width }); }
+        });
+        if (secs.length) counts.push(secs.length + ' data sections');
+      } catch (e) { console.warn('Text export data hook failed:', e); }
+    }
+
+    const tiles = readTiles(root);
+    if (tiles.length) {
+      const p = renderPairs(tiles);
+      blocks.push({ title: 'SUMMARY', text: p.text, width: p.width });
+      counts.push(tiles.length + ' stats');
+    }
+    const charts = readCharts(root);
+    charts.forEach(b => blocks.push(b));
+    if (charts.length) counts.push(charts.length + ' charts');
+    const tables = readTables(root);
+    tables.forEach(b => blocks.push(b));
+    if (tables.length) counts.push(tables.length + ' tables');
+    const grids = readGrids(root);
+    grids.forEach(b => blocks.push(b));
+    if (grids.length) counts.push(grids.length + ' grids');
+    const saved = readSavedData();
+    saved.forEach(b => blocks.push(b));
+    if (saved.length) counts.push(saved.length + ' saved lists');
+
+    extraSections.forEach(fn => {
+      try {
+        const s = fn();
+        if (!s) return;
+        if (typeof s === 'string') blocks.push({ title: '', text: s, width: Math.max(...s.split('\n').map(l => l.length), 10) });
+        else if (s.rows) { const m = renderMatrix(s.header || null, s.rows, s.foot); if (m) blocks.push({ title: s.title || '', text: m.text, width: m.width }); }
+      } catch (e) { console.warn('Text export section skipped:', e); }
+    });
+
+    if (!blocks.length) {
+      visibleFallback(root).forEach(b => blocks.push(b));
+      counts.push('visible page text');
+    }
+
+    let width = 44;
+    blocks.forEach(b => { width = Math.max(width, b.width); });
+    width = clamp(width, 44, 140);
+
+    const out = [CFG.title, '='.repeat(width)];
+    out.push('Generated: ' + new Date().toLocaleString('en-US',
+      { year: 'numeric', month: 'short', day: '2-digit', hour: 'numeric', minute: '2-digit' }));
+    readFilters(root).forEach(([k, v]) => out.push(k + ': ' + v));
+
+    blocks.forEach(b => {
+      out.push('');
+      if (b.title) out.push(b.title.toUpperCase(), '-'.repeat(width));
+      out.push(b.text);
+    });
+    if (!blocks.length) out.push('', 'Nothing visible to export.');
+
+    out.push('', '-'.repeat(width), 'Sources: ' + (counts.join(', ') || 'none'));
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  }
+
+  /* ---------------- clipboard ---------------- */
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* fall through */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  function flash(btn, msg) {
+    if (typeof window.showToast === 'function') { window.showToast(msg); return; }
+    const html = btn.innerHTML;
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.textContent = msg;
+    btn.disabled = true;
+    setTimeout(() => { btn.innerHTML = html; btn.disabled = false; btn.style.minWidth = ''; }, 1600);
+  }
+
+  /* ---------------- preview / fallback dialog ---------------- */
+  let dlg = null;
+  function dialog() {
+    if (dlg) return dlg;
+    const wrap = document.createElement('div');
+    wrap.className = 'cs-txt-overlay';
+    wrap.hidden = true;
+    wrap.innerHTML =
+      '<div class="cs-txt-dialog" role="dialog" aria-modal="true" aria-label="Plain text report">' +
+        '<div class="cs-txt-head"><span>Plain text report</span>' +
+          '<button type="button" class="cs-txt-x" data-cs-close aria-label="Close">&times;</button></div>' +
+        '<textarea class="cs-txt-area" readonly spellcheck="false"></textarea>' +
+        '<div class="cs-txt-foot"><span class="cs-txt-hint">Select all, then copy.</span>' +
+          '<span class="cs-txt-btns">' +
+            '<button type="button" class="cs-txt-btn" data-cs-select>Select all</button>' +
+            '<button type="button" class="cs-txt-btn cs-txt-primary" data-cs-copy>Copy</button>' +
+            '<button type="button" class="cs-txt-btn" data-cs-close>Close</button>' +
+          '</span></div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    const area = wrap.querySelector('.cs-txt-area');
+    const onKey = ev => { if (ev.key === 'Escape') close(); };
+    const close = () => { wrap.hidden = true; document.removeEventListener('keydown', onKey); };
+    wrap.addEventListener('click', ev => {
+      if (ev.target === wrap || ev.target.closest('[data-cs-close]')) close();
+    });
+    wrap.querySelector('[data-cs-select]').addEventListener('click', () => {
+      area.focus(); area.select(); area.setSelectionRange(0, area.value.length);
+    });
+    wrap.querySelector('[data-cs-copy]').addEventListener('click', async ev => {
+      const b = ev.currentTarget, was = b.textContent;
+      area.focus(); area.select();
+      const ok = await copyText(area.value);
+      b.textContent = ok ? 'Copied!' : 'Press Ctrl+C';
+      setTimeout(() => { b.textContent = was; }, 1600);
+    });
+    dlg = {
+      open(text) {
+        wrap.hidden = false;
+        area.value = text;
+        area.scrollTop = 0;
+        document.addEventListener('keydown', onKey);
+        setTimeout(() => { area.focus(); area.select(); }, 30);
+      },
+      close
+    };
+    return dlg;
+  }
+
+  /* ---------------- button ---------------- */
+  function findAnchor() {
+    const cand = [...document.querySelectorAll('button, a')].filter(shown);
+    const hit = re => cand.find(el =>
+      re.test(clean(el.textContent)) || re.test(el.id + ' ' + el.className + ' ' + (el.title || '')));
+    return hit(/excel|xlsx|csv/i) || hit(/pdf/i) || null;
+  }
+
+  function mount() {
+    if (document.getElementById(CFG.buttonId)) return;
+    let btn = document.querySelector('[data-cs-copy-text]');
+    if (!btn) {
+      const anchor = findAnchor();
+      if (!anchor) return;
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = anchor.className;
+      btn.textContent = CFG.buttonLabel;
+      anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+    }
+    if (!btn.id) btn.id = CFG.buttonId;
+    if (btn.dataset.csBound) return;
+    btn.dataset.csBound = '1';
+    btn.addEventListener('click', async ev => {
+      const b = ev.currentTarget;
+      const text = buildReport();
+      if (CFG.previewFirst) { dialog().open(text); return; }
+      const ok = await copyText(text);
+      if (ok) flash(b, 'Copied!');
+      else dialog().open(text);
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+
+  let t;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(mount, 250); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+
+  window.csTextExport = {
+    config: CFG,
+    build: buildReport,
+    copy: () => copyText(buildReport()),
+    preview: () => dialog().open(buildReport()),
+    mount,
+    addSection: fn => extraSections.push(fn),
+    setData: fn => { dataHook = fn; }
+  };
+})();
