@@ -3,7 +3,7 @@
 //           fallback made every month identical). Past months now include only
 //           students with an active subject in that month, incl. later leavers.
 //    FIX 2: 170 = students, 202 = subject enrollments. New 📚 Subjects line +
-//           "Active Subjects" report card use the same rules as center-stats.
+//            "Active Subjects" report card use the same rules as center-stats.
 //    Keeps: all VERSION N/M behaviour, tabs, modals, exports, Firebase paths.
 window.__fuBooted = true;
 console.info('%c📣 follow-up-reports.js VERSION O loaded', 'color:#065f46;font-weight:700');
@@ -17,6 +17,20 @@ applyI18n();
 const tr = (k, fb) => { try { const v = t(k); return (v && v !== k) ? v : fb; } catch(_) { return fb; } };
 const L2 = (en, zh) => currentLanguage === 'zh-TW' ? zh : en;
 const SUBJECTS = ['Math', 'English ERP', 'English EFL', 'Chinese (Trad)', 'Chinese (Simp)'];
+// Monthly report only: Chinese (Trad) + Chinese (Simp) combined into one "Chinese" stat.
+const REPORT_SUBJECT_GROUPS = [
+  { name: 'Math',        names: ['Math'] },
+  { name: 'English ERP', names: ['English ERP'] },
+  { name: 'English EFL', names: ['English EFL'] },
+  { name: 'Chinese',     names: ['Chinese (Trad)', 'Chinese (Simp)'] }
+];
+function subjectStatsFor(names, roster, mf) {
+  const st = roster.filter(r => r.subjects.some(s => names.includes(s.name)));
+  const sf = mf.filter(f => names.includes(f.subject));
+  const fi = new Set(sf.map(f => f.studentId));
+  const fol = st.filter(r => fi.has(r.id)).length;
+  return { students: st.length, followed: fol, notFollowed: st.length - fol, coverage: st.length ? Math.round(fol / st.length * 100) : 0, messages: sf.filter(f => f.type === 'message').length, calls: sf.filter(f => f.type === 'call').length };
+}
 const GRADE_ORDER = ['K0','K1','K2','K3','1','2','3','4','5','6','7','8','9','10','11','12','13'];
 const ITEMS_PER_PAGE = 100;
 const PICKER_MAX_ROWS = 50;
@@ -37,7 +51,7 @@ function getCenterAbbr(name) {
   const s = String(name).toLowerCase();
   const rule = CENTER_ABBREVIATIONS.find(r => r.test(s));
   if (rule) return rule.abbr;
-  const stripped = String(name).replace(/^kumon[\s.-]*/i, '').trim();
+  const stripped = String(name).replace(/^kumon[\s.-]+/i, '').trim();
   return (stripped || String(name)).substring(0, 2).toUpperCase();
 }
 const TEMPLATES = {
@@ -112,7 +126,7 @@ onAuthStateChanged(auth, async (user) => {
   } catch(e) { console.error('Auth/profile check failed:', e); window.location.href='index.html'; return; }
   state.currentUser = { uid:user.uid, email:user.email||'', name:profile.englishName||profile.chineseName||user.email };
   const ad = $('accessDenied'); if(ad) ad.classList.add('hidden');
-  const mc = $('mainContent');  if(mc) mc.classList.remove('hidden');
+  const mc = $('mainContent'); if(mc) mc.classList.remove('hidden');
   try { initializePage(); }
   catch(e) {
     console.error('Page init error:', e);
@@ -121,8 +135,8 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 function initializePage() {
-syncPendingRequests(sessionStorage.getItem('selectedCenter') || '');
-onValue(ref(db, 'centers'), snap => {
+  syncPendingRequests(sessionStorage.getItem('selectedCenter') || '');
+  onValue(ref(db, 'centers'), snap => {
     const students = [], fus = [];
     state.centerNames = {};
     if (snap.exists()) snap.forEach(cc => {
@@ -218,7 +232,6 @@ function systemSubjectState(sub, y, m) {
   const status = String(sub.status || 'current').toLowerCase();
   const now = new Date();
   const nowMi = miOf(now.getFullYear(), now.getMonth() + 1);
-
   // Present month: stored status wins.
   if (mi >= nowMi) {
     if (status === 'current')   return 'current';
@@ -227,22 +240,17 @@ function systemSubjectState(sub, y, m) {
     if (status === 'completer') return 'completed';
     return 'none'; // inquiry
   }
-
   // Past months: reconstruct history from dates.
   const start = miFromISO(sub.enrolDate);
   if (start == null || mi < start) return 'none';
   if (status === 'inquiry') return 'none';
-
   // Only an actual resume counts — not an unprocessed resumeRequest.
   const resumeMi = sub.resumedAt ? miFromISO(sub.resumedAt) : null;
   const resumedBy = resumeMi != null && mi >= resumeMi;
-
   const cMi = miOfFields(sub.completerYear, sub.completerMonth);
   if (status === 'completer' && cMi != null && mi >= cMi) return 'completed';
-
   const dMi = miOfFields(sub.dropYear, sub.dropMonth);
   if (dMi != null && mi >= dMi && (status === 'drop' || sub.resumed === true) && !resumedBy) return 'dropped';
-
   const pFrom = miOfFields(sub.pauseFromYear, sub.pauseFromMonth)
     ?? (status === 'pause' ? (miFromISO(sub.updatedAt) ?? nowMi) : null);
   if (pFrom != null && mi >= pFrom) {
@@ -253,7 +261,6 @@ function systemSubjectState(sub, y, m) {
       : (pTo != null ? pTo + 1 : nowMi);
     if (mi < end) return 'paused';
   }
-
   return 'current';
 }
 function countSystemSubjects(y, m) {
@@ -306,7 +313,7 @@ function buildRoster(y,m) {
     const monthRecords = records.filter(f => effMonth(f) === key);
     let lastDate = ''; records.forEach(f => { if(!effMonth(f)) return; const d = f.dateSent||''; if(d > lastDate) lastDate = d; });
     let daysSince = null;
-    if(lastDate) { const d = new Date(lastDate+'T00:00:00'); const now = new Date(); now.setHours(0,0,0,0); if(!isNaN(d.getTime()))  daysSince = Math.round((now-d)/86400000); }
+    if(lastDate) { const d = new Date(lastDate+'T00:00:00'); const now = new Date(); now.setHours(0,0,0,0); if(!isNaN(d.getTime())) daysSince = Math.round((now-d)/86400000); }
     let status;
     if(monthRecords.length > 0) status = 'followed';
     else if(!lastDate) status = 'never';
@@ -350,7 +357,7 @@ function renderStats() {
 function renderTracker() {
   const tb = $('trackerBody'); if(!tb) return;
   const r = buildRoster(state.viewYear,state.viewMonth); let f = [...r];
-  const term = ($('searchInput')?.value ||'').trim().toLowerCase();
+  const term = ($('searchInput')?.value||'').trim().toLowerCase();
   const fs = $('filterSubject')?.value||'', ft = $('filterTeacher')?.value||'', fg = $('filterGrade')?.value||'', fst = $('filterStatus')?.value||'';
   if(term) f = f.filter(x => searchHay(x.student).includes(term));
   if(fs) f = f.filter(x => x.subjects.some(s => s.name===fs));
@@ -359,8 +366,8 @@ function renderTracker() {
   if(fst) f = f.filter(x => { switch(fst) {
     case 'followed': return x.status==='followed';
     case 'not': return x.status!=='followed';
-    case 'overdue30': return x.daysSince!==null && x.daysSince >=OVERDUE_WARNING_DAYS;
-    case 'overdue60': return x.daysSince!==null && x.daysSince >=OVERDUE_SEVERE_DAYS;
+    case 'overdue30': return x.daysSince!==null && x.daysSince>=OVERDUE_WARNING_DAYS;
+    case 'overdue60': return x.daysSince!==null && x.daysSince>=OVERDUE_SEVERE_DAYS;
     case 'never': return x.status==='never';
     default: return true; } });
   const sk = $('sortBy')?.value||'longest'; const gi = g => { const i = GRADE_ORDER.indexOf(String(g)); return i===-1 ? 99 : i; };
@@ -372,7 +379,7 @@ function renderTracker() {
   state.filteredRoster = f;
   const tp = Math.max(1, Math.ceil(f.length/ITEMS_PER_PAGE)); if(state.currentPage > tp) state.currentPage = tp;
   const start = (state.currentPage-1)*ITEMS_PER_PAGE, page = f.slice(start, start+ITEMS_PER_PAGE);
-  tb.innerHTML = page.length ? page.map(rowHtml).join(' ') :
+  tb.innerHTML = page.length ? page.map(rowHtml).join('') :
     `<tr><td colspan="9" class="hint-cell"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">${state.dataLoaded?'No students match your filters':'Loading…'}</div></div></td></tr>`;
   renderPagination(f.length, tp); renderBulkBar();
   tb.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
@@ -393,7 +400,7 @@ function rowHtml(x) {
   const py = (x.nameCn && x.namePinyin) ? `<span class="sub">(${esc(x.namePinyin)})</span>` : '';
   const nk = x.nickname ? `<span class="sub">“${esc(x.nickname)}”</span>` : '';
   const mc = x.monthRecords.length ? `<b>${x.monthRecords.length}</b> <span class="sub">(${msgs}📩 ${calls}📞)</span>` : '<span class="sub">0</span>';
-  return `<tr class="fu-row st-${x.status}"> <td data-label="✓"><input type="checkbox" class="row-check" data-id="${x.id}" ${ck}></td> <td data-label="Student"><b>${nm}</b>${py}${nk}${centerTag(x.centerName)}<div class="sub">#${esc(x.student?.studentNumber||'-')}</div></td> <td data-label="Grade">${esc(x.grade||'-')}</td> <td data-label="School">${esc(x.school||'-')}</td> <td data-label="Subjects">${chips}</td> <td data-label="Teacher">${esc(teachers)}</td> <td data-label="Last Follow-Up">${lastContactBadge(x)}</td> <td data-label="This Month">${mc}</td> <td data-label="" class="actions-cell"> <button class="icon-btn" data-action="log" data-id="${x.id}" title="Log">📝</button> <button class="icon-btn" data-action="student" data-id="${x.id}" title="Per-student history">👤</button> <button class="icon-btn" data-action="history" data-id="${x.id}" title="History">🕓</button> </td></tr>`;
+  return `<tr class="fu-row st-${x.status}"><td data-label="✓"><input type="checkbox" class="row-check" data-id="${x.id}" ${ck}></td><td data-label="Student"><b>${nm}</b>${py}${nk}${centerTag(x.centerName)}<div class="sub">#${esc(x.student?.studentNumber||'-')}</div></td><td data-label="Grade">${esc(x.grade||'-')}</td><td data-label="School">${esc(x.school||'-')}</td><td data-label="Subjects">${chips}</td><td data-label="Teacher">${esc(teachers)}</td><td data-label="Last Follow-Up">${lastContactBadge(x)}</td><td data-label="This Month">${mc}</td><td data-label="" class="actions-cell"><button class="icon-btn" data-action="log" data-id="${x.id}" title="Log">📝</button><button class="icon-btn" data-action="student" data-id="${x.id}" title="Per-student history">👤</button><button class="icon-btn" data-action="history" data-id="${x.id}" title="History">🕓</button></td></tr>`;
 }
 function lastContactBadge(x) {
   if(!x.lastDate) return `<span class="fu-badge b-never">⛔ Never</span>`;
@@ -403,7 +410,7 @@ function lastContactBadge(x) {
   if(x.daysSince >= OVERDUE_WARNING_DAYS) return `<span class="fu-badge b-warn">⏳ ${x.daysSince}d ago</span>`;
   return `<span class="fu-badge b-neutral">🕓 ${d}</span>`;
 }
-function subjClass(n) { return {'Math':'math','English ERP':'erp','English EFL':'efl','Chinese (Trad)':'chi','Chinese (Simp)':'chi'}[n]||''; }
+function subjClass(n) { return {'Math':'math','English ERP':'erp','English EFL':'efl','Chinese (Trad)':'chi','Chinese (Simp)':'chi','Chinese':'chi'}[n]||''; }
 function renderPagination(total, tp) {
   const pi = $('pgInfo'); if(pi) pi.textContent = total===0 ? '0 students' : `${(state.currentPage-1)*ITEMS_PER_PAGE+1}–${Math.min(state.currentPage*ITEMS_PER_PAGE,total)} of ${total}`;
   const pf = $('pgFirst'), pp = $('pgPrev'), pn = $('pgNext'), pl = $('pgLast');
@@ -422,7 +429,7 @@ function renderLogStudentDropdown() {
   const pool = state.allStudents.filter(s => !sel.has(s.id));
   const matches = term ? pool.filter(s => searchHay(s).includes(term)).slice(0,PICKER_MAX_ROWS) : pool.slice(0,PICKER_MAX_ROWS);
   if(matches.length) {
-    dd.innerHTML = `<li class="dd-empty">${term?`Pick a student:`:`Showing first ${matches.length}:`}</li>` +
+    dd.innerHTML = `<li class="dd-empty">${term?'Pick a student:':`Showing first ${matches.length}:`}</li>` +
       matches.map(s => { const st = computeOverallStatus(s); const badge = st==='Current'?'b-ok':st==='Drop'?'b-never':'b-neutral';
         return `<li data-id="${s.id}"><div class="dd-name">${esc(nameOf(s))} <span class="fu-badge ${badge}">${esc(st)}</span>${centerTag(s.centerName)}</div><div class="sub">${esc(s.namePinyin||'')} · Grade ${esc(s.grade||'-')} · #${esc(s.studentNumber||'-')}</div></li>`; }).join('');
   } else {
@@ -626,22 +633,22 @@ function shmItemHtml(f, schoolName) {
   }
   const copyBtn = (f.type==='message' && (f.messageEn||f.messageZh)) ? `<button class="icon-btn" data-copy="${f.id}" title="${t('pshCopy')}">📋</button>` : '';
   return `<div class="shm-item ${open?'open':''}" data-fuid="${f.id}">
-<span class="shm-dot ${dotClass}"></span>
-<div class="shm-card">
-<button class="shm-head" data-toggle="${f.id}" type="button">
-<span class="shm-date">${fmtDate(f.dateCreated||f.dateSent)}</span>
-${badge}${sentInfo}
-<span class="subj-chip ${subjClass(f.subject)}">${esc(f.subject||'')} · ${esc(f.level||'-')}</span>
-${f.messageType?`<span class="sub">${esc(f.messageType)}</span>`:''}
-<span class="shm-chev">▸</span>
-</button>
-<div class="shm-body">
-<div class="sub shm-submeta">Teacher: ${esc(f.teacherName||'-')} · School: ${esc(schoolName||'-')} · Started: ${fmtDate(f.enrolDate)} · Class: ${esc(f.schedule||'-')}</div>
-${body}
-<div class="shm-actions">${copyBtn}<button class="icon-btn" data-edit="${f.id}">✏️ Edit</button><button class="icon-btn" data-del="${f.id}">🗑️ Delete</button></div>
-</div>
-</div>
-</div>`;
+    <span class="shm-dot ${dotClass}"></span>
+    <div class="shm-card">
+      <button class="shm-head" data-toggle="${f.id}" type="button">
+        <span class="shm-date">${fmtDate(f.dateCreated||f.dateSent)}</span>
+        ${badge}${sentInfo}
+        <span class="subj-chip ${subjClass(f.subject)}">${esc(f.subject||'')} · ${esc(f.level||'-')}</span>
+        ${f.messageType?`<span class="sub">${esc(f.messageType)}</span>`:''}
+        <span class="shm-chev">▸</span>
+      </button>
+      <div class="shm-body">
+        <div class="sub shm-submeta">Teacher: ${esc(f.teacherName||'-')} · School: ${esc(schoolName||'-')} · Started: ${fmtDate(f.enrolDate)} · Class: ${esc(f.schedule||'-')}</div>
+        ${body}
+        <div class="shm-actions">${copyBtn}<button class="icon-btn" data-edit="${f.id}">✏️ Edit</button><button class="icon-btn" data-del="${f.id}">🗑️ Delete</button></div>
+      </div>
+    </div>
+  </div>`;
 }
 function renderShm() {
   const overlay = $('shmOverlay'); if(!overlay) return;
@@ -669,11 +676,11 @@ function renderShm() {
 function pshRowHtml(r) {
   const sel = r.s.id===state.psh.selectedId ? ' selected' : '';
   const stB = r.status==='Current'?'b-ok':r.status==='Drop'?'b-never':'b-neutral';
-  const last =  !r.lastDate ? `<span class="fu-badge b-never">⛔ ${t('pshStatNever')}</span>`
-    : r.daysSince >=OVERDUE_SEVERE_DAYS ? `<span class="fu-badge b-bad">🚨 ${r.daysSince}d</span>`
-    : r.daysSince >=OVERDUE_WARNING_DAYS ? `<span class="fu-badge b-warn">⏳ ${r.daysSince}d</span>`
+  const last = !r.lastDate ? `<span class="fu-badge b-never">⛔ ${t('pshStatNever')}</span>`
+    : r.daysSince>=OVERDUE_SEVERE_DAYS ? `<span class="fu-badge b-bad">🚨 ${r.daysSince}d</span>`
+    : r.daysSince>=OVERDUE_WARNING_DAYS ? `<span class="fu-badge b-warn">⏳ ${r.daysSince}d</span>`
     : `<span class="fu-badge b-ok">✅ ${fmtDate(r.lastDate)}</span>`;
-  return `<tr class="psh-row${sel}" data-sid="${r.s.id}"> <td data-label="${t('thStudent')}"><b>${esc(nameOf(r.s))}</b>${(r.s.nameCn&&r.s.namePinyin)?`<span class="sub">(${esc(r.s.namePinyin)})</span>`:''}${centerTag(r.s.centerName)}<div class="sub">#${esc(r.s.studentNumber||'-')}</div></td> <td data-label="${t('thGrade')}">${esc(r.s.grade||'-')}</td> <td data-label="${t('pshThStatus')}"><span class="fu-badge ${stB}">${esc(r.status)}</span></td> <td data-label="${t('pshThTotal')}">${r.total?`<b>${r.total}</b> <span class="sub">(${r.msgs}📩 ${r.calls}📞)</span>`:'<span class="sub">0</span>'}</td> <td data-label="${t('pshThLast')}">${last}</td></tr>`;
+  return `<tr class="psh-row${sel}" data-sid="${r.s.id}"><td data-label="${t('thStudent')}"><b>${esc(nameOf(r.s))}</b>${(r.s.nameCn&&r.s.namePinyin)?`<span class="sub">(${esc(r.s.namePinyin)})</span>`:''}${centerTag(r.s.centerName)}<div class="sub">#${esc(r.s.studentNumber||'-')}</div></td><td data-label="${t('thGrade')}">${esc(r.s.grade||'-')}</td><td data-label="${t('pshThStatus')}"><span class="fu-badge ${stB}">${esc(r.status)}</span></td><td data-label="${t('pshThTotal')}">${r.total?`<b>${r.total}</b> <span class="sub">(${r.msgs}📩 ${r.calls}📞)</span>`:'<span class="sub">0</span>'}</td><td data-label="${t('pshThLast')}">${last}</td></tr>`;
 }
 function renderStudentHistory() {
   const listBody = $('pshListBody'); if(!listBody) return;
@@ -693,7 +700,7 @@ function renderStudentHistory() {
   let out = state.psh.onlyFu ? rows.filter(r => r.total > 0) : rows;
   const byName = (a,b) => (a.s.namePinyin||a.s.nameCn||'').localeCompare(b.s.namePinyin||b.s.nameCn||'');
   out.sort((a,b) => {
-    if(state.psh.sort==='name')  return byName(a,b);
+    if(state.psh.sort==='name') return byName(a,b);
     if(state.psh.sort==='total') return b.total-a.total || byName(a,b);
     if(state.psh.sort==='last'){ const av=a.daysSince===null?Infinity:a.daysSince, bv=b.daysSince===null?Infinity:b.daysSince; return bv-av || byName(a,b); }
     const av=a.daysSince===null?Infinity:a.daysSince, bv=b.daysSince===null?Infinity:b.daysSince;
@@ -789,7 +796,7 @@ function renderReport() {
   const msgs = mf.filter(f => f.type==='message').length, calls = mf.filter(f => f.type==='call').length; const pct = total ? Math.round(followed/total*100) : 0;
   const activeSubjects = countSystemSubjects(y,m);
   const sc = $('summaryCards'); if(sc) sc.innerHTML = [sumCard('Current Students',total,esc(state.centerName||'—'),''),sumCard(L2('Active Subjects','活躍科目'),activeSubjects,L2('subject enrollments','科目註冊數'),''),sumCard('Followed Up',followed,pct+'% coverage','bc-good'),sumCard('Not Followed',not,'need attention',not?'bc-warn':'bc-good'),sumCard('Messages Sent',msgs,'',''),sumCard('Calls Made',calls,'',''),sumCard('Follow-Ups / Student',total?(mf.length/total).toFixed(2):'0','ratio','')].join('');
-  const bySubject = SUBJECTS.map(name => { const st = roster.filter(r => r.subjects.some(s => s.name===name)); const sf = mf.filter(f => f.subject===name); const fi = new Set(sf.map(f => f.studentId)); const fol = st.filter(r => fi.has(r.id)).length; return {name, students:st.length, followed:fol, notFollowed:st.length-fol, coverage:st.length?Math.round(fol/st.length*100):0, messages:sf.filter(f => f.type==='message').length, calls:sf.filter(f => f.type==='call').length}; }).filter(s => s.students >0||s.messages >0||s.calls >0);
+  const bySubject = REPORT_SUBJECT_GROUPS.map(g => ({ name: g.name, ...subjectStatsFor(g.names, roster, mf) })).filter(s => s.students>0||s.messages>0||s.calls>0);
   const scb = $('subjectCoverageBody');
   if(scb) {
     const allTone = pct>=70?'g':pct>=40?'y':'r';
@@ -883,7 +890,7 @@ function renderComboChart() {
   const showMsgs = !hid.msgs, showCalls = !hid.calls, showStudents = !hid.students, showSubjects = !hid.subjects;
   const totM = data.reduce((a,d)=>a+d.msgs,0), totC = data.reduce((a,d)=>a+d.calls,0);
   const lg = $('comboLegend');
-  const lgBtn = (k,c,label,val,on,line) => `<button type="button" class="combo-lg${on?' on':''}" data-series="${k}"><i class="${line?'line':''}" style="background:${c}"></i>${esc(label)}<span class="cl-val">${val}</span></button>`;
+  const lgBtn = (k,c,label,val,on,line) => `<button type="button" class="combo-lg${on?' on':''}" data-series="${k}"><i class="${line?'line':''}" style="background:${c}"></i>${esc(label)} <span class="cl-val">${val}</span></button>`;
   if (lg) lg.innerHTML = [
     lgBtn('msgs','#10b981',`📩 ${tr('comboMsgs','Messages sent')}`,totM,showMsgs,false),
     lgBtn('calls','#f59e0b',`📞 ${tr('comboCalls','Calls')}`,totC,showCalls,false),
@@ -950,11 +957,11 @@ function renderComboChart() {
   });
   g += `<line id="comboCross" x1="0" y1="${mt}" x2="0" y2="${mt+plotH}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
   host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" role="img" aria-label="Messages sent versus students and subjects">
-<defs>
-<linearGradient id="gMsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></linearGradient>
-<linearGradient id="gCall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
-<linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4682B4" stop-opacity="0.16"/><stop offset="1" stop-color="#4682B4" stop-opacity="0.02"/></linearGradient>
-</defs>${g}</svg>`;
+    <defs>
+      <linearGradient id="gMsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></linearGradient>
+      <linearGradient id="gCall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+      <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4682B4" stop-opacity="0.16"/><stop offset="1" stop-color="#4682B4" stop-opacity="0.02"/></linearGradient>
+    </defs>${g}</svg>`;
   state.combo._geom = { W, ml, step, n, data };
 }
 function comboHover(ev) {
@@ -969,11 +976,11 @@ function comboHover(ev) {
   const cross = document.getElementById('comboCross');
   if (cross) { cross.setAttribute('x1', c); cross.setAttribute('x2', c); cross.setAttribute('opacity','1'); }
   tip.innerHTML = `<div class="ct-title">${monthLabel(d.y,d.m)}${isCurrentMonth(d.y,d.m)?' · …':''}</div>
-<div class="ct-row"><i style="background:#4682B4"></i>${esc(tr('comboStudents','Students'))}<b>${d.students}</b></div>
-<div class="ct-row"><i style="background:#7c3aed"></i>${esc(L2('Subjects','科目數'))}<b>${d.subjects}</b></div>
-<div class="ct-row"><i style="background:#10b981"></i>${esc(tr('comboMsgs','Messages sent'))}<b>${d.msgs}</b></div>
-<div class="ct-row"><i style="background:#f59e0b"></i>${esc(tr('comboCalls','Calls'))}<b>${d.calls}</b></div>
-<div class="ct-row ct-cov"><i style="background:#8b5cf6"></i>${esc(tr('comboCoverage','Coverage'))}<b>${d.coverage}%</b></div>`;
+    <div class="ct-row"><i style="background:#4682B4"></i>${esc(tr('comboStudents','Students'))} <b>${d.students}</b></div>
+    <div class="ct-row"><i style="background:#7c3aed"></i>${esc(L2('Subjects','科目數'))} <b>${d.subjects}</b></div>
+    <div class="ct-row"><i style="background:#10b981"></i>${esc(tr('comboMsgs','Messages sent'))} <b>${d.msgs}</b></div>
+    <div class="ct-row"><i style="background:#f59e0b"></i>${esc(tr('comboCalls','Calls'))} <b>${d.calls}</b></div>
+    <div class="ct-row ct-cov"><i style="background:#8b5cf6"></i>${esc(tr('comboCoverage','Coverage'))} <b>${d.coverage}%</b></div>`;
   tip.classList.remove('hidden');
   const wrapRect = wrap.getBoundingClientRect();
   const cxPx = c / g.W * rect.width + (rect.left - wrapRect.left);
@@ -1041,13 +1048,10 @@ async function copyMonthlySummary() {
     '',
     'By subject:'
   ];
-  SUBJECTS.forEach(name => {
-    const st = roster.filter(r => r.subjects.some(s => s.name===name));
-    const sf = mf.filter(f => f.subject===name);
-    if (!st.length && !sf.length) return;
-    const fi = new Set(sf.map(f => f.studentId));
-    const fol = st.filter(r => fi.has(r.id)).length;
-    lines.push(`• ${name} — ${fol}/${st.length} followed (${st.length?Math.round(fol/st.length*100):0}%), ${sf.filter(f=>f.type==='message').length} msgs / ${sf.filter(f=>f.type==='call').length} calls`);
+  REPORT_SUBJECT_GROUPS.forEach(g => {
+    const s = subjectStatsFor(g.names, roster, mf);
+    if (!s.students && !s.messages && !s.calls) return;
+    lines.push(`• ${g.name} — ${s.followed}/${s.students} followed (${s.coverage}%), ${s.messages} msgs / ${s.calls} calls`);
   });
   const text = lines.join('\n');
   try { await navigator.clipboard.writeText(text); showToast(tr('summaryCopied','📋 Summary copied')); }
@@ -1065,14 +1069,14 @@ function logRows(fus) { return fus.map(f => ({
 })); }
 function exportMonthlyReport() { if(!exportGuard()) return; const y = state.viewYear, m = state.viewMonth, key = ymKey(y,m); const roster = buildRoster(y,m); const mf = centerFollowUps().filter(f => effMonth(f)===key); const wb = XLSX.utils.book_new(); const fids = new Set(mf.map(f => f.studentId)); const fol = roster.filter(r => fids.has(r.id)).length;
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Kumon Follow-Up Report',monthLabel(y,m)],['Center',state.centerName],[],['Current Students',roster.length],['Active Subjects',countSystemSubjects(y,m)],['Followed Up',fol],['Not Followed',roster.length-fol],['Coverage %',roster.length?Math.round(fol/roster.length*100):0],['Messages Sent',mf.filter(f => f.type==='message').length],['Calls Made',mf.filter(f => f.type==='call').length]]), 'Summary');
-  const sr = SUBJECTS.map(name => { const st = roster.filter(r => r.subjects.some(s => s.name===name)); const sf = mf.filter(f => f.subject===name); const fi = new Set(sf.map(f => f.studentId)); const fo = st.filter(r => fi.has(r.id)).length; return {'Subject':name,'Students':st.length,'Followed':fo,'Not Followed':st.length-fo,'Coverage %':st.length?Math.round(fo/st.length*100):0,'Messages':sf.filter(f => f.type==='message').length,'Calls':sf.filter(f => f.type==='call').length}; });
+  const sr = REPORT_SUBJECT_GROUPS.map(g => { const s = subjectStatsFor(g.names, roster, mf); return {'Subject':g.name,'Students':s.students,'Followed':s.followed,'Not Followed':s.notFollowed,'Coverage %':s.coverage,'Messages':s.messages,'Calls':s.calls}; });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sr), 'By Subject');
-  const stu = roster.map(r => ({'StudentNo':r.student?.studentNumber||'','Chinese Name':r.nameCn,'Pinyin':r.namePinyin,'Nickname':r.nickname,'Centre':r.centerName,'Grade':r.grade,'School':r.school,'Subjects': r.subjects.map(s => `${s.name} ${s.level}`).join(', '),'Followed This Month':r.monthRecords.length>0?'YES':'NO','Follow-Ups This Month':r.monthRecords.length,'Last Follow-Up':r.lastDate?fmtDate(r.lastDate):'NEVER','Days Since':r.daysSince??''}));
+  const stu = roster.map(r => ({'StudentNo':r.student?.studentNumber||'','Chinese Name':r.nameCn,'Pinyin':r.namePinyin,'Nickname':r.nickname,'Centre':r.centerName,'Grade':r.grade,'School':r.school,'Subjects':r.subjects.map(s => `${s.name} ${s.level}`).join(', '),'Followed This Month':r.monthRecords.length>0?'YES':'NO','Follow-Ups This Month':r.monthRecords.length,'Last Follow-Up':r.lastDate?fmtDate(r.lastDate):'NEVER','Days Since':r.daysSince??''}));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stu), 'Students');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows(mf)), 'Follow-Up Log');
   XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_FollowUp_Report_${key}.xlsx`); showToast('📤 Exported');
 }
-function exportNotFollowed() { if(!exportGuard()) return; const rows = buildRoster(state.viewYear,state.viewMonth).filter(r => r.monthRecords.length===0).map(r => ({'StudentNo':r.student?.studentNumber||'','Chinese Name':r.nameCn,'Pinyin':r.namePinyin,'Nickname':r.nickname,'Centre':r.centerName,'Grade':r.grade,'School':r.school,'Subjects': r.subjects.map(s => `${s.name} ${s.level}`).join(', '),'Phone (Mom)':maskPhone(r.student?.phone?.mom||''),'Phone (Dad)':maskPhone(r.student?.phone?.dad||''),'Last Follow-Up':r.lastDate?fmtDate(r.lastDate):'NEVER','Days Since':r.daysSince??''}));
+function exportNotFollowed() { if(!exportGuard()) return; const rows = buildRoster(state.viewYear,state.viewMonth).filter(r => r.monthRecords.length===0).map(r => ({'StudentNo':r.student?.studentNumber||'','Chinese Name':r.nameCn,'Pinyin':r.namePinyin,'Nickname':r.nickname,'Centre':r.centerName,'Grade':r.grade,'School':r.school,'Subjects':r.subjects.map(s => `${s.name} ${s.level}`).join(', '),'Phone (Mom)':maskPhone(r.student?.phone?.mom||''),'Phone (Dad)':maskPhone(r.student?.phone?.dad||''),'Last Follow-Up':r.lastDate?fmtDate(r.lastDate):'NEVER','Days Since':r.daysSince??''}));
   if(!rows.length) return showToast('✅ Everyone followed up this month!'); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Not Followed'); XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_Not_Followed_${ymKey(state.viewYear,state.viewMonth)}.xlsx`); showToast('📤 Exported');
 }
 function exportMonthlyLog() { if(!exportGuard()) return; const key = ymKey(state.viewYear,state.viewMonth); const rows = logRows(centerFollowUps().filter(f => logMonth(f)===key)); if(!rows.length) return showToast('No records this month', true); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Follow-Up Log'); XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_FollowUp_Log_${key}.xlsx`); showToast('📤 Exported'); }

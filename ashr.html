@@ -1,72 +1,82 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Shows the logo in the browser tab -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <!-- Optional: PNG fallback for older browsers -->
-  <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
-  <!-- Optional: icon when saved to iOS home screen -->
-  <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ASHR - Kumon DB</title>
 <link rel="stylesheet" href="ashr.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
+
 <div id="page-loader">
   <div class="spinner"></div>
   <p data-i18n="page.loading">Loading ASHR...</p>
 </div>
 
 <header>
-  <div style="display:flex;gap:1rem;align-items:center;">
+  <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
     <a href="centers.html" data-i18n="page.back">← Centers</a>
-    <span class="page-title" data-i18n="page.title">🏅 Kumon ASHR </span>
+    <span class="page-title" data-i18n="page.title">🏅 Kumon ASHR</span>
   </div>
   <nav>
-    <label style="color:white;font-weight:600;display:flex;align-items:center;gap:0.5rem;">
+    <label>
       <span data-i18n="page.event">Event:</span>
-      <select id="eventSelect" style="padding:0.3rem;border-radius:6px;border:none;"></select>
+      <select id="eventSelect" style="padding:0.5rem 0.75rem;font-size:1rem;border-radius:6px;border:none;"></select>
     </label>
     <button id="newEventBtn" data-i18n="page.newEvent">+ New Event</button>
-    <span id="eventStatusBadge" class="event-status"></span>
+    <span id="eventStatusBadge" class="event-status active">● Active</span>
   </nav>
 </header>
 
-<div class="dashboard" id="mainContent" style="display:none;">
-  <div class="event-bar">
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="control" data-i18n="tabs.control">⚙️ Control Panel</button>
-      <button class="tab-btn" data-tab="honorees" data-i18n="tabs.honorees">🏆 Honorees</button>
-      <button class="tab-btn" data-tab="links" data-i18n="tabs.links">🔗 Links</button>
-      <button class="tab-btn" data-tab="rsvps" data-i18n="tabs.rsvps">📊 RSVPs & Reports</button>
-      <button class="tab-btn" data-tab="checkin" data-i18n="tabs.checkin">✅ Check-in</button>
-    </div>
+<main id="mainContent" class="dashboard" style="display:none;">
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="control" data-i18n="tabs.control">⚙️ Control Panel</button>
+    <button class="tab-btn" data-tab="honorees" data-i18n="tabs.honorees">🏆 Honorees</button>
+    <button class="tab-btn" data-tab="links" data-i18n="tabs.links">🔗 Links</button>
+    <button class="tab-btn" data-tab="rsvps" data-i18n="tabs.rsvps">📊 RSVPs &amp; Reports</button>
+    <button class="tab-btn" data-tab="checkin" data-i18n="tabs.checkin">✅ Check-in</button>
   </div>
 
-  <!-- ⚙️ CONTROL PANEL -->
-  <div id="tab-control" class="tab-content active">
+  <!-- ============ CONTROL PANEL ============ -->
+  <div class="tab-content active" id="tab-control">
     <div class="card">
       <h3 data-i18n="cp.title">Event Settings</h3>
       <div class="form-grid settings-grid">
-        <div class="field"><label data-i18n="cp.name">Event Name</label><input type="text" id="setEventName"></div>
-        <div class="field"><label data-i18n="cp.date">Event Date</label><input type="date" id="setEventDate"></div>
-        <div class="field"><label data-i18n="cp.venue">Venue</label><input type="text" id="setVenue"></div>
-        <div class="field"><label data-i18n="cp.deadline">RSVP Deadline</label><input type="date" id="setRsvpDeadline"></div>
-        <div class="field"><label data-i18n="cp.capacity">Default Slot Capacity (students)</label><input type="number" id="setDefaultCapacity" value="30"></div>
-        <div class="field"><label data-i18n="cp.active">Event Active?</label>
+        <div class="field">
+          <label data-i18n="cp.name">Event Name</label>
+          <input type="text" id="setEventName">
+        </div>
+        <div class="field">
+          <label data-i18n="cp.date">Event Date</label>
+          <input type="date" id="setEventDate">
+        </div>
+        <div class="field">
+          <label data-i18n="cp.venue">Venue</label>
+          <input type="text" id="setVenue">
+        </div>
+        <div class="field">
+          <label data-i18n="cp.deadline">RSVP Deadline</label>
+          <input type="date" id="setRsvpDeadline">
+        </div>
+        <div class="field">
+          <label data-i18n="cp.capacity">Default Slot Capacity (students)</label>
+          <input type="number" id="setDefaultCapacity" min="1" value="30">
+        </div>
+        <div class="field">
+          <label data-i18n="cp.active">Event Active?</label>
           <select id="setIsActive">
             <option value="true" data-i18n="cp.yes">Yes</option>
             <option value="false" data-i18n="cp.no">No</option>
           </select>
         </div>
       </div>
-      <button class="primary" id="saveSettingsBtn" data-i18n="cp.save">💾 Save Settings</button>
+      <button id="saveSettingsBtn" class="primary" data-i18n="cp.save">💾 Save Settings</button>
     </div>
 
     <div class="card">
@@ -77,80 +87,87 @@
         <input type="time" id="newSlotStart">
         <span data-i18n="cp.to">to</span>
         <input type="time" id="newSlotEnd">
-        <input type="number" id="newSlotCap" placeholder="Capacity" value="30" style="width:100px;">
-        <button class="primary" id="addSlotBtn" data-i18n="cp.addSlot">+ Add Slot</button>
+        <input type="number" id="newSlotCap" min="1" value="30" style="width:80px;">
+        <button id="addSlotBtn" class="primary" data-i18n="cp.addSlot">+ Add Slot</button>
       </div>
     </div>
   </div>
 
-  <!-- 🏆 HONOREES -->
-  <div id="tab-honorees" class="tab-content">
+  <!-- ============ HONOREES ============ -->
+  <div class="tab-content" id="tab-honorees">
     <div class="card">
       <h3 data-i18n="hon.importTitle">Import from Excel</h3>
       <p class="hint" data-i18n="hon.importHint">Imports: Math 1–5★, Chinese 1–5★, ERP 1–5★, EFL 3–5★ only. Other subjects are skipped. Only students with a Gold (3★+) award are kept.</p>
+      <button id="importExcelBtn" class="primary" data-i18n="hon.choose">📂 Choose Excel File</button>
       <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden">
-      <button class="primary" id="importExcelBtn" data-i18n="hon.choose">📂 Choose Excel File</button>
-      <div id="importProgress" class="hidden" style="margin-top:1rem;">
-        <div class="progress-bar"><div id="importProgressFill" class="progress-fill"></div></div>
-        <p id="importStatusText" class="hint"></p>
+      <div id="importProgress" class="hidden">
+        <p class="hint" id="importStatusText"></p>
+        <div class="progress-bar"><div class="progress-fill" id="importProgressFill"></div></div>
       </div>
-      <div id="importSummary" class="hidden" style="margin-top:1rem;"></div>
+      <div id="importSummary" class="hidden"></div>
     </div>
 
-    <!-- 🎓 COMPLETERS IMPORT -->
     <div class="card">
       <h3 data-i18n="hon.completersTitle">🎓 Import Completers Excel</h3>
-      <p class="hint" data-i18n="hon.completersHint">
-        Imports Math / Chinese / ERP / EFL completers. Rows are matched by Center + Student ID and merged into the same honoree record.
-        Unmatched rows are stored for manual resolution.
-      </p>
-
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;">
-        <button id="importCompletersBtn" class="primary" data-i18n="hon.chooseCompleters">📂 Choose Completers Excel File</button>
-        <input type="file" id="completersFileInput" accept=".xlsx,.xls,.csv" class="hidden">
-        <button id="clearCompletersBtn" class="danger" data-i18n="hon.clearCompleters">🧹 Clear Completers</button>
-        <button id="exportCompletersBtn" class="secondary" data-i18n="hon.exportCompleters">📤 Export Completers (Excel)</button>
+      <p class="hint" data-i18n="hon.completersHint">Imports Math / Chinese / ERP / EFL completers. Rows are matched by Center + Student ID and merged into the same honoree record. Unmatched rows are stored for manual resolution.</p>
+      <div class="card-toolbar">
+        <button id="importCompletersBtn" class="btn-small primary" data-i18n="hon.chooseCompleters">📂 Choose Completers Excel File</button>
+        <button id="clearCompletersBtn" class="btn-small secondary" data-i18n="hon.clearCompleters">🧹 Clear Completers</button>
+        <button id="exportCompletersBtn" class="btn-small secondary" data-i18n="hon.exportCompleters">📤 Export Completers (Excel)</button>
       </div>
-
-      <div id="completersImportProgress" class="hidden" style="margin-top:1rem;">
-        <div class="progress-bar"><div id="completersImportProgressFill" class="progress-fill"></div></div>
-        <p id="completersImportStatusText" class="hint"></p>
+      <input type="file" id="completersFileInput" accept=".xlsx,.xls" class="hidden">
+      <div id="completersImportProgress" class="hidden">
+        <p class="hint" id="completersImportStatusText"></p>
+        <div class="progress-bar"><div class="progress-fill" id="completersImportProgressFill"></div></div>
       </div>
-
-      <div id="completersImportSummary" class="hidden" style="margin-top:1rem;"></div>
+      <div id="completersImportSummary" class="hidden"></div>
     </div>
 
     <div class="card">
       <div class="card-head">
         <h3 data-i18n="hon.unmatchedTitle">Unmatched Records</h3>
-        <button class="btn-small danger" id="clearUnmatchedBtn" data-i18n="hon.clearUnmatched">🧹 Clear List</button>
+        <button id="clearUnmatchedBtn" class="btn-small secondary" data-i18n="hon.clearUnmatched">🧹 Clear List</button>
       </div>
       <p class="hint" data-i18n="hon.unmatchedHint">Excel rows that could not be matched to the database.</p>
       <div id="unmatchedList"></div>
     </div>
 
     <div class="card">
-      <h3 data-i18n="hon.addManual">Add Honoree Manually</h3>
+      <h3 data-i18n="hon.manualTitle">Add Honoree Manually</h3>
       <div class="manual-add-row">
         <input type="text" id="manualSearchInput" placeholder="Search student by name or ID...">
         <div id="manualSearchDropdown" class="search-dropdown hidden"></div>
       </div>
-      <div id="manualAwardForm" class="hidden" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-top:0.5rem;">
-        <select id="manualSubject" style="padding:0.5rem;border-radius:6px;border:1px solid #cbd5e1;">
-          <option>Math</option><option>Chinese</option><option>EFL</option><option>ERP</option>
-        </select>
-        <select id="manualStars" style="padding:0.5rem;border-radius:6px;border:1px solid #cbd5e1;">
-          <option value="1">★ (Bronze)</option><option value="2">★★ (Silver)</option>
-          <option value="3">★★★ (Gold)</option><option value="4">★★★★ (Gold)</option><option value="5">★★★★★ (Gold)</option>
-        </select>
-        <button class="primary" id="manualAddBtn" data-i18n="hon.addAward">+ Add Award</button>
+      <div id="manualAwardForm" class="hidden">
+        <div class="form-grid settings-grid">
+          <div class="field">
+            <label data-i18n="hon.subject">Subject</label>
+            <select id="manualSubject">
+              <option value="Math">Math</option>
+              <option value="Chinese">Chinese</option>
+              <option value="EFL">EFL</option>
+              <option value="ERP">ERP</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="hon.stars">Stars</label>
+            <select id="manualStars">
+              <option value="1">★ (Bronze)</option>
+              <option value="2">★★ (Silver)</option>
+              <option value="3" selected>★★★ (Gold)</option>
+              <option value="4">★★★★ (Gold)</option>
+              <option value="5">★★★★★ (Gold)</option>
+            </select>
+          </div>
+        </div>
+        <button id="manualAddBtn" class="primary" data-i18n="hon.addAward">+ Add Award</button>
       </div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <h3><span data-i18n="hon.allTitle">All Honorees</span> <span id="honoreeCount" style="color:var(--text-light);font-weight:400;font-size:0.9rem;">(0)</span></h3>
-        <button class="btn-small danger" id="deleteAllHonoreesBtn" data-i18n="hon.deleteAll">🗑 Delete All Honorees</button>
+        <h3><span data-i18n="hon.allTitle">All Honorees</span> (<span id="honoreeCount">0</span>)</h3>
+        <button id="deleteAllHonoreesBtn" class="btn-small danger" data-i18n="hon.deleteAll">🗑 Delete All Honorees</button>
       </div>
       <div class="filter-row">
         <input type="text" id="honoreeSearch" placeholder="Filter by name or ID...">
@@ -166,20 +183,22 @@
       </div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr>
-            <th data-i18n="th.student">Student</th>
-            <th data-i18n="th.center">Center</th>
-            <th data-i18n="th.awards">Awards</th>
-            <th data-i18n="th.actions">Actions</th>
-          </tr></thead>
+          <thead>
+            <tr>
+              <th data-i18n="th.student">Student</th>
+              <th data-i18n="th.center">Center</th>
+              <th data-i18n="th.awards">Awards</th>
+              <th data-i18n="th.actions">Actions</th>
+            </tr>
+          </thead>
           <tbody id="honoreeTableBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <!-- 🔗 LINKS -->
-  <div id="tab-links" class="tab-content">
+  <!-- ============ LINKS ============ -->
+  <div class="tab-content" id="tab-links">
     <div class="card">
       <h3 data-i18n="links.title">Family Invitation Links</h3>
       <p class="hint" data-i18n="links.hint">Families are grouped using the student-form Family tab (sibling links). Only Gold (3★+) honorees receive a medal and an invitation.</p>
@@ -191,60 +210,68 @@
           <option value="noLink" data-i18n="links.noLink">No Link</option>
           <option value="disabled" data-i18n="links.disabled">Disabled</option>
         </select>
-        <button class="btn-small primary" id="generateAllLinksBtn" data-i18n="links.genAll">✨ Generate All Missing Links</button>
-        <button id="exportMessagesBtn" class="secondary" data-i18n="links.exportMsg">📤 Export Messages (Excel)</button>
-        <button id="mergeLinksBtn" class="secondary">🔗 Merge Links</button>
-        <div id="mergeBar" class="filter-row hidden">
-          <span id="mergeCount" class="hint" style="margin:0;">0 selected</span>
-          <button id="mergeConfirmBtn" class="primary" disabled>🔗 Merge Selected</button>
-          <button id="mergeCancelBtn" class="secondary">✖ Cancel</button>
-        </div>
+      </div>
+      <div class="card-toolbar">
+        <button id="generateAllLinksBtn" class="btn-small primary" data-i18n="links.genAll">✨ Generate All Missing Links</button>
+        <button id="exportMessagesBtn" class="btn-small secondary" data-i18n="links.exportMsg">📤 Export Messages (Excel)</button>
+        <button id="mergeLinksBtn" class="btn-small secondary">🔗 Merge Links</button>
+      </div>
+      <div id="mergeBar" class="hidden" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem;">
+        <span id="mergeCount" class="hint" style="margin-bottom:0;">0 selected</span>
+        <button id="mergeConfirmBtn" class="btn-small primary" disabled>🔗 Merge Selected</button>
+        <button id="mergeCancelBtn" class="btn-small secondary">✖ Cancel</button>
       </div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr>
-            <th data-i18n="th.family">Family</th>
-            <th data-i18n="th.honorees">Honorees</th>
-            <th data-i18n="th.status">Status</th>
-            <th data-i18n="th.actions">Actions</th>
-          </tr></thead>
+          <thead>
+            <tr>
+              <th data-i18n="th.family">Family</th>
+              <th data-i18n="th.honorees">Honorees</th>
+              <th data-i18n="th.status">Status</th>
+              <th data-i18n="th.actions">Actions</th>
+            </tr>
+          </thead>
           <tbody id="linkTableBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <!-- 📊 RSVPS -->
-  <div id="tab-rsvps" class="tab-content">
+  <!-- ============ RSVPS & REPORTS ============ -->
+  <div class="tab-content" id="tab-rsvps">
     <div class="card">
       <h3 data-i18n="rsvp.summary">RSVP Summary</h3>
       <div id="rsvpStats" class="stat-grid"></div>
     </div>
+
     <div class="card">
       <h3 data-i18n="rsvp.slotCap">Timeslot Capacity</h3>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr>
-            <th data-i18n="th.timeslot">Timeslot</th>
-            <th data-i18n="th.students">Students</th>
-            <th data-i18n="th.capacity">Capacity</th>
-            <th data-i18n="th.guests">Guests</th>
-            <th data-i18n="th.totalPeople">Total People</th>
-            <th data-i18n="th.status">Status</th>
-          </tr></thead>
+          <thead>
+            <tr>
+              <th data-i18n="th.timeslot">Timeslot</th>
+              <th data-i18n="th.students">Students</th>
+              <th data-i18n="th.capacity">Capacity</th>
+              <th data-i18n="th.guests">Guests</th>
+              <th data-i18n="th.totalPeople">Total People</th>
+              <th data-i18n="th.status">Status</th>
+            </tr>
+          </thead>
           <tbody id="slotCapacityBody"></tbody>
         </table>
       </div>
     </div>
+
     <div class="card">
       <div class="card-head">
         <h3 data-i18n="rsvp.confirmed">All Families</h3>
         <div class="export-menu-wrap">
-          <button id="exportMenuBtn" class="primary">📤 Export ▾</button>
+          <button id="exportMenuBtn" class="btn-small secondary">📤 Export ▾</button>
           <div id="exportMenu" class="export-menu hidden">
-            <button id="exportExcelBtn" class="export-menu-item" type="button">📊 Export Excel<small>RSVP list — all families</small></button>
-            <button id="exportCardsBtn" class="export-menu-item" type="button">🎟️ Export Cards<small>Invitation cards — attending students only</small></button>
-            <button id="exportBothBtn" class="export-menu-item" type="button">📦 Export Both<small>Excel + attending cards</small></button>
+            <button id="exportExcelBtn" class="export-menu-item">📊 Export Excel<small>RSVP list — all families</small></button>
+            <button id="exportCardsBtn" class="export-menu-item">🎟️ Export Cards<small>Invitation cards — attending students only</small></button>
+            <button id="exportBothBtn" class="export-menu-item">📦 Export Both<small>Excel + attending cards</small></button>
           </div>
         </div>
       </div>
@@ -259,117 +286,128 @@
       </div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr>
-            <th class="row-num">#</th>
-            <th data-i18n="th.family">Family</th>
-            <th data-i18n="th.students">Students</th>
-            <th data-i18n="th.status">Status</th>
-            <th data-i18n="th.reason">Decline Reason</th>
-            <th data-i18n="th.timeslot">Timeslot(s)</th>
-            <th data-i18n="th.guests">Guests</th>
-            <th data-i18n="th.submitted">Submitted</th>
-            <th data-i18n="th.actions">Actions</th> 
-          </tr></thead>
+          <thead>
+            <tr>
+              <th class="row-num">#</th>
+              <th data-i18n="th.family">Family</th>
+              <th data-i18n="th.students">Students</th>
+              <th data-i18n="th.status">Status</th>
+              <th data-i18n="th.reason">Decline Reason</th>
+              <th data-i18n="th.timeslot">Timeslot(s)</th>
+              <th data-i18n="th.guests">Guests</th>
+              <th data-i18n="th.submitted">Submitted</th>
+              <th data-i18n="th.actions">Actions</th>
+            </tr>
+          </thead>
           <tbody id="rsvpTableBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <!-- ✅ CHECK-IN -->
-  <div id="tab-checkin" class="tab-content">
+  <!-- ============ CHECK-IN ============ -->
+  <div class="tab-content" id="tab-checkin">
     <div class="card">
-      <h3 data-i18n="ci.title">Scan to Check In</h3>
+      <div class="card-head">
+        <h3 data-i18n="ci.title">Scan to Check In</h3>
+        <button id="honoreeBarcodesBtn" class="btn-small secondary" data-i18n="ci.barcodes">🏷️ Honoree Barcodes</button>
+      </div>
       <div class="scan-row">
-        <input type="text" id="scanInput" placeholder="Scan barcode or type ID..." autocomplete="off">
-        <button class="btn-small secondary" id="phoneScanBtn" data-i18n="ci.phone">📷 Scan with Phone</button>
+        <input type="text" id="scanInput" placeholder="Scan barcode or type ID...">
+        <button id="phoneScanBtn" class="primary" data-i18n="ci.phone">📷 Scan with Phone</button>
       </div>
       <div id="scanResult"></div>
     </div>
+
+    <!-- 🔎 NEW: search before Check-in by Timeslot -->
+    <div class="filter-row checkin-search-row">
+      <input type="text" id="checkinSearch" placeholder="Search student name or ID...">
+      <button id="checkinSearchClear" class="btn-small secondary" data-i18n="ci.searchClear">✖ Clear</button>
+    </div>
+
     <div class="card">
-      <h3 data-i18n="ci.bySlot">Check-in by Timeslot</h3>
+      <div class="card-head">
+        <h3 data-i18n="ci.bySlot">Check-in by Timeslot</h3>
+      </div>
       <div id="checkinSlotList"></div>
+      <!-- 💾 NEW: save bar for the student numbers -->
+      <div class="checkin-save-bar" id="checkinSaveBar">
+        <span class="hint" id="checkinDirtyHint">No changes to save</span>
+        <button id="saveCheckinNumbersBtn" class="primary" disabled>💾 Save Numbers</button>
+      </div>
     </div>
   </div>
-</div>
 
-<!-- ✏️ Edit Honoree Modal -->
+</main>
+
+<!-- ============ MODALS ============ -->
+
 <div id="editHonoreeModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeEditHonoree">&times;</button>
-    <h2 data-i18n="hon.editTitle">✏️ Edit Honoree</h2>
-    <p id="editHonoreeName" style="font-weight:700;color:var(--primary-dark);margin:0.5rem 0 1rem;"></p>
+    <button class="close-btn" id="closeEditHonoree">×</button>
+    <h3 data-i18n="hon.editTitle">✏️ Edit Honoree</h3>
+    <p id="editHonoreeName" class="hint"></p>
     <div id="editAwardsList"></div>
-    <button class="btn-small primary" id="addAwardRowBtn" style="margin-top:0.5rem;" data-i18n="hon.addAward">+ Add Award</button>
-    <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-      <button class="secondary" id="cancelEditHonoree" data-i18n="common.cancel">Cancel</button>
-      <button class="primary" id="saveEditHonoree" data-i18n="common.save">💾 Save</button>
+    <button id="addAwardRowBtn" class="btn-small secondary" data-i18n="hon.addAwardRow">+ Add Award</button>
+    <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:1.25rem;">
+      <button id="cancelEditHonoree" class="secondary" data-i18n="hon.cancel">Cancel</button>
+      <button id="saveEditHonoree" class="primary" data-i18n="hon.save">💾 Save</button>
     </div>
   </div>
 </div>
 
-<!-- 📷 Camera Modal -->
 <div id="cameraModal" class="modal hidden">
-  <div class="modal-content" style="max-width:400px;text-align:center;">
-    <button class="close-btn" id="closeCameraModal">&times;</button>
-    <h2 data-i18n="ci.scanTitle">Scan Barcode</h2>
-    <div id="cameraReader" style="width:100%;margin-top:1rem;"></div>
+  <div class="modal-content">
+    <button class="close-btn" id="closeCameraModal">×</button>
+    <h3 data-i18n="ci.scanTitle">Scan Barcode</h3>
+    <div id="cameraReader"></div>
   </div>
 </div>
 
-<!-- 📇 Family Invitation Card Modal -->
 <div id="linkCardModal" class="modal hidden">
-  <div class="modal-content" style="max-width:520px;">
-    <button class="close-btn" id="closeLinkCard">&times;</button>
-
+  <div class="modal-content">
+    <button class="close-btn" id="closeLinkCard">×</button>
     <div class="card-toolbar">
-      <button class="btn-small primary" id="lcDownloadPng" data-i18n="inv.downloadPng">🖼️ Download PNG</button>
-      <button class="btn-small secondary" id="lcWa">💬 WhatsApp</button>
-      <button class="btn-small secondary" id="lcCopy" data-i18n="inv.copyLink">📋 Copy Invite Link</button>
+      <button id="lcDownloadPng" class="btn-small primary">🖼️ Download PNG</button>
+      <button id="lcWa" class="btn-small secondary">💬 WhatsApp</button>
+      <button id="lcCopy" class="btn-small secondary">📋 Copy Invite Link</button>
     </div>
-
-    <div id="invitationCard" class="invitation-card">
+    <div class="invitation-card" id="invitationCard">
       <div class="inv-header">
         <div class="inv-logo">🏅</div>
         <div class="inv-title-block">
           <div class="inv-event-name" id="icEventName">Kumon ASHR 2026</div>
-          <div class="inv-subtitle"><span class="en">Advanced Student Honour Roll</span> <span class="zh">進階學生榮譽榜</span></div>
+          <div class="inv-subtitle">Advanced Student Honour Roll <span class="zh">進階學生榮譽榜</span></div>
         </div>
       </div>
-
       <div class="inv-divider"></div>
-
       <div class="inv-body">
         <div class="inv-label">Honoured Student(s) <span class="zh">獲獎學生</span></div>
-        <div id="icStudents" class="inv-students"></div>
-
+        <div class="inv-students" id="icStudents"></div>
         <div class="inv-details-grid">
-          <div class="inv-detail">
+          <div>
             <div class="inv-detail-label">📅 Date <span class="zh">日期</span></div>
             <div class="inv-detail-value" id="icDate">—</div>
           </div>
-          <div class="inv-detail">
+          <div>
             <div class="inv-detail-label">🕐 Time <span class="zh">時間</span></div>
             <div class="inv-detail-value" id="icTime">—</div>
           </div>
-          <div class="inv-detail" style="grid-column:1/-1;">
+          <div style="grid-column:1 / -1;">
             <div class="inv-detail-label">📍 Venue <span class="zh">地點</span></div>
             <div class="inv-detail-value" id="icVenue">—</div>
           </div>
         </div>
-
         <div class="inv-barcode-section">
           <div class="inv-label">Check-in Barcode(s) <span class="zh">報到條碼</span></div>
-          <div id="icBarcodes" class="inv-barcodes"></div>
+          <div class="inv-barcodes" id="icBarcodes"></div>
         </div>
-
         <div class="inv-qr-section">
           <div class="inv-label">RSVP / Details <span class="zh">回覆與詳情</span></div>
-          <div id="icQr" class="inv-qr"></div>
+          <div class="inv-qr" id="icQr"></div>
           <div class="inv-qr-hint">Scan to confirm attendance <span class="zh">掃描以確認出席</span></div>
         </div>
       </div>
-
       <div class="inv-footer">
         <div class="inv-footer-text">Please present this card at check-in<span class="zh">請於報到時出示此卡</span></div>
         <div class="inv-footer-code" id="icFamilyCode">—</div>
@@ -378,45 +416,78 @@
   </div>
 </div>
 
-<!-- 🏷️ Barcodes Print Modal -->
-<div id="barcodesModal" class="modal hidden">
-  <div class="modal-content" style="max-width:800px;">
-    <button class="close-btn" id="closeBarcodes">&times;</button>
-    <h2 data-i18n="ci.barcodes">🏷️ Honoree Barcodes</h2>
-    <div id="barcodeContent" class="barcode-grid"></div>
-    <div style="text-align:right;margin-top:1rem;">
-      <button class="primary" id="printBarcodesBtn" data-i18n="ci.print">🖨️ Print</button>
+<div id="barcodeModal" class="modal hidden">
+  <div class="modal-content" style="max-width:900px;">
+    <button class="close-btn" id="closeBarcodeModal">×</button>
+    <h3 data-i18n="ci.printTitle">🏷️ Honoree Barcodes</h3>
+    <button id="printBarcodesBtn" class="primary" data-i18n="ci.print">🖨️ Print</button>
+    <div id="barcodeContent">
+      <div class="barcode-grid" id="barcodeGrid"></div>
     </div>
   </div>
 </div>
 
-<!-- ✏️ Resolve Unmatched Modal -->
-<div id="unmatchedEditModal" class="modal hidden">
+<!-- ✅ NEW: check-in confirmation modal -->
+<div id="checkinConfirmModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeUnmatchedEdit">&times;</button>
-    <h2 data-i18n="um.title">✏️ Resolve Unmatched Record</h2>
-    <div class="form-grid settings-grid" style="margin-top:1rem;">
-      <div class="field"><label data-i18n="th.center">Center</label><select id="umCenter"></select></div>
-      <div class="field um-search-wrap" style="position:relative;grid-column:1/-1;">
-        <label data-i18n="um.studentLabel">Student (search database)</label>
-        <input type="text" id="umSearch" placeholder="Type name or ID...">
-        <div id="umDropdown" class="search-dropdown hidden"></div>
-        <div id="umSelectedInfo" class="hidden" style="margin-top:0.5rem;font-size:0.9rem;color:var(--green);"></div>
-      </div>
-      <div class="field" style="grid-column:1/-1;">
-        <label id="umAwardsLabel" data-i18n="um.awardsLabel">Awards (subject & medals)</label>
-        <div id="umAwardsList"></div>
-        <button class="btn-small secondary" id="umAddAwardBtn" style="margin-top:0.5rem;" data-i18n="hon.addAward">+ Add Award</button>
+    <button class="close-btn" id="closeCheckinConfirm">×</button>
+    <h3 data-i18n="ci.confirmTitle">✅ Confirm Check-in</h3>
+    <div class="cc-number-wrap">
+      <div class="cc-number-chip" id="ccNumber">—</div>
+      <div>
+        <div class="cc-number-label" data-i18n="ci.confirmNumber">Number</div>
+        <div class="cc-number-note" id="ccNumberNote"></div>
       </div>
     </div>
-    <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-      <button class="secondary" id="umCancelBtn" data-i18n="common.cancel">Cancel</button>
-      <button class="primary" id="umSaveBtn" data-i18n="um.save">💾 Save as Honoree</button>
+    <div class="cc-name" id="ccName"></div>
+    <div class="cc-sub" id="ccSub"></div>
+    <div class="cc-field">
+      <div class="cc-label" data-i18n="ci.confirmGrade">Grade</div>
+      <div class="cc-value" id="ccGrade">—</div>
+    </div>
+    <div class="cc-field">
+      <div class="cc-label" data-i18n="ci.confirmAwards">Awards</div>
+      <div id="ccAwards"></div>
+    </div>
+    <div class="cc-actions">
+      <button id="ccCancelBtn" class="secondary" data-i18n="ci.confirmCancel">Cancel</button>
+      <button id="ccConfirmBtn" class="primary" data-i18n="ci.confirmBtn">✅ Confirm Check-in</button>
+    </div>
+  </div>
+</div>
+
+<div id="unmatchedEditModal" class="modal hidden">
+  <div class="modal-content">
+    <button class="close-btn" id="closeUnmatchedEdit">×</button>
+    <h3 data-i18n="um.title">✏️ Resolve Unmatched Record</h3>
+    <div class="form-grid">
+      <div class="field">
+        <label data-i18n="um.center">Center</label>
+        <select id="umCenter"></select>
+      </div>
+      <div class="field">
+        <label data-i18n="um.studentLabel">Student (search database)</label>
+        <div class="um-search-wrap" style="position:relative;">
+          <input type="text" id="umSearch" placeholder="Type name or ID...">
+          <div id="umDropdown" class="search-dropdown hidden"></div>
+        </div>
+      </div>
+    </div>
+    <p id="umSelectedInfo" class="hint hidden"></p>
+    <div class="field">
+      <label id="umAwardsLabel" data-i18n="um.awardsLabel">Awards (subject &amp; medals)</label>
+      <div id="umAwardsList"></div>
+    </div>
+    <button id="umAddAwardBtn" class="btn-small secondary" data-i18n="hon.addAwardRow">+ Add Award</button>
+    <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:1.25rem;">
+      <button id="umCancelBtn" class="secondary" data-i18n="common.cancel">Cancel</button>
+      <button id="umSaveBtn" class="primary" data-i18n="um.save">💾 Save as Honoree</button>
     </div>
   </div>
 </div>
 
 <div id="toast" class="toast hidden"></div>
+
 <script type="module" src="ashr.js"></script>
 </body>
 </html>

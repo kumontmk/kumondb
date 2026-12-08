@@ -31,8 +31,12 @@ let cameraActive = false;
 let manualMerges = {};
 let mergeMode = false;
 let mergeSelection = new Set();
-let honoreesLoaded = false;   //  repair guard
-let repairRunning = false;    // 🧟 repair guard
+let honoreesLoaded = false;   // repair guard
+let repairRunning = false;    // repair guard
+
+// ✅ NEW: check-in student numbers (drafts saved ONLY on explicit Save)
+let checkinNumberDrafts = new Map(); // uid -> { value: string, keys: string[] }
+let pendingCheckin = null;           // { keys, h } awaiting confirmation modal
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,7 +51,7 @@ function isInvitable(h) {
   if (!INVITE_REQUIRES_GOLD) return true;
   return (h.awards || []).some(a => (a.stars || 0) >= 3);
 }
-function safeKey(...parts) { return parts.join(' ').replace(/[.#$\[\]]/g, ' '); }
+function safeKey(...parts) { return parts.join(' ').replace(/[.#$\/\[\]]/g, ' '); }
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -169,7 +173,6 @@ function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 const CARD_FONT = "'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif";
-
 function familyTimeText(fam) {
   const famId = Object.keys(families).find(fid =>
     (families[fid].memberHonoreeIds || []).some(mid => fam.members.some(m => m.honoreeKey === mid))
@@ -303,7 +306,6 @@ function countUniqueFromIds(memberIds) {
   (memberIds || []).forEach(mid => { const e = resolveHonoreeEntry(mid); seen.add(studentUid(e?.[1]) || mid); });
   return seen.size;
 }
-
 function rsvpKeyStatus(rsvp, key) {
   if (!rsvp || !rsvp.status) return 'pending';
   return (rsvp.perStudentStatus || {})[key] || rsvp.status;
@@ -313,7 +315,6 @@ function attendingIds(fam) {
   if (!rsvp || rsvp.status !== 'attending') return [];
   return (fam.memberHonoreeIds || []).filter(k => currentKeyFor(k) && rsvpKeyStatus(rsvp, k) === 'attending');
 }
-
 function siblingHonoreeKeys(h, key) {
   const uid = studentUid(h);
   if (!uid) return [key];
@@ -425,6 +426,11 @@ function subscribeToEvent(eventId) {
   unsubscribers.forEach(fn => fn());
   unsubscribers = [];
   honoreesLoaded = false;
+  // ✅ NEW: never carry number drafts / pending confirmations across events
+  checkinNumberDrafts.clear();
+  pendingCheckin = null;
+  $('checkinConfirmModal')?.classList.add('hidden');
+  if ($('checkinSearch')) $('checkinSearch').value = '';
   const base = `ashrEvents/${eventId}`;
   const subs = [
     { path: `${base}/settings`, handler: (snap) => { eventSettings = snap.val() || {}; renderControlPanel(); updateEventStatus(); } },
@@ -433,7 +439,7 @@ function subscribeToEvent(eventId) {
     { path: `${base}/families`, handler: (snap) => { families = snap.val() || {}; renderLinks(); renderRSVPs(); renderSlotCapacity(); renderCheckinSlots(); maybeRepairAfterDeletions(); } },
     { path: `${base}/checkins`, handler: (snap) => { checkins = snap.val() || {}; renderCheckinSlots(); } },
     { path: `${base}/unmatched`, handler: (snap) => { unmatchedDb = snap.val() || {}; renderUnmatched(); } },
-    { path: `publicAshrLinks/${currentEventId}`, handler: (snap) => { portalsCache = {}; if (snap.exists()) snap.forEach(c => { portalsCache[c.key] = c.val(); }); renderLinks(); renderRSVPs(); maybeRepairAfterDeletions(); } },
+    { path: `publicAshrLinks/${eventId}`, handler: (snap) => { portalsCache = {}; if (snap.exists()) snap.forEach(c => { portalsCache[c.key] = c.val(); }); renderLinks(); renderRSVPs(); maybeRepairAfterDeletions(); } },
     { path: `${base}/manualMerges`, handler: (snap) => { manualMerges = snap.val() || {}; renderLinks(); renderRSVPs(); renderSlotCapacity(); renderCheckinSlots(); } },
   ];
   subs.forEach(({ path, handler }) => {
@@ -444,20 +450,11 @@ function subscribeToEvent(eventId) {
 
 // ============================================
 // 🧟 ZOMBIE-LINK REPAIR
-//   When an honoree is deleted, portals & family records still
-//   reference the dead key. This trims dead members, rewrites the
-//   portal familyKey so it keeps matching its family (RSVP kept),
-//   and DISABLES portals whose last honoured student disappeared.
-//   👯 Also retires SUPERSEDED family records: once siblings are
-//   combined and the NEW family has responded, the old per-student
-//   records (and their still-active links) are retired so the same
-//   student never shows twice in reports / exports / capacity.
-//   Runs automatically whenever honorees/links/families change; idempotent.
 // ============================================
 function maybeRepairAfterDeletions() {
   if (!honoreesLoaded || repairRunning) return;
   const updates = {};
-    // 🏫 Heal stale honoree records: the student moved center in the live DB.
+  // 🏫 Heal stale honoree records: the student moved center in the live DB.
   Object.entries(honorees).forEach(([k, h]) => {
     const live = liveStudentFor(h);
     if (!live) return;
@@ -469,8 +466,7 @@ function maybeRepairAfterDeletions() {
     if (String(live.id || '') !== String(h.studentId || '')) updates[`${hBase}/studentId`] = live.id;
     if (live.studentNumber && !h.studentNumber) updates[`${hBase}/studentNumber`] = live.studentNumber;
   });
-  // 🔁 Transfer-aware: a missing key that resolves by student number is
-  //    REMAPPED to the student's current record, never deleted.
+  // 🔁 Transfer-aware remap of portal members.
   Object.entries(portalsCache).forEach(([token, p]) => {
     const orig = p.members || [];
     if (!orig.length) return;
@@ -513,13 +509,11 @@ function maybeRepairAfterDeletions() {
     const kept = [...new Set(ids.map(k => currentKeyFor(k)).filter(Boolean))];
     const fBase = `ashrEvents/${currentEventId}/families/${fid}`;
     if (!kept.length) {
-      // Truly gone (no record anywhere) — only then remove the shell.
       if (ids.length || f.rsvp) updates[fBase] = null;
       return;
     }
     if (kept.length !== ids.length || kept.some((k, i) => k !== ids[i])) {
       updates[`${fBase}/memberHonoreeIds`] = kept;
-      // Carry per-student statuses / slots / reasons over to the new keys.
       const ps = migrateMap(f.rsvp?.perStudentStatus);
       const sl = migrateMap(f.rsvp?.perStudentSlots);
       const pr = migrateMap(f.rsvp?.perStudentReasons);
@@ -609,27 +603,10 @@ function renderTimeslots() {
     const div = document.createElement('div');
     if (editingSlotId === slotId) {
       div.className = 'timeslot-item editing';
-      div.innerHTML = `
-        <input type="time" class="edit-start" value="${escapeHtml(slot.start || '')}">
-        <span>–</span>
-        <input type="time" class="edit-end" value="${escapeHtml(slot.end || '')}">
-        <input type="number" class="edit-cap" min="1" value="${slot.capacity || 30}" style="width:80px;">
-        <div class="slot-actions">
-          <button class="btn-small primary" data-slot-action="save-edit" data-slot-id="${slotId}">${t('common.save', '💾 Save')}</button>
-          <button class="btn-small secondary" data-slot-action="cancel-edit" data-slot-id="${slotId}">${t('common.cancel', '✖')}</button>
-        </div>`;
+      div.innerHTML = `<input type="time" class="edit-start" value="${escapeHtml(slot.start || '')}"> <span>–</span> <input type="time" class="edit-end" value="${escapeHtml(slot.end || '')}"> <input type="number" class="edit-cap" min="1" value="${slot.capacity || 30}" style="width:80px;"> <div class="slot-actions"> <button class="btn-small primary" data-slot-action="save-edit" data-slot-id="${slotId}">${t('common.save', '💾 Save')}</button> <button class="btn-small secondary" data-slot-action="cancel-edit" data-slot-id="${slotId}">${t('common.cancel', '✖')}</button> </div>`;
     } else {
       div.className = `timeslot-item ${slot.isEnabled === false ? 'disabled' : ''}`;
-      div.innerHTML = `
-        <span class="slot-time">${escapeHtml(slot.start || '--:--')} – ${escapeHtml(slot.end || '--:--')}</span>
-        <span class="slot-cap">Cap: ${slot.capacity || 30}</span>
-        <div class="slot-actions">
-          <button class="btn-small primary" data-slot-action="edit" data-slot-id="${slotId}">${t('common.edit', '✏️ Edit')}</button>
-          <button class="btn-small ${slot.isEnabled === false ? 'primary' : 'secondary'}" data-slot-action="toggle" data-slot-id="${slotId}">
-            ${slot.isEnabled === false ? t('links.enable', '▶ Enable') : t('links.disable', '⏸ Disable')}
-          </button>
-          <button class="btn-small danger" data-slot-action="delete" data-slot-id="${slotId}">${t('common.delete', '🗑')}</button>
-        </div>`;
+      div.innerHTML = `<span class="slot-time">${escapeHtml(slot.start || '--:--')} – ${escapeHtml(slot.end || '--:--')}</span> <span class="slot-cap">Cap: ${slot.capacity || 30}</span> <div class="slot-actions"> <button class="btn-small primary" data-slot-action="edit" data-slot-id="${slotId}">${t('common.edit', '✏️ Edit')}</button> <button class="btn-small ${slot.isEnabled === false ? 'primary' : 'secondary'}" data-slot-action="toggle" data-slot-id="${slotId}"> ${slot.isEnabled === false ? t('links.enable', '▶ Enable') : t('links.disable', '⏸ Disable')} </button> <button class="btn-small danger" data-slot-action="delete" data-slot-id="${slotId}">${t('common.delete', '🗑')}</button> </div>`;
     }
     list.appendChild(div);
   });
@@ -684,7 +661,6 @@ async function addTimeslot() {
 // HONOREES
 // ============================================
 const TAB_TO_CENTER = { champs: 'champs', mk: 'mei keng', ts: 'tap siac', pt: 'pac tat' };
-
 function setupHonorees() {
   $('importExcelBtn').addEventListener('click', () => $('excelFileInput').click());
   $('excelFileInput').addEventListener('change', handleExcelImport);
@@ -714,7 +690,6 @@ function setupHonorees() {
   });
   populateCenterFilter();
 }
-
 function populateCenterFilter() {
   const sel = $('honoreeCenterFilter');
   Object.entries(allCentersData).forEach(([cid, c]) => {
@@ -723,7 +698,6 @@ function populateCenterFilter() {
     sel.appendChild(opt);
   });
 }
-
 async function handleExcelImport(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -758,7 +732,7 @@ async function handleExcelImport(e) {
         if (!studentNumber || !rawSubject) continue;
         const rule = subjectRule(rawSubject);
         if (!rule) { skippedSubject++; continue; }
-        const starCount = (starsRaw.match(/\*/g) || []).length;
+        const starCount = (starsRaw.match(/★/g) || []).length;
         if (starCount < 1 || starCount > 5) { skippedSubject++; continue; }
         if (starCount < rule.minStars) { skippedLow++; continue; }
         const rowKey = safeKey(sheetName, studentNumber, rawSubject, reportingMonth);
@@ -814,14 +788,7 @@ async function handleExcelImport(e) {
     if (Object.keys(updates).length) await update(ref(db), updates);
     $('importProgress').classList.add('hidden');
     $('importSummary').classList.remove('hidden');
-    $('importSummary').innerHTML = `
-      <div class="stat-grid">
-        <div class="stat-card"><div class="stat-value">${added}</div><div class="stat-label">${t('imp.added', 'Added')}</div></div>
-        <div class="stat-card"><div class="stat-value">${updated}</div><div class="stat-label">${t('imp.updated', 'Updated')}</div></div>
-        <div class="stat-card"><div class="stat-value">${skippedLow}</div><div class="stat-label">${t('imp.skipLow', 'Skipped (EFL <3★)')}</div></div>
-        <div class="stat-card"><div class="stat-value">${skippedSubject}</div><div class="stat-label">${t('imp.skipSubject', 'Skipped (subject)')}</div></div>
-        <div class="stat-card"><div class="stat-value">${unmatched}</div><div class="stat-label">${t('imp.unmatched', 'Unmatched')}</div></div>
-      </div>`;
+    $('importSummary').innerHTML = `<div class="stat-grid"> <div class="stat-card"><div class="stat-value">${added}</div><div class="stat-label">${t('imp.added', 'Added')}</div></div> <div class="stat-card"><div class="stat-value">${updated}</div><div class="stat-label">${t('imp.updated', 'Updated')}</div></div> <div class="stat-card"><div class="stat-value">${skippedLow}</div><div class="stat-label">${t('imp.skipLow', 'Skipped (EFL <3★)')}</div></div> <div class="stat-card"><div class="stat-value">${skippedSubject}</div><div class="stat-label">${t('imp.skipSubject', 'Skipped (subject)')}</div></div> <div class="stat-card"><div class="stat-value">${unmatched}</div><div class="stat-label">${t('imp.unmatched', 'Unmatched')}</div></div> </div>`;
     showToast(`${t('toast.importDone', 'Import complete')}: +${added}, ↻${updated}`, 'success');
   } catch (err) {
     console.error('Import error:', err);
@@ -830,7 +797,6 @@ async function handleExcelImport(e) {
   }
   e.target.value = '';
 }
-
 async function handleCompletersExcelImport(e) {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -925,14 +891,7 @@ async function handleCompletersExcelImport(e) {
     progress?.classList.add('hidden');
     if (summary) {
       summary.classList.remove('hidden');
-      summary.innerHTML = `
-        <div class="stat-grid">
-          <div class="stat-card"><div class="stat-value">${added}</div><div class="stat-label">${t('imp.added', 'Added')}</div></div>
-          <div class="stat-card"><div class="stat-value">${updated}</div><div class="stat-label">${t('imp.updated', 'Updated')}</div></div>
-          <div class="stat-card"><div class="stat-value">${newHonorees}</div><div class="stat-label">${t('imp.newHonorees', 'New Honorees')}</div></div>
-          <div class="stat-card"><div class="stat-value">${skippedSubject}</div><div class="stat-label">${t('imp.skipSubject', 'Skipped (subject)')}</div></div>
-          <div class="stat-card"><div class="stat-value">${unmatched}</div><div class="stat-label">${t('imp.unmatched', 'Unmatched')}</div></div>
-        </div>`;
+      summary.innerHTML = `<div class="stat-grid"> <div class="stat-card"><div class="stat-value">${added}</div><div class="stat-label">${t('imp.added', 'Added')}</div></div> <div class="stat-card"><div class="stat-value">${updated}</div><div class="stat-label">${t('imp.updated', 'Updated')}</div></div> <div class="stat-card"><div class="stat-value">${newHonorees}</div><div class="stat-label">${t('imp.newHonorees', 'New Honorees')}</div></div> <div class="stat-card"><div class="stat-value">${skippedSubject}</div><div class="stat-label">${t('imp.skipSubject', 'Skipped (subject)')}</div></div> <div class="stat-card"><div class="stat-value">${unmatched}</div><div class="stat-label">${t('imp.unmatched', 'Unmatched')}</div></div> </div>`;
     }
     showToast(`${t('toast.completersImportDone', 'Completers import complete')}: +${added}, ↻${updated}`, 'success');
   } catch (err) {
@@ -942,7 +901,6 @@ async function handleCompletersExcelImport(e) {
   }
   e.target.value = '';
 }
-
 async function clearCompleters() {
   const honoreeEntries = Object.entries(honorees || {}).filter(([_, h]) => (h.completions || []).length > 0);
   const unmatchedEntries = Object.entries(unmatchedDb || {}).filter(([_, r]) => r.sourceType === 'completer');
@@ -963,7 +921,6 @@ async function clearCompleters() {
     showToast(t('toast.completersCleared', 'Completers cleared'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
-
 function exportCompleters() {
   const rows = [];
   Object.values(honorees || {}).forEach(h => {
@@ -989,7 +946,6 @@ function exportCompleters() {
   downloadExcel(rows, `ASHR_Completers_${currentEventId}.xls`);
   showToast(t('toast.exportOk', 'Exported!'), 'success');
 }
-
 function renderUnmatched() {
   const list = $('unmatchedList');
   const rows = Object.entries(unmatchedDb || {});
@@ -999,62 +955,22 @@ function renderUnmatched() {
     const sb = b[1].sourceType === 'completer' ? 1 : 0;
     if (sa !== sb) return sa - sb;
     return String(a[1].sheetName || a[1].centreNameExcel || '').localeCompare(String(b[1].sheetName || b[1].centreNameExcel || '')) ||
-           String(a[1].studentNumber || a[1].studentId || '').localeCompare(String(b[1].studentNumber || b[1].studentId || ''));
+      String(a[1].studentNumber || a[1].studentId || '').localeCompare(String(b[1].studentNumber || b[1].studentId || ''));
   });
-  list.innerHTML = `
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>${t('th.source', 'Source')}</th>
-            <th>${t('th.ref', 'Ref')}</th>
-            <th>${t('th.sid', 'Student ID')}</th>
-            <th>${t('th.nameEn', 'Name (EN)')}</th>
-            <th>${t('th.nameCn', 'Name (CN)')}</th>
-            <th>${t('th.subject', 'Subject')}</th>
-            <th>${t('th.detail', 'Detail')}</th>
-            <th>${t('th.actions', 'Actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(([key, r]) => {
-            const isComp = r.sourceType === 'completer';
-            const source = isComp
-              ? `🎓 ${escapeHtml(t('hon.typeCompleter', 'Completer'))}`
-              : `🏅 ${escapeHtml(t('hon.typeAward', 'ASHR Award'))}`;
-            const refText = isComp
-              ? `${escapeHtml(t('um.row', 'Row'))} ${escapeHtml(r.rowNumber || '')}`
-              : escapeHtml(r.sheetName || '');
-            const studentId = escapeHtml(r.studentId || r.studentNumber || '');
-            const nameEn = escapeHtml(r.nameEn || r.nameAlphabet || '');
-            const nameCn = escapeHtml(r.nameCn || '');
-            const subject = escapeHtml(r.subjectOriginal || r.subject || '');
-            const centerDisplay = r.centreNameExcel || allCentersData[r.centerGuess]?.name || r.centerGuess || '—';
-            const detail = isComp
-              ? `${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')}<br>
-                 ${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}<br>
-                 ${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}`
-              : escapeHtml(r.stars || '');
-            return `
-              <tr>
-                <td>${source}</td>
-                <td>${refText}</td>
-                <td>${studentId}</td>
-                <td>${nameEn}</td>
-                <td>${nameCn}</td>
-                <td>${subject}</td>
-                <td>${detail}</td>
-                <td>
-                  <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-                    <button class="btn-small primary" data-um-edit="${escapeHtml(key)}">${t('um.edit', '✏️ Edit')}</button>
-                    <button class="btn-small danger" data-um-del="${escapeHtml(key)}">${t('common.delete', '🗑')}</button>
-                  </div>
-                </td>
-              </tr>`;
-          }).join('')}
-        </tbody>
-      </table>
-    </div>`;
+  list.innerHTML = `<div class="table-wrap"> <table class="data-table"> <thead> <tr> <th>${t('th.source', 'Source')}</th> <th>${t('th.ref', 'Ref')}</th> <th>${t('th.sid', 'Student ID')}</th> <th>${t('th.nameEn', 'Name (EN)')}</th> <th>${t('th.nameCn', 'Name (CN)')}</th> <th>${t('th.subject', 'Subject')}</th> <th>${t('th.detail', 'Detail')}</th> <th>${t('th.actions', 'Actions')}</th> </tr> </thead> <tbody> ${rows.map(([key, r]) => {
+    const isComp = r.sourceType === 'completer';
+    const source = isComp ? `🎓 ${escapeHtml(t('hon.typeCompleter', 'Completer'))}` : `🏅 ${escapeHtml(t('hon.typeAward', 'ASHR Award'))}`;
+    const refText = isComp ? `${escapeHtml(t('um.row', 'Row'))} ${escapeHtml(r.rowNumber || '')}` : escapeHtml(r.sheetName || '');
+    const studentId = escapeHtml(r.studentId || r.studentNumber || '');
+    const nameEn = escapeHtml(r.nameEn || r.nameAlphabet || '');
+    const nameCn = escapeHtml(r.nameCn || '');
+    const subject = escapeHtml(r.subjectOriginal || r.subject || '');
+    const centerDisplay = r.centreNameExcel || allCentersData[r.centerGuess]?.name || r.centerGuess || '—';
+    const detail = isComp
+      ? `${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')}<br>${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}<br>${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}`
+      : escapeHtml(r.stars || '');
+    return `<tr> <td>${source}</td> <td>${refText}</td> <td>${studentId}</td> <td>${nameEn}</td> <td>${nameCn}</td> <td>${subject}</td> <td>${detail}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-um-edit="${escapeHtml(key)}">${t('um.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-um-del="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td> </tr>`;
+  }).join('')} </tbody> </table> </div>`;
   list.querySelectorAll('[data-um-edit]').forEach(btn => {
     btn.addEventListener('click', () => openUnmatchedEdit(btn.dataset.umEdit));
   });
@@ -1068,7 +984,6 @@ function renderUnmatched() {
     });
   });
 }
-
 async function clearUnmatched() {
   const keys = Object.keys(unmatchedDb || {});
   if (!keys.length) return showToast('Nothing to clear', 'error');
@@ -1080,7 +995,6 @@ async function clearUnmatched() {
     showToast(t('toast.cleared', 'List cleared'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
-
 async function deleteAllHonorees() {
   const hCount = Object.keys(honorees).length;
   const fCount = Object.keys(families).length;
@@ -1100,7 +1014,6 @@ async function deleteAllHonorees() {
     showToast(t('toast.allCleared', 'All ASHR data cleared'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
-
 function handleManualSearch(e) {
   const q = e.target.value.trim().toLowerCase();
   const dropdown = $('manualSearchDropdown');
@@ -1155,7 +1068,6 @@ async function handleManualAdd() {
     $('manualAwardForm').classList.add('hidden');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
-
 function renderHonorees() {
   const search = ($('honoreeSearch').value || '').toLowerCase();
   const centerFilter = $('honoreeCenterFilter').value;
@@ -1185,20 +1097,7 @@ function renderHonorees() {
       `<span class="award-badge award-completer">🎓 ${escapeHtml(c.subject || c.subjectCanon || '')} ${escapeHtml(t('hon.completerWord', 'Completer'))}</span>`
     ).join('');
     const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>
-        <strong>${escapeHtml(h.nameCn || h.nameEn || '')}</strong><br>
-        <small>${escapeHtml(h.nameEn || '')}</small><br>
-        <span class="type-badge ${typeClass}">${escapeHtml(typeLabel)}</span>
-      </td>
-      <td>${escapeHtml(h.centerName || '')}</td>
-      <td>${awardsHtml}${completionsHtml}</td>
-      <td>
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-          <button class="btn-small primary" data-edit-honoree="${escapeHtml(key)}">${t('hon.edit', '✏️ Edit')}</button>
-          <button class="btn-small danger" data-del-honoree="${escapeHtml(key)}">${t('common.delete', '🗑')}</button>
-        </div>
-      </td>`;
+    tr.innerHTML = `<td> <strong>${escapeHtml(h.nameCn || h.nameEn || '')}</strong><br> <small>${escapeHtml(h.nameEn || '')}</small><br> <span class="type-badge ${typeClass}">${escapeHtml(typeLabel)}</span> </td> <td>${escapeHtml(h.centerName || '')}</td> <td>${awardsHtml}${completionsHtml}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-edit-honoree="${escapeHtml(key)}">${t('hon.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-del-honoree="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td>`;
     tbody.appendChild(tr);
   });
   tbody.querySelectorAll('[data-edit-honoree]').forEach(btn => {
@@ -1220,14 +1119,7 @@ function awardEditRow(subject, stars, reportingMonth) {
   const div = document.createElement('div');
   div.className = 'award-edit-row';
   div.dataset.rm = reportingMonth || '';
-  div.innerHTML = `
-    <select class="ae-subject">
-      ${['Math', 'Chinese', 'EFL', 'ERP'].map(s => `<option value="${s}" ${s === subject ? 'selected' : ''}>${s}</option>`).join('')}
-    </select>
-    <select class="ae-stars">
-      ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(n) === Number(stars) ? 'selected' : ''}>${'★'.repeat(n)}</option>`).join('')}
-    </select>
-    <button type="button" class="btn-small danger ae-del">${t('common.delete', '🗑')}</button>`;
+  div.innerHTML = `<select class="ae-subject"> ${['Math', 'Chinese', 'EFL', 'ERP'].map(s => `<option value="${s}" ${s === subject ? 'selected' : ''}>${s}</option>`).join('')} </select> <select class="ae-stars"> ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(n) === Number(stars) ? 'selected' : ''}>${'★'.repeat(n)}</option>`).join('')} </select> <button type="button" class="btn-small danger ae-del">${t('common.delete', '🗑')}</button>`;
   div.querySelector('.ae-del').addEventListener('click', () => div.remove());
   return div;
 }
@@ -1254,8 +1146,6 @@ async function saveEditHonoree() {
     if (dup) { dup.stars = Math.max(dup.stars, stars); dup.tier = tierFor(dup.stars); }
     else awards.push({ subject, stars, tier: tierFor(stars), reportingMonth: rm });
   }
-  // 🆕 A honoree may have ZERO awards as long as they keep a Completer
-  //    record (completer-only honoree). Block only when nothing remains.
   const existing = honorees[editingHonoreeKey];
   const hasCompleter = (existing?.completions || []).length > 0;
   if (!awards.length && !hasCompleter) {
@@ -1305,14 +1195,7 @@ function openUnmatchedEdit(key) {
     if (addBtn) addBtn.classList.add('hidden');
     if (saveBtn) saveBtn.textContent = t('um.saveCompleter', '💾 Save as Completer');
     const centerDisplay = r.centreNameExcel || allCentersData[r.centerGuess]?.name || r.centerGuess || '—';
-    list.innerHTML = `
-      <div class="completer-info">
-        <p><strong>${escapeHtml(r.nameCn || r.nameEn || '')}</strong> · #${escapeHtml(r.studentId || '')}</p>
-        <p>🎓 ${escapeHtml(r.subjectOriginal || r.subjectCanon || '')} ${escapeHtml(t('hon.typeCompleter', 'Completer'))}</p>
-        <p>${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')} · ${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}</p>
-        <p>${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}</p>
-        <p class="hint">${escapeHtml(t('um.completerHint', 'Select the matching student from the database to save this completer record.'))}</p>
-      </div>`;
+    list.innerHTML = `<div class="completer-info"> <p><strong>${escapeHtml(r.nameCn || r.nameEn || '')}</strong> · #${escapeHtml(r.studentId || '')}</p> <p>🎓 ${escapeHtml(r.subjectOriginal || r.subjectCanon || '')} ${escapeHtml(t('hon.typeCompleter', 'Completer'))}</p> <p>${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')} · ${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}</p> <p>${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}</p> <p class="hint">${escapeHtml(t('um.completerHint', 'Select the matching student from the database to save this completer record.'))}</p> </div>`;
   } else {
     if (label) label.textContent = t('um.awardsLabel', 'Awards (subject & medals)');
     if (addBtn) addBtn.classList.remove('hidden');
@@ -1467,7 +1350,6 @@ function setupLinks() {
   $('mergeCancelBtn').addEventListener('click', () => setMergeMode(false));
   $('mergeConfirmBtn').addEventListener('click', mergeSelectedFamilies);
 }
-
 function buildAshrFamilies() {
   const invitableEntries = Object.entries(honorees).filter(([_, h]) => isInvitable(h));
   const adj = {};
@@ -1515,7 +1397,6 @@ function buildAshrFamilies() {
   });
   return familyGroups;
 }
-
 function setMergeMode(on) {
   mergeMode = on;
   if (!on) mergeSelection.clear();
@@ -1653,7 +1534,6 @@ async function mergeSelectedFamilies() {
     showToast(t('toast.merged', '✅ Families merged — new link active, old links disabled'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
-
 function pickRowValue(row, ...keys) {
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff#]+/g, '');
   const map = {};
@@ -1806,7 +1686,6 @@ async function openLinkCard(fam) {
   $('icVenue').textContent = eventSettings.venue || '—';
   $('icTime').textContent = familyTimeText(fam);
   $('icFamilyCode').textContent = `FAM-${token.slice(0, 6).toUpperCase()}`;
-
   const studentsDiv = $('icStudents');
   studentsDiv.innerHTML = '';
   groupMembersForDisplay(fam.members).forEach(m => {
@@ -1818,13 +1697,9 @@ async function openLinkCard(fam) {
     const completionsHtml = (m.completions || []).map(c =>
       `<span class="award-badge award-completer">🎓 ${escapeHtml(c.subject || c.subjectCanon || '')} ${escapeHtml(t('hon.completerWord', 'Completer'))}</span>`
     ).join('');
-    div.innerHTML = `
-      <div class="inv-student-name">${escapeHtml(m.nameCn || m.nameEn || '')}</div>
-      <div class="inv-student-center">${escapeHtml(m.centerName || '')} · #${escapeHtml(m.studentNumber || '')}</div>
-      <div class="inv-student-awards">${awardsHtml}${completionsHtml}</div>`;
+    div.innerHTML = `<div class="inv-student-name">${escapeHtml(m.nameCn || m.nameEn || '')}</div> <div class="inv-student-center">${escapeHtml(m.centerName || '')} · #${escapeHtml(m.studentNumber || '')}</div> <div class="inv-student-awards">${awardsHtml}${completionsHtml}</div>`;
     studentsDiv.appendChild(div);
   });
-
   const barcodesDiv = $('icBarcodes');
   barcodesDiv.innerHTML = '';
   groupMembersForDisplay(fam.members).forEach(m => {
@@ -1839,7 +1714,6 @@ async function openLinkCard(fam) {
       `<div class="inv-barcode-student">${escapeHtml(m.nameCn || m.nameEn || m.studentNumber || '')}</div>`;
     barcodesDiv.appendChild(item);
   });
-
   $('linkCardModal').classList.remove('hidden');
   const qrDiv = $('icQr');
   const qrSection = qrDiv.closest('.inv-qr-section');
@@ -2015,7 +1889,6 @@ async function buildCardCanvas(fam) {
     throw err;
   }
 }
-
 async function downloadCardAsPng(fam) {
   try {
     const out = await buildCardCanvas(fam);
@@ -2039,7 +1912,6 @@ function getAttendingFamilies() {
     return famRec?.rsvp?.status === 'attending';
   });
 }
-
 async function exportAttendingCards() {
   if (cardsExporting) return;
   const fams = getAttendingFamilies().map(fam => {
@@ -2104,22 +1976,26 @@ function inviteMessageCn(name, url) {
 
 恭喜🎉 ${name} 同學於${currentEventId}年8月的進度達到超越學年的水平並獲得獎項，請問 ${name} 能否出席出席頒獎典禮呢？
 
-* 誠邀家長預留時間陪同子女出席，共同見證這項值得驕傲的學習里程碑。
+誠邀家長預留時間陪同子女出席，共同見證這項值得驕傲的學習里程碑。
+
 📌 頒獎典禮詳情
-* 活動名稱：公文式${currentEventId}年度最終教材完成者及超越學年頒獎典禮
-* 日期：12月12日（星期六）下午
-* 場次（共三場）：
-	1. 14:00–15:00
-	2. 16:00–17:00
-	3. 17:30–18:30 
-* 請於${currentEventId}年11月15日或之前，透過以下連結填妥出席登記及選擇出席場次，以便統籌座位及獎項安排：
+活動名稱：公文式${currentEventId}年度最終教材完成者及超越學年頒獎典禮
+日期：12月12日（星期六）下午
+場次（共三場）：
+14:00–15:00
+16:00–17:00
+17:30–18:30
+
+請於${currentEventId}年11月15日或之前，透過以下連結填妥出席登記及選擇出席場次，以便統籌座位及獎項安排：
 ${url}
 
 如有任何疑問，歡迎回覆查詢。衷心感謝各位家長一直以來的支持，並再次誠摯祝賀同學取得出色的成就！`;
 }
 function inviteMessageEn(name, url) {
   return `Dear Parent,
+
 Congratulations! 🎉 As of August ${currentEventId}, ${name} has progressed beyond their school grade level and earned an award. Will ${name} be able to attend the awards ceremony?
+
 We cordially invite you to set aside time to accompany your child and witness this proud learning milestone together.
 
 📌 Awards Ceremony Details
@@ -2141,7 +2017,7 @@ function centerExcelTab(centerId, centerName) {
   if (hay.includes('mei keng') || hay.includes('meikeng')) return 'MK';
   if (hay.includes('pac tat') || hay.includes('paktat')) return 'PT';
   if (hay.includes('tap siac') || hay.includes('tapsiac')) return 'TS';
-  return String(centerName || centerId || 'Other').replace(/[\[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Other';
+  return String(centerName || centerId || 'Other').replace(/[\[\]:*?\/\\]/g, ' ').trim().slice(0, 31) || 'Other';
 }
 function exportInvitationMessages() {
   if (typeof XLSX === 'undefined') return showToast(`${t('toast.err', 'Error')}: SheetJS (XLSX) not loaded`, 'error');
@@ -2190,7 +2066,7 @@ function setupRSVPs() {
   $('rsvpFilter').addEventListener('change', renderRSVPs);
   $('rsvpCenterFilter').addEventListener('change', renderRSVPs);
   populateRsvpCenterFilter();
-  populateRsvpTypeFilter(); 
+  populateRsvpTypeFilter();
   const menuBtn = $('exportMenuBtn');
   const menu = $('exportMenu');
   if (menuBtn && menu) {
@@ -2234,7 +2110,7 @@ function populateRsvpTypeFilter() {
   if (!anchor) return;
   const sel = document.createElement('select');
   sel.id = 'rsvpTypeFilter';
-  sel.className = anchor.className;          // inherit the exact same styling
+  sel.className = anchor.className;
   sel.style.cssText = anchor.style.cssText;
   [
     ['all', t('filter.allTypes', 'All Types')],
@@ -2249,7 +2125,6 @@ function populateRsvpTypeFilter() {
   sel.addEventListener('change', renderRSVPs);
   anchor.insertAdjacentElement('afterend', sel);
 }
-
 function countGuests(g) {
   if (!g) return 0;
   let c = 0;
@@ -2261,21 +2136,15 @@ function countGuests(g) {
   c += parseInt(g.others) || 0;
   return c;
 }
-
 function computeSlotCounts() {
   const counts = {};
   Object.keys(timeslots).forEach(sid => { counts[sid] = { students: 0, guests: 0 }; });
-
-  // 👯 Count from the SAME deduped rows as the RSVP table / Excel export:
-  //    one seat per unique student, responded families first (newest wins).
-  //    Legacy duplicate family records no longer inflate the capacity table.
   const ordered = buildRsvpRows().slice().sort((a, b) => {
     const ra = a.rsvp?.status ? 1 : 0;
     const rb = b.rsvp?.status ? 1 : 0;
     if (ra !== rb) return rb - ra;
     return String(b.rsvp?.submittedAt || '').localeCompare(String(a.rsvp?.submittedAt || ''));
   });
-
   const seenUids = new Set();
   ordered.forEach(row => {
     const rsvp = row.rsvp || {};
@@ -2288,7 +2157,6 @@ function computeSlotCounts() {
       if (st === 'attending') attending.push(m);
     });
     if (!attending.length) return;
-
     const guestCount = countGuests(rsvp.guests);
     if (rsvp.sameTimeslot && rsvp.sharedSlotId) {
       if (counts[rsvp.sharedSlotId]) {
@@ -2314,7 +2182,6 @@ function computeSlotCounts() {
   });
   return counts;
 }
-
 function buildRsvpRows() {
   const rows = [];
   const matchedFamIds = new Set();
@@ -2327,8 +2194,6 @@ function buildRsvpRows() {
     if (famId) matchedFamIds.add(famId);
     if (!portal && !famRec) return;
     const rsvp = famRec?.rsvp || null;
-    // 👯 Students whose CURRENT family already responded are covered —
-    // old pre-merge records must not surface them a second time.
     if (rsvp) fam.members.forEach(m => coveredUids.add(studentUid(m) || m.honoreeKey));
     rows.push({
       famId: famId || fam.key,
@@ -2338,8 +2203,6 @@ function buildRsvpRows() {
       linkDisabled: portal?.active === false
     });
   });
-  // 👯 Unmatched legacy records: newest response first, and never show
-  // a student already covered by a responded family (or an earlier row).
   const unmatched = Object.entries(families)
     .filter(([famId, famRec]) => !matchedFamIds.has(famId) && !famRec.mergedInto && !famRec.supersededBy)
     .sort((a, b) => String(b[1].rsvp?.submittedAt || '').localeCompare(String(a[1].rsvp?.submittedAt || '')));
@@ -2357,11 +2220,10 @@ function buildRsvpRows() {
   });
   return rows;
 }
-
 function renderRSVPs() {
   const filter = $('rsvpFilter').value;
   const centerFilter = $('rsvpCenterFilter')?.value || '';
-  const typeFilter = $('rsvpTypeFilter')?.value || 'all';   // 🎓 new
+  const typeFilter = $('rsvpTypeFilter')?.value || 'all';
   const tbody = $('rsvpTableBody');
   tbody.innerHTML = '';
   let attending = 0, declined = 0, pending = 0, totalGuests = 0;
@@ -2463,7 +2325,6 @@ function renderRSVPs() {
     });
   });
 }
-
 function renderSlotCapacity() {
   const counts = computeSlotCounts();
   const tbody = $('slotCapacityBody');
@@ -2473,13 +2334,7 @@ function renderSlotCapacity() {
     const total = c.students + c.guests;
     const isFull = c.students >= (slot.capacity || 30);
     const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</td>
-      <td><strong>${c.students}</strong></td>
-      <td>${slot.capacity || 30}</td>
-      <td>${c.guests}</td>
-      <td>${total}</td>
-      <td>${isFull ? `<span class="status-badge st-declined">${t('slot.full', 'FULL')}</span>` : slot.isEnabled === false ? `<span class="status-badge st-pending">${t('slot.disabled', 'Disabled')}</span>` : `<span class="status-badge st-attending">${t('slot.open', 'Open')}</span>`}</td>`;
+    tr.innerHTML = `<td>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</td> <td><strong>${c.students}</strong></td> <td>${slot.capacity || 30}</td> <td>${c.guests}</td> <td>${total}</td> <td>${isFull ? `<span class="status-badge st-declined">${t('slot.full', 'FULL')}</span>` : slot.isEnabled === false ? `<span class="status-badge st-pending">${t('slot.disabled', 'Disabled')}</span>` : `<span class="status-badge st-attending">${t('slot.open', 'Open')}</span>`}</td>`;
     tbody.appendChild(tr);
   });
 }
@@ -2535,12 +2390,9 @@ function currentLevelText(s) {
   if (!parts.length) Object.entries(norm).forEach(([k, v]) => add(k.charAt(0).toUpperCase() + k.slice(1), v));
   return parts.join('; ');
 }
-
 function exportRSVPs() {
   const rows = [];
   const seenUids = new Set();
-  // 👯 One row per student: responded families first (newest submission
-  //    wins), pending families last — stale duplicates can never export.
   const ordered = buildRsvpRows().slice().sort((a, b) => {
     const ra = a.rsvp?.status ? 1 : 0;
     const rb = b.rsvp?.status ? 1 : 0;
@@ -2581,7 +2433,6 @@ function exportRSVPs() {
   downloadExcel(rows, `ASHR_RSVP_${currentEventId}.xls`);
   showToast(t('toast.exportOk', 'Exported!'), 'success');
 }
-
 function downloadExcel(rows, filename) {
   const headers = Object.keys(rows[0]);
   let html = '<table><thead><tr>';
@@ -2610,6 +2461,143 @@ function setupCheckin() {
   });
   $('phoneScanBtn').addEventListener('click', startCameraScan);
   $('closeCameraModal').addEventListener('click', stopCameraScan);
+
+  // ✅ NEW: search before Check-in by Timeslot
+  $('checkinSearch').addEventListener('input', renderCheckinSlots);
+  $('checkinSearchClear').addEventListener('click', () => {
+    $('checkinSearch').value = '';
+    renderCheckinSlots();
+    $('checkinSearch').focus();
+  });
+
+  // ✅ NEW: explicit save for student numbers
+  $('saveCheckinNumbersBtn').addEventListener('click', saveCheckinNumbers);
+
+  // ✅ NEW: confirmation modal
+  $('ccConfirmBtn').addEventListener('click', confirmPendingCheckin);
+  $('ccCancelBtn').addEventListener('click', closeCheckinConfirm);
+  $('closeCheckinConfirm').addEventListener('click', closeCheckinConfirm);
+  document.addEventListener('keydown', (e) => {
+    if ($('checkinConfirmModal').classList.contains('hidden')) return;
+    if (e.key === 'Enter') { e.preventDefault(); confirmPendingCheckin(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeCheckinConfirm(); }
+  });
+
+  // 🏷️ Honoree barcodes (print)
+  $('honoreeBarcodesBtn').addEventListener('click', openBarcodeModal);
+  $('closeBarcodeModal').addEventListener('click', () => $('barcodeModal').classList.add('hidden'));
+  $('printBarcodesBtn').addEventListener('click', () => window.print());
+}
+
+// ============================================
+// ✅ NEW: STUDENT NUMBER HELPERS
+// ============================================
+function storedNumberFor(keys) {
+  for (const k of keys) {
+    const v = honorees[k]?.checkinNumber;
+    if (v !== undefined && v !== null && v !== '') return String(v);
+  }
+  return '';
+}
+function draftOrStoredNumber(keys, h) {
+  const uid = studentUid(h) || keys[0];
+  const draft = checkinNumberDrafts.get(uid);
+  if (draft) return draft.value;
+  return storedNumberFor(keys);
+}
+function updateCheckinSaveBar() {
+  const btn = $('saveCheckinNumbersBtn');
+  const hint = $('checkinDirtyHint');
+  if (!btn || !hint) return;
+  const count = checkinNumberDrafts.size;
+  btn.disabled = count === 0;
+  btn.textContent = count
+    ? `${t('ci.saveNumbers', '💾 Save Numbers')} (${count})`
+    : t('ci.saveNumbers', '💾 Save Numbers');
+  hint.textContent = count
+    ? `${count} ${t('ci.unsaved', 'unsaved change(s)')}`
+    : t('ci.noUnsaved', 'No changes to save');
+  hint.classList.toggle('dirty', count > 0);
+}
+async function saveCheckinNumbers() {
+  if (!checkinNumberDrafts.size) return showToast(t('ci.noUnsaved', 'No changes to save'), 'error');
+  const updates = {};
+  let n = 0;
+  checkinNumberDrafts.forEach(({ value, keys }) => {
+    const trimmed = String(value).trim();
+    const num = trimmed === '' ? null : Number(trimmed);
+    const storedVal = (num === null || !isFinite(num)) ? null : num;
+    let touched = false;
+    keys.forEach(k => {
+      if (!honorees[k]) return;
+      updates[`ashrEvents/${currentEventId}/honorees/${k}/checkinNumber`] = storedVal;
+      honorees[k].checkinNumber = storedVal; // optimistic local update
+      touched = true;
+    });
+    if (touched) n++;
+  });
+  if (!Object.keys(updates).length) {
+    checkinNumberDrafts.clear();
+    renderCheckinSlots();
+    return showToast(t('ci.noUnsaved', 'No changes to save'), 'error');
+  }
+  try {
+    await update(ref(db), updates);
+    checkinNumberDrafts.clear();
+    renderCheckinSlots();
+    showToast(`${t('ci.savedNumbers', '✅ Numbers saved')} (${n})`, 'success');
+  } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
+}
+
+// ============================================
+// ✅ NEW: CHECK-IN CONFIRMATION MODAL
+// ============================================
+function openCheckinConfirm(keys, h) {
+  pendingCheckin = { keys, h };
+  const num = draftOrStoredNumber(keys, h);
+  const chip = $('ccNumber');
+  chip.textContent = num !== '' ? num : '—';
+  chip.classList.toggle('empty', num === '');
+  $('ccNumberNote').textContent = num !== '' ? '' : t('ci.noNumber', 'Not assigned yet');
+  $('ccName').textContent = h.nameCn || h.nameEn || '';
+  $('ccSub').textContent = [
+    (h.nameCn && h.nameEn) ? h.nameEn : '',
+    h.centerName || '',
+    h.studentNumber ? `#${h.studentNumber}` : ''
+  ].filter(Boolean).join(' · ');
+  const dbStudent = dbStudentFor(h);
+  $('ccGrade').textContent = schoolGradeText(dbStudent) || '—';
+  const awardsHtml = (h.awards || []).map(a =>
+    `<span class="award-badge award-${(a.tier || 'bronze').toLowerCase()}">${medalFor(a.tier)} ${escapeHtml(a.subject)} ${'★'.repeat(a.stars || 0)}</span>`
+  ).join('');
+  const completionsHtml = (h.completions || []).map(c =>
+    `<span class="award-badge award-completer">🎓 ${escapeHtml(c.subject || c.subjectCanon || '')} ${escapeHtml(t('hon.completerWord', 'Completer'))}</span>`
+  ).join('');
+  $('ccAwards').innerHTML = (awardsHtml + completionsHtml) || '<span class="hint" style="margin-bottom:0;">—</span>';
+  $('checkinConfirmModal').classList.remove('hidden');
+  setTimeout(() => $('ccConfirmBtn').focus(), 50);
+}
+function closeCheckinConfirm() {
+  $('checkinConfirmModal').classList.add('hidden');
+  pendingCheckin = null;
+  if ($('tab-checkin').classList.contains('active')) $('scanInput').focus();
+}
+async function confirmPendingCheckin() {
+  if (!pendingCheckin) return;
+  const { keys, h } = pendingCheckin;
+  closeCheckinConfirm();
+  await performCheckin(keys, h);
+}
+async function performCheckin(keys, h) {
+  const result = $('scanResult');
+  try {
+    for (const k of keys) await set(ref(db, `ashrEvents/${currentEventId}/checkins/${k}`), {
+      checkedInAt: new Date().toISOString(),
+      checkedInBy: auth.currentUser?.email || ''
+    });
+    result.className = 'success';
+    result.textContent = `✅ ${h.nameCn || h.nameEn} ${t('toast.checkedIn', 'checked in!')}`;
+  } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
 
 async function handleScanValue(value, groupKeys = null) {
@@ -2660,9 +2648,7 @@ async function handleScanValue(value, groupKeys = null) {
     result.textContent = `⚠️ ${h.nameCn || h.nameEn} ${t('toast.notConfirmed', 'has not confirmed attendance.')}`;
     return;
   }
-  // 🔁 Align keys with the family's stored member keys (old-center keys
-  //    before the remap runs) so per-student status and check-in records
-  //    stay consistent with the check-in list.
+  // 🔁 Align keys with the family's stored member keys.
   if (famId) {
     const stored = families[famId].memberHonoreeIds || [];
     keys = keys.map(k => stored.find(mid => currentKeyFor(mid) === k) || k);
@@ -2674,21 +2660,20 @@ async function handleScanValue(value, groupKeys = null) {
     return;
   }
   keys = activeKeys;
-  try {
-    const anyChecked = keys.some(k => checkins[k]);
-    if (anyChecked) {
+  const anyChecked = keys.some(k => checkins[k]);
+  if (anyChecked) {
+    // Undo stays instant — no confirmation needed.
+    try {
       for (const k of keys) if (checkins[k]) await remove(ref(db, `ashrEvents/${currentEventId}/checkins/${k}`));
       result.className = 'success';
       result.textContent = `↩️ ${h.nameCn || h.nameEn} ${t('toast.checkedOut', 'checked OUT.')}`;
-    } else {
-      for (const k of keys) await set(ref(db, `ashrEvents/${currentEventId}/checkins/${k}`), {
-        checkedInAt: new Date().toISOString(),
-        checkedInBy: auth.currentUser?.email || ''
-      });
-      result.className = 'success';
-      result.textContent = `✅ ${h.nameCn || h.nameEn} ${t('toast.checkedIn', 'checked in!')}`;
-    }
-  } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
+    } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
+    return;
+  }
+  // ✅ NEW: every check-in (scan or button) goes through the confirmation modal.
+  result.className = '';
+  result.textContent = `🔎 ${h.nameCn || h.nameEn} — ${t('ci.pendingConfirm', 'awaiting confirmation…')}`;
+  openCheckinConfirm(keys, h);
 }
 
 function getConfirmedAttendeesBySlot() {
@@ -2725,34 +2710,113 @@ function getConfirmedAttendeesBySlot() {
 
 function renderCheckinSlots() {
   const container = $('checkinSlotList');
+  const q = ($('checkinSearch')?.value || '').trim().toLowerCase();
+  // Keep focus on a number input if a realtime re-render happens mid-typing.
+  const activeEl = document.activeElement;
+  const focusUid = (activeEl && activeEl.classList && activeEl.classList.contains('checkin-num-input'))
+    ? activeEl.dataset.numUid : null;
   container.innerHTML = '';
   const bySlot = getConfirmedAttendeesBySlot();
+  let shown = 0;
   Object.entries(bySlot).forEach(([slotId, { slot, attendees }]) => {
-    const checkedCount = attendees.filter(a => a.honoreeKeys.some(k => checkins[k])).length;
+    // ✅ NEW: alphabetical order within each timeslot (pinyin/EN name first).
+    attendees.sort((a, b) =>
+      String(a.nameEn || a.nameCn || '').localeCompare(String(b.nameEn || b.nameCn || ''), 'en', { sensitivity: 'base', numeric: true })
+    );
+    // ✅ NEW: live name / ID search.
+    const filtered = q
+      ? attendees.filter(a => [a.nameCn, a.nameEn, a.studentNumber].filter(Boolean).join(' ').toLowerCase().includes(q))
+      : attendees;
+    if (!filtered.length) return;
+    shown += filtered.length;
+    const checkedCount = filtered.filter(a => a.honoreeKeys.some(k => checkins[k])).length;
     const section = document.createElement('div');
     section.className = 'checkin-slot-section';
-    section.innerHTML = `
-      <div class="checkin-slot-header">
-        <h4>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</h4>
-        <span>${checkedCount}/${attendees.length} ${t('ci.arrived', 'arrived')}</span>
-      </div>
-      ${attendees.map(a => {
-        const isChecked = a.honoreeKeys.some(k => checkins[k]);
-        const checkedKey = a.honoreeKeys.find(k => checkins[k]);
-        const checkTime = isChecked ? new Date(checkins[checkedKey].checkedInAt).toLocaleTimeString() : '';
-        return `<div class="checkin-student-row ${isChecked ? 'checked-in' : ''}">
-          <span class="student-name">${escapeHtml(a.nameCn || a.nameEn)}</span>
-          ${isChecked ? `<span class="check-time">✓ ${escapeHtml(checkTime)}</span>` : ''}
-          <button class="checkin-toggle ${isChecked ? 'uncheck' : 'check'}" data-checkin-keys="${escapeHtml(a.honoreeKeys.join(','))}">
-            ${isChecked ? t('ci.undo', 'Undo') : t('ci.check', 'Check In')}
-          </button>
-        </div>`;
-      }).join('')}`;
+    section.innerHTML = `<div class="checkin-slot-header"> <h4>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</h4> <span>${checkedCount}/${filtered.length} ${t('ci.arrived', 'arrived')}</span> </div> ${filtered.map(a => {
+      const isChecked = a.honoreeKeys.some(k => checkins[k]);
+      const checkedKey = a.honoreeKeys.find(k => checkins[k]);
+      const checkTime = isChecked ? new Date(checkins[checkedKey].checkedInAt).toLocaleTimeString() : '';
+      const stored = storedNumberFor(a.honoreeKeys);
+      const draft = checkinNumberDrafts.get(a.uid);
+      const numVal = draft ? draft.value : stored;
+      return `<div class="checkin-student-row ${isChecked ? 'checked-in' : ''}">
+        <input type="number" class="checkin-num-input ${draft ? 'dirty' : ''}" min="0" step="1" inputmode="numeric"
+          placeholder="${escapeHtml(t('ci.numberPh', 'No.'))}" title="${escapeHtml(t('ci.numberTitle', 'Assign a number to this student'))}"
+          data-num-uid="${escapeHtml(a.uid)}" data-num-keys="${escapeHtml(a.honoreeKeys.join(','))}"
+          value="${escapeHtml(numVal)}">
+        <span class="student-name">${escapeHtml(a.nameCn || a.nameEn)}</span>
+        ${isChecked ? `<span class="check-time">✓ ${escapeHtml(checkTime)}</span>` : ''}
+        <button class="checkin-toggle ${isChecked ? 'uncheck' : 'check'}" data-checkin-keys="${escapeHtml(a.honoreeKeys.join(','))}">
+          ${isChecked ? t('ci.undo', 'Undo') : t('ci.check', 'Check In')}
+        </button>
+      </div>`;
+    }).join('')}`;
     container.appendChild(section);
+  });
+  if (!shown) {
+    container.innerHTML = `<p class="hint">${q ? escapeHtml(t('ci.noMatches', 'No students match your search')) : '—'}</p>`;
+  }
+  // ✅ NEW: number inputs — drafts only; nothing is written until Save is tapped.
+  container.querySelectorAll('.checkin-num-input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const uid = inp.dataset.numUid;
+      const keys = inp.dataset.numKeys.split(',').filter(Boolean);
+      const raw = inp.value.trim();
+      const stored = storedNumberFor(keys);
+      if (raw === stored) checkinNumberDrafts.delete(uid);
+      else checkinNumberDrafts.set(uid, { value: raw, keys });
+      inp.classList.toggle('dirty', checkinNumberDrafts.has(uid));
+      updateCheckinSaveBar();
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveCheckinNumbers(); }
+    });
   });
   container.querySelectorAll('[data-checkin-keys]').forEach(btn => {
     btn.addEventListener('click', () => handleScanValue('', btn.dataset.checkinKeys.split(',')));
   });
+  if (focusUid) {
+    const el = container.querySelector(`[data-num-uid="${CSS.escape(focusUid)}"]`);
+    if (el) el.focus();
+  }
+  updateCheckinSaveBar();
+}
+
+// ============================================
+// 🏷️ HONOREE BARCODES (PRINT)
+// ============================================
+function openBarcodeModal() {
+  const grid = $('barcodeGrid');
+  grid.innerHTML = '';
+  const bySlot = getConfirmedAttendeesBySlot();
+  const slotTextForUid = {};
+  Object.entries(bySlot).forEach(([sid, { slot, attendees }]) => {
+    attendees.forEach(a => { slotTextForUid[a.uid] = `${slot.start} – ${slot.end}`; });
+  });
+  const entries = Object.entries(honorees).sort((a, b) =>
+    String(a[1].nameEn || a[1].nameCn || '').localeCompare(String(b[1].nameEn || b[1].nameCn || ''), 'en', { sensitivity: 'base' })
+  );
+  if (!entries.length) {
+    grid.innerHTML = '<p class="hint">—</p>';
+  } else {
+    const seen = new Set();
+    entries.forEach(([key, h]) => {
+      const uid = studentUid(h) || key;
+      if (seen.has(uid)) return;
+      seen.add(uid);
+      const bv = h.barcodeValue || `ASHR${currentEventId}_${key}`;
+      const du = barcodeDataUrl(shortScanCode(bv), { height: 55, width: 2, fontSize: 12, margin: 6 });
+      const item = document.createElement('div');
+      item.className = 'barcode-item';
+      item.innerHTML = (du
+        ? `<img src="${du}" alt="${escapeHtml(bv)}" style="max-width:100%;height:auto;image-rendering:pixelated;">`
+        : `<div class="inv-barcode-fallback">${escapeHtml(shortScanCode(bv))}</div>`) +
+        `<div class="student-name">${escapeHtml(h.nameCn || h.nameEn || '')}</div>
+         <div class="barcode-slot">${escapeHtml(slotTextForUid[uid] || h.centerName || '')}</div>`;
+      grid.appendChild(item);
+    });
+  }
+  $('barcodeModal').classList.remove('hidden');
 }
 
 async function startCameraScan() {
@@ -2820,7 +2884,6 @@ async function startCameraScan() {
     $('cameraModal').classList.add('hidden');
   }
 }
-
 async function stopCameraScan() {
   $('cameraModal').classList.add('hidden');
   if (html5QrCode) {
@@ -2847,7 +2910,8 @@ function applyPlaceholders() {
     honoreeSearch: 'hon.filterPh',
     linkSearch: 'links.searchPh',
     scanInput: 'ci.scanPh',
-    umSearch: 'um.searchPh'
+    umSearch: 'um.searchPh',
+    checkinSearch: 'ci.searchPh'
   };
   Object.entries(ph).forEach(([id, key]) => {
     const el = $(id);

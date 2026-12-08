@@ -1,6 +1,6 @@
 export default {
   page: {
-    title: '🏅 Kumon ASHR ',
+    title: '🏅 Kumon ASHR',
     back: '← Centers',
     loading: 'Loading ASHR...',
     event: 'Event:',
@@ -93,11 +93,11 @@ export default {
     pending: 'No Response',
     inactive: 'Inactive',
   },
-  stat: { 
-    attending: 'Attending (students)', 
-    declined: 'Declined (students)', 
-    pending: 'No Response (students)', 
-    guests: 'Total Guests' 
+  stat: {
+    attending: 'Attending (students)',
+    declined: 'Declined (students)',
+    pending: 'No Response (students)',
+    guests: 'Total Guests'
   },
   slot: { full: 'FULL', open: 'Open', disabled: 'Disabled' },
   rsvp: {
@@ -107,7 +107,7 @@ export default {
     export: '📊 Export Excel',
     all: 'All',
     reset: 'Reset',
-    resetConfirm: 'Reset this family\'s RSVP? They will need to use the link to fill out the form again.'
+    resetConfirm: "Reset this family's RSVP? They will need to use the link to fill out the form again."
   },
   ci: {
     title: 'Scan to Check In',
@@ -120,7 +120,25 @@ export default {
     scanTitle: 'Scan Barcode',
     check: 'Check In',
     undo: 'Undo',
-    arrived: 'arrived'
+    arrived: 'arrived',
+    // ✅ NEW: search, student numbers, save bar, confirmation modal
+    searchPh: 'Search student name or ID...',
+    searchClear: '✖ Clear',
+    numberPh: 'No.',
+    numberTitle: 'Assign a number to this student',
+    saveNumbers: '💾 Save Numbers',
+    savedNumbers: '✅ Numbers saved',
+    unsaved: 'unsaved change(s)',
+    noUnsaved: 'No changes to save',
+    noMatches: 'No students match your search',
+    confirmTitle: '✅ Confirm Check-in',
+    confirmNumber: 'Number',
+    confirmGrade: 'Grade',
+    confirmAwards: 'Awards',
+    confirmBtn: '✅ Confirm Check-in',
+    confirmCancel: 'Cancel',
+    noNumber: 'Not assigned yet',
+    pendingConfirm: 'awaiting confirmation…'
   },
   th: {
     student: 'Student', center: 'Center', awards: 'Awards', actions: 'Actions',
@@ -128,7 +146,7 @@ export default {
     timeslot: 'Timeslot', students: 'Students', capacity: 'Capacity',
     guests: 'Guests', totalPeople: 'Total People', total: 'Total People',
     submitted: 'Submitted', sheet: 'Sheet', sid: 'Student ID',
-    nameEn: 'Name (EN)', nameCn: 'Name (CN)', subject: 'Subject', stars: 'Stars', slot: 'Timeslot', reason: 'Decline Reason',  
+    nameEn: 'Name (EN)', nameCn: 'Name (CN)', subject: 'Subject', stars: 'Stars', slot: 'Timeslot', reason: 'Decline Reason',
     source: 'Source', ref: 'Ref', detail: 'Detail', barcode: 'Barcode', date: 'Date', venue: 'Venue', deadline: 'RSVP Deadline'
   },
   um: {
@@ -167,17 +185,17 @@ export default {
     linkGen: 'Link generated', linksGen: 'new link(s) generated', merged: '✅ Families merged — new link active, old links disabled',
     noExport: 'No data to export', exportOk: 'Exported!',
     unknownCode: '❌ Unknown barcode', notConfirmed: 'has not confirmed attendance.',
+    studentDeclined: 'has declined attendance for this event.',
     checkedOut: 'checked OUT.', checkedIn: 'checked in!', cameraErr: 'Camera error',
     chooseStatus: 'Please choose whether you will attend',
     chooseSlot: 'Please select a timeslot',
     eachSlot: 'Please select a timeslot for each student',
     slotFullNow: 'is now full. Please choose another.',
-    rsvpOk: 'RSVP submitted successfully!',   
+    rsvpOk: 'RSVP submitted successfully!',
     noCompleters: 'No completer records',
     completersImportDone: 'Completers import complete',
     completersCleared: 'Completers cleared',
     rsvpReset: '✅ RSVP reset. The link is now fresh for the parents.',
-    // 🆕 Card Export Toasts
     noAttending: 'No attending families to export',
     renderCards: 'Rendering cards…',
     cardsOk: 'Cards exported',
@@ -186,7 +204,6 @@ export default {
     noLink: 'No invitation link for this family'
   },
   common: { save: '💾 Save', cancel: 'Cancel', delete: '🗑', edit: '✏️ Edit', copied: 'Copied!' },
-  // 🆕 Export Dropdown & Filters
   exp: {
     menu: 'Export',
     excel: 'Export Excel',
@@ -197,7 +214,8 @@ export default {
     bothHint: 'Excel + attending cards'
   },
   filter: {
-    allCenters: 'All Centers'
+    allCenters: 'All Centers',
+    allTypes: 'All Types'
   },
   inv: {
     loading: 'Loading invitation...',

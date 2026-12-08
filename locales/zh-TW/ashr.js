@@ -123,7 +123,25 @@ export default {
     scanTitle: '掃描條碼',
     check: '簽到',
     undo: '取消',
-    arrived: '已到達'
+    arrived: '已到達',
+    // ✅ 新增：搜尋、學生編號、儲存列、確認彈窗
+    searchPh: '搜尋學生姓名或學號...',
+    searchClear: '✖ 清除',
+    numberPh: '編號',
+    numberTitle: '為這位學生輸入編號',
+    saveNumbers: '💾 儲存編號',
+    savedNumbers: '✅ 編號已儲存',
+    unsaved: '項未儲存的變更',
+    noUnsaved: '沒有需要儲存的變更',
+    noMatches: '找不到符合的學生',
+    confirmTitle: '✅ 確認簽到',
+    confirmNumber: '編號',
+    confirmGrade: '年級',
+    confirmAwards: '獎項',
+    confirmBtn: '✅ 確認簽到',
+    confirmCancel: '取消',
+    noNumber: '尚未指派',
+    pendingConfirm: '等待確認…'
   },
   th: {
     student: '學生', center: '中心', awards: '獎項', actions: '操作',
@@ -170,6 +188,7 @@ export default {
     linkGen: '連結已產生', linksGen: '個新連結已產生', merged: '✅ 家庭已合併 — 新連結已啟用，舊連結已停用',
     noExport: '沒有可匯出的資料', exportOk: '已匯出！',
     unknownCode: '❌ 無法識別的條碼', notConfirmed: '尚未確認出席。',
+    studentDeclined: '已回覆不出席本活動。', // ✅ 新增
     checkedOut: '已取消簽到。', checkedIn: '已簽到！', cameraErr: '鏡頭錯誤',
     chooseStatus: '請選擇是否出席',
     chooseSlot: '請選擇時段',
@@ -200,7 +219,8 @@ export default {
     bothHint: 'Excel + 出席邀請卡'
   },
   filter: {
-    allCenters: '所有中心'
+    allCenters: '所有中心',
+    allTypes: '所有類型' // ✅ 新增
   },
   inv: {
     loading: '載入邀請中...',
