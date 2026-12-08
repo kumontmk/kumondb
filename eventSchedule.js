@@ -1,5 +1,5 @@
-// eventSchedule.js v5.3 — legend dropdown + staff-brief text export + UX polish
-// (keeps v5.2 extended zoom XXL/3XL; ALL existing IDs & behaviors unchanged)
+// eventSchedule.js v5.4 — ★ staff drag-to-reorder (⠿ handle, saved per event) on top of v5.3
+// (legend dropdown + staff-brief text export + UX polish; ALL existing IDs & behaviors unchanged)
 import { db } from './auth.js';
 import { ref, get, set, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -7,7 +7,6 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 const AUTHORIZED_EMAIL = "kumonchamps@gmail.com";
 const auth = getAuth();
 const $ = (id) => document.getElementById(id);
-
 const PALETTE = ['#4682B4','#e07a5f','#3d8b63','#9b5de5','#f4a261','#e63946','#2a9d8f','#6d6875','#d81159','#0096c7','#80b918','#b5838d'];
 const ZOOM_STEPS = [90, 140, 200, 260, 340, 440];   // S  M  L  XL  XXL  3XL
 const LANE_H = 48;        // normal lane height (px)
@@ -26,7 +25,7 @@ const state = {
   legendOpen: false, legendQuery: '', legendGroups: [],   // ★ legend dropdown state
   metrics: null, editingStaffId: null, editingTaskId: null, staffTab: 'emp', taskColor: ''
 };
-let drag = null, suppressClick = false, employeesLoaded = false, legendClickHandled = false;
+let drag = null, staffDrag = null, suppressClick = false, employeesLoaded = false, legendClickHandled = false;
 
 /* ============ HELPERS ============ */
 const t2m = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -216,13 +215,32 @@ function initApp() {
   $('taskLead')?.addEventListener('change', e => $('leadToggleBox')?.classList.toggle('on', e.target.checked));
   $('saveTaskBtn')?.addEventListener('click', saveTask);
   $('deleteTaskBtn')?.addEventListener('click', deleteTask);
-  setInterval(() => { if (!drag) renderNowLine(); }, 30000);
+
+  setInterval(() => { if (!drag && !staffDrag) renderNowLine(); }, 30000);
   setupGanttPointer();
+
+  /* ★ hint: staff reorder */
+  const hb = document.querySelector('.hint-bar');
+  if (hb && !hb.textContent.includes('reorder')) hb.append(' · drag ⠿ to reorder staff');
 }
 
 /* ============ DATA ============ */
 const currentEvent = () => state.events[state.currentEventId];
-function staffOf(ev) { return Object.entries(ev?.staff || {}).map(([id, s]) => ({ id, ...s })); }
+
+/* ★ manual staff order (drag ⠿ handle) — legacy events stay alphabetical until first drag */
+const staffCmp = (a, b) => {
+  const ao = typeof a.order === 'number' ? a.order : null;
+  const bo = typeof b.order === 'number' ? b.order : null;
+  if (ao != null && bo != null && ao !== bo) return ao - bo;
+  if (ao != null && bo == null) return -1;
+  if (ao == null && bo != null) return 1;
+  return String(a.name).localeCompare(String(b.name));
+};
+function nextStaffOrder(ev) {
+  const nums = staffOf(ev).map(s => s.order).filter(n => typeof n === 'number');
+  return nums.length ? Math.max(...nums) + 1 : null;
+}
+function staffOf(ev) { return Object.entries(ev?.staff || {}).map(([id, s]) => ({ id, ...s })).sort(staffCmp); }
 function tasksOf(ev) { return Object.entries(ev?.assignments || {}).map(([id, t]) => ({ id, ...t, startMin: t2m(t.start), endMin: t2m(t.end) })); }
 function getWindow(ev) {
   let s = t2m(ev?.start), e = t2m(ev?.end);
@@ -283,7 +301,6 @@ function renderPrintHead() {
   const cn = ev.centerId ? shortCenter(state.centersCache[ev.centerId]?.name || '') : '';
   el.innerHTML = `<h2>📊 ${esc(ev.name || 'Event Timetable')}</h2><div class="ph-sub">${esc(ev.date || '')}${cn ? ' · ' + esc(cn) : ''} · Staff ${staffOf(ev).length} · Tasks ${tasksOf(ev).length}</div>`;
 }
-
 function filteredStaff(ev) {
   const tasks = tasksOf(ev);
   return staffOf(ev).filter(st => {
@@ -291,7 +308,7 @@ function filteredStaff(ev) {
     if (state.hideEmpty && mine.length === 0) return false;
     if (!state.search) return true;
     return norm(st.name).includes(state.search) || mine.some(t => norm(leadInfo(t).title).includes(state.search));
-  }).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  }).sort(staffCmp);
 }
 function renderStats() {
   const ev = currentEvent(); const box = $('statChips'); if (!ev || !box) { if (box) box.innerHTML = ''; return; }
@@ -359,6 +376,7 @@ function renderBoothBar() {
     renderBoothBar(); renderGantt();
   };
 }
+
 function renderGantt() {
   const ev = currentEvent(); const g = $('gantt'); if (!ev || !g) { if (g) g.innerHTML = ''; return; }
   const win = getWindow(ev);
@@ -368,10 +386,8 @@ function renderGantt() {
   /* ★ v5.2: taller lanes at XXL/3XL so 3-line titles fit inside bars */
   const laneH = state.pxPerHour >= XXL_AT ? LANE_H_XXL : LANE_H;
   g.classList.toggle('z-xxl', state.pxPerHour >= XXL_AT);
-
   const staff = filteredStaff(ev);
   const allTasks = tasksOf(ev);
-
   let ticks = '';
   for (let m = win.start; m < win.end; m += 60) ticks += `<div class="tick" style="left:${(m - win.start) * pxm}px">${m2t(m)}</div>`;
   let cov = '';
@@ -380,7 +396,6 @@ function renderGantt() {
     cov += `<div class="cov cov${Math.min(3, n)}" style="flex:1" title="${m2t(b)}–${m2t(b + 30)} · ${n} task(s)"></div>`;
   }
   const nowX = nowLineX(win, pxm);
-
   let rows = '';
   staff.forEach(st => {
     const mine = allTasks.filter(t => t.staffId === st.id);
@@ -407,10 +422,9 @@ function renderGantt() {
       /* ★ booth shown ONLY here on the bar: plain name pill, no emoji */
       return `<div class="task-bar${li.lead ? ' lead' : ''}${width < 70 ? ' xs' : ''}${dim}${outside}${conf}" data-task="${t.id}" data-staff="${st.id}" style="left:${left}px;width:${width}px;top:${4 + t._lane * laneH}px;background:${color}" title="${li.lead ? '★ LEAD: ' : ''}${esc(li.title)}${bn ? ` · Booth: ${esc(bn)}` : ''} · ${t.start}–${t.end}${t.notes ? '\n' + esc(t.notes) : ''}"><i class="hdl l"></i><span class="tb-title">${li.lead ? '★ ' : ''}${esc(li.title)}</span><span class="tb-meta"><span class="tb-time">${t.start}–${t.end}</span>${bn ? `<span class="tb-booth" title="Booth: ${esc(bn)}">${esc(bn)}</span>` : ''}</span><i class="hdl r"></i></div>`;
     }).join('');
-    /* ★ staff meta = shift + workload */
-    rows += `<div class="g-row" style="direction:ltr;grid-template-columns:var(--staff-w) 1fr"><div class="g-staff" style="grid-column:1" data-act="edit-staff" data-staff="${st.id}" title="Click to edit shift / notes"><div class="g-staff-name">${esc(st.name)} <span class="badge ${st.type === 'parttimer' ? 'pt' : 'emp'}">${st.type === 'parttimer' ? 'PT' : 'EMP'}</span>${leads ? ` <span class="badge leadcount">★${leads}</span>` : ''}</div><div class="g-staff-meta">${ss != null ? `${st.shiftStart}–${st.shiftEnd}` : ''}${mine.length ? ` · ${mine.length} task${mine.length === 1 ? '' : 's'} · ${loadH}h` : ' · idle'}</div></div><div class="g-lanes" data-staff="${st.id}" style="grid-column:2;width:${totalW}px;height:${rowH}px;--hourpx:${state.pxPerHour}px;--lane-h:${laneH}px">${band}${bars}</div></div>`;
+    /* ★ staff meta = shift + workload · ★ v5.4: ⠿ drag handle for manual reorder */
+    rows += `<div class="g-row" style="direction:ltr;grid-template-columns:var(--staff-w) 1fr"><div class="g-staff" style="grid-column:1" data-act="edit-staff" data-staff="${st.id}" title="Click to edit shift / notes"><span class="staff-drag" data-dragstaff="${st.id}" title="Drag up / down to reorder">⠿</span><div class="g-staff-name">${esc(st.name)} <span class="badge ${st.type === 'parttimer' ? 'pt' : 'emp'}">${st.type === 'parttimer' ? 'PT' : 'EMP'}</span>${leads ? ` <span class="badge leadcount">★${leads}</span>` : ''}</div><div class="g-staff-meta">${ss != null ? `${st.shiftStart}–${st.shiftEnd}` : ''}${mine.length ? ` · ${mine.length} task${mine.length === 1 ? '' : 's'} · ${loadH}h` : ' · idle'}</div></div><div class="g-lanes" data-staff="${st.id}" style="grid-column:2;width:${totalW}px;height:${rowH}px;--hourpx:${state.pxPerHour}px;--lane-h:${laneH}px">${band}${bars}</div></div>`;
   });
-
   g.innerHTML = `<div class="g-head" style="direction:ltr;grid-template-columns:var(--staff-w) 1fr"><div class="g-corner" style="grid-column:1">👥 Staff (${staff.length})</div><div class="g-head-times" style="grid-column:2;width:${totalW}px">${ticks}<div class="cov-strip">${cov}</div>${nowX != null ? `<div class="now-line" style="left:${nowX}px"></div>` : ''}</div></div><div class="g-body">${rows || `<div style="padding:2rem;color:#64748b">No staff yet — click "👥 Add Staff".</div>`}</div>`;
   renderNowLine();
 }
@@ -454,7 +468,10 @@ function readableFitZoom() {
 function setupGanttPointer() {
   const g = $('gantt');
   if (!g) return;
+
+  /* ---- task bars: move / resize (unchanged) ---- */
   g.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.staff-drag')) return;   // ★ staff reorder handled below
     const bar = e.target.closest('.task-bar'); if (!bar) return;
     e.preventDefault();
     const mode = e.target.classList.contains('hdl.l') ? 'l' : e.target.classList.contains('hdl.r') ? 'r' : 'move';
@@ -484,8 +501,75 @@ function setupGanttPointer() {
     await update(ref(db, `eventTimetables/${state.currentEventId}/assignments/${d.id}`), { start: m2t(d.ns), end: m2t(d.ne) });
     toast(`⏱ Moved to ${m2t(d.ns)}–${m2t(d.ne)}`);
   });
+
+  /* ---- ★ v5.4: staff rows — drag ⠿ up / down to reorder (mouse + touch) ---- */
+  const finishStaffDrag = async (commit) => {
+    if (!staffDrag) return;
+    const d = staffDrag; staffDrag = null;
+    d.row.classList.remove('reordering');
+    document.body.classList.remove('staff-reordering');
+    if (!d.moved) return;
+    suppressClick = true; setTimeout(() => suppressClick = false, 0);
+    if (!commit) { renderGantt(); return; }
+    const ev = currentEvent(); if (!ev) { renderGantt(); return; }
+    // DOM order of the visible rows → merge back into the full staff list
+    // (hidden rows from search / "hide idle" keep their relative slots)
+    const visibleIds = [...g.querySelectorAll('.g-body .g-row .g-staff')].map(el => el.dataset.staff);
+    const all = staffOf(ev);
+    const byId = Object.fromEntries(all.map(s => [s.id, s]));
+    const visSet = new Set(visibleIds);
+    const newVis = visibleIds.map(id => byId[id]).filter(Boolean);
+    let vi = 0;
+    const merged = all.map(s => visSet.has(s.id) ? newVis[vi++] : s);
+    const updates = {};
+    merged.forEach((s, i) => {
+      if (s.order !== i) updates[`staff/${s.id}/order`] = i;
+      if (ev.staff?.[s.id]) ev.staff[s.id].order = i;   // optimistic local update
+    });
+    renderGantt();
+    if (!Object.keys(updates).length) return;
+    try {
+      await update(ref(db, `eventTimetables/${state.currentEventId}`), updates);
+      toast('↕️ Staff order saved');
+    } catch (err) { console.error('Staff reorder error:', err); toast('❌ Could not save staff order', 'err'); }
+  };
+  g.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('.staff-drag'); if (!h) return;
+    e.preventDefault(); e.stopPropagation();
+    const row = h.closest('.g-row'); if (!row) return;
+    staffDrag = { id: h.dataset.dragstaff, row, startY: e.clientY, moved: false };
+    try { h.setPointerCapture(e.pointerId); } catch {}
+    row.classList.add('reordering');
+    document.body.classList.add('staff-reordering');
+  });
+  g.addEventListener('pointermove', (e) => {
+    if (!staffDrag) return;
+    if (!staffDrag.row.isConnected) { finishStaffDrag(false); return; }   // a sync re-render happened mid-drag
+    e.preventDefault();
+    if (Math.abs(e.clientY - staffDrag.startY) > 4) staffDrag.moved = true;
+    if (!staffDrag.moved) return;
+    // auto-scroll near the top / bottom edge of the timetable
+    const sc = $('ganttScroll');
+    if (sc) {
+      const r = sc.getBoundingClientRect();
+      if (e.clientY < r.top + 70) sc.scrollTop -= 14;
+      else if (e.clientY > r.bottom - 50) sc.scrollTop += 14;
+    }
+    // live sortable: slide the dragged row past whichever row midpoint the pointer crosses
+    const body = g.querySelector('.g-body'); if (!body) return;
+    for (const r2 of body.querySelectorAll('.g-row')) {
+      if (r2 === staffDrag.row) continue;
+      const b = r2.getBoundingClientRect();
+      if (e.clientY < b.top + b.height / 2) { body.insertBefore(staffDrag.row, r2); return; }
+    }
+    if (body.lastElementChild !== staffDrag.row) body.appendChild(staffDrag.row);
+  });
+  g.addEventListener('pointerup', () => finishStaffDrag(true));
+  g.addEventListener('pointercancel', () => finishStaffDrag(false));
+
   g.addEventListener('click', (e) => {
     if (suppressClick) return;
+    if (e.target.closest('.staff-drag')) return;   // ★ tapping the handle never opens the edit modal
     const staffCell = e.target.closest('[data-act="edit-staff"]');
     if (staffCell) { openStaffModal(staffCell.dataset.staff); return; }
     if (e.target.closest('.task-bar')) return;
@@ -614,7 +698,10 @@ async function saveStaff() {
     const isPt = (e.terms || 'Full-time') === 'Part-time';
     entry = { type: isPt ? 'parttimer' : 'employee', refId: id, name: e.englishName, position: getEmpPositions(e).join(', ') || e.position || '', center: centerLabelForEmp(e), source: 'emp' };
   }
-  await set(push(ref(db, `eventTimetables/${evId}/staff`)), { ...entry, shiftStart, shiftEnd, notes });
+  const newStaff = { ...entry, shiftStart, shiftEnd, notes };
+  const ord = nextStaffOrder(currentEvent());
+  if (ord != null) newStaff.order = ord;   // ★ new staff joins at the bottom of the manual order
+  await set(push(ref(db, `eventTimetables/${evId}/staff`)), newStaff);
   toast('✅ Staff added'); closeModal('staffModal');
 }
 async function removeStaff() {
@@ -758,15 +845,15 @@ function openPtModal() {
 
 /* ============ ★ STAFF BRIEF (plain text) ============
    Format:
-   Marie (11:15 - 19:00)
-   - 11:25 to 12:15 - ASHR Orientation (Lead)
-   (booth-tagged tasks append "[Booth name]" — remove `${booth?...}` if unwanted) */
+     Marie (11:15 - 19:00)
+       11:25 to 12:15 - ASHR Orientation (Lead)
+   (booth-tagged tasks append "[Booth name]" — remove the booth suffix if unwanted) */
 function staffBriefText() {
   const ev = currentEvent(); if (!ev) return '';
   const staff = staffOf(ev).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const blocks = staff.map(s => {
     const mine = tasksOf(ev).filter(t => t.staffId === s.id).sort((a, b) => a.startMin - b.startMin);
-    const shift = s.shiftStart ? ` (${s.shiftStart} - ${s.shiftEnd})` : '';
+    const shift = s.shiftStart ? `(${s.shiftStart} - ${s.shiftEnd})` : '';
     const lines = mine.map(t => {
       const li = leadInfo(t);
       const booth = boothName(ev, t.boothId);
@@ -885,12 +972,15 @@ async function exportTableAsPNG() {
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Rendering…'; }
   const clone = source.cloneNode(true);
   clone.style.cssText += ';position:static;overflow:visible;width:max-content;max-height:none;height:auto;background:#fff;margin:0;box-shadow:none;border-radius:0;';
+  /* ★ v5.4: the ⠿ grip never appears in exported images */
+  clone.querySelectorAll('.staff-drag').forEach(el => el.remove());
   /* ★ keep the sticky-fix: names column stays LEFT in the capture */
   clone.querySelectorAll('.g-staff, .g-corner').forEach(el => {
     el.style.position = 'static';
     el.style.left = 'auto';
     el.style.right = 'auto';
     el.style.zIndex = 'auto';
+    if (el.classList.contains('g-staff')) el.style.paddingLeft = '.7rem';   // ★ restore pre-handle padding in the capture
   });
   const head = clone.querySelector('.g-head');
   if (head) { head.style.position = 'relative'; head.style.top = 'auto'; }

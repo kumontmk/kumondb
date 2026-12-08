@@ -254,3 +254,21 @@ button:hover{opacity:.92}button:active{transform:scale(.97)}
   .task-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .shift-band,.cov{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ============ ★ STAFF REORDER — drag ⠿ handle ============ */
+.g-staff{padding-left:1.6rem}
+.staff-drag{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:20px;height:30px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:1.05rem;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px;z-index:6}
+.staff-drag:hover{color:var(--primary-dark);background:#e8f0fe}
+.staff-drag:active{cursor:grabbing}
+.g-row.reordering{opacity:.6;box-shadow:0 6px 18px rgba(70,130,180,.28)}
+.g-row.reordering .g-staff{background:#e0f2fe!important;box-shadow:inset 0 0 0 2px var(--primary-dark)}
+.g-row.reordering .g-lanes{outline:2px dashed var(--primary-dark);outline-offset:-2px}
+body.staff-reordering{cursor:grabbing;user-select:none;-webkit-user-select:none}
+@media(max-width:768px){
+.g-staff{padding-left:1.35rem}
+.staff-drag{left:0;width:18px}
+}
+@media print{
+.staff-drag{display:none!important}
+.g-staff{padding-left:.7rem}
+}
