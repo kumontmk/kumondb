@@ -172,6 +172,20 @@ function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 const CARD_FONT = "'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif";
+const CARD_TITLE = 'KUMON ASHR 2026';
+const CARD_SUBTITLE = 'Advanced Student Honour Roll 公文式超越學年頒獎典禮';
+function applyCardHeaderText() {
+  const nameEl = $('icEventName');
+  if (nameEl) nameEl.textContent = CARD_TITLE;
+  const modal = $('linkCardModal');
+  if (!modal) return;
+  const walker = document.createTreeWalker(modal, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  while (walker.nextNode()) {
+    if (/Advanced Student Honour Roll|進階學生榮譽榜/.test(walker.currentNode.nodeValue)) hits.push(walker.currentNode);
+  }
+  hits.forEach((n, i) => { n.nodeValue = i === 0 ? CARD_SUBTITLE : ''; });
+}
 function familyTimeText(fam) {
   const famId = Object.keys(families).find(fid =>
     (families[fid].memberHonoreeIds || []).some(mid => fam.members.some(m => m.honoreeKey === mid))
@@ -1665,7 +1679,7 @@ async function openLinkCard(fam) {
   if (!entry) return;
   const [token] = entry;
   const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}ashr-invite.html?e=${encodeURIComponent(currentEventId)}&t=${encodeURIComponent(token)}`;
-  $('icEventName').textContent = eventDisplayName();
+  applyCardHeaderText();  
   $('icDate').textContent = eventSettings.eventDate ? new Date(eventSettings.eventDate).toLocaleDateString('en-GB') : '—';
   $('icVenue').textContent = eventSettings.venue || '—';
   $('icTime').textContent = familyTimeText(fam);
@@ -1763,7 +1777,7 @@ async function buildCardCanvas(fam) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, headerH);
     ctx.fillStyle = '#fff'; ctx.font = `40px ${CARD_FONT}`;
     ctx.fillText('🏅', pad, 68);
-    const title = eventDisplayName().toUpperCase();
+    const title = CARD_TITLE;
     const titleMax = W - pad - (pad + 64);
     let titleSize = 24;
     ctx.font = `800 ${titleSize}px ${CARD_FONT}`;
@@ -1772,7 +1786,7 @@ async function buildCardCanvas(fam) {
     }
     ctx.fillText(title, pad + 64, 50);
     ctx.font = `500 12px ${CARD_FONT}`;
-    ctx.fillText('Advanced Student Honour Roll 進階學生榮譽榜', pad + 64, 74);
+    ctx.fillText(CARD_SUBTITLE, pad + 64, 74);
     y += headerH;
     ctx.fillStyle = '#FFD700'; ctx.fillRect(0, y, W, divH); y += divH + 24;
     ctx.fillStyle = '#4682B4'; ctx.font = `700 11px ${CARD_FONT}`;
