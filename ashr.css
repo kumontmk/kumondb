@@ -458,3 +458,16 @@ font-variant-numeric: tabular-nums;
 .checkin-student-row { gap: 0.5rem; }
 .cc-actions { flex-direction: column-reverse; }
 }
+
+/* Action buttons size to their label, not the full row width */
+#importCompletersBtn,
+#clearCompletersBtn,
+#exportCompletersBtn,
+#generateAllLinksBtn,
+#exportMessagesBtn,
+#mergeLinksBtn {
+  width: auto !important;
+  flex: 0 1 auto !important;
+  justify-self: start;
+  max-width: 100%;
+}

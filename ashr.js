@@ -33,7 +33,6 @@ let mergeMode = false;
 let mergeSelection = new Set();
 let honoreesLoaded = false;   // repair guard
 let repairRunning = false;    // repair guard
-
 // ✅ NEW: check-in student numbers (drafts saved ONLY on explicit Save)
 let checkinNumberDrafts = new Map(); // uid -> { value: string, keys: string[] }
 let pendingCheckin = null;           // { keys, h } awaiting confirmation modal
@@ -51,7 +50,7 @@ function isInvitable(h) {
   if (!INVITE_REQUIRES_GOLD) return true;
   return (h.awards || []).some(a => (a.stars || 0) >= 3);
 }
-function safeKey(...parts) { return parts.join(' ').replace(/[.#$\/\[\]]/g, ' '); }
+function safeKey(...parts) { return parts.join(' ').replace(/[.#$/\[\]]/g, ' '); }
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -344,7 +343,6 @@ onAuthStateChanged(auth, async (user) => {
   $('page-loader').classList.add('hidden');
   $('mainContent').style.display = 'block';
 });
-
 function refreshAllDynamic() {
   renderControlPanel();
   updateEventStatus();
@@ -385,7 +383,6 @@ async function loadAllCenters() {
     }
   } catch (err) { console.error('Failed to load centers:', err); }
 }
-
 async function loadEventList() {
   const snap = await get(ref(db, 'ashrEvents'));
   const select = $('eventSelect');
@@ -957,20 +954,7 @@ function renderUnmatched() {
     return String(a[1].sheetName || a[1].centreNameExcel || '').localeCompare(String(b[1].sheetName || b[1].centreNameExcel || '')) ||
       String(a[1].studentNumber || a[1].studentId || '').localeCompare(String(b[1].studentNumber || b[1].studentId || ''));
   });
-  list.innerHTML = `<div class="table-wrap"> <table class="data-table"> <thead> <tr> <th>${t('th.source', 'Source')}</th> <th>${t('th.ref', 'Ref')}</th> <th>${t('th.sid', 'Student ID')}</th> <th>${t('th.nameEn', 'Name (EN)')}</th> <th>${t('th.nameCn', 'Name (CN)')}</th> <th>${t('th.subject', 'Subject')}</th> <th>${t('th.detail', 'Detail')}</th> <th>${t('th.actions', 'Actions')}</th> </tr> </thead> <tbody> ${rows.map(([key, r]) => {
-    const isComp = r.sourceType === 'completer';
-    const source = isComp ? `🎓 ${escapeHtml(t('hon.typeCompleter', 'Completer'))}` : `🏅 ${escapeHtml(t('hon.typeAward', 'ASHR Award'))}`;
-    const refText = isComp ? `${escapeHtml(t('um.row', 'Row'))} ${escapeHtml(r.rowNumber || '')}` : escapeHtml(r.sheetName || '');
-    const studentId = escapeHtml(r.studentId || r.studentNumber || '');
-    const nameEn = escapeHtml(r.nameEn || r.nameAlphabet || '');
-    const nameCn = escapeHtml(r.nameCn || '');
-    const subject = escapeHtml(r.subjectOriginal || r.subject || '');
-    const centerDisplay = r.centreNameExcel || allCentersData[r.centerGuess]?.name || r.centerGuess || '—';
-    const detail = isComp
-      ? `${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')}<br>${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}<br>${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}`
-      : escapeHtml(r.stars || '');
-    return `<tr> <td>${source}</td> <td>${refText}</td> <td>${studentId}</td> <td>${nameEn}</td> <td>${nameCn}</td> <td>${subject}</td> <td>${detail}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-um-edit="${escapeHtml(key)}">${t('um.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-um-del="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td> </tr>`;
-  }).join('')} </tbody> </table> </div>`;
+  list.innerHTML = `<div class="table-wrap"> <table class="data-table"> <thead> <tr> <th>${t('th.source', 'Source')}</th> <th>${t('th.ref', 'Ref')}</th> <th>${t('th.sid', 'Student ID')}</th> <th>${t('th.nameEn', 'Name (EN)')}</th> <th>${t('th.nameCn', 'Name (CN)')}</th> <th>${t('th.subject', 'Subject')}</th> <th>${t('th.detail', 'Detail')}</th> <th>${t('th.actions', 'Actions')}</th> </tr> </thead> <tbody> ${rows.map(([key, r]) => { const isComp = r.sourceType === 'completer'; const source = isComp ? `🎓 ${escapeHtml(t('hon.typeCompleter', 'Completer'))}` : `🏅 ${escapeHtml(t('hon.typeAward', 'ASHR Award'))}`; const refText = isComp ? `${escapeHtml(t('um.row', 'Row'))} ${escapeHtml(r.rowNumber || '')}` : escapeHtml(r.sheetName || ''); const studentId = escapeHtml(r.studentId || r.studentNumber || ''); const nameEn = escapeHtml(r.nameEn || r.nameAlphabet || ''); const nameCn = escapeHtml(r.nameCn || ''); const subject = escapeHtml(r.subjectOriginal || r.subject || ''); const centerDisplay = r.centreNameExcel || allCentersData[r.centerGuess]?.name || r.centerGuess || '—'; const detail = isComp ? `${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')}<br>${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}<br>${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}` : escapeHtml(r.stars || ''); return `<tr> <td>${source}</td> <td>${refText}</td> <td>${studentId}</td> <td>${nameEn}</td> <td>${nameCn}</td> <td>${subject}</td> <td>${detail}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-um-edit="${escapeHtml(key)}">${t('um.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-um-del="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td> </tr>`; }).join('')} </tbody> </table> </div>`;
   list.querySelectorAll('[data-um-edit]').forEach(btn => {
     btn.addEventListener('click', () => openUnmatchedEdit(btn.dataset.umEdit));
   });
@@ -1547,7 +1531,7 @@ function pickRowValue(row, ...keys) {
 function normalizeCenterText(s) {
   return String(s || '')
     .toLowerCase()
-    .replace(/kumon|公文式|education\s*cent(?:re|er)|教育中心|中心|centre|center|[\s\-_./()]+/g, ' ')
+    .replace(/kumon|公文式|education\s*cent(?:re|er)|教育中心|中心|centre|center|[\s-_./()]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -1685,7 +1669,8 @@ async function openLinkCard(fam) {
   $('icDate').textContent = eventSettings.eventDate ? new Date(eventSettings.eventDate).toLocaleDateString('en-GB') : '—';
   $('icVenue').textContent = eventSettings.venue || '—';
   $('icTime').textContent = familyTimeText(fam);
-  $('icFamilyCode').textContent = `FAM-${token.slice(0, 6).toUpperCase()}`;
+  const famCodeEl = $('icFamilyCode');
+  if (famCodeEl) { famCodeEl.textContent = ''; famCodeEl.classList.add('hidden'); }
   const studentsDiv = $('icStudents');
   studentsDiv.innerHTML = '';
   groupMembersForDisplay(fam.members).forEach(m => {
@@ -1715,15 +1700,8 @@ async function openLinkCard(fam) {
     barcodesDiv.appendChild(item);
   });
   $('linkCardModal').classList.remove('hidden');
-  const qrDiv = $('icQr');
-  const qrSection = qrDiv.closest('.inv-qr-section');
-  const qrUrl = await qrDataUrl(url, 280);
-  if (qrSection) qrSection.classList.remove('hidden');
-  if (qrUrl) qrDiv.innerHTML = `<img class="inv-qr-img" src="${qrUrl}" alt="RSVP QR">`;
-  else {
-    qrDiv.innerHTML = `<div class="inv-qr-missing">⚠️ QR unavailable<br>無法產生QR碼</div>`;
-    showToast('QR script failed to load — check the qrcode-generator script tag', 'error');
-  }
+  const qrSection = $('icQr')?.closest('.inv-qr-section');
+  if (qrSection) qrSection.classList.add('hidden');
   $('lcCopy').onclick = async () => {
     try { await navigator.clipboard.writeText(url); showToast(t('common.copied', 'Copied!'), 'success'); } catch {}
   };
@@ -1740,8 +1718,6 @@ async function openLinkCard(fam) {
 async function buildCardCanvas(fam) {
   const entry = Object.entries(portalsCache).find(([_, p]) => p.familyKey === fam.key);
   if (!entry) return null;
-  const [token] = entry;
-  const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}ashr-invite.html?e=${encodeURIComponent(currentEventId)}&t=${encodeURIComponent(token)}`;
   try {
     const disp = groupMembersForDisplay(fam.members);
     const bcImgs = [];
@@ -1751,8 +1727,6 @@ async function buildCardCanvas(fam) {
         bcImgs.push({ img: await loadImg(du), name: m.nameCn || m.nameEn || m.studentNumber || '' });
       }
     }
-    let qrImg = null;
-    try { qrImg = await loadImg(await qrDataUrl(url, 280)); } catch (e) { qrImg = null; }
     const W = 500, pad = 24, secPad = 16;
     const headerH = 104, divH = 6, footerH = 58;
     const badgeCount = (m) => (m.awards || []).length + (m.completions || []).length;
@@ -1775,8 +1749,7 @@ async function buildCardCanvas(fam) {
       return { bw, bh, itemH: 12 + bh + 24 + 12 };
     });
     const bcH = secPad + 22 + bcItems.reduce((s, it) => s + it.itemH + 12, 0) + secPad;
-    const qrH = qrImg ? (secPad * 2 + 22 + 140 + 24) : 0;
-    const H = headerH + divH + 24 + studentsH + 4 + detH + 16 + bcH + 16 + qrH + (qrImg ? 24 : 8) + footerH;
+    const H = headerH + divH + 24 + studentsH + 4 + detH + 16 + bcH + 16 + 8 + footerH;
     const S = 2;
     const canvas = document.createElement('canvas');
     canvas.width = W * S; canvas.height = H * S;
@@ -1864,24 +1837,11 @@ async function buildCardCanvas(fam) {
       yy += it.itemH + 12;
     });
     y += bcH + 16;
-    if (qrImg) {
-      ctx.fillStyle = '#f8fafc'; rr(ctx, pad, y, W - 2 * pad, qrH, 10); ctx.fill();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#4682B4'; ctx.font = `700 11px ${CARD_FONT}`;
-      ctx.fillText('RSVP / DETAILS 回覆與詳情', W / 2, y + secPad + 11);
-      ctx.drawImage(qrImg, W / 2 - 70, y + secPad + 22, 140, 140);
-      ctx.fillStyle = '#666'; ctx.font = `11px ${CARD_FONT}`;
-      ctx.fillText('Scan to confirm attendance 掃描以確認出席', W / 2, y + secPad + 22 + 140 + 18);
-      ctx.textAlign = 'left';
-      y += qrH + 24;
-    } else y += 8;
+    y += 8;
     ctx.fillStyle = '#4682B4'; ctx.fillRect(0, y, W, footerH);
     ctx.fillStyle = '#fff'; ctx.font = `500 11px ${CARD_FONT}`;
     ctx.fillText('Please present this card at check-in', pad, y + 25);
     ctx.fillText('請於報到時出示此卡', pad, y + 43);
-    ctx.font = `700 12px 'Courier New',monospace`; ctx.textAlign = 'right';
-    ctx.fillText(`FAM-${token.slice(0, 6).toUpperCase()}`, W - pad, y + 34);
-    ctx.textAlign = 'left';
     const names = disp.map(m => m.nameCn || m.nameEn).join('_').replace(/\s+/g, '');
     return { canvas, filename: `ASHR_Invite_${names || 'family'}.png` };
   } catch (err) {
@@ -1935,7 +1895,7 @@ async function exportAttendingCards() {
       if (!out) { skipped++; continue; }
       let filename = out.filename;
       let dup = 2;
-      while (usedNames.has(filename)) filename = out.filename.replace(/\.png$/, `_${dup++}.png`);
+      while (usedNames.has(filename)) filename = out.filename.replace(/.png$/, `_${dup++}.png`);
       usedNames.add(filename);
       if (useZip) {
         zip.file(filename, out.canvas.toDataURL('image/png').split(',')[1], { base64: true });
@@ -2041,7 +2001,8 @@ function exportInvitationMessages() {
   tabNames.forEach(tab => {
     const students = tabMap[tab].sort((a, b) =>
       String(a.nameCn || a.nameEn || '').localeCompare(String(b.nameCn || b.nameEn || '')) ||
-      String(a.studentNumber || '').localeCompare(String(b.studentNumber || '')));
+      String(a.studentNumber || '').localeCompare(String(b.studentNumber || ''))
+    );
     const sheetRows = students.map(s => {
       const cnName = s.nameCn || s.nameEn || '';
       const enName = s.nameEn || s.nameCn || '';
@@ -2461,7 +2422,6 @@ function setupCheckin() {
   });
   $('phoneScanBtn').addEventListener('click', startCameraScan);
   $('closeCameraModal').addEventListener('click', stopCameraScan);
-
   // ✅ NEW: search before Check-in by Timeslot
   $('checkinSearch').addEventListener('input', renderCheckinSlots);
   $('checkinSearchClear').addEventListener('click', () => {
@@ -2469,10 +2429,8 @@ function setupCheckin() {
     renderCheckinSlots();
     $('checkinSearch').focus();
   });
-
   // ✅ NEW: explicit save for student numbers
   $('saveCheckinNumbersBtn').addEventListener('click', saveCheckinNumbers);
-
   // ✅ NEW: confirmation modal
   $('ccConfirmBtn').addEventListener('click', confirmPendingCheckin);
   $('ccCancelBtn').addEventListener('click', closeCheckinConfirm);
@@ -2482,7 +2440,6 @@ function setupCheckin() {
     if (e.key === 'Enter') { e.preventDefault(); confirmPendingCheckin(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeCheckinConfirm(); }
   });
-
   // 🏷️ Honoree barcodes (print)
   $('honoreeBarcodesBtn').addEventListener('click', openBarcodeModal);
   $('closeBarcodeModal').addEventListener('click', () => $('barcodeModal').classList.add('hidden'));
@@ -2599,7 +2556,6 @@ async function performCheckin(keys, h) {
     result.textContent = `✅ ${h.nameCn || h.nameEn} ${t('toast.checkedIn', 'checked in!')}`;
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
-
 async function handleScanValue(value, groupKeys = null) {
   if (!value && !groupKeys) return;
   const result = $('scanResult');
@@ -2675,7 +2631,6 @@ async function handleScanValue(value, groupKeys = null) {
   result.textContent = `🔎 ${h.nameCn || h.nameEn} — ${t('ci.pendingConfirm', 'awaiting confirmation…')}`;
   openCheckinConfirm(keys, h);
 }
-
 function getConfirmedAttendeesBySlot() {
   const bySlot = {};
   Object.entries(timeslots).sort((a, b) => (a[1].start || '').localeCompare(b[1].start || '')).forEach(([slotId, slot]) => {
@@ -2707,7 +2662,6 @@ function getConfirmedAttendeesBySlot() {
   });
   return bySlot;
 }
-
 function renderCheckinSlots() {
   const container = $('checkinSlotList');
   const q = ($('checkinSearch')?.value || '').trim().toLowerCase();
@@ -2732,25 +2686,17 @@ function renderCheckinSlots() {
     const checkedCount = filtered.filter(a => a.honoreeKeys.some(k => checkins[k])).length;
     const section = document.createElement('div');
     section.className = 'checkin-slot-section';
-    section.innerHTML = `<div class="checkin-slot-header"> <h4>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</h4> <span>${checkedCount}/${filtered.length} ${t('ci.arrived', 'arrived')}</span> </div> ${filtered.map(a => {
-      const isChecked = a.honoreeKeys.some(k => checkins[k]);
-      const checkedKey = a.honoreeKeys.find(k => checkins[k]);
-      const checkTime = isChecked ? new Date(checkins[checkedKey].checkedInAt).toLocaleTimeString() : '';
-      const stored = storedNumberFor(a.honoreeKeys);
-      const draft = checkinNumberDrafts.get(a.uid);
-      const numVal = draft ? draft.value : stored;
-      return `<div class="checkin-student-row ${isChecked ? 'checked-in' : ''}">
-        <input type="number" class="checkin-num-input ${draft ? 'dirty' : ''}" min="0" step="1" inputmode="numeric"
-          placeholder="${escapeHtml(t('ci.numberPh', 'No.'))}" title="${escapeHtml(t('ci.numberTitle', 'Assign a number to this student'))}"
-          data-num-uid="${escapeHtml(a.uid)}" data-num-keys="${escapeHtml(a.honoreeKeys.join(','))}"
-          value="${escapeHtml(numVal)}">
-        <span class="student-name">${escapeHtml(a.nameCn || a.nameEn)}</span>
-        ${isChecked ? `<span class="check-time">✓ ${escapeHtml(checkTime)}</span>` : ''}
-        <button class="checkin-toggle ${isChecked ? 'uncheck' : 'check'}" data-checkin-keys="${escapeHtml(a.honoreeKeys.join(','))}">
-          ${isChecked ? t('ci.undo', 'Undo') : t('ci.check', 'Check In')}
-        </button>
-      </div>`;
-    }).join('')}`;
+    section.innerHTML = `<div class="checkin-slot-header"> <h4>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</h4> <span>${checkedCount}/${filtered.length} ${t('ci.arrived', 'arrived')}</span> </div> ${filtered.map(a => { const isChecked = a.honoreeKeys.some(k => checkins[k]); const checkedKey = a.honoreeKeys.find(k => checkins[k]); const checkTime = isChecked ? new Date(checkins[checkedKey].checkedInAt).toLocaleTimeString() : ''; const stored = storedNumberFor(a.honoreeKeys); const draft = checkinNumberDrafts.get(a.uid); const numVal = draft ? draft.value : stored; return `<div class="checkin-student-row ${isChecked ? 'checked-in' : ''}">
+<input type="number" class="checkin-num-input ${draft ? 'dirty' : ''}" min="0" step="1" inputmode="numeric"
+placeholder="${escapeHtml(t('ci.numberPh', 'No.'))}" title="${escapeHtml(t('ci.numberTitle', 'Assign a number to this student'))}"
+data-num-uid="${escapeHtml(a.uid)}" data-num-keys="${escapeHtml(a.honoreeKeys.join(','))}"
+value="${escapeHtml(numVal)}">
+<span class="student-name">${escapeHtml(a.nameCn || a.nameEn)}</span>
+${isChecked ? `<span class="check-time">✓ ${escapeHtml(checkTime)}</span>` : ''}
+<button class="checkin-toggle ${isChecked ? 'uncheck' : 'check'}" data-checkin-keys="${escapeHtml(a.honoreeKeys.join(','))}">
+${isChecked ? t('ci.undo', 'Undo') : t('ci.check', 'Check In')}
+</button>
+</div>`; }).join('')}`;
     container.appendChild(section);
   });
   if (!shown) {
@@ -2811,14 +2757,12 @@ function openBarcodeModal() {
       item.innerHTML = (du
         ? `<img src="${du}" alt="${escapeHtml(bv)}" style="max-width:100%;height:auto;image-rendering:pixelated;">`
         : `<div class="inv-barcode-fallback">${escapeHtml(shortScanCode(bv))}</div>`) +
-        `<div class="student-name">${escapeHtml(h.nameCn || h.nameEn || '')}</div>
-         <div class="barcode-slot">${escapeHtml(slotTextForUid[uid] || h.centerName || '')}</div>`;
+        `<div class="student-name">${escapeHtml(h.nameCn || h.nameEn || '')}</div> <div class="barcode-slot">${escapeHtml(slotTextForUid[uid] || h.centerName || '')}</div>`;
       grid.appendChild(item);
     });
   }
   $('barcodeModal').classList.remove('hidden');
 }
-
 async function startCameraScan() {
   if (typeof Html5Qrcode === 'undefined') {
     showToast('Scanner library missing — check the html5-qrcode script tag', 'error');
