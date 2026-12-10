@@ -2646,35 +2646,48 @@ async function handleScanValue(value, groupKeys = null) {
   openCheckinConfirm(keys, h);
 }
 function getConfirmedAttendeesBySlot() {
-  const bySlot = {};
-  Object.entries(timeslots).sort((a, b) => (a[1].start || '').localeCompare(b[1].start || '')).forEach(([slotId, slot]) => {
-    if (slot.isEnabled === false) return;
-    const attendees = [];
-    Object.values(families).forEach(fam => {
-      const rsvp = fam.rsvp;
-      if (!rsvp || rsvp.status !== 'attending') return;
-      const memberIds = attendingIds(fam);
-      const uidOf = mid => { const e = resolveHonoreeEntry(mid); return studentUid(e?.[1]) || mid; };
-      const slotForUid = {};
-      if (rsvp.sameTimeslot && rsvp.sharedSlotId) {
-        memberIds.forEach(mid => { const uid = uidOf(mid); if (!slotForUid[uid]) slotForUid[uid] = rsvp.sharedSlotId; });
-      } else if (rsvp.perStudentSlots) {
-        memberIds.forEach(mid => { const uid = uidOf(mid); if (!(uid in slotForUid)) slotForUid[uid] = rsvp.perStudentSlots[mid]; });
-      }
-      Object.entries(slotForUid).forEach(([uid, sid]) => {
-        if (sid !== slotId) return;
-        const keys = memberIds.filter(mid => uidOf(mid) === uid);
-        const e = resolveHonoreeEntry(keys[0]);
-        const first = e?.[1];
-        if (!first) return;
-        const existing = attendees.find(a => a.uid === uid);
-        if (existing) existing.honoreeKeys.push(...keys);
-        else attendees.push({ uid, honoreeKeys: keys, honoreeKey: keys[0], ...first });
-      });
-    });
-    if (attendees.length) bySlot[slotId] = { slot, attendees };
-  });
-  return bySlot;
+const bySlot = {};
+const slotEntries = Object.entries(timeslots).sort((a, b) => (a[1].start || '').localeCompare(b[1].start || ''));
+const uidOf = mid => { const e = resolveHonoreeEntry(mid); return studentUid(e?.[1]) || currentKeyFor(mid) || mid; };
+// Newest submitted RSVP wins when a student sits in more than one family record.
+const famList = Object.values(families)
+.filter(f => f && f.rsvp && f.rsvp.status === 'attending' && !f.mergedInto && !f.supersededBy)
+.sort((a, b) => String(b.rsvp?.submittedAt || '').localeCompare(String(a.rsvp?.submittedAt || '')));
+const placed = new Map(); // uid -> attendee, global across ALL slots
+famList.forEach(fam => {
+const rsvp = fam.rsvp;
+const memberIds = attendingIds(fam);
+const slotForUid = {};
+if (rsvp.sameTimeslot && rsvp.sharedSlotId) {
+memberIds.forEach(mid => { const uid = uidOf(mid); if (!slotForUid[uid]) slotForUid[uid] = rsvp.sharedSlotId; });
+} else if (rsvp.perStudentSlots) {
+memberIds.forEach(mid => {
+const uid = uidOf(mid);
+const sid = rsvp.perStudentSlots[mid];
+if (sid && !(uid in slotForUid)) slotForUid[uid] = sid;
+});
+}
+Object.entries(slotForUid).forEach(([uid, sid]) => {
+if (!sid || !timeslots[sid] || timeslots[sid].isEnabled === false) return;
+const keys = memberIds.filter(mid => uidOf(mid) === uid);
+const e = resolveHonoreeEntry(keys[0]);
+const first = e?.[1];
+if (!first) return;
+const existing = placed.get(uid);
+if (existing) {
+// Already listed (older family record / stale key) — merge keys, do not add a second row.
+keys.forEach(k => { if (!existing.honoreeKeys.includes(k)) existing.honoreeKeys.push(k); });
+return;
+}
+const att = { uid, honoreeKeys: [...keys], honoreeKey: keys[0], ...first };
+placed.set(uid, att);
+(bySlot[sid] = bySlot[sid] || { slot: timeslots[sid], attendees: [] }).attendees.push(att);
+});
+});
+// Preserve timeslot start-time order.
+const ordered = {};
+slotEntries.forEach(([sid]) => { if (bySlot[sid]) ordered[sid] = bySlot[sid]; });
+return ordered;
 }
 function renderCheckinSlots() {
   const container = $('checkinSlotList');
