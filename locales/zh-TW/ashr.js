@@ -1,6 +1,6 @@
 export default {
   page: {
-    title: '🏅 Kumon ASHR ',
+    title: '🏅 Kumon ASHR',
     back: '← 返回中心',
     loading: '正在載入 ASHR...',
     event: '活動：',
@@ -68,7 +68,33 @@ export default {
     typeAward: 'ASHR 獎項',
     typeCompleter: '完成者',
     typeBoth: '兩者',
-    completerWord: '完成者'
+    completerWord: '完成者',
+    // 🌐 外部學生（不在任何中心資料庫）
+    extAdd: '🌐 新增外部學生',
+    extTitle: '🌐 新增外部學生',
+    extHint: '適用於不在任何中心資料庫的學生。他們與其他獲獎學生一樣可獲得邀請連結、回覆及簽到。',
+    extNameEn: '英文名',
+    extNameCn: '中文名',
+    extGrade: '學校年級',
+    extGradePh: '例如：小五 / 中二',
+    extCenter: '中心名稱 *',
+    extCenterPh: '例如：Kumon XX 教育中心',
+    extSid: '學號（選填）',
+    extSidPh: '可留空',
+    extLevel: '目前程度（選填）',
+    extLevelPh: '例如：Math G；English F',
+    extContact: '家長聯絡（選填）',
+    extContactPh: '電話 / WhatsApp',
+    extNotes: '備註（選填）',
+    extNotesPh: '任何補充資料…',
+    extAwards: '獎項（科目與星數）',
+    extSave: '💾 儲存獲獎學生',
+    extSaved: '✅ 已新增外部學生！',
+    extNeedName: '請輸入至少一個姓名（英文或中文）',
+    extNeedCenter: '請輸入中心名稱',
+    extBadge: '🌐 外部',
+    externalFilter: '🌐 外部 / 其他中心',
+    extEditInfo: '🌐 外部學生資料'
   },
   links: {
     title: '家庭邀請連結',
@@ -94,13 +120,13 @@ export default {
     attending: '出席',
     declined: '缺席',
     pending: '未回覆',
-    inactive: '未啟用',
+    inactive: '未啟用'
   },
-  stat: { 
-    attending: '出席 (學生)', 
-    declined: '缺席 (學生)', 
-    pending: '未回覆 (學生)', 
-    guests: '總賓客數' 
+  stat: {
+    attending: '出席 (學生)',
+    declined: '缺席 (學生)',
+    pending: '未回覆 (學生)',
+    guests: '總賓客數'
   },
   slot: { full: '已滿', open: '開放', disabled: '已停用' },
   rsvp: {
@@ -110,7 +136,7 @@ export default {
     export: '📊 匯出 Excel',
     all: '全部',
     reset: '重置',
-    resetConfirm: '重置此家庭的 RSVP 嗎？他們需要使用連結重新填寫表單。',
+    resetConfirm: '重置此家庭的 RSVP 嗎？他們需要使用連結重新填寫表單。'
   },
   ci: {
     title: '掃描簽到',
@@ -124,7 +150,6 @@ export default {
     check: '簽到',
     undo: '取消',
     arrived: '已到達',
-    // ✅ 新增：搜尋、學生編號、儲存列、確認彈窗
     searchPh: '搜尋學生姓名或學號...',
     searchClear: '✖ 清除',
     numberPh: '編號',
@@ -188,7 +213,7 @@ export default {
     linkGen: '連結已產生', linksGen: '個新連結已產生', merged: '✅ 家庭已合併 — 新連結已啟用，舊連結已停用',
     noExport: '沒有可匯出的資料', exportOk: '已匯出！',
     unknownCode: '❌ 無法識別的條碼', notConfirmed: '尚未確認出席。',
-    studentDeclined: '已回覆不出席本活動。', // ✅ 新增
+    studentDeclined: '已回覆不出席本活動。',
     checkedOut: '已取消簽到。', checkedIn: '已簽到！', cameraErr: '鏡頭錯誤',
     chooseStatus: '請選擇是否出席',
     chooseSlot: '請選擇時段',
@@ -199,7 +224,6 @@ export default {
     completersImportDone: '完成者匯入完成',
     completersCleared: '完成者記錄已清除',
     rsvpReset: '✅ RSVP 已重置。家長現在可以使用連結重新填寫。',
-    // 🆕 Card Export Toasts
     noAttending: '沒有出席的家庭可匯出',
     renderCards: '正在產生邀請卡…',
     cardsOk: '邀請卡已匯出',
@@ -208,7 +232,6 @@ export default {
     noLink: '此家庭沒有邀請連結'
   },
   common: { save: '💾 儲存', cancel: '取消', delete: '🗑', edit: '✏️ 編輯', copied: '已複製！' },
-  // 🆕 Export Dropdown & Filters
   exp: {
     menu: '匯出',
     excel: '匯出 Excel',
@@ -220,7 +243,7 @@ export default {
   },
   filter: {
     allCenters: '所有中心',
-    allTypes: '所有類型' // ✅ 新增
+    allTypes: '所有類型'
   },
   inv: {
     loading: '載入邀請中...',
@@ -262,14 +285,14 @@ export default {
     title: '公文式最終教材完成者及超越學年榮譽榜',
     subtitle: '最終教材完成者及超越學年頒獎典禮'
   },
-    pres: {
-      autoOrder: '🔢 自動排序（簽到編號）',
-      autoHint: '順序 = 簽到編號，其次為時段 + 字母順序。請在簽到分頁設定編號並按儲存。',
-      autoOn: '自動排序已開啟 — 佇列跟隨簽到編號',
-      autoOff: '自動排序已關閉 — 已還原手動佇列',
-      autoEmpty: '尚未有出席學生 — 請先在管理頁確認 RSVP，再於簽到分頁設定編號。',
-      autoManualGuard: '自動排序開啟中 — 佇列跟隨簽到編號。如要手動編輯，請先關閉自動排序。',
-      here: '已簽到',
-      shown: '已展示'
-  },
+  pres: {
+    autoOrder: '🔢 自動排序（簽到編號）',
+    autoHint: '順序 = 簽到編號，其次為時段 + 字母順序。請在簽到分頁設定編號並按儲存。',
+    autoOn: '自動排序已開啟 — 佇列跟隨簽到編號',
+    autoOff: '自動排序已關閉 — 已還原手動佇列',
+    autoEmpty: '尚未有出席學生 — 請先在管理頁確認 RSVP，再於簽到分頁設定編號。',
+    autoManualGuard: '自動排序開啟中 — 佇列跟隨簽到編號。如要手動編輯，請先關閉自動排序。',
+    here: '已簽到',
+    shown: '已展示'
+  }
 };

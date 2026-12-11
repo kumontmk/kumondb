@@ -33,7 +33,9 @@ let mergeMode = false;
 let mergeSelection = new Set();
 let honoreesLoaded = false;   // repair guard
 let repairRunning = false;    // repair guard
-// ✅ NEW: check-in student numbers (drafts saved ONLY on explicit Save)
+let extSaving = false;        // 🌐 external-student save guard
+
+// ✅ Check-in student numbers (drafts saved ONLY on explicit Save)
 let checkinNumberDrafts = new Map(); // uid -> { value: string, keys: string[] }
 let pendingCheckin = null;           // { keys, h } awaiting confirmation modal
 
@@ -50,7 +52,7 @@ function isInvitable(h) {
   if (!INVITE_REQUIRES_GOLD) return true;
   return (h.awards || []).some(a => (a.stars || 0) >= 3);
 }
-function safeKey(...parts) { return parts.join(' ').replace(/[.#$/\[\]]/g, ' '); }
+function safeKey(...parts) { return parts.join('_').replace(/[.#$\/\[\]]/g, '_'); }
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -174,6 +176,7 @@ function rr(ctx, x, y, w, h, r) {
 const CARD_FONT = "'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif";
 const CARD_TITLE = 'KUMON ASHR 2026';
 const CARD_SUBTITLE = 'Advanced Student Honour Roll 公文式超越學年頒獎典禮';
+
 function applyCardHeaderText() {
   const nameEl = $('icEventName');
   if (nameEl) nameEl.textContent = CARD_TITLE;
@@ -206,9 +209,14 @@ function familyTimeText(fam) {
 // ============================================
 // 🧬 SAME-STUDENT MERGE / UNIQUE-STUDENT HELPERS
 // ============================================
-function studentUid(h) { return String(h?.studentNumber || h?.studentId || '').trim(); }
+function studentUid(h) {
+  // 🌐 External students never collide with database student numbers
+  if (h?.isExternal) return 'ext:' + String(h.studentId || h.studentNumber || '').trim();
+  return String(h?.studentNumber || h?.studentId || '').trim();
+}
 function currentKeyFor(key) {
   if (honorees[key]) return key;
+  if (String(key).startsWith('ext_')) return null; // 🌐 deleted external stays deleted
   const sn = String(key).slice(String(key).lastIndexOf('_') + 1).trim();
   if (!sn) return null;
   const found = Object.entries(honorees).find(([, h]) =>
@@ -216,7 +224,7 @@ function currentKeyFor(key) {
   return found ? found[0] : null;
 }
 function liveStudentFor(h) {
-  if (!h) return null;
+  if (!h || h.isExternal) return null; // 🌐 never auto-map external records into a center
   const num = String(h.studentNumber || '').trim();
   const sid = String(h.studentId || '').trim();
   const cn = String(h.nameCn || '').trim();
@@ -284,6 +292,12 @@ function groupMembersForDisplay(members) {
         awards: [...(m.awards || [])],
         completions: [...(m.completions || [])],
         barcodes: [{ value: m.barcodeValue || `ASHR${currentEventId}_${m.honoreeKey}` }],
+        // 🌐 carry external info through display / export pipelines
+        isExternal: !!m.isExternal,
+        schoolGrade: m.schoolGrade || '',
+        currentLevel: m.currentLevel || '',
+        contact: m.contact || '',
+        notes: m.notes || '',
         _hasAwards: (m.awards || []).length > 0
       };
       byId.set(id, g);
@@ -300,6 +314,11 @@ function groupMembersForDisplay(members) {
       }
       if (!g.nameCn && (m.nameCn || m.nameEn)) g.nameCn = m.nameCn || m.nameEn;
       if (!g.nameEn && m.nameEn) g.nameEn = m.nameEn;
+      g.isExternal = g.isExternal || !!m.isExternal;
+      if (!g.schoolGrade && m.schoolGrade) g.schoolGrade = m.schoolGrade;
+      if (!g.currentLevel && m.currentLevel) g.currentLevel = m.currentLevel;
+      if (!g.contact && m.contact) g.contact = m.contact;
+      if (!g.notes && m.notes) g.notes = m.notes;
     }
   });
   order.forEach(g => {
@@ -357,6 +376,7 @@ onAuthStateChanged(auth, async (user) => {
   $('page-loader').classList.add('hidden');
   $('mainContent').style.display = 'block';
 });
+
 function refreshAllDynamic() {
   renderControlPanel();
   updateEventStatus();
@@ -437,7 +457,7 @@ function subscribeToEvent(eventId) {
   unsubscribers.forEach(fn => fn());
   unsubscribers = [];
   honoreesLoaded = false;
-  // ✅ NEW: never carry number drafts / pending confirmations across events
+  // ✅ never carry number drafts / pending confirmations across events
   checkinNumberDrafts.clear();
   pendingCheckin = null;
   $('checkinConfirmModal')?.classList.add('hidden');
@@ -465,6 +485,7 @@ function subscribeToEvent(eventId) {
 function maybeRepairAfterDeletions() {
   if (!honoreesLoaded || repairRunning) return;
   const updates = {};
+
   // 🏫 Heal stale honoree records: the student moved center in the live DB.
   Object.entries(honorees).forEach(([k, h]) => {
     const live = liveStudentFor(h);
@@ -477,6 +498,7 @@ function maybeRepairAfterDeletions() {
     if (String(live.id || '') !== String(h.studentId || '')) updates[`${hBase}/studentId`] = live.id;
     if (live.studentNumber && !h.studentNumber) updates[`${hBase}/studentNumber`] = live.studentNumber;
   });
+
   // 🔁 Transfer-aware remap of portal members.
   Object.entries(portalsCache).forEach(([token, p]) => {
     const orig = p.members || [];
@@ -492,6 +514,7 @@ function maybeRepairAfterDeletions() {
       updates[`${base}/disabledReason`] = 'honoree-deleted';
     }
   });
+
   const groups = buildAshrFamilies();
   const groupKeys = new Set(groups.map(g => g.key));
   const coveredByResponded = new Map();
@@ -502,6 +525,7 @@ function maybeRepairAfterDeletions() {
     if (!families[fid]?.rsvp) return;
     g.members.forEach(m => coveredByResponded.set(studentUid(m) || m.honoreeKey, fid));
   });
+
   const now = new Date().toISOString();
   const migrateMap = (obj) => {
     if (!obj) return null;
@@ -514,6 +538,7 @@ function maybeRepairAfterDeletions() {
     });
     return touched ? out : null;
   };
+
   Object.entries(families).forEach(([fid, f]) => {
     if (f.mergedInto || f.supersededBy) return;
     const ids = f.memberHonoreeIds || [];
@@ -546,6 +571,7 @@ function maybeRepairAfterDeletions() {
       updates[`publicAshrLinks/${currentEventId}/${token}/disabledReason`] = 'family-superseded';
     });
   });
+
   if (!Object.keys(updates).length) return;
   repairRunning = true;
   update(ref(db), updates)
@@ -672,6 +698,7 @@ async function addTimeslot() {
 // HONOREES
 // ============================================
 const TAB_TO_CENTER = { champs: 'champs', mk: 'mei keng', ts: 'tap siac', pt: 'pac tat' };
+
 function setupHonorees() {
   $('importExcelBtn').addEventListener('click', () => $('excelFileInput').click());
   $('excelFileInput').addEventListener('change', handleExcelImport);
@@ -696,6 +723,18 @@ function setupHonorees() {
   $('umSearch').addEventListener('focus', umRunSearch);
   $('umAddAwardBtn').addEventListener('click', () => $('umAwardsList').appendChild(awardEditRow('Math', 3, '')));
   $('umSaveBtn').addEventListener('click', umSave);
+
+  // 🌐 External student modal
+  const extBtn = $('openExternalModalBtn');
+  if (extBtn) {
+    extBtn.textContent = t('hon.extAdd', '🌐 Add External Student');
+    extBtn.addEventListener('click', openExternalModal);
+  }
+  $('closeExternalModal')?.addEventListener('click', closeExternalModal);
+  $('extCancelBtn')?.addEventListener('click', closeExternalModal);
+  $('extAddAwardBtn')?.addEventListener('click', () => $('extAwardsList').appendChild(awardEditRow('Math', 3, '')));
+  $('extSaveBtn')?.addEventListener('click', saveExternalStudent);
+
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.um-search-wrap')) $('umDropdown').classList.add('hidden');
   });
@@ -708,7 +747,13 @@ function populateCenterFilter() {
     opt.value = cid; opt.textContent = c.name;
     sel.appendChild(opt);
   });
+  // 🌐 External / other-center students
+  const ext = document.createElement('option');
+  ext.value = 'external';
+  ext.textContent = t('hon.externalFilter', '🌐 External / Other Centers');
+  sel.appendChild(ext);
 }
+
 async function handleExcelImport(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -808,6 +853,7 @@ async function handleExcelImport(e) {
   }
   e.target.value = '';
 }
+
 async function handleCompletersExcelImport(e) {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -912,6 +958,7 @@ async function handleCompletersExcelImport(e) {
   }
   e.target.value = '';
 }
+
 async function clearCompleters() {
   const honoreeEntries = Object.entries(honorees || {}).filter(([_, h]) => (h.completions || []).length > 0);
   const unmatchedEntries = Object.entries(unmatchedDb || {}).filter(([_, r]) => r.sourceType === 'completer');
@@ -932,6 +979,7 @@ async function clearCompleters() {
     showToast(t('toast.completersCleared', 'Completers cleared'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
+
 function exportCompleters() {
   const rows = [];
   Object.values(honorees || {}).forEach(h => {
@@ -957,6 +1005,7 @@ function exportCompleters() {
   downloadExcel(rows, `ASHR_Completers_${currentEventId}.xls`);
   showToast(t('toast.exportOk', 'Exported!'), 'success');
 }
+
 function renderUnmatched() {
   const list = $('unmatchedList');
   const rows = Object.entries(unmatchedDb || {});
@@ -968,7 +1017,20 @@ function renderUnmatched() {
     return String(a[1].sheetName || a[1].centreNameExcel || '').localeCompare(String(b[1].sheetName || b[1].centreNameExcel || '')) ||
       String(a[1].studentNumber || a[1].studentId || '').localeCompare(String(b[1].studentNumber || b[1].studentId || ''));
   });
-  list.innerHTML = `<div class="table-wrap"> <table class="data-table"> <thead> <tr> <th>${t('th.source', 'Source')}</th> <th>${t('th.ref', 'Ref')}</th> <th>${t('th.sid', 'Student ID')}</th> <th>${t('th.nameEn', 'Name (EN)')}</th> <th>${t('th.nameCn', 'Name (CN)')}</th> <th>${t('th.subject', 'Subject')}</th> <th>${t('th.detail', 'Detail')}</th> <th>${t('th.actions', 'Actions')}</th> </tr> </thead> <tbody> ${rows.map(([key, r]) => { const isComp = r.sourceType === 'completer'; const source = isComp ? `🎓 ${escapeHtml(t('hon.typeCompleter', 'Completer'))}` : `🏅 ${escapeHtml(t('hon.typeAward', 'ASHR Award'))}`; const refText = isComp ? `${escapeHtml(t('um.row', 'Row'))} ${escapeHtml(r.rowNumber || '')}` : escapeHtml(r.sheetName || ''); const studentId = escapeHtml(r.studentId || r.studentNumber || ''); const nameEn = escapeHtml(r.nameEn || r.nameAlphabet || ''); const nameCn = escapeHtml(r.nameCn || ''); const subject = escapeHtml(r.subjectOriginal || r.subject || ''); const centerDisplay = r.centreNameExcel || allCentersData[r.centerGuess]?.name || r.centerGuess || '—'; const detail = isComp ? `${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')}<br>${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}<br>${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}` : escapeHtml(r.stars || ''); return `<tr> <td>${source}</td> <td>${refText}</td> <td>${studentId}</td> <td>${nameEn}</td> <td>${nameCn}</td> <td>${subject}</td> <td>${detail}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-um-edit="${escapeHtml(key)}">${t('um.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-um-del="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td> </tr>`; }).join('')} </tbody> </table> </div>`;
+  list.innerHTML = `<div class="table-wrap"> <table class="data-table"> <thead> <tr> <th>${t('th.source', 'Source')}</th> <th>${t('th.ref', 'Ref')}</th> <th>${t('th.sid', 'Student ID')}</th> <th>${t('th.nameEn', 'Name (EN)')}</th> <th>${t('th.nameCn', 'Name (CN)')}</th> <th>${t('th.subject', 'Subject')}</th> <th>${t('th.detail', 'Detail')}</th> <th>${t('th.actions', 'Actions')}</th> </tr> </thead> <tbody> ${rows.map(([key, r]) => {
+    const isComp = r.sourceType === 'completer';
+    const source = isComp ? `🎓 ${escapeHtml(t('hon.typeCompleter', 'Completer'))}` : `🏅 ${escapeHtml(t('hon.typeAward', 'ASHR Award'))}`;
+    const refText = isComp ? `${escapeHtml(t('um.row', 'Row'))} ${escapeHtml(r.rowNumber || '')}` : escapeHtml(r.sheetName || '');
+    const studentId = escapeHtml(r.studentId || r.studentNumber || '');
+    const nameEn = escapeHtml(r.nameEn || r.nameAlphabet || '');
+    const nameCn = escapeHtml(r.nameCn || '');
+    const subject = escapeHtml(r.subjectOriginal || r.subject || '');
+    const centerDisplay = r.centreNameExcel || allCentersData[r.centerGuess]?.name || r.centerGuess || '—';
+    const detail = isComp
+      ? `${escapeHtml(t('um.completed', 'Completed'))}: ${escapeHtml(r.dateOfCompletion || '—')}<br>${escapeHtml(t('um.testDate', 'Test Date'))}: ${escapeHtml(r.completerTestDate || '—')}<br>${escapeHtml(t('th.center', 'Center'))}: ${escapeHtml(centerDisplay)}`
+      : escapeHtml(r.stars || '');
+    return `<tr> <td>${source}</td> <td>${refText}</td> <td>${studentId}</td> <td>${nameEn}</td> <td>${nameCn}</td> <td>${subject}</td> <td>${detail}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-um-edit="${escapeHtml(key)}">${t('um.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-um-del="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td> </tr>`;
+  }).join('')} </tbody> </table> </div>`;
   list.querySelectorAll('[data-um-edit]').forEach(btn => {
     btn.addEventListener('click', () => openUnmatchedEdit(btn.dataset.umEdit));
   });
@@ -982,6 +1044,7 @@ function renderUnmatched() {
     });
   });
 }
+
 async function clearUnmatched() {
   const keys = Object.keys(unmatchedDb || {});
   if (!keys.length) return showToast('Nothing to clear', 'error');
@@ -993,6 +1056,7 @@ async function clearUnmatched() {
     showToast(t('toast.cleared', 'List cleared'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
+
 async function deleteAllHonorees() {
   const hCount = Object.keys(honorees).length;
   const fCount = Object.keys(families).length;
@@ -1012,6 +1076,7 @@ async function deleteAllHonorees() {
     showToast(t('toast.allCleared', 'All ASHR data cleared'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
+
 function handleManualSearch(e) {
   const q = e.target.value.trim().toLowerCase();
   const dropdown = $('manualSearchDropdown');
@@ -1066,6 +1131,111 @@ async function handleManualAdd() {
     $('manualAwardForm').classList.add('hidden');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
+
+// ============================================
+// 🌐 EXTERNAL STUDENT MODAL (not in any center DB)
+// ============================================
+const EXT_LABELS = [
+  ['LblNameEn', 'hon.extNameEn', 'English Name'],
+  ['LblNameCn', 'hon.extNameCn', 'Chinese Name'],
+  ['LblGrade', 'hon.extGrade', 'School Grade'],
+  ['LblCenter', 'hon.extCenter', 'Center Name *'],
+  ['LblSid', 'hon.extSid', 'Student ID (optional)'],
+  ['LblLevel', 'hon.extLevel', 'Current Level (optional)'],
+  ['LblContact', 'hon.extContact', 'Parent Contact (optional)'],
+  ['LblNotes', 'hon.extNotes', 'Notes (optional)'],
+];
+function applyExtLabels(prefix) {
+  EXT_LABELS.forEach(([suffix, key, fb]) => {
+    const el = $(prefix + suffix);
+    if (el) el.textContent = t(key, fb);
+  });
+}
+function applyExtPlaceholders(prefix) {
+  const ph = [
+    ['Grade', 'hon.extGradePh', 'e.g. P5 / S2'],
+    ['CenterName', 'hon.extCenterPh', 'e.g. Kumon ABC Education Center'],
+    ['StudentId', 'hon.extSidPh', 'Optional'],
+    ['Level', 'hon.extLevelPh', 'e.g. Math G; English F'],
+    ['Contact', 'hon.extContactPh', 'Phone / WhatsApp'],
+    ['Notes', 'hon.extNotesPh', 'Anything else worth noting…'],
+  ];
+  ph.forEach(([suffix, key, fb]) => {
+    const el = $(prefix + suffix);
+    if (el) el.placeholder = t(key, fb);
+  });
+}
+function openExternalModal() {
+  $('extTitle').textContent = t('hon.extTitle', '🌐 Add External Student');
+  $('extHint').textContent = t('hon.extHint', 'For students who are not in any center database. They receive invitation links, RSVP and check-in like other honorees.');
+  applyExtLabels('ext');
+  applyExtPlaceholders('ext');
+  $('extLblAwards').textContent = t('hon.extAwards', 'Awards (subject & stars)');
+  $('extAddAwardBtn').textContent = t('hon.addAwardRow', '+ Add Award');
+  $('extCancelBtn').textContent = t('common.cancel', 'Cancel');
+  $('extSaveBtn').textContent = t('hon.extSave', '💾 Save Honoree');
+  ['extNameEn', 'extNameCn', 'extGrade', 'extCenterName', 'extStudentId', 'extLevel', 'extContact', 'extNotes']
+    .forEach(id => { $(id).value = ''; });
+  const list = $('extAwardsList');
+  list.innerHTML = '';
+  list.appendChild(awardEditRow('Math', 3, ''));
+  $('externalStudentModal').classList.remove('hidden');
+  setTimeout(() => $('extNameEn').focus(), 50);
+}
+function closeExternalModal() {
+  $('externalStudentModal').classList.add('hidden');
+}
+async function saveExternalStudent() {
+  if (extSaving) return;
+  const nameEn = $('extNameEn').value.trim();
+  const nameCn = $('extNameCn').value.trim();
+  const centerName = $('extCenterName').value.trim();
+  if (!nameEn && !nameCn) return showToast(t('hon.extNeedName', 'Enter at least one name (English or Chinese)'), 'error');
+  if (!centerName) return showToast(t('hon.extNeedCenter', 'Enter the center name'), 'error');
+  const rows = [...$('extAwardsList').querySelectorAll('.award-edit-row')];
+  const awards = [];
+  for (const row of rows) {
+    const subject = row.querySelector('.ae-subject').value;
+    const stars = parseInt(row.querySelector('.ae-stars').value, 10);
+    if (subject === 'EFL' && stars < 3) return showToast(t('hon.eflMin', 'EFL requires 3★ or more'), 'error');
+    const dup = awards.find(a => a.subject === subject);
+    if (dup) { dup.stars = Math.max(dup.stars, stars); dup.tier = tierFor(dup.stars); }
+    else awards.push({ subject, stars, tier: tierFor(stars), reportingMonth: '' });
+  }
+  if (!awards.length) return showToast(t('hon.needAward', 'Add at least one award'), 'error');
+  const token = randomToken(8);
+  const key = `ext_${token}`;
+  const record = {
+    studentId: `ext_${token}`,
+    centerId: 'external',
+    centerName,
+    nameCn,
+    nameEn,
+    studentNumber: $('extStudentId').value.trim(),
+    schoolGrade: $('extGrade').value.trim(),
+    currentLevel: $('extLevel').value.trim(),
+    contact: $('extContact').value.trim(),
+    notes: $('extNotes').value.trim(),
+    isExternal: true,
+    barcodeValue: `ASHR${currentEventId}_${key}`,
+    awards,
+    createdAt: new Date().toISOString()
+  };
+  extSaving = true;
+  const btn = $('extSaveBtn');
+  btn.disabled = true;
+  try {
+    await set(ref(db, `ashrEvents/${currentEventId}/honorees/${key}`), record);
+    closeExternalModal();
+    showToast(t('hon.extSaved', '✅ External student added!'), 'success');
+  } catch (err) {
+    showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error');
+  } finally {
+    extSaving = false;
+    btn.disabled = false;
+  }
+}
+
 function renderHonorees() {
   const search = ($('honoreeSearch').value || '').toLowerCase();
   const centerFilter = $('honoreeCenterFilter').value;
@@ -1078,7 +1248,7 @@ function renderHonorees() {
     if (typeFilter !== 'all' && type !== typeFilter) return false;
     if (search) {
       const compSubjects = (h.completions || []).map(c => `${c.subject || c.subjectCanon || ''} ${c.subjectOriginal || ''}`).join(' ');
-      const hay = [h.nameCn, h.nameEn, h.studentNumber, compSubjects].filter(Boolean).join(' ').toLowerCase();
+      const hay = [h.nameCn, h.nameEn, h.studentNumber, h.centerName, compSubjects].filter(Boolean).join(' ').toLowerCase();
       if (!hay.includes(search)) return false;
     }
     return true;
@@ -1088,6 +1258,7 @@ function renderHonorees() {
     const type = getHonoreeType(h);
     const typeLabel = type === 'both' ? t('hon.typeBoth', 'Both') : type === 'completer' ? t('hon.typeCompleter', 'Completer') : t('hon.typeAward', 'ASHR Award');
     const typeClass = type === 'both' ? 'tb-both' : type === 'completer' ? 'tb-completer' : 'tb-award';
+    const extBadge = h.isExternal ? ` <span class="type-badge tb-external">${escapeHtml(t('hon.extBadge', '🌐 External'))}</span>` : '';
     const awardsHtml = (h.awards || []).map(a =>
       `<span class="award-badge award-${(a.tier || 'bronze').toLowerCase()}">${medalFor(a.tier)} ${escapeHtml(a.subject)} ${'★'.repeat(a.stars || 0)}</span>`
     ).join('');
@@ -1095,7 +1266,7 @@ function renderHonorees() {
       `<span class="award-badge award-completer">🎓 ${escapeHtml(c.subject || c.subjectCanon || '')} ${escapeHtml(t('hon.completerWord', 'Completer'))}</span>`
     ).join('');
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td> <strong>${escapeHtml(h.nameCn || h.nameEn || '')}</strong><br> <small>${escapeHtml(h.nameEn || '')}</small><br> <span class="type-badge ${typeClass}">${escapeHtml(typeLabel)}</span> </td> <td>${escapeHtml(h.centerName || '')}</td> <td>${awardsHtml}${completionsHtml}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-edit-honoree="${escapeHtml(key)}">${t('hon.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-del-honoree="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td>`;
+    tr.innerHTML = `<td> <strong>${escapeHtml(h.nameCn || h.nameEn || '')}</strong><br> <small>${escapeHtml(h.nameEn || '')}</small><br> <span class="type-badge ${typeClass}">${escapeHtml(typeLabel)}</span>${extBadge} </td> <td>${escapeHtml(h.centerName || '')}</td> <td>${awardsHtml}${completionsHtml}</td> <td> <div style="display:flex;gap:0.4rem;flex-wrap:wrap;"> <button class="btn-small primary" data-edit-honoree="${escapeHtml(key)}">${t('hon.edit', '✏️ Edit')}</button> <button class="btn-small danger" data-del-honoree="${escapeHtml(key)}">${t('common.delete', '🗑')}</button> </div> </td>`;
     tbody.appendChild(tr);
   });
   tbody.querySelectorAll('[data-edit-honoree]').forEach(btn => {
@@ -1126,6 +1297,26 @@ function openEditHonoree(key) {
   if (!h) return;
   editingHonoreeKey = key;
   $('editHonoreeName').textContent = `${h.nameCn || h.nameEn || ''} (${h.studentNumber || ''}) — ${h.centerName || ''}`;
+
+  // 🌐 External students: editable profile fields
+  const extBox = $('extEditFields');
+  if (h.isExternal) {
+    extBox.classList.remove('hidden');
+    $('eeSectionTitle').textContent = t('hon.extEditInfo', '🌐 External student info');
+    applyExtLabels('ee');
+    applyExtPlaceholders('ee');
+    $('eeNameEn').value = h.nameEn || '';
+    $('eeNameCn').value = h.nameCn || '';
+    $('eeGrade').value = h.schoolGrade || '';
+    $('eeCenterName').value = h.centerName || '';
+    $('eeStudentId').value = h.studentNumber || '';
+    $('eeLevel').value = h.currentLevel || '';
+    $('eeContact').value = h.contact || '';
+    $('eeNotes').value = h.notes || '';
+  } else {
+    extBox.classList.add('hidden');
+  }
+
   const list = $('editAwardsList');
   list.innerHTML = '';
   (h.awards || []).forEach(a => list.appendChild(awardEditRow(a.subject, a.stars, a.reportingMonth)));
@@ -1149,11 +1340,29 @@ async function saveEditHonoree() {
   if (!awards.length && !hasCompleter) {
     return showToast(t('hon.needAward', 'Add at least one award'), 'error');
   }
+  const payload = { awards: awards.length ? awards : null };
+
+  // 🌐 Persist external profile edits
+  if (existing?.isExternal) {
+    const nameEn = $('eeNameEn').value.trim();
+    const nameCn = $('eeNameCn').value.trim();
+    const centerName = $('eeCenterName').value.trim();
+    if (!nameEn && !nameCn) return showToast(t('hon.extNeedName', 'Enter at least one name (English or Chinese)'), 'error');
+    if (!centerName) return showToast(t('hon.extNeedCenter', 'Enter the center name'), 'error');
+    Object.assign(payload, {
+      nameEn, nameCn, centerName,
+      schoolGrade: $('eeGrade').value.trim(),
+      studentNumber: $('eeStudentId').value.trim(),
+      currentLevel: $('eeLevel').value.trim(),
+      contact: $('eeContact').value.trim(),
+      notes: $('eeNotes').value.trim(),
+      updatedAt: new Date().toISOString()
+    });
+  }
+
   const key = editingHonoreeKey;
   try {
-    await update(ref(db, `ashrEvents/${currentEventId}/honorees/${key}`), {
-      awards: awards.length ? awards : null
-    });
+    await update(ref(db, `ashrEvents/${currentEventId}/honorees/${key}`), payload);
     showToast(t('hon.updated', 'Updated!'), 'success');
     renderHonorees();
     $('editHonoreeModal').classList.add('hidden');
@@ -1532,6 +1741,7 @@ async function mergeSelectedFamilies() {
     showToast(t('toast.merged', '✅ Families merged — new link active, old links disabled'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
+
 function pickRowValue(row, ...keys) {
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff#]+/g, '');
   const map = {};
@@ -1545,7 +1755,7 @@ function pickRowValue(row, ...keys) {
 function normalizeCenterText(s) {
   return String(s || '')
     .toLowerCase()
-    .replace(/kumon|公文式|education\s*cent(?:re|er)|教育中心|中心|centre|center|[\s-_./()]+/g, ' ')
+    .replace(/kumon|公文式|education\s*cent(?:re|er)|教育中心|中心|centre|center|[\s\-_.\/()]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -1601,7 +1811,7 @@ function parseExcelDate(value) {
     return isNaN(d.valueOf()) ? '' : d.toISOString().slice(0, 10);
   }
   const s = String(value).trim();
-  const m = s.match(/^(\d{1,2})[-\s/.]([A-Za-z]{3,})[-\s/.](\d{2}|\d{4})$/);
+  const m = s.match(/^(\d{1,2})[-\s\/.]([A-Za-z]{3,})[-\s\/.](\d{2}|\d{4})$/);
   if (m) {
     const day = Number(m[1]);
     const monthKey = m[2].slice(0, 3).toLowerCase();
@@ -1679,7 +1889,7 @@ async function openLinkCard(fam) {
   if (!entry) return;
   const [token] = entry;
   const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}ashr-invite.html?e=${encodeURIComponent(currentEventId)}&t=${encodeURIComponent(token)}`;
-  applyCardHeaderText();  
+  applyCardHeaderText();
   $('icDate').textContent = eventSettings.eventDate ? new Date(eventSettings.eventDate).toLocaleDateString('en-GB') : '—';
   $('icVenue').textContent = eventSettings.venue || '—';
   $('icTime').textContent = familyTimeText(fam);
@@ -1909,7 +2119,7 @@ async function exportAttendingCards() {
       if (!out) { skipped++; continue; }
       let filename = out.filename;
       let dup = 2;
-      while (usedNames.has(filename)) filename = out.filename.replace(/.png$/, `_${dup++}.png`);
+      while (usedNames.has(filename)) filename = out.filename.replace(/\.png$/, `_${dup++}.png`);
       usedNames.add(filename);
       if (useZip) {
         zip.file(filename, out.canvas.toDataURL('image/png').split(',')[1], { base64: true });
@@ -1948,7 +2158,7 @@ async function exportAttendingCards() {
 function inviteMessageCn(name, url) {
   return `家長您好,
 
-恭喜🎉 ${name} 同學於${currentEventId}年8月的進度達到超越學年的水平並獲得獎項，請問 ${name} 能否出席出席頒獎典禮呢？
+恭喜🎉 ${name} 同學於${currentEventId}年8月的進度達到超越學年的水平並獲得獎項，請問 ${name} 能否出席頒獎典禮呢？
 
 誠邀家長預留時間陪同子女出席，共同見證這項值得驕傲的學習里程碑。
 
@@ -2078,6 +2288,11 @@ function populateRsvpCenterFilter() {
     opt.value = cid; opt.textContent = c.name;
     sel.appendChild(opt);
   });
+  // 🌐 External / other-center students
+  const ext = document.createElement('option');
+  ext.value = 'external';
+  ext.textContent = t('hon.externalFilter', '🌐 External / Other Centers');
+  sel.appendChild(ext);
 }
 function populateRsvpTypeFilter() {
   if ($('rsvpTypeFilter')) return;
@@ -2318,6 +2533,7 @@ function renderSlotCapacity() {
 // 🏫 SCHOOL GRADE & CURRENT LEVEL (from centers DB)
 // ============================================
 function dbStudentFor(m) {
+  if (!m || m.isExternal) return null; // 🌐 external info lives on the honoree record
   const num = String(m.studentNumber || '').trim();
   const sid = String(m.studentId || '').trim();
   const cid = m.centerId || '';
@@ -2392,8 +2608,8 @@ function exportRSVPs() {
         'Student': m.nameCn || m.nameEn,
         'Pinyin': m.nameEn || '',
         'Center': m.centerName || '',
-        'School Grade': schoolGradeText(dbStudent),
-        'Current Level': currentLevelText(dbStudent),
+        'School Grade': schoolGradeText(dbStudent) || (m.isExternal ? (m.schoolGrade || '') : ''),
+        'Current Level': currentLevelText(dbStudent) || (m.isExternal ? (m.currentLevel || '') : ''),
         'Awards': (m.awards || []).map(a => `${a.subject} ${a.stars}★`).join('; '),
         'Completions': (m.completions || []).map(c => `${c.subject || c.subjectCanon} Completer`).join('; '),
         'RSVP Status': st,
@@ -2436,16 +2652,19 @@ function setupCheckin() {
   });
   $('phoneScanBtn').addEventListener('click', startCameraScan);
   $('closeCameraModal').addEventListener('click', stopCameraScan);
-  // ✅ NEW: search before Check-in by Timeslot
+
+  // ✅ Search before Check-in by Timeslot
   $('checkinSearch').addEventListener('input', renderCheckinSlots);
   $('checkinSearchClear').addEventListener('click', () => {
     $('checkinSearch').value = '';
     renderCheckinSlots();
     $('checkinSearch').focus();
   });
-  // ✅ NEW: explicit save for student numbers
+
+  // ✅ Explicit save for student numbers
   $('saveCheckinNumbersBtn').addEventListener('click', saveCheckinNumbers);
-  // ✅ NEW: confirmation modal
+
+  // ✅ Confirmation modal
   $('ccConfirmBtn').addEventListener('click', confirmPendingCheckin);
   $('ccCancelBtn').addEventListener('click', closeCheckinConfirm);
   $('closeCheckinConfirm').addEventListener('click', closeCheckinConfirm);
@@ -2454,6 +2673,7 @@ function setupCheckin() {
     if (e.key === 'Enter') { e.preventDefault(); confirmPendingCheckin(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeCheckinConfirm(); }
   });
+
   // 🏷️ Honoree barcodes (print)
   $('honoreeBarcodesBtn').addEventListener('click', openBarcodeModal);
   $('closeBarcodeModal').addEventListener('click', () => $('barcodeModal').classList.add('hidden'));
@@ -2461,7 +2681,7 @@ function setupCheckin() {
 }
 
 // ============================================
-// ✅ NEW: STUDENT NUMBER HELPERS
+// ✅ STUDENT NUMBER HELPERS
 // ============================================
 function storedNumberFor(keys) {
   for (const k of keys) {
@@ -2521,7 +2741,7 @@ async function saveCheckinNumbers() {
 }
 
 // ============================================
-// ✅ NEW: CHECK-IN CONFIRMATION MODAL
+// ✅ CHECK-IN CONFIRMATION MODAL
 // ============================================
 function openCheckinConfirm(keys, h) {
   pendingCheckin = { keys, h };
@@ -2537,7 +2757,7 @@ function openCheckinConfirm(keys, h) {
     h.studentNumber ? `#${h.studentNumber}` : ''
   ].filter(Boolean).join(' · ');
   const dbStudent = dbStudentFor(h);
-  $('ccGrade').textContent = schoolGradeText(dbStudent) || '—';
+  $('ccGrade').textContent = schoolGradeText(dbStudent) || (h.isExternal ? String(h.schoolGrade || '') : '') || '—';
   const awardsHtml = (h.awards || []).map(a =>
     `<span class="award-badge award-${(a.tier || 'bronze').toLowerCase()}">${medalFor(a.tier)} ${escapeHtml(a.subject)} ${'★'.repeat(a.stars || 0)}</span>`
   ).join('');
@@ -2640,54 +2860,54 @@ async function handleScanValue(value, groupKeys = null) {
     } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
     return;
   }
-  // ✅ NEW: every check-in (scan or button) goes through the confirmation modal.
+  // ✅ Every check-in (scan or button) goes through the confirmation modal.
   result.className = '';
   result.textContent = `🔎 ${h.nameCn || h.nameEn} — ${t('ci.pendingConfirm', 'awaiting confirmation…')}`;
   openCheckinConfirm(keys, h);
 }
 function getConfirmedAttendeesBySlot() {
-const bySlot = {};
-const slotEntries = Object.entries(timeslots).sort((a, b) => (a[1].start || '').localeCompare(b[1].start || ''));
-const uidOf = mid => { const e = resolveHonoreeEntry(mid); return studentUid(e?.[1]) || currentKeyFor(mid) || mid; };
-// Newest submitted RSVP wins when a student sits in more than one family record.
-const famList = Object.values(families)
-.filter(f => f && f.rsvp && f.rsvp.status === 'attending' && !f.mergedInto && !f.supersededBy)
-.sort((a, b) => String(b.rsvp?.submittedAt || '').localeCompare(String(a.rsvp?.submittedAt || '')));
-const placed = new Map(); // uid -> attendee, global across ALL slots
-famList.forEach(fam => {
-const rsvp = fam.rsvp;
-const memberIds = attendingIds(fam);
-const slotForUid = {};
-if (rsvp.sameTimeslot && rsvp.sharedSlotId) {
-memberIds.forEach(mid => { const uid = uidOf(mid); if (!slotForUid[uid]) slotForUid[uid] = rsvp.sharedSlotId; });
-} else if (rsvp.perStudentSlots) {
-memberIds.forEach(mid => {
-const uid = uidOf(mid);
-const sid = rsvp.perStudentSlots[mid];
-if (sid && !(uid in slotForUid)) slotForUid[uid] = sid;
-});
-}
-Object.entries(slotForUid).forEach(([uid, sid]) => {
-if (!sid || !timeslots[sid] || timeslots[sid].isEnabled === false) return;
-const keys = memberIds.filter(mid => uidOf(mid) === uid);
-const e = resolveHonoreeEntry(keys[0]);
-const first = e?.[1];
-if (!first) return;
-const existing = placed.get(uid);
-if (existing) {
-// Already listed (older family record / stale key) — merge keys, do not add a second row.
-keys.forEach(k => { if (!existing.honoreeKeys.includes(k)) existing.honoreeKeys.push(k); });
-return;
-}
-const att = { uid, honoreeKeys: [...keys], honoreeKey: keys[0], ...first };
-placed.set(uid, att);
-(bySlot[sid] = bySlot[sid] || { slot: timeslots[sid], attendees: [] }).attendees.push(att);
-});
-});
-// Preserve timeslot start-time order.
-const ordered = {};
-slotEntries.forEach(([sid]) => { if (bySlot[sid]) ordered[sid] = bySlot[sid]; });
-return ordered;
+  const bySlot = {};
+  const slotEntries = Object.entries(timeslots).sort((a, b) => (a[1].start || '').localeCompare(b[1].start || ''));
+  const uidOf = mid => { const e = resolveHonoreeEntry(mid); return studentUid(e?.[1]) || currentKeyFor(mid) || mid; };
+  // Newest submitted RSVP wins when a student sits in more than one family record.
+  const famList = Object.values(families)
+    .filter(f => f && f.rsvp && f.rsvp.status === 'attending' && !f.mergedInto && !f.supersededBy)
+    .sort((a, b) => String(b.rsvp?.submittedAt || '').localeCompare(String(a.rsvp?.submittedAt || '')));
+  const placed = new Map(); // uid -> attendee, global across ALL slots
+  famList.forEach(fam => {
+    const rsvp = fam.rsvp;
+    const memberIds = attendingIds(fam);
+    const slotForUid = {};
+    if (rsvp.sameTimeslot && rsvp.sharedSlotId) {
+      memberIds.forEach(mid => { const uid = uidOf(mid); if (!slotForUid[uid]) slotForUid[uid] = rsvp.sharedSlotId; });
+    } else if (rsvp.perStudentSlots) {
+      memberIds.forEach(mid => {
+        const uid = uidOf(mid);
+        const sid = rsvp.perStudentSlots[mid];
+        if (sid && !(uid in slotForUid)) slotForUid[uid] = sid;
+      });
+    }
+    Object.entries(slotForUid).forEach(([uid, sid]) => {
+      if (!sid || !timeslots[sid] || timeslots[sid].isEnabled === false) return;
+      const keys = memberIds.filter(mid => uidOf(mid) === uid);
+      const e = resolveHonoreeEntry(keys[0]);
+      const first = e?.[1];
+      if (!first) return;
+      const existing = placed.get(uid);
+      if (existing) {
+        // Already listed (older family record / stale key) — merge keys, do not add a second row.
+        keys.forEach(k => { if (!existing.honoreeKeys.includes(k)) existing.honoreeKeys.push(k); });
+        return;
+      }
+      const att = { uid, honoreeKeys: [...keys], honoreeKey: keys[0], ...first };
+      placed.set(uid, att);
+      (bySlot[sid] = bySlot[sid] || { slot: timeslots[sid], attendees: [] }).attendees.push(att);
+    });
+  });
+  // Preserve timeslot start-time order.
+  const ordered = {};
+  slotEntries.forEach(([sid]) => { if (bySlot[sid]) ordered[sid] = bySlot[sid]; });
+  return ordered;
 }
 function renderCheckinSlots() {
   const container = $('checkinSlotList');
@@ -2700,11 +2920,11 @@ function renderCheckinSlots() {
   const bySlot = getConfirmedAttendeesBySlot();
   let shown = 0;
   Object.entries(bySlot).forEach(([slotId, { slot, attendees }]) => {
-    // ✅ NEW: alphabetical order within each timeslot (pinyin/EN name first).
+    // ✅ Alphabetical order within each timeslot (pinyin/EN name first).
     attendees.sort((a, b) =>
       String(a.nameEn || a.nameCn || '').localeCompare(String(b.nameEn || b.nameCn || ''), 'en', { sensitivity: 'base', numeric: true })
     );
-    // ✅ NEW: live name / ID search.
+    // ✅ Live name / ID search.
     const filtered = q
       ? attendees.filter(a => [a.nameCn, a.nameEn, a.studentNumber].filter(Boolean).join(' ').toLowerCase().includes(q))
       : attendees;
@@ -2713,23 +2933,31 @@ function renderCheckinSlots() {
     const checkedCount = filtered.filter(a => a.honoreeKeys.some(k => checkins[k])).length;
     const section = document.createElement('div');
     section.className = 'checkin-slot-section';
-    section.innerHTML = `<div class="checkin-slot-header"> <h4>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</h4> <span>${checkedCount}/${filtered.length} ${t('ci.arrived', 'arrived')}</span> </div> ${filtered.map(a => { const isChecked = a.honoreeKeys.some(k => checkins[k]); const checkedKey = a.honoreeKeys.find(k => checkins[k]); const checkTime = isChecked ? new Date(checkins[checkedKey].checkedInAt).toLocaleTimeString() : ''; const stored = storedNumberFor(a.honoreeKeys); const draft = checkinNumberDrafts.get(a.uid); const numVal = draft ? draft.value : stored; return `<div class="checkin-student-row ${isChecked ? 'checked-in' : ''}">
-<input type="number" class="checkin-num-input ${draft ? 'dirty' : ''}" min="0" step="1" inputmode="numeric"
-placeholder="${escapeHtml(t('ci.numberPh', 'No.'))}" title="${escapeHtml(t('ci.numberTitle', 'Assign a number to this student'))}"
-data-num-uid="${escapeHtml(a.uid)}" data-num-keys="${escapeHtml(a.honoreeKeys.join(','))}"
-value="${escapeHtml(numVal)}">
-<span class="student-name">${escapeHtml(a.nameCn || a.nameEn)}</span>
-${isChecked ? `<span class="check-time">✓ ${escapeHtml(checkTime)}</span>` : ''}
-<button class="checkin-toggle ${isChecked ? 'uncheck' : 'check'}" data-checkin-keys="${escapeHtml(a.honoreeKeys.join(','))}">
-${isChecked ? t('ci.undo', 'Undo') : t('ci.check', 'Check In')}
-</button>
-</div>`; }).join('')}`;
+    section.innerHTML = `<div class="checkin-slot-header"> <h4>${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}</h4> <span>${checkedCount}/${filtered.length} ${t('ci.arrived', 'arrived')}</span> </div> ${filtered.map(a => {
+      const isChecked = a.honoreeKeys.some(k => checkins[k]);
+      const checkedKey = a.honoreeKeys.find(k => checkins[k]);
+      const checkTime = isChecked ? new Date(checkins[checkedKey].checkedInAt).toLocaleTimeString() : '';
+      const stored = storedNumberFor(a.honoreeKeys);
+      const draft = checkinNumberDrafts.get(a.uid);
+      const numVal = draft ? draft.value : stored;
+      return `<div class="checkin-student-row ${isChecked ? 'checked-in' : ''}">
+        <input type="number" class="checkin-num-input ${draft ? 'dirty' : ''}" min="0" step="1" inputmode="numeric"
+          placeholder="${escapeHtml(t('ci.numberPh', 'No.'))}" title="${escapeHtml(t('ci.numberTitle', 'Assign a number to this student'))}"
+          data-num-uid="${escapeHtml(a.uid)}" data-num-keys="${escapeHtml(a.honoreeKeys.join(','))}"
+          value="${escapeHtml(numVal)}">
+        <span class="student-name">${escapeHtml(a.nameCn || a.nameEn)}</span>
+        ${isChecked ? `<span class="check-time">✓ ${escapeHtml(checkTime)}</span>` : ''}
+        <button class="checkin-toggle ${isChecked ? 'uncheck' : 'check'}" data-checkin-keys="${escapeHtml(a.honoreeKeys.join(','))}">
+          ${isChecked ? t('ci.undo', 'Undo') : t('ci.check', 'Check In')}
+        </button>
+      </div>`;
+    }).join('')}`;
     container.appendChild(section);
   });
   if (!shown) {
     container.innerHTML = `<p class="hint">${q ? escapeHtml(t('ci.noMatches', 'No students match your search')) : '—'}</p>`;
   }
-  // ✅ NEW: number inputs — drafts only; nothing is written until Save is tapped.
+  // ✅ Number inputs — drafts only; nothing is written until Save is tapped.
   container.querySelectorAll('.checkin-num-input').forEach(inp => {
     inp.addEventListener('input', () => {
       const uid = inp.dataset.numUid;
@@ -2790,6 +3018,7 @@ function openBarcodeModal() {
   }
   $('barcodeModal').classList.remove('hidden');
 }
+
 async function startCameraScan() {
   if (typeof Html5Qrcode === 'undefined') {
     showToast('Scanner library missing — check the html5-qrcode script tag', 'error');
