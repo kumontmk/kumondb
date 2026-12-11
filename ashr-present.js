@@ -17,6 +17,7 @@ await i18nReady.catch(() => {});
 // ============================================
 const DEFAULT_ASPECT = '21:9';
 const ASPECT_OPTIONS = ['4:3', '16:9', '16:10', '21:9', '32:9'];
+
 let currentEventId = localStorage.getItem('ashr_eventId') || '2026';
 let eventSettings = {},
   honorees = {},
@@ -36,6 +37,7 @@ let stage = null,
 let unsubs = [],
   syncingToggles = false;
 let allStudentsFlat = [];   // 🏫 centers DB (grade / current level lookup)
+let showToken = 0;          // 🛡 guards against stale async writes clobbering queue position
 
 // 🔢 AUTO CEREMONY ORDER STATE
 let autoOrder = localStorage.getItem(`ashr_autoq_${currentEventId}`) !== '0'; // default ON
@@ -74,6 +76,7 @@ async function loadAllCenters() {
     }
   } catch (err) { console.error('Failed to load centers:', err); }
 }
+
 function dbStudentFor(h) {
   const num = String(h.studentNumber || '').trim();
   const sid = String(h.studentId || '').trim();
@@ -83,6 +86,7 @@ function dbStudentFor(h) {
     || allStudentsFlat.find(s => num && String(s.studentNumber || '').trim() === num)
     || null;
 }
+
 // 🎓 Level code only — drop the trailing worksheet number (H50 → H, AII170 → AII)
 function levelLettersOnly(v) {
   const s = String(v ?? '').trim();
@@ -90,7 +94,8 @@ function levelLettersOnly(v) {
   const stripped = s.replace(/[\s-–]*\d+$/, '').trim();
   return stripped || s;
 }
-// 🏫 Grade: DB stores K1–K3 and 1–12 → display K1–K3, P1–P6, F1–F6
+
+// 🏫 Grade: DB stores K1–K3 and 1–12 → display K1–K3, P 1–P6, F1–F6
 function normalizeSchoolGrade(v) {
   const raw = String(v ?? '').trim();
   if (!raw) return '';
@@ -104,11 +109,13 @@ function normalizeSchoolGrade(v) {
   }
   return raw;
 }
+
 function schoolGradeText(s) {
   if (!s) return '';
   const v = s.schoolGrade ?? s.schoolgrade ?? s.school_grade ?? s.grade ?? s.schoolYear ?? s.schoolClass ?? '';
   return normalizeSchoolGrade(v);
 }
+
 function canonSubject(subject) {
   const s = String(subject || '').toLowerCase();
   if (s.includes('math')) return 'math';
@@ -116,6 +123,7 @@ function canonSubject(subject) {
   if (s.includes('erp') || s.includes('efl') || s.includes('english')) return 'english';
   return '';
 }
+
 function subjectLevelMap(s) {
   const out = {};
   if (!s) return out;
@@ -144,6 +152,7 @@ function subjectLevelMap(s) {
   Object.entries(norm).forEach(([k, v]) => put(canonSubject(k), v));
   return out;
 }
+
 function stageLevelText(h, s) {
   const map = subjectLevelMap(s);
   const wanted = new Set();
@@ -182,7 +191,6 @@ onAuthStateChanged(auth, async (user) => {
   setupControls();
   setupCamera();
   updateQueueModeUI();
-
   // 🎛 Stage Layout Editor — button under the live preview
   initStageEditor({
     getEventId: () => currentEventId,
@@ -192,7 +200,6 @@ onAuthStateChanged(auth, async (user) => {
     saveLayout: saveStageLayout,
     notify: (msg, type) => showToast(msg, type)
   });
-
   subscribe(currentEventId);
   $('page-loader').classList.add('hidden');
   $('mainContent').style.display = 'block';
@@ -243,6 +250,7 @@ function subscribe(eventId) {
   });
   on('.info/connected', s => $('connDot').classList.toggle('on', s.val() === true));
 }
+
 function presRef() {
   return ref(db, `ashrEvents/${currentEventId}/presentation`);
 }
@@ -273,7 +281,10 @@ async function saveStageLayout(layout) {
 // ============================================
 // SEND ACTIONS
 // ============================================
-async function showStudent(key) {
+// anchor: when true (default), auto-order progress re-anchors to this student.
+// showPrev passes { anchor: false } so stepping back is never undone.
+async function showStudent(key, { anchor = true } = {}) {
+  const token = ++showToken;
   const h = honorees[key];
   if (!h) {
     feedback(`❌ ${t('pres.gone', 'Student no longer in honoree list')}`, 'error');
@@ -293,11 +304,9 @@ async function showStudent(key) {
     : hasAward ? 'Bronze'
     : hasComp ? 'Completer'
     : 'Bronze';
-
   const dbStudent = dbStudentFor(h);
   const schoolGrade = schoolGradeText(dbStudent);
   const currentLevel = stageLevelText(h, dbStudent);
-
   try {
     await set(presRef(), {
       mode: 'student',
@@ -333,12 +342,14 @@ async function showStudent(key) {
       updatedBy: auth.currentUser?.email || ''
     });
     pushRecent(key);
-    // 🔢 keep auto progress anchored to the student just shown
-    if (autoOrder) {
+    // 🔢 keep auto progress anchored to the student just shown —
+    // but only if no newer show action has happened meanwhile,
+    // and never move the pointer forward when stepping back.
+    if (autoOrder && token === showToken) {
       const at = queue.indexOf(key);
       if (at >= 0) {
         lastShownKey = key;
-        queueIndex = at + 1;
+        if (anchor) queueIndex = at + 1;
         saveAutoProgress();
         renderQueue();
       }
@@ -348,6 +359,7 @@ async function showStudent(key) {
     feedback(`${t('toast.err', 'Error')}: ${err.message}`, 'error');
   }
 }
+
 async function sendMode(mode) {
   try {
     await set(presRef(), {
@@ -408,6 +420,7 @@ function processInput(raw) {
     'error'
   );
 }
+
 function renderSearchDrop(q) {
   const drop = $('searchDrop');
   const results = searchHonorees(honorees, q, 10);
@@ -449,6 +462,7 @@ function renderSearchDrop(q) {
   });
   drop.classList.remove('hidden');
 }
+
 function hideDrop() {
   $('searchDrop').classList.add('hidden');
 }
@@ -467,6 +481,7 @@ function keyForStoredMember(mid) {
     String(h.studentNumber || h.studentId || '').trim() === sn);
   return found ? found[0] : null;
 }
+
 function computeCeremonyOrder() {
   const byUid = new Map();
   Object.values(families).forEach(fam => {
@@ -520,6 +535,7 @@ function computeCeremonyOrder() {
   });
   return items;
 }
+
 function rebuildAutoQueue() {
   autoItems = computeCeremonyOrder();
   if (!autoOrder) { renderQueue(); return; }
@@ -533,6 +549,7 @@ function rebuildAutoQueue() {
   saveAutoProgress();
   renderQueue();
 }
+
 function loadAutoProgress() {
   try {
     const d = JSON.parse(localStorage.getItem(autoProgKey()) || '{}');
@@ -543,13 +560,16 @@ function loadAutoProgress() {
     lastShownKey = null;
   }
 }
+
 function saveAutoProgress() {
   localStorage.setItem(autoProgKey(), JSON.stringify({ index: queueIndex, lastKey: lastShownKey }));
 }
+
 function saveProgress() {
   if (autoOrder) saveAutoProgress();
   else saveQueue();
 }
+
 function updateQueueModeUI() {
   const hint = $('queueModeHint');
   if (autoOrder) {
@@ -568,6 +588,7 @@ function updateQueueModeUI() {
 function qKey() {
   return `ashr_pq_${currentEventId}`;
 }
+
 function loadQueueStorage() {
   try {
     const d = JSON.parse(localStorage.getItem(qKey()) || '{}');
@@ -578,9 +599,11 @@ function loadQueueStorage() {
     queueIndex = 0;
   }
 }
+
 function saveQueue() {
   localStorage.setItem(qKey(), JSON.stringify({ items: queue, index: queueIndex }));
 }
+
 function addToQueue(key) {
   if (autoOrder) {
     feedback(`🔢 ${t('pres.autoManualGuard', 'Auto order is ON — the queue follows check-in numbers. Turn Auto off to edit it manually.')}`, 'info');
@@ -597,6 +620,7 @@ function addToQueue(key) {
   const h = honorees[key];
   feedback(`➕ ${t('pres.queued', 'Queued')}: ${h ? (h.nameCn || h.nameEn) : key}`, 'success');
 }
+
 function renderQueue() {
   const list = $('queueList');
   list.innerHTML = '';
@@ -659,6 +683,7 @@ function renderQueue() {
     ? `${Math.min(queueIndex, queue.length)} / ${queue.length} ${t('pres.shown', 'shown')}`
     : '';
 }
+
 function moveQueue(i, dir) {
   if (autoOrder) return;
   const j = i + dir;
@@ -671,6 +696,7 @@ function moveQueue(i, dir) {
   saveQueue();
   renderQueue();
 }
+
 function showNext() {
   if (!queue.length) {
     feedback(`ℹ️ ${t('pres.qEmptyShort', 'Queue is empty')}`, 'info');
@@ -686,15 +712,21 @@ function showNext() {
   renderQueue();
   showStudent(key);
 }
+
+// ◀ FIX: queueIndex points PAST the last shown student, so the previous
+// student lives at queueIndex - 2. Step the pointer back one slot and
+// suppress the auto re-anchor, which used to push it forward again.
 function showPrev() {
-  if (queueIndex <= 0) {
+  const at = Math.min(queueIndex, queue.length) - 2;
+  if (at < 0) {
     feedback(`🏁 ${t('pres.qStart', 'Already at the start')}`, 'info');
     return;
   }
-  queueIndex--;
+  const key = queue[at];
+  queueIndex = at + 1;
   saveProgress();
   renderQueue();
-  showStudent(queue[queueIndex]);
+  showStudent(key, { anchor: false });
 }
 
 // ============================================
@@ -703,6 +735,7 @@ function showPrev() {
 function rKey() {
   return `ashr_recent_${currentEventId}`;
 }
+
 function loadRecentStorage() {
   try {
     recent = JSON.parse(localStorage.getItem(rKey()) || '[]');
@@ -710,11 +743,13 @@ function loadRecentStorage() {
     recent = [];
   }
 }
+
 function pushRecent(key) {
   recent = [key, ...recent.filter(k => k !== key)].slice(0, 10);
   localStorage.setItem(rKey(), JSON.stringify(recent));
   renderRecent();
 }
+
 function renderRecent() {
   const wrap = $('recentChips');
   wrap.innerHTML = '';
@@ -752,6 +787,7 @@ function updateNowBar() {
     ? new Date(presState.updatedAt).toLocaleTimeString()
     : '';
 }
+
 function syncToggles() {
   if (!presState) return;
   syncingToggles = true;
@@ -771,6 +807,7 @@ function syncToggles() {
   }
   syncingToggles = false;
 }
+
 let fbTimer = null;
 function feedback(html, type = 'info') {
   const el = $('presFeedback');
@@ -781,6 +818,7 @@ function feedback(html, type = 'info') {
     el.innerHTML = '';
   }, 4500);
 }
+
 let toastTimer = null;
 function showToast(msg, type = 'success') {
   const toast = $('toast');
@@ -853,7 +891,6 @@ function setupControls() {
       }
     });
   }
-
   // 🔢 NEW: auto order toggle
   const aq = $('autoQueueToggle');
   aq.checked = autoOrder;
@@ -871,7 +908,6 @@ function setupControls() {
     }
     updateQueueModeUI();
   });
-
   $('qAddShownBtn').onclick = () => {
     if (autoOrder) return;
     if (presState?.mode === 'student' && presState.honoreeKey) {
@@ -901,7 +937,6 @@ function setupControls() {
     localStorage.setItem(rKey(), '[]');
     renderRecent();
   };
-
   // Global shortcuts (when not typing in a field)
   document.addEventListener('keydown', e => {
     if (e.target.matches('input, textarea, select')) return;
@@ -951,6 +986,7 @@ async function setupEventSelect() {
     }
   };
 }
+
 function switchEvent(id, isNew = false) {
   currentEventId = id;
   localStorage.setItem('ashr_eventId', id);
@@ -990,6 +1026,7 @@ function switchEvent(id, isNew = false) {
     aspect: aspectRatio
   });
 }
+
 function loadPrefs() {
   effectsOn = localStorage.getItem(`ashr_fx_${currentEventId}`) !== '0';
   soundOn = localStorage.getItem(`ashr_sound_${currentEventId}`) === '1';
@@ -1005,6 +1042,7 @@ function setupCamera() {
   $('camBtn').onclick = startCamera;
   $('closeCameraModal').onclick = stopCamera;
 }
+
 async function startCamera() {
   if (typeof Html5Qrcode === 'undefined') {
     showToast('Scanner library missing — check the html5-qrcode script tag', 'error');
@@ -1060,6 +1098,7 @@ async function startCamera() {
     $('cameraModal').classList.add('hidden');
   }
 }
+
 async function stopCamera() {
   $('cameraModal').classList.add('hidden');
   if (html5QrCode) {
@@ -1068,6 +1107,7 @@ async function stopCamera() {
     } catch (e) {}
   }
 }
+
 window.addEventListener('beforeunload', () => {
   unsubs.forEach(fn => fn());
   if (html5QrCode && html5QrCode.isScanning) {
