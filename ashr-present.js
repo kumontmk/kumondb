@@ -44,6 +44,12 @@ let autoOrder = localStorage.getItem(`ashr_autoq_${currentEventId}`) !== '0'; //
 let autoItems = [];        // computed sequence metadata
 let lastShownKey = null;   // progress anchor so rebuilds never lose your place
 
+// ✏️ NAME FIXER STATE
+let nameFixOpen = false;
+let nameFixRows = new Map();   // honoree key -> row refs
+const nfMeta = new Map();      // honoree key -> { prev, centersDone } for Undo
+let nowEditBtn = null;
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -191,6 +197,7 @@ onAuthStateChanged(auth, async (user) => {
   setupControls();
   setupCamera();
   updateQueueModeUI();
+  buildNameFixer();   // ✏️ inject Fix Names button + editor (no HTML/CSS edits needed)
   // 🎛 Stage Layout Editor — button under the live preview
   initStageEditor({
     getEventId: () => currentEventId,
@@ -224,6 +231,11 @@ function subscribe(eventId) {
     honoreesLoaded = true;
     rebuildAutoQueue();          // 🔢 numbers may have changed in the Check-in tab
     renderRecent();
+    if (nameFixOpen) {           // ✏️ keep the editor in sync without losing drafts
+      renderNameFixList();
+      applyNameFixFilter();
+      updateNameFixContext();
+    }
   });
   on(`ashrEvents/${eventId}/checkins`, s => {
     checkins = s.val() || {};
@@ -247,6 +259,7 @@ function subscribe(eventId) {
     });
     updateNowBar();
     syncToggles();
+    updateNameFixContext();      // ✏️ pencil + ON SCREEN badges
   });
   on('.info/connected', s => $('connDot').classList.toggle('on', s.val() === true));
 }
@@ -469,9 +482,6 @@ function hideDrop() {
 
 // ============================================
 // 🔢 AUTO CEREMONY ORDER (check-in numbers)
-// Numbered students first (ascending number).
-// Unnumbered students follow: by timeslot, then
-// alphabetical — same ordering as the Check-in tab.
 // ============================================
 function keyForStoredMember(mid) {
   if (honorees[mid]) return mid;
@@ -713,9 +723,9 @@ function showNext() {
   showStudent(key);
 }
 
-// ◀ FIX: queueIndex points PAST the last shown student, so the previous
-// student lives at queueIndex - 2. Step the pointer back one slot and
-// suppress the auto re-anchor, which used to push it forward again.
+// ◀ queueIndex points PAST the last shown student, so the previous
+// student lives at queueIndex - 2. Step back one slot and suppress
+// the auto re-anchor so the position is never pushed forward again.
 function showPrev() {
   const at = Math.min(queueIndex, queue.length) - 2;
   if (at < 0) {
@@ -765,6 +775,567 @@ function renderRecent() {
     b.onclick = () => showStudent(key);
     wrap.appendChild(b);
   });
+}
+
+// ============================================
+// ✏️ NAME FIXER — correct misspelled student names
+// Nothing is written until Save is pressed. Cancel restores the
+// saved values; Undo reverts the last save. Manual fixes update the
+// event honoree and (optionally) the Centers DB record. "Sync all"
+// pulls names the other way: Centers DB → this event's honorees.
+// ============================================
+function injectNameFixerStyles() {
+  if (document.getElementById('nameFixerStyles')) return;
+  const style = document.createElement('style');
+  style.id = 'nameFixerStyles';
+  style.textContent = `
+.nf-overlay {
+  position: fixed; inset: 0; z-index: 2000;
+  background: rgba(15, 23, 42, .58);
+  backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+.nf-overlay.hidden { display: none; }
+.nf-modal {
+  background: #fff; width: 100%; max-width: 780px; max-height: 88vh;
+  border-radius: 14px; border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, .35);
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: nf-pop .18s ease;
+}
+@keyframes nf-pop { from { transform: translateY(10px) scale(.985); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .nf-modal { animation: none; } }
+.nf-head {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .85rem 1.1rem;
+  background: linear-gradient(135deg, #0f172a, #1e3a8a);
+  color: #fff;
+}
+.nf-title { font-weight: 800; font-size: 1.02rem; display: flex; align-items: center; gap: .55rem; }
+.nf-count {
+  background: #fde047; color: #0f172a; border-radius: 999px;
+  font-size: .7rem; font-weight: 800; padding: .1rem .55rem;
+  font-variant-numeric: tabular-nums;
+}
+.nf-close {
+  margin-left: auto; background: rgba(255,255,255,.12); color: #fff;
+  border: 1px solid rgba(255,255,255,.28); border-radius: 8px;
+  width: 32px; height: 32px; font-size: 1.15rem; line-height: 1; cursor: pointer;
+}
+.nf-close:hover { background: rgba(255,255,255,.24); }
+.nf-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+  padding: .75rem 1.1rem; border-bottom: 1px solid #e2e8f0; background: #f8fafc;
+}
+.nf-search {
+  flex: 1; min-width: 200px; padding: .45rem .6rem;
+  border-radius: 8px; border: 1px solid #cbd5e1;
+  font: inherit; font-weight: 600; color: #0f172a; background: #fff;
+}
+.nf-search:focus { outline: 2px solid var(--primary-dark, #1d4ed8); outline-offset: 1px; }
+.nf-centers {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: .82rem; font-weight: 700; color: var(--text, #0f172a); cursor: pointer;
+}
+.nf-centers input { width: 16px; height: 16px; accent-color: var(--primary-dark, #1d4ed8); cursor: pointer; }
+.nf-hint { margin: 0; padding: .55rem 1.1rem 0; font-size: .76rem; color: #64748b; }
+.nf-list {
+  overflow-y: auto; padding: .7rem 1.1rem 1rem;
+  display: flex; flex-direction: column; gap: .6rem;
+  scrollbar-width: thin; scrollbar-color: var(--primary-dark, #1d4ed8) #f1f5f9;
+}
+.nf-list::-webkit-scrollbar { width: 10px; }
+.nf-list::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+.nf-list::-webkit-scrollbar-thumb { background: var(--primary-dark, #1d4ed8); border-radius: 8px; border: 2px solid #f1f5f9; }
+.nf-list::-webkit-scrollbar-thumb:hover { background: #1e40af; }
+.nf-row {
+  border: 1.5px solid #e2e8f0; border-radius: 10px;
+  background: #f8fafc; padding: .6rem .7rem;
+  transition: border-color .15s, background .15s;
+}
+.nf-row.hidden { display: none; }
+.nf-row.nf-dirty { border-color: var(--amber, #d97706); background: #fffbeb; }
+.nf-row.nf-saved { border-color: var(--green, #16a34a); background: #f0fdf4; }
+.nf-row.nf-flash { border-color: var(--primary-dark, #1d4ed8); box-shadow: 0 0 0 3px rgba(29, 78, 216, .18); }
+.nf-row-top { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .45rem; }
+.nf-meta { font-size: .74rem; font-weight: 700; color: #64748b; }
+.nf-onscreen {
+  background: #fde047; color: #0f172a; border-radius: 999px;
+  font-size: .62rem; font-weight: 800; letter-spacing: .06em; padding: .1rem .5rem;
+}
+.nf-onscreen.hidden { display: none; }
+.nf-status { margin-left: auto; font-size: .76rem; font-weight: 800; }
+.nf-status.ok { color: var(--green, #16a34a); }
+.nf-status.err { color: var(--red, #dc2626); }
+.nf-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
+.nf-field { display: flex; flex-direction: column; gap: .2rem; }
+.nf-field span { font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
+.nf-field input {
+  padding: .45rem .55rem; border-radius: 8px; border: 1px solid #cbd5e1;
+  font: inherit; font-weight: 600; color: #0f172a; background: #fff; width: 100%;
+}
+.nf-field input:focus { outline: 2px solid var(--primary-dark, #1d4ed8); outline-offset: 1px; }
+.nf-dbhint { margin-top: .4rem; font-size: .73rem; color: #64748b; }
+.nf-dbhint.hidden { display: none; }
+.nf-dbhint strong { color: var(--primary-dark, #1d4ed8); }
+.nf-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.nf-actions .btn-small:disabled { opacity: .45; cursor: not-allowed; }
+.nf-undo.hidden { display: none; }
+.nf-nomatch { padding: .4rem 1.1rem 1rem; margin: 0; color: #64748b; font-size: .85rem; }
+.nf-nomatch.hidden { display: none; }
+.nf-now-edit {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28);
+  color: #fde047; border-radius: 6px; padding: .12rem .45rem;
+  font-size: .8rem; cursor: pointer; flex: 0 0 auto;
+}
+.nf-now-edit:hover { background: rgba(255,255,255,.24); }
+.nf-now-edit.hidden { display: none; }
+@media (max-width: 560px) {
+  .nf-fields { grid-template-columns: 1fr; }
+  .nf-modal { max-height: 94vh; }
+}
+`;
+  document.head.appendChild(style);
+}
+
+function buildNameFixer() {
+  if (document.getElementById('nameFixModal')) return;
+  injectNameFixerStyles();
+
+  // Button in the existing control row — same classes as its siblings.
+  const actions = $('blankBtn').closest('.ctrl-actions') || $('blankBtn').parentElement;
+  const btn = document.createElement('button');
+  btn.id = 'nameFixBtn';
+  btn.type = 'button';
+  btn.className = $('clearBtn').className || 'btn-small secondary';
+  btn.innerHTML = `✏️ ${esc(t('pres.fixNamesBtn', 'Fix Names'))}`;
+  btn.title = 'Correct student name spellings (N)';
+  btn.onclick = () => openNameFixer();
+  actions.appendChild(btn);
+
+  // Pencil next to the on-screen name for a one-tap fix of the current student.
+  const nowName = $('nowName');
+  const bar = nowName.closest('.now-bar') || nowName.parentElement;
+  nowEditBtn = document.createElement('button');
+  nowEditBtn.type = 'button';
+  nowEditBtn.id = 'nowEditBtn';
+  nowEditBtn.className = 'nf-now-edit hidden';
+  nowEditBtn.textContent = '✏️';
+  nowEditBtn.title = t('pres.fixOnScreen', 'Fix this student’s name');
+  nowEditBtn.onclick = () => openNameFixer(presState?.honoreeKey);
+  bar.insertBefore(nowEditBtn, $('nowTime'));
+
+  // Editor modal.
+  const ov = document.createElement('div');
+  ov.id = 'nameFixModal';
+  ov.className = 'nf-overlay hidden';
+  ov.innerHTML = `
+    <div class="nf-modal" role="dialog" aria-modal="true" aria-label="Fix student names">
+      <div class="nf-head">
+        <div class="nf-title">✏️ ${esc(t('pres.fixTitle', 'Fix Student Names'))} <span class="nf-count" id="nfCount">0</span></div>
+        <button type="button" class="nf-close" id="nfClose" title="Close (Esc)">×</button>
+      </div>
+      <div class="nf-tools">
+        <input type="text" class="nf-search" id="nfSearch" autocomplete="off"
+          placeholder="${esc(t('pres.fixSearch', 'Search name, student number, center…'))}">
+        <label class="nf-centers" title="Write manual fixes to the Centers student record too, so future events inherit them">
+          <input type="checkbox" id="nfCentersChk"> ${esc(t('pres.fixAlsoCenters', 'Also update Centers DB'))}
+        </label>
+        <button type="button" class="btn-small secondary" id="nfSyncBtn"
+          title="Copy the current names from the Centers database into this event">🔄 ${esc(t('pres.fixSync', 'Sync all from Centers DB'))}</button>
+      </div>
+      <p class="nf-hint">${esc(t('pres.fixHint', 'Changes apply only when you press Save. If the student is on screen, the audience display updates instantly without replaying the entrance.'))}</p>
+      <div class="nf-list" id="nfList"></div>
+      <p class="nf-nomatch hidden" id="nfNoMatch">${esc(t('pres.fixNoMatch', 'No students match your search.'))}</p>
+    </div>`;
+  document.body.appendChild(ov);
+
+  $('nfClose').onclick = closeNameFixer;
+  ov.addEventListener('click', e => { if (e.target === ov) closeNameFixer(); });
+  ov.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.stopPropagation(); closeNameFixer(); }
+  });
+  $('nfSearch').addEventListener('input', applyNameFixFilter);
+  const chk = $('nfCentersChk');
+  chk.checked = localStorage.getItem('ashr_namefix_centers') !== '0';
+  chk.addEventListener('change', () =>
+    localStorage.setItem('ashr_namefix_centers', chk.checked ? '1' : '0'));
+  $('nfSyncBtn').onclick = syncAllFromDb;
+  updateNameFixContext();
+}
+
+function openNameFixer(focusKey) {
+  if (!honoreesLoaded) {
+    feedback('⏳ ' + t('pres.loading', 'Still loading honorees…'), 'info');
+    return;
+  }
+  buildNameFixer();
+  nameFixOpen = true;
+  $('nameFixModal').classList.remove('hidden');
+  $('nfSearch').value = '';
+  renderNameFixList();
+  applyNameFixFilter();
+  updateNameFixContext();
+  if (focusKey && nameFixRows.has(focusKey)) {
+    const r = nameFixRows.get(focusKey);
+    r.el.scrollIntoView({ block: 'center' });
+    r.el.classList.add('nf-flash');
+    setTimeout(() => r.el.classList.remove('nf-flash'), 1200);
+    r.cn.focus();
+  } else {
+    $('nfSearch').focus();
+  }
+}
+
+function closeNameFixer() {
+  if (!nameFixOpen) return;
+  nameFixOpen = false;
+  $('nameFixModal')?.classList.add('hidden');
+  nameFixRows.clear();
+  nfMeta.clear();
+  $('nameFixBtn')?.focus();
+}
+
+function setRowStatus(r, text, cls) {
+  r.status.textContent = text;
+  r.status.className = 'nf-status' + (cls ? ' ' + cls : '');
+}
+
+function updateDbHint(r) {
+  const s = dbStudentFor(honorees[r.key]);
+  if (s && ((s.nameCn || '') !== r.baseCn || (s.nameEn || '') !== r.baseEn)) {
+    r.dbhint.innerHTML = `${esc(t('pres.fixDbHas', 'Centers DB'))}: <strong>${esc(s.nameCn || '')}</strong> / <strong>${esc(s.nameEn || '')}</strong>`;
+    r.dbhint.classList.remove('hidden');
+  } else {
+    r.dbhint.classList.add('hidden');
+  }
+}
+
+function refreshRowMeta(r) {
+  const h = honorees[r.key];
+  if (!h) return;
+  const ac = (h.awards || []).length, cc = (h.completions || []).length;
+  r.meta.textContent = `${h.centerName || '—'} · #${h.studentNumber || '—'}${ac ? ` · 🏅${ac}` : ''}${cc ? ` · 🎓${cc}` : ''}`;
+  const s = dbStudentFor(h);
+  r.pull.disabled = !s;
+  r.pull.title = s
+    ? t('pres.fixPullTitle', 'Fill the fields with the current Centers DB name (still needs Save)')
+    : t('pres.fixNoDb', 'No matching student in the Centers DB');
+  updateDbHint(r);
+}
+
+function buildNameFixRow(key) {
+  const h = honorees[key];
+  const el = document.createElement('div');
+  el.className = 'nf-row';
+  el.dataset.key = key;
+  el.innerHTML = `
+    <div class="nf-row-top">
+      <span class="nf-meta"></span>
+      <span class="nf-onscreen hidden">${esc(t('pres.fixOnScreenBadge', 'ON SCREEN'))}</span>
+      <span class="nf-status"></span>
+    </div>
+    <div class="nf-fields">
+      <label class="nf-field"><span>${esc(t('pres.fixCn', 'Chinese name'))}</span><input class="nf-cn" type="text" autocomplete="off"></label>
+      <label class="nf-field"><span>${esc(t('pres.fixEn', 'English name'))}</span><input class="nf-en" type="text" autocomplete="off"></label>
+    </div>
+    <div class="nf-dbhint hidden"></div>
+    <div class="nf-actions">
+      <button type="button" class="btn-small primary nf-save" disabled>💾 ${esc(t('pres.fixSave', 'Save'))}</button>
+      <button type="button" class="btn-small secondary nf-cancel" disabled>${esc(t('pres.fixCancel', 'Cancel'))}</button>
+      <button type="button" class="btn-small secondary nf-pull">⤵ ${esc(t('pres.fixPull', 'DB name'))}</button>
+      <button type="button" class="btn-small secondary nf-undo hidden">↩ ${esc(t('pres.fixUndo', 'Undo'))}</button>
+    </div>`;
+  const r = {
+    el, key,
+    cn: el.querySelector('.nf-cn'),
+    en: el.querySelector('.nf-en'),
+    save: el.querySelector('.nf-save'),
+    cancel: el.querySelector('.nf-cancel'),
+    pull: el.querySelector('.nf-pull'),
+    undo: el.querySelector('.nf-undo'),
+    status: el.querySelector('.nf-status'),
+    meta: el.querySelector('.nf-meta'),
+    badge: el.querySelector('.nf-onscreen'),
+    dbhint: el.querySelector('.nf-dbhint'),
+    baseCn: h.nameCn || '',
+    baseEn: h.nameEn || '',
+    dirty() { return this.cn.value !== this.baseCn || this.en.value !== this.baseEn; }
+  };
+  r.cn.value = r.baseCn;
+  r.en.value = r.baseEn;
+
+  const onInput = () => {
+    const d = r.dirty();
+    r.save.disabled = !d;
+    r.cancel.disabled = !d;
+    el.classList.toggle('nf-dirty', d);
+    el.classList.remove('nf-saved');
+    if (d) {
+      setRowStatus(r, '', '');
+      r.undo.classList.add('hidden');
+      nfMeta.delete(key);
+    }
+    updateDbHint(r);
+  };
+  r.cn.addEventListener('input', onInput);
+  r.en.addEventListener('input', onInput);
+  const onEnter = e => {
+    if (e.key === 'Enter' && r.dirty()) { e.preventDefault(); saveNameFix(r); }
+  };
+  r.cn.addEventListener('keydown', onEnter);
+  r.en.addEventListener('keydown', onEnter);
+
+  r.save.onclick = () => saveNameFix(r);
+  r.cancel.onclick = () => {
+    r.cn.value = r.baseCn;
+    r.en.value = r.baseEn;
+    onInput();
+    r.cn.focus();
+  };
+  r.pull.onclick = () => {
+    const s = dbStudentFor(honorees[key]);
+    if (!s) return;
+    r.cn.value = s.nameCn || '';
+    r.en.value = s.nameEn || '';
+    onInput();
+    r.cn.focus();
+  };
+  r.undo.onclick = () => undoNameFix(r);
+
+  refreshRowMeta(r);
+  return r;
+}
+
+function renderNameFixList() {
+  const list = $('nfList');
+  // Preserve unsaved drafts and focus across realtime rebuilds.
+  const drafts = new Map();
+  nameFixRows.forEach((r, key) => {
+    if (r.dirty()) drafts.set(key, { cn: r.cn.value, en: r.en.value });
+  });
+  const active = document.activeElement;
+  let focusInfo = null;
+  if (active && active.closest && active.closest('.nf-row')) {
+    const rowEl = active.closest('.nf-row');
+    focusInfo = {
+      key: rowEl.dataset.key,
+      field: active.classList.contains('nf-cn') ? 'cn' : active.classList.contains('nf-en') ? 'en' : null,
+      pos: active.selectionStart ?? 0
+    };
+  }
+  list.innerHTML = '';
+  nameFixRows.clear();
+  const keys = Object.keys(honorees).sort((a, b) => {
+    const na = String(honorees[a].nameEn || honorees[a].nameCn || '');
+    const nb = String(honorees[b].nameEn || honorees[b].nameCn || '');
+    return na.localeCompare(nb, 'en', { sensitivity: 'base', numeric: true });
+  });
+  if (!keys.length) {
+    list.innerHTML = `<p class="hint">${esc(t('pres.fixEmpty', 'No honorees loaded yet.'))}</p>`;
+  }
+  keys.forEach(key => {
+    const r = buildNameFixRow(key);
+    const d = drafts.get(key);
+    if (d) {
+      r.cn.value = d.cn;
+      r.en.value = d.en;
+      const dd = r.dirty();
+      r.save.disabled = !dd;
+      r.cancel.disabled = !dd;
+      r.el.classList.toggle('nf-dirty', dd);
+    }
+    const m = nfMeta.get(key);
+    if (m && !d) {
+      setRowStatus(r, m.centersDone
+        ? t('pres.fixSavedBoth', 'Saved ✓ · Centers ✓')
+        : t('pres.fixSavedOk', 'Saved ✓'), 'ok');
+      r.undo.classList.remove('hidden');
+      r.el.classList.add('nf-saved');
+    }
+    nameFixRows.set(key, r);
+    list.appendChild(r.el);
+  });
+  if (focusInfo && focusInfo.field) {
+    const r = nameFixRows.get(focusInfo.key);
+    if (r) {
+      const inp = r[focusInfo.field];
+      inp.focus();
+      try { inp.setSelectionRange(focusInfo.pos, focusInfo.pos); } catch {}
+    }
+  }
+  $('nfCount').textContent = `${keys.length}`;
+}
+
+function applyNameFixFilter() {
+  const q = $('nfSearch').value.trim().toLowerCase();
+  let visible = 0;
+  nameFixRows.forEach(r => {
+    const h = honorees[r.key] || {};
+    const hay = `${h.nameCn || ''} ${h.nameEn || ''} ${h.studentNumber || ''} ${h.centerName || ''}`.toLowerCase();
+    const show = !q || hay.includes(q);
+    r.el.classList.toggle('hidden', !show);
+    if (show) visible++;
+  });
+  $('nfNoMatch').classList.toggle('hidden', visible > 0 || !nameFixRows.size);
+  $('nfCount').textContent = q ? `${visible} / ${nameFixRows.size}` : `${nameFixRows.size}`;
+}
+
+function updateNameFixContext() {
+  const onKey = presState?.mode === 'student' ? presState.honoreeKey : null;
+  if (nowEditBtn) nowEditBtn.classList.toggle('hidden', !onKey);
+  if (nameFixOpen) {
+    nameFixRows.forEach((r, key) => r.badge.classList.toggle('hidden', key !== onKey));
+  }
+}
+
+// Write names to the event honoree (+ Centers record when requested),
+// refresh caches, and patch the live screen without bumping seq.
+async function commitNames(key, cn, en, alsoCenters) {
+  const h = honorees[key];
+  if (!h) throw new Error(t('pres.gone', 'Student no longer in honoree list'));
+  const prev = { cn: h.nameCn || '', en: h.nameEn || '' };
+  await update(ref(db, `ashrEvents/${currentEventId}/honorees/${key}`), { nameCn: cn, nameEn: en });
+  let centersDone = false;
+  if (alsoCenters) {
+    const s = dbStudentFor(h);
+    if (s && s.centerId && s.id) {
+      await update(ref(db, `centers/${s.centerId}/students/${s.id}`), { nameCn: cn, nameEn: en });
+      s.nameCn = cn;
+      s.nameEn = en;
+      centersDone = true;
+    }
+  }
+  h.nameCn = cn;
+  h.nameEn = en;
+  if (presState?.mode === 'student' && presState.honoreeKey === key) {
+    await update(presRef(), {
+      'student/nameCn': cn,
+      'student/nameEn': en,
+      updatedAt: new Date().toISOString(),
+      updatedBy: auth.currentUser?.email || ''
+    });
+    presState.student = { ...(presState.student || {}), nameCn: cn, nameEn: en };
+    updateNowBar();
+  }
+  rebuildAutoQueue();   // alphabetical order may shift; anchor keeps your place
+  renderRecent();
+  return { prev, centersDone };
+}
+
+async function saveNameFix(r) {
+  const cn = r.cn.value.trim(), en = r.en.value.trim();
+  if (!cn && !en) {
+    setRowStatus(r, t('pres.fixNeedName', 'Enter at least one name'), 'err');
+    return;
+  }
+  if (!r.dirty()) return;
+  const also = $('nfCentersChk').checked;
+  const label = r.save.innerHTML;
+  r.save.disabled = true;
+  r.save.textContent = t('pres.fixSaving', 'Saving…');
+  try {
+    const res = await commitNames(r.key, cn, en, also);
+    r.baseCn = cn;
+    r.baseEn = en;
+    r.cn.value = cn;
+    r.en.value = en;
+    r.el.classList.remove('nf-dirty');
+    r.el.classList.add('nf-saved');
+    r.cancel.disabled = true;
+    r.save.disabled = true;
+    r.save.innerHTML = label;
+    nfMeta.set(r.key, { prev: res.prev, centersDone: res.centersDone });
+    setRowStatus(r, res.centersDone
+      ? t('pres.fixSavedBoth', 'Saved ✓ · Centers ✓')
+      : t('pres.fixSavedOk', 'Saved ✓'), 'ok');
+    r.undo.classList.remove('hidden');
+    refreshRowMeta(r);
+    showToast(`✏️ ${t('pres.fixSaved', 'Name updated')}: ${cn || en}`, 'success');
+  } catch (err) {
+    r.save.disabled = false;
+    r.save.innerHTML = label;
+    setRowStatus(r, `${t('toast.err', 'Error')}: ${err.message}`, 'err');
+  }
+}
+
+async function undoNameFix(r) {
+  const m = nfMeta.get(r.key);
+  if (!m) return;
+  r.undo.disabled = true;
+  try {
+    await commitNames(r.key, m.prev.cn, m.prev.en, m.centersDone);
+    r.baseCn = m.prev.cn;
+    r.baseEn = m.prev.en;
+    r.cn.value = r.baseCn;
+    r.en.value = r.baseEn;
+    r.el.classList.remove('nf-dirty', 'nf-saved');
+    r.save.disabled = true;
+    r.cancel.disabled = true;
+    nfMeta.delete(r.key);
+    r.undo.classList.add('hidden');
+    r.undo.disabled = false;
+    setRowStatus(r, t('pres.fixReverted', 'Reverted ↩'), 'ok');
+    refreshRowMeta(r);
+    showToast(`↩ ${t('pres.fixRevertedToast', 'Name reverted')}: ${m.prev.cn || m.prev.en}`, 'success');
+  } catch (err) {
+    r.undo.disabled = false;
+    setRowStatus(r, `${t('toast.err', 'Error')}: ${err.message}`, 'err');
+  }
+}
+
+// Centers DB → event honorees, for names already corrected at the source.
+async function syncAllFromDb() {
+  const btn = $('nfSyncBtn');
+  const changes = [];
+  Object.entries(honorees).forEach(([key, h]) => {
+    const s = dbStudentFor(h);
+    if (!s) return;
+    const cn = s.nameCn || '', en = s.nameEn || '';
+    if (cn !== (h.nameCn || '') || en !== (h.nameEn || '')) changes.push({ key, cn, en, h });
+  });
+  if (!changes.length) {
+    showToast(t('pres.fixSyncNone', 'All names already match the Centers DB'), 'success');
+    return;
+  }
+  if (!confirm(`${t('pres.fixSyncConfirm', 'Update honoree names from the Centers database?')} (${changes.length})`)) return;
+  const label = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = t('pres.fixSyncing', 'Syncing…');
+  try {
+    const payload = {};
+    changes.forEach(c => {
+      payload[`${c.key}/nameCn`] = c.cn;
+      payload[`${c.key}/nameEn`] = c.en;
+    });
+    await update(ref(db, `ashrEvents/${currentEventId}/honorees`), payload);
+    changes.forEach(c => { c.h.nameCn = c.cn; c.h.nameEn = c.en; });
+    const onKey = presState?.mode === 'student' ? presState.honoreeKey : null;
+    const onScreen = changes.find(c => c.key === onKey);
+    if (onScreen) {
+      await update(presRef(), {
+        'student/nameCn': onScreen.cn,
+        'student/nameEn': onScreen.en,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || ''
+      });
+      presState.student = { ...(presState.student || {}), nameCn: onScreen.cn, nameEn: onScreen.en };
+      updateNowBar();
+    }
+    rebuildAutoQueue();
+    renderRecent();
+    if (nameFixOpen) {
+      renderNameFixList();
+      applyNameFixFilter();
+      updateNameFixContext();
+    }
+    showToast(`🔄 ${t('pres.fixSynced', 'Synced')} ${changes.length} ${t('pres.fixNameCount', 'name(s)')} ✓`, 'success');
+  } catch (err) {
+    showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error');
+  }
+  btn.disabled = false;
+  btn.innerHTML = label;
 }
 
 // ============================================
@@ -891,7 +1462,7 @@ function setupControls() {
       }
     });
   }
-  // 🔢 NEW: auto order toggle
+  // 🔢 auto order toggle
   const aq = $('autoQueueToggle');
   aq.checked = autoOrder;
   aq.addEventListener('change', () => {
@@ -940,6 +1511,7 @@ function setupControls() {
   // Global shortcuts (when not typing in a field)
   document.addEventListener('keydown', e => {
     if (e.target.matches('input, textarea, select')) return;
+    if (nameFixOpen) return;   // ✏️ editor owns the keyboard while open (Esc handled inside)
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault();
       showNext();
@@ -950,6 +1522,8 @@ function setupControls() {
       sendMode('backdrop');
     } else if (e.key === 'b' || e.key === 'B') {
       sendMode('blank');
+    } else if (e.key === 'n' || e.key === 'N') {
+      openNameFixer();
     }
   });
   renderQueue();
@@ -988,6 +1562,8 @@ async function setupEventSelect() {
 }
 
 function switchEvent(id, isNew = false) {
+  closeNameFixer();
+  nfMeta.clear();
   currentEventId = id;
   localStorage.setItem('ashr_eventId', id);
   if (isNew) {
@@ -1021,6 +1597,7 @@ function switchEvent(id, isNew = false) {
   rebuildAutoQueue();
   renderRecent();
   updateNowBar();
+  updateNameFixContext();
   stage.apply({
     mode: 'backdrop',
     aspect: aspectRatio
