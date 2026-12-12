@@ -1,9 +1,9 @@
 // ============================================================
 // BOOTH GAMES — PUBLIC REGISTRATION FORM
 // Anonymous access via short code: booth-register.html?f=CODE
-// Submit hardened: token keepalive, pre-submit refresh,
-// per-write retry on permission/connection errors,
-// fixed registration key (idempotent retries), full rollback.
+// Session hardened: token keepalive, pre-submit refresh,
+// per-write retry, self-healing listeners, fixed registration
+// key (idempotent retries), full seat rollback.
 // ============================================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getDatabase, ref, get, push, set, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
@@ -80,11 +80,11 @@ if (missingIds.length) {
 
 // ============================================
 // SESSION RESILIENCE
-// The anonymous ID token lasts ~1 hour. Slow form-filling,
-// locked phones and background tabs let it go stale, and the
-// next write is rejected with permission_denied. Keep it warm,
-// refresh before submitting, and retry any write that races a
-// token refresh or a connection drop.
+// The anonymous ID token lasts ~1 hour. Locked phones and
+// background tabs freeze the renewal timer, so the next write
+// is rejected with permission_denied and live listeners are
+// cancelled permanently. Keep the token warm, refresh before
+// submitting, retry denied writes, and re-attach dead listeners.
 // ============================================
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -106,13 +106,6 @@ async function ensureAuth(force = false) {
   if (!auth.currentUser) throw new Error('Anonymous sign-in unavailable');
   await auth.currentUser.getIdToken(force);
 }
-function startAuthKeepalive() {
-  const warm = () => { ensureAuth(false).catch(err => console.warn('Token warm-up failed:', err)); };
-  setInterval(warm, 10 * 60 * 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) warm(); });
-  window.addEventListener('focus', warm);
-  window.addEventListener('online', warm);
-}
 async function withRetry(label, fn, attempts = 4) {
   let lastErr;
   for (let i = 0; i < attempts; i++) {
@@ -129,6 +122,52 @@ async function withRetry(label, fn, attempts = 4) {
     }
   }
   throw lastErr;
+}
+
+// ---------- self-healing listeners ----------
+const liveSubs = [];
+function attachSub(s) {
+  const r = ref(db, `boothEvents/${eventId}/${s.path}`);
+  s.unsub = onValue(r, snap => {
+    s.tries = 0;
+    s.onData(snap.val() || {});
+  }, async err => {
+    console.warn(`Listener "${s.path}" dropped:`, err);
+    if (s.unsub) { try { s.unsub(); } catch {} s.unsub = null; }
+    if (isPermissionError(err)) {
+      try { await ensureAuth(true); } catch (e) { console.warn('Token refresh failed:', e); }
+    }
+    if (s.tries >= 8) return; // revived on tab focus / network return
+    s.tries += 1;
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => attachSub(s), Math.min(8000, 500 * s.tries));
+  });
+}
+function subscribe(path, onData) {
+  const s = { path, onData, unsub: null, timer: null, tries: 0 };
+  liveSubs.push(s);
+  attachSub(s);
+}
+function reviveSubs() {
+  liveSubs.forEach(s => {
+    if (!s.unsub) { s.tries = 0; clearTimeout(s.timer); attachSub(s); }
+  });
+}
+function dropSubs() {
+  liveSubs.forEach(s => {
+    clearTimeout(s.timer);
+    if (s.unsub) { try { s.unsub(); } catch {} s.unsub = null; }
+  });
+}
+function startAuthKeepalive() {
+  const warm = async () => {
+    try { await ensureAuth(false); } catch (err) { console.warn('Token warm-up failed:', err); }
+    reviveSubs();
+  };
+  setInterval(warm, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) warm(); });
+  window.addEventListener('focus', warm);
+  window.addEventListener('online', warm);
 }
 
 // ============================================
@@ -151,15 +190,15 @@ async function init() {
   }
   try {
     if (shortCode) {
-      const snap = await get(ref(db, `boothCodes/${shortCode}`));
+      const snap = await withRetry('Link lookup', () => get(ref(db, `boothCodes/${shortCode}`)));
       if (!snap.exists()) return showInvalid('This registration link does not exist (any more). 此報名連結不存在或已失效。');
       eventId = snap.val().eventId;
     } else eventId = directEvent;
-    const [cfgSnap, gSnap, cSnap] = await Promise.all([
+    const [cfgSnap, gSnap, cSnap] = await withRetry('Event load', () => Promise.all([
       get(ref(db, `boothEvents/${eventId}/config`)),
       get(ref(db, `boothEvents/${eventId}/games`)),
       get(ref(db, `boothEvents/${eventId}/counts`))
-    ]);
+    ]));
     if (!cfgSnap.exists()) return showInvalid('Event not found. 找不到此活動。');
     config = normalizeEventConfig(cfgSnap.val() || {});
     games = normalizeGames(gSnap.val() || {}, config);
@@ -187,8 +226,8 @@ async function init() {
   showScreen('screenMain');
   showStep(1, false);
 
-  onValue(ref(db, `boothEvents/${eventId}/counts`), snap => {
-    counts = snap.val() || {};
+  subscribe('counts', v => {
+    counts = v;
     if (!submitting) {
       let dropped = false;
       Object.entries(answers.selections).forEach(([gid, sid]) => {
@@ -200,16 +239,18 @@ async function init() {
     if (step === 3 && !$('screenMain').classList.contains('hidden')) renderGames();
     if (step === 4 && !$('screenMain').classList.contains('hidden')) renderReview();
   });
-  onValue(ref(db, `boothEvents/${eventId}/games`), snap => {
-    games = normalizeGames(snap.val() || {}, config);
+
+  subscribe('games', v => {
+    games = normalizeGames(v, config);
     Object.keys(answers.selections).forEach(gid => {
       if (!games[gid] || !games[gid].slots?.[answers.selections[gid]]) delete answers.selections[gid];
     });
     if (step === 3 && !$('screenMain').classList.contains('hidden')) renderGames();
     if (step === 4 && !$('screenMain').classList.contains('hidden')) renderReview();
   });
-  onValue(ref(db, `boothEvents/${eventId}/config`), snap => {
-    config = normalizeEventConfig(snap.val() || {});
+
+  subscribe('config', v => {
+    config = normalizeEventConfig(v);
     games = normalizeGames(games, config);
     const s = windowState(config).state;
     if (s !== 'open' && !submitting && !$('screenMain').classList.contains('hidden')) {
@@ -688,10 +729,9 @@ function renderReview() {
 
 // ============================================
 // SUBMIT — capacity-safe transactions + rollback
-// Every write retries with a refreshed token on
-// permission/connection errors. The registration key is
-// generated once per submit, so retries overwrite the same
-// record instead of creating duplicates.
+// Every write retries with a refreshed token on permission or
+// connection errors. The registration key is generated once per
+// submit, so retries overwrite the same record, never duplicate.
 // ============================================
 async function bumpCount(gid, sid, delta, cap) {
   const res = await withRetry('Seat count', () => runTransaction(
@@ -798,10 +838,11 @@ async function submitRegistration() {
   btn.disabled = true;
   btn.textContent = 'Submitting… 提交中…';
   try {
-    // Force a fresh sign-in token right before writing, so a form
-    // that sat open for an hour never submits on a stale session.
+    // Force a fresh token right before writing, so a form that sat
+    // open for an hour never submits on a stale session.
     try { await ensureAuth(true); }
     catch (err) { console.warn('Pre-submit token refresh failed:', err); }
+    reviveSubs();
     const regRef = push(ref(db, `boothEvents/${eventId}/registrations`));
     const reg = await attemptSubmit(regRef);
     if (reg) showSuccess(reg);
@@ -919,4 +960,7 @@ function showToast(msg, type = 'success') {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.add('hidden'), 3600);
 }
-window.addEventListener('beforeunload', () => { if (confettiRaf) cancelAnimationFrame(confettiRaf); });
+window.addEventListener('beforeunload', () => {
+  if (confettiRaf) cancelAnimationFrame(confettiRaf);
+  dropSubs();
+});
