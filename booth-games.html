@@ -54,6 +54,7 @@
     <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
     <button class="tab-btn" data-tab="regs">📋 Registrations</button>
     <button class="tab-btn" data-tab="builder">🛠️ Form &amp; Games</button>
+    <button class="tab-btn" data-tab="results">🏆 Results 比賽成績</button>
     <button class="tab-btn" data-tab="share">🔗 Share &amp; QR</button>
     <button class="tab-btn" data-tab="checkin">🎟️ Check-in</button>
   </nav>
@@ -300,6 +301,35 @@
       <div id="checkinLog" class="ci-log"></div>
     </div>
   </section>
+
+  <!-- 🏆 RESULTS TAB 比賽成績 -->
+<section id="tab-results" class="tab-content">
+  <div class="card">
+    <div class="card-head">
+      <h3>🏆 Competition results 比賽成績 <span class="rt-live">● LIVE 即時</span></h3>
+      <div class="rt-actions">
+        <button type="button" class="btn secondary small" id="rtCopyBtn">📋 Copy summary 複製摘要</button>
+        <button type="button" class="btn secondary small" id="rtExportBtn">📊 Export Excel 匯出</button>
+        <button type="button" class="btn primary small" id="rtPrintBtn">🖨️ Award sheets 列印得獎表</button>
+      </div>
+    </div>
+    <div class="rt-controls">
+      <input type="search" id="rtSearch" placeholder="🔍 Search student, school or ID 搜尋學生、學校或編號…  ( / )">
+      <select id="rtDepth" title="Ranking depth 顯示名次">
+        <option value="1">🥇 Winner only 只顯示冠軍</option>
+        <option value="3" selected>🏅 Podium · Top 3 前三名</option>
+        <option value="5">Top 5 前五名</option>
+        <option value="10">Top 10 前十名</option>
+        <option value="all">All results 全部</option>
+      </select>
+      <label class="rt-toggle"><input type="checkbox" id="rtAttended"> ✅ Attended only 只計已出席</label>
+      <span class="spacer"></span>
+      <div class="rt-stats" id="rtStats"></div>
+    </div>
+    <p class="hint">Ranked by fastest recorded time within each grade category — equal times share the medal. Click any row to open the student record. 以各年級組別最快時間排名，同時間並列；按任何一行可開啟學生紀錄。</p>
+  </div>
+  <div id="rtGames"></div>
+</section>
 </main>
 
 <!-- ================= DETAIL DRAWER ================= -->

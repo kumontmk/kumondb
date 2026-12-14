@@ -152,15 +152,16 @@ function updateEventBar() {
 }
 
 function renderAll() {
-  updateEventBar();
-  refreshPickers();
-  if (!currentEventId && !creatingNew) return;
-  const t = activeTab();
-  if (t === 'dashboard') renderDashboard();
-  else if (t === 'regs') renderRegs();
-  else if (t === 'builder') renderBuilder(false);
-  else if (t === 'share') renderShare();
-  else if (t === 'checkin') renderCheckin();
+updateEventBar();
+refreshPickers();
+if (!currentEventId && !creatingNew) return;
+const t = activeTab();
+if (t === 'dashboard') renderDashboard();
+else if (t === 'regs') renderRegs();
+else if (t === 'builder') renderBuilder(false);
+else if (t === 'share') renderShare();
+else if (t === 'checkin') renderCheckin();
+else if (t === 'results') renderResults();
 }
 
 // ============================================
@@ -2933,6 +2934,416 @@ function showToast(msg, type = 'success', action = null) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.add('hidden'), action ? 6500 : 3200);
 }
+
+// ============================================
+// 🏆 RESULTS TAB 比賽成績
+// Live rankings per game & grade category.
+// Additive only — reads existing results data,
+// stores its own preferences in localStorage.
+// ============================================
+const RT_PRESETS = [
+{ id:'board', rx:/number\s*board|數字盤/i, en:'Number Board Challenge', cn:'數字盤比賽', color:'#f5c33b',
+  cats:[
+    { label:'K1–K3', min:'K1', max:'K3', prize:'Kumon獨家拼圖 (Exclusive Puzzle)' },
+    { label:'P1–P3', min:'P1', max:'P3', prize:'Kumon獨家拼圖 (Exclusive Puzzle)' },
+    { label:'P4–P6', min:'P4', max:'P6', prize:'Momax' }
+  ] },
+{ id:'pencil', rx:/pencil|劃線/i, en:'Pencil Skill Challenge', cn:'幼兒劃線比賽', color:'#a8e063',
+  cats:[ { label:'K1–K2', min:'K1', max:'K2', prize:'Kumon獨家拼圖 (Exclusive Puzzle)' } ] },
+{ id:'writing', rx:/number\s*writ|寫數字/i, en:'Number Writing Challenge', cn:'寫數字比賽', color:'#f0924e',
+  cats:[ { label:'K2–P1', min:'K2', max:'P1', prize:'Kumon獨家拼圖 (Exclusive Puzzle)' } ] },
+{ id:'math', rx:/math|心算/i, en:'Math Challenge', cn:'數學心算力挑戰', color:'#5fd6ce',
+  cats:[
+    { label:'P1–P3', min:'P1', max:'P3', prize:'Momax' },
+    { label:'P4–P6', min:'P4', max:'P6', prize:'Momax' }
+  ] }
+];
+const rtUI = { depth:'3', attended:false };
+const rtExpanded = new Set();
+let rtLastEid = null;
+
+function rtSaveUI() { try { localStorage.setItem('booth_results_ui', JSON.stringify(rtUI)); } catch {} }
+function rtMapStore() { try { return JSON.parse(localStorage.getItem('booth_results_map_' + currentEventId) || '{}'); } catch { return {}; } }
+function rtSaveMap(s) { try { localStorage.setItem('booth_results_map_' + currentEventId, JSON.stringify(s)); } catch {} }
+function rtPrizeStore() { try { return JSON.parse(localStorage.getItem('booth_results_prizes_' + currentEventId) || '{}'); } catch { return {}; } }
+function rtSavePrize(s) { try { localStorage.setItem('booth_results_prizes_' + currentEventId, JSON.stringify(s)); } catch {} }
+function rtPrizeVal(gid, c) { const s = rtPrizeStore(); return s[gid + '::' + c.label] ?? c.prize; }
+function rtDetect(g) { return RT_PRESETS.find(p => p.rx.test(String(g.name || '') + ' ' + String(g.nameCn || ''))) || null; }
+function rtMedal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank); }
+function rtGameTitle(d) {
+  return d.preset ? `${d.preset.cn} ${d.preset.en}`
+    : [d.g.nameCn, d.g.name].filter(Boolean).join(' ') || 'Game';
+}
+
+function rtBuildData() {
+const map = rtMapStore();
+const out = [];
+Object.entries(games).forEach(([gid, g]) => {
+  const pref = map[gid] || 'auto';
+  const preset = pref === 'auto' ? rtDetect(g)
+    : pref === 'single' ? null
+    : (RT_PRESETS.find(p => p.id === pref) || null);
+  const baseCats = preset ? preset.cats
+    : [{ label:rangeLabel(g.minGrade, g.maxGrade), min:g.minGrade, max:g.maxGrade, prize:'🏅 Prize 獎品' }];
+  const cats = baseCats.map(c => ({ ...c, entries:[], pending:[] }));
+  let extra = null, selCount = 0, noResult = 0;
+  Object.entries(regs).forEach(([rid, r]) => {
+    const sel = (r.selections || []).find(s => s && s.gameId === gid);
+    if (!sel) return;
+    selCount++;
+    const res = (r.results || {})[gid];
+    const hasAny = res && (String(res.set || '').trim() || String(res.time || '').trim() || String(res.remarks || '').trim());
+    if (!hasAny) { noResult++; return; }
+    let sec = null;
+    if (res.timeSec != null && isFinite(Number(res.timeSec))) sec = Number(res.timeSec);
+    else if (res.time) { const p = parseTimeSec(res.time); if (p != null && isFinite(p)) sec = p; }
+    const item = { rid, r, set:res.set || '', remarks:res.remarks || '', time:res.time || '', sec, attended:r.status === 'attended' };
+    let cat = cats.find(c => gradeInRange(r.grade, c.min, c.max));
+    if (!cat) {
+      if (!extra) extra = { label:'Other grades 其他年級', min:null, max:null, prize:'🏅 Prize 獎品', extra:true, entries:[], pending:[] };
+      cat = extra;
+    }
+    if (sec != null) { item.time = item.time || fmtTimeSec(sec); cat.entries.push(item); }
+    else cat.pending.push(item);
+  });
+  if (extra) cats.push(extra);
+  cats.forEach(c => c.entries.sort((a, b) => a.sec - b.sec || String(a.r.studentName || '').localeCompare(String(b.r.studentName || ''), 'zh-Hant')));
+  out.push({
+    gid, g, preset, pref,
+    color:(preset && preset.color) || g.color || PALETTE[0],
+    cats, selCount, noResult,
+    timed:cats.reduce((n, c) => n + c.entries.length, 0),
+    pending:cats.reduce((n, c) => n + c.pending.length, 0),
+    order:preset ? RT_PRESETS.indexOf(preset) : 99
+  });
+});
+out.sort((a, b) => a.order - b.order || String(a.g.name || '').localeCompare(String(b.g.name || '')));
+return out;
+}
+
+function rtCatHtml(d, c, ci, ctx) {
+const { q, attendedOnly, depth } = ctx;
+const match = it => (!attendedOnly || it.attended) &&
+  (!q || [it.r.studentName, it.r.school, regIdLabel(it.r.seq), it.r.code].filter(Boolean).join(' ').toLowerCase().includes(q));
+const vis = c.entries.filter(match);
+const pend = c.pending.filter(match);
+if (q && !vis.length && !pend.length) return '';
+const ranked = vis.map(it => ({ it, rank:1 + vis.filter(x => x.sec < it.sec).length }));
+const key = d.gid + '|' + ci;
+const limit = (q || depth === 'all' || rtExpanded.has(key)) ? Infinity : Number(depth);
+const rows = ranked.filter(x => x.rank <= limit);
+const hidden = ranked.length - rows.length;
+const tie = ranked.filter(x => x.rank === 1).length > 1;
+const prize = rtPrizeVal(d.gid, c);
+
+const rowsHtml = rows.map(({ it, rank }) => {
+  const r = it.r;
+  const sub = `ID ${regIdLabel(r.seq)}${it.set ? ' · Set 組 ' + escapeHtml(it.set) : ''}${it.remarks ? ' · 💬' : ''}`;
+  return `<tr class="${rank === 1 ? 'rt-row-1' : ''}" data-rt-open="${escapeHtml(it.rid)}" title="${it.remarks ? escapeHtml(it.remarks) : 'Open record 開啟紀錄'}">` +
+    `<td>${rank <= 3 ? `<span class="rt-medal">${rtMedal(rank)}</span>` : `<span class="rt-rank">${rank}</span>`}</td>` +
+    `<td><div class="rt-name">${escapeHtml(r.studentName || '')}</div><div class="rt-name-sub">${sub}</div></td>` +
+    `<td><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span></td>` +
+    `<td><div class="rt-time">${escapeHtml(it.time || fmtTimeSec(it.sec))}</div><div class="rt-sec-sub">${Math.round(it.sec * 10) / 10}s</div></td>` +
+    `<td><span class="status-badge ${it.attended ? 'st-attended' : 'st-registered'}" title="${it.attended ? 'Attended 已出席' : 'Registered 已報名'}">${it.attended ? '✅' : '📝'}</span></td>` +
+    `<td>${rank === 1 ? `<span class="rt-prize-chip">🎁 ${escapeHtml(prize)}</span>` : '—'}</td></tr>`;
+}).join('');
+
+const pendHtml = pend.length
+  ? `<div class="rt-pending"><span class="rt-pending-label">⏳ No time yet 未計時:</span>` +
+    pend.map(it => `<button type="button" class="rt-pchip" data-rt-open="${escapeHtml(it.rid)}">${escapeHtml(it.r.studentName || '')} · ${escapeHtml(it.r.grade || '')}</button>`).join('') + `</div>`
+  : '';
+
+const emptyHtml = !rows.length && !pend.length
+  ? `<div class="rt-empty-cat">No times recorded in this category yet 此組別尚未記錄時間 — open a student record → Game results → ▶ stopwatch. 於學生紀錄 → 遊戲成績 → 計時。</div>`
+  : '';
+
+const moreHtml = hidden > 0
+  ? `<button type="button" class="rt-more" data-rt-more="${escapeHtml(key)}">▾ Show all ${ranked.length} results 顯示全部</button>`
+  : (rtExpanded.has(key) && depth !== 'all' && ranked.length > Number(depth)
+    ? `<button type="button" class="rt-more" data-rt-more="${escapeHtml(key)}">▴ Collapse 收合</button>` : '');
+
+return `<div class="rt-cat">` +
+  `<div class="rt-cat-head">` +
+  `<span class="rt-band">${escapeHtml(c.label)}</span>` +
+  (tie ? `<span class="rt-tie">⚖ Tie 同時間</span>` : '') +
+  `<span class="rt-prize-wrap">🎁 <input type="text" class="rt-prize" data-rt-prize="${escapeHtml(d.gid + '::' + c.label)}" value="${escapeHtml(prize)}" maxlength="80" title="Prize for the winner 冠軍獎品 — editable 可編輯"></span>` +
+  `<span class="rt-cat-count">${vis.length} ranked 已排名</span>` +
+  `</div>` +
+  (rowsHtml ? `<div class="rt-table-wrap"><table class="rt-table"><thead><tr><th>Rank 名次</th><th>Student 學生</th><th>Grade 年級</th><th>Time 時間</th><th>✓</th><th>Prize 獎品</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>` : '') +
+  emptyHtml + pendHtml + moreHtml + `</div>`;
+}
+
+function renderResults() {
+if (creatingNew) return;
+const wrap = $('rtGames'); if (!wrap) return;
+if (rtLastEid !== currentEventId) {
+  rtLastEid = currentEventId; rtExpanded.clear();
+  const s = $('rtSearch'); if (s) s.value = '';
+}
+const data = rtBuildData();
+const timedTotal = data.reduce((n, d) => n + d.timed, 0);
+const selTotal = data.reduce((n, d) => n + d.selCount, 0);
+const pendTotal = data.reduce((n, d) => n + d.pending, 0);
+const winners = data.reduce((n, d) => n + d.cats.reduce((m, c) =>
+  m + (c.entries.length ? c.entries.filter(x => x.sec === c.entries[0].sec).length : 0), 0), 0);
+const cov = selTotal ? Math.round(timedTotal / selTotal * 100) : 0;
+
+$('rtStats').innerHTML =
+  `<span class="rt-stat">🎮 ${data.length} games 遊戲</span>` +
+  `<span class="rt-stat s-teal">🏁 ${timedTotal} times 已計時</span>` +
+  `<span class="rt-stat s-gold">🥇 ${winners} winners 得獎</span>` +
+  (pendTotal ? `<span class="rt-stat s-amber">⏳ ${pendTotal} no time 未計時</span>` : '') +
+  `<span class="rt-stat">📈 ${cov}% recorded 覆蓋</span>`;
+$('rtExportBtn').disabled = !timedTotal;
+$('rtCopyBtn').disabled = !timedTotal;
+$('rtPrintBtn').disabled = !data.length;
+
+if (!data.length) {
+  wrap.innerHTML = `<div class="empty-hero"><div class="empty-emoji">🎪</div><h2>No games in this event 此活動尚未新增遊戲</h2><p>Add games and time slots first — results will rank here automatically. 請先新增遊戲及時段，成績會自動排名。</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="builder">🛠️ Go to Form & Games 前往設定</button></div></div>`;
+  return;
+}
+
+const ctx = {
+  q:($('rtSearch').value || '').trim().toLowerCase(),
+  attendedOnly:!!rtUI.attended,
+  depth:rtUI.depth
+};
+const map = rtMapStore();
+let html = '';
+if (!timedTotal) {
+  html += `<div class="empty-hero rt-hero"><div class="empty-emoji">🏆</div><h2>No times recorded yet 尚未記錄時間</h2><p>Open a registration → 🏁 Game results → ▶ stopwatch → 💾 Save. Rankings appear here instantly. 開啟報名紀錄 → 遊戲成績 → 計時 → 儲存，排名即時顯示。You can already set categories and prizes below, and print blank award sheets. 可先設定組別及獎品，並列印空白得獎表。</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="regs">📋 Go to registrations 前往報名列表</button></div></div>`;
+}
+data.forEach(d => {
+  const catsHtml = d.cats.map((c, ci) => rtCatHtml(d, c, ci, ctx)).join('');
+  if (ctx.q && !catsHtml) return;
+  const mapVal = map[d.gid] || 'auto';
+  const autoP = rtDetect(d.g);
+  const opts = `<option value="auto" ${mapVal === 'auto' ? 'selected' : ''}>🔄 Auto 自動${autoP ? ' · ' + autoP.en : ' · single 單一'}</option>` +
+    RT_PRESETS.map(p => `<option value="${p.id}" ${mapVal === p.id ? 'selected' : ''}>${p.cn} ${p.en}</option>`).join('') +
+    `<option value="single" ${mapVal === 'single' ? 'selected' : ''}>🎯 Single category 單一組別</option>`;
+  const pct = d.selCount ? Math.round(d.timed / d.selCount * 100) : 0;
+  const subBits = [d.g.name, d.g.nameCn].filter(Boolean).map(escapeHtml).join(' · ');
+  html += `<div class="rt-game" style="--rc:${d.color}">` +
+    `<div class="rt-game-head">` +
+    `<span class="rt-emoji">${d.g.emoji || '🎮'}</span>` +
+    `<div class="rt-titles"><div class="rt-title">${escapeHtml(rtGameTitle(d))}</div>` +
+    `<div class="rt-sub">${d.preset ? subBits + ' · ' : ''}${escapeHtml(rangeLabel(d.g.minGrade, d.g.maxGrade))}${d.noResult ? ` · ⏳ ${d.noResult} awaiting 未記錄` : ''}</div></div>` +
+    `<select class="rt-map" data-rt-map="${escapeHtml(d.gid)}" title="Category preset 組別設定">${opts}</select>` +
+    `<div class="rt-cover"><div class="rt-cover-bar"><div class="rt-cover-fill" style="width:${pct}%"></div></div><span>${d.timed}/${d.selCount} timed</span></div>` +
+    `<button type="button" class="btn ghost small" data-rt-record="${escapeHtml(d.gid)}">📝 Record times 記錄時間</button>` +
+    `</div><div class="rt-body">${catsHtml || '<p class="hint">No matches 沒有符合的紀錄。</p>'}</div></div>`;
+});
+wrap.innerHTML = html || `<div class="empty-block">🔍 No results match your search 沒有符合搜尋的成績。</div>`;
+}
+
+// ---------- Excel export (results workbook) ----------
+function rtSheetName(base, used) {
+let n = String(base || 'Game').replace(/[\\\/?*\[\]:]/g, ' ').trim().slice(0, 28) || 'Game';
+let name = n, i = 2;
+while (used.has(name)) name = (n + ' ' + i++).slice(0, 31);
+used.add(name);
+return name;
+}
+function rtExportExcel() {
+if (typeof XLSX === 'undefined') return showToast('SheetJS (XLSX) not loaded', 'error');
+const data = rtBuildData();
+const all = [];
+data.forEach(d => d.cats.forEach(c => {
+  const prize = rtPrizeVal(d.gid, c);
+  c.entries.forEach(it => {
+    const rank = 1 + c.entries.filter(x => x.sec < it.sec).length;
+    all.push({ d, c, it, rank, prize });
+  });
+}));
+if (!all.length) return showToast('No timed results to export 沒有可匯出的成績', 'error');
+const wb = XLSX.utils.book_new();
+const rowOf = (x, withGame) => {
+const r = x.it.r;
+const o = {};
+if (withGame) o['Game 遊戲'] = rtGameTitle(x.d);
+Object.assign(o, {
+  'Category 組別':x.c.label, 'Rank 名次':x.rank,
+  'ID 編號':regIdLabel(r.seq), 'Student 學生':r.studentName || '', 'Grade 年級':r.grade || '',
+  'Time 時間':x.it.time || fmtTimeSec(x.it.sec), 'Seconds 秒':Math.round(x.it.sec * 1000) / 1000,
+  'Set 組':x.it.set || '', 'Attended 出席':x.it.attended ? 'Yes' : 'No',
+  'Prize 獎品':x.rank === 1 ? x.prize : '', 'Remarks 備註':x.it.remarks || ''
+});
+return o;
+};
+const ws = XLSX.utils.json_to_sheet(all.map(x => rowOf(x, true)));
+ws['!cols'] = [{ wch:30 },{ wch:14 },{ wch:6 },{ wch:8 },{ wch:22 },{ wch:8 },{ wch:10 },{ wch:9 },{ wch:8 },{ wch:9 },{ wch:30 },{ wch:30 }];
+XLSX.utils.book_append_sheet(wb, ws, 'Summary');
+const used = new Set(['Summary']);
+data.forEach(d => {
+const rows = [];
+d.cats.forEach(c => {
+  const prize = rtPrizeVal(d.gid, c);
+  c.entries.forEach(it => rows.push(rowOf({ d, c, it, rank:1 + c.entries.filter(x => x.sec < it.sec).length, prize }, false)));
+  c.pending.forEach(it => rows.push({
+    'Category 組別':c.label, 'Rank 名次':'—', 'ID 編號':regIdLabel(it.r.seq),
+    'Student 學生':it.r.studentName || '', 'Grade 年級':it.r.grade || '',
+    'Time 時間':'⏳ pending', 'Seconds 秒':'', 'Set 組':it.set || '',
+    'Attended 出席':it.attended ? 'Yes' : 'No', 'Prize 獎品':'', 'Remarks 備註':it.remarks || ''
+  }));
+});
+if (!rows.length) return;
+const ws2 = XLSX.utils.json_to_sheet(rows);
+ws2['!cols'] = [{ wch:14 },{ wch:6 },{ wch:8 },{ wch:22 },{ wch:8 },{ wch:12 },{ wch:9 },{ wch:8 },{ wch:9 },{ wch:30 },{ wch:30 }];
+XLSX.utils.book_append_sheet(wb, ws2, rtSheetName(d.preset ? d.preset.en : (d.g.name || d.g.nameCn), used));
+});
+XLSX.writeFile(wb, `BoothResults_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
+showToast(`📊 Exported ${all.length} ranked result(s) 已匯出成績`, 'success');
+}
+
+// ---------- WhatsApp-ready summary ----------
+async function rtCopySummary() {
+const data = rtBuildData();
+const lines = [`🏆 ${config.title || config.titleCn || 'Booth Games'} — Results 比賽成績`, `📅 ${eventRangeLabel(config)}`, ''];
+let any = false;
+data.forEach(d => {
+const catLines = [];
+d.cats.forEach(c => {
+  const top = c.entries.filter(it => (1 + c.entries.filter(x => x.sec < it.sec).length) <= 3);
+  if (!top.length) return;
+  catLines.push(`▸ ${c.label} · 🎁 ${rtPrizeVal(d.gid, c)}`);
+  top.forEach(it => {
+    const rank = 1 + c.entries.filter(x => x.sec < it.sec).length;
+    catLines.push(`${rtMedal(rank)} ${it.r.studentName || ''} (${it.r.grade || ''}) — ${it.time || fmtTimeSec(it.sec)}`);
+  });
+});
+if (catLines.length) { lines.push(`${d.g.emoji || '🎮'} ${rtGameTitle(d)}`); lines.push(...catLines, ''); any = true; }
+});
+if (!any) return showToast('No results to copy 沒有成績可複製', 'error');
+await copyText(lines.join('\n'));
+showToast('📋 Results copied — paste into WhatsApp 已複製，可貼到 WhatsApp', 'success');
+}
+
+// ---------- Printable award sheets (matches the paper form) ----------
+function rtPrintHtml(data) {
+const esc = escapeHtml;
+const sheets = data.map(d => {
+const rows = d.cats.map(c => {
+  const prize = esc(rtPrizeVal(d.gid, c));
+  const winners = c.entries.filter(it => it.sec === (c.entries[0] && c.entries[0].sec));
+  const band = `<tr class="band"><td colspan="5">${esc(c.label)}</td></tr>`;
+  if (!winners.length) return band + `<tr><td>Winner</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`;
+  return band + winners.map(w =>
+    `<tr><td>Winner</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td class="prize">${prize}</td></tr>`).join('');
+}).join('');
+return `<div class="sheet"><div class="sheet-title" style="background:${d.color}">${esc(rtGameTitle(d))}</div>` +
+  `<table><thead><tr><th style="width:14%">Rank</th><th style="width:30%">Name</th><th style="width:12%">Grade</th><th style="width:16%">Time</th><th>Prize</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}).join('');
+const appendix = data.map(d => {
+const rows = d.cats.map(c => {
+  if (!c.entries.length) return '';
+  return `<tr class="band"><td colspan="6">${esc(c.label)}</td></tr>` + c.entries.map(it => {
+    const rank = 1 + c.entries.filter(x => x.sec < it.sec).length;
+    return `<tr><td>${rank}</td><td class="name">${esc(it.r.studentName || '')}</td><td>${esc(it.r.grade || '')}</td><td>${esc(it.time || fmtTimeSec(it.sec))}</td><td>${esc(it.set || '')}</td><td>${it.attended ? '✓' : ''}</td></tr>`;
+  }).join('');
+}).join('');
+if (!rows) return '';
+return `<div class="sheet"><div class="sheet-title" style="background:${d.color}">${esc(rtGameTitle(d))} — Full rankings 完整排名</div>` +
+  `<table><thead><tr><th>Rank</th><th>Name</th><th>Grade</th><th>Time</th><th>Set</th><th>✓</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}).join('');
+return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Award Sheets</title><style>
+body{font-family:-apple-system,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;color:#111;margin:24px;}
+.hdr{text-align:center;margin-bottom:16px}.hdr h1{font-size:20px;margin:0 0 4px}.hdr p{margin:2px;font-size:12px;color:#333}
+.sheet{border:2px solid #1e40af;margin:0 0 22px;page-break-inside:avoid}
+.sheet-title{padding:8px 10px;text-align:center;font-weight:900;font-size:17px;border-bottom:2px solid #1e40af}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1.5px solid #1e40af;padding:8px;text-align:center}
+th{font-weight:900}td.name{text-align:left;font-weight:700}.band td{font-weight:900}.prize{font-size:12px}
+.appendix{page-break-before:always}.appendix h2{font-size:16px;text-align:center}
+.foot{font-size:10px;color:#555;text-align:center;margin-top:10px}
+@page{margin:12mm}
+</style></head><body>
+<div class="hdr"><h1>🏆 ${esc(config.title || config.titleCn || 'Booth Games')} — Award Sheets 得獎名單</h1><p>📅 ${esc(eventRangeLabel(config))}</p></div>
+${sheets}
+${appendix ? `<div class="appendix"><h2>Full rankings 完整排名</h2>${appendix}</div>` : ''}
+<div class="foot">Generated ${esc(new Date().toLocaleString('en-GB'))} · Kumon Booth Games 公文式攤位遊戲</div>
+<!-- ${Date.now()} --></body></html>`;
+}
+function rtPrintSheets() {
+const data = rtBuildData();
+if (!data.length) return showToast('Add games first 請先新增遊戲', 'error');
+const html = rtPrintHtml(data);
+let f = document.getElementById('rtPrintFrame');
+if (!f) {
+  f = document.createElement('iframe');
+  f.id = 'rtPrintFrame';
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(f);
+}
+f.onload = () => {
+  try { f.contentWindow.focus(); f.contentWindow.print(); showToast('🖨️ Award sheets ready 列印視窗已開啟', 'info'); }
+  catch (err) {
+    const w = window.open('', '_blank');
+    if (!w) return showToast('Allow pop-ups to print 請允許彈出視窗', 'error');
+    w.document.write(html); w.document.close(); w.focus(); w.print();
+  }
+};
+f.srcdoc = html;
+}
+
+// ---------- bindings ----------
+(function rtBind() {
+const sec = document.getElementById('tab-results');
+if (!sec || sec.dataset.bound) return;
+sec.dataset.bound = '1';
+try { Object.assign(rtUI, JSON.parse(localStorage.getItem('booth_results_ui') || '{}')); } catch {}
+$('rtDepth').value = rtUI.depth;
+$('rtAttended').checked = !!rtUI.attended;
+$('rtSearch').addEventListener('input', renderResults);
+$('rtDepth').addEventListener('change', e => { rtUI.depth = e.target.value; rtSaveUI(); renderResults(); });
+$('rtAttended').addEventListener('change', e => { rtUI.attended = e.target.checked; rtSaveUI(); renderResults(); });
+$('rtExportBtn').addEventListener('click', rtExportExcel);
+$('rtPrintBtn').addEventListener('click', rtPrintSheets);
+$('rtCopyBtn').addEventListener('click', rtCopySummary);
+const wrap = $('rtGames');
+wrap.addEventListener('change', e => {
+  const mp = e.target.closest('[data-rt-map]');
+  if (mp) {
+    const s = rtMapStore(); s[mp.dataset.rtMap] = mp.value; rtSaveMap(s);
+    renderResults();
+    showToast('🗂 Categories updated 組別已更新', 'success');
+    return;
+  }
+  const pr = e.target.closest('[data-rt-prize]');
+  if (pr) {
+    const s = rtPrizeStore(); s[pr.dataset.rtPrize] = pr.value; rtSavePrize(s);
+    renderResults();
+    showToast('🎁 Prize saved 獎品已儲存', 'success');
+  }
+});
+wrap.addEventListener('click', e => {
+  const go = e.target.closest('[data-rt-goto]');
+  if (go) { switchTab(go.dataset.rtGoto || 'regs'); return; }
+  const rec = e.target.closest('[data-rt-record]');
+  if (rec) {
+    $('regGameFilter').value = rec.dataset.rtRecord;
+    persistFilters();
+    switchTab('regs');
+    showToast('📝 Filtered — open a student to record times 已篩選，開啟學生即可計時', 'info');
+    return;
+  }
+  const more = e.target.closest('[data-rt-more]');
+  if (more) {
+    const k = more.dataset.rtMore;
+    if (rtExpanded.has(k)) rtExpanded.delete(k); else rtExpanded.add(k);
+    renderResults();
+    return;
+  }
+  const open = e.target.closest('[data-rt-open]');
+  if (open) openDrawer(open.dataset.rtOpen);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && activeTab() === 'results' && !e.target.closest('input,textarea,select')) {
+    e.preventDefault();
+    $('rtSearch').focus();
+  }
+});
+})();
 
 window.addEventListener('beforeunload', () => {
   unsubs.forEach(fn => fn());
