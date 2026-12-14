@@ -176,5 +176,12 @@ export default {
   xcRemaining: "Remaining",
   publicHoliday: "Public holiday",
   noEmpMatch: "No employees match your search.",
-  insufficientBalance: "⚠️ Insufficient {{label}} balance for {{year}}."
+  insufficientBalance: "⚠️ Insufficient {{label}} balance for {{year}}.",
+  exportImage: "Export Image",
+  exportImgTitle: "Leave Overview",
+  exportImgSub: "Approved = solid · Pending = faint",
+  imageLibMissing: "⚠️ Image export library is not loaded.",
+  nothingToExport: "⚠️ No leave data this month to export.",
+  imageExported: "✅ Overview image downloaded.",
+  imageExportFailed: "❌ Could not create the image. Please try again.",
 };

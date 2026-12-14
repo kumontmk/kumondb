@@ -192,5 +192,12 @@ export default {
   xcRemaining: "剩餘",
   publicHoliday: "國定假日",
   noEmpMatch: "沒有符合搜尋條件的員工。",
-  insufficientBalance: "⚠️ {{year}} 年 {{label}} 餘額不足。"
+  insufficientBalance: "⚠️ {{year}} 年 {{label}} 餘額不足。",
+  exportImage: "匯出圖片",
+  exportImgTitle: "休假總覽",
+  exportImgSub: "已批准 = 實色 · 待審批 = 淡色",
+  imageLibMissing: "⚠️ 圖片匯出函式庫未載入。",
+  nothingToExport: "⚠️ 本月沒有休假資料可匯出。",
+  imageExported: "✅ 已下載總覽圖片。",
+  imageExportFailed: "❌ 無法建立圖片，請再試一次。",
 };

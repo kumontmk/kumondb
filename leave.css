@@ -712,6 +712,11 @@ td.lv.pending, .chip.lv.pending, .ov-dot.pending { background-color: var(--lv-fa
 .wr-num { font-weight: 700; color: var(--accent-ink); min-width: 1.4rem; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .wr-text { flex: 1; word-break: break-word; }
 .wr-empty { color: var(--text-light); text-align: center; padding: 1.25rem; font-style: italic; }
+/* Grouped weekly report entries */
+.wr-line.wr-group { align-items: flex-start; }
+.wr-line.wr-group .wr-num { padding-top: 0.15rem; }
+.wr-sub-line { display: block; margin-top: 0.3rem; font-size: 0.85rem; color: var(--text-light); word-break: break-word; }
+.wr-sub-line.pending { color: var(--amber-ink); }
 
 /* ---------- 29. EMPLOYEE SCHEDULE MODAL ---------- */
 #empScheduleModal .modal-content.wide { max-width: 950px; width: 95%; }

@@ -999,6 +999,158 @@ function exportLeaves() {
   XLSX.writeFile(wb, `Kumon_Leaves_${currentYear}.xlsx`);
 }
 
+// ============ EXPORT OVERVIEW AS IMAGE (JPG) — native canvas, pixel-faithful ============
+async function exportOverviewAsImage() {
+  const btn = $('exportOverviewImgBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const y = viewDate.getFullYear(), m = viewDate.getMonth();
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const monthStart = `${y}-${pad(m + 1)}-01`, monthEnd = `${y}-${pad(m + 1)}-${pad(daysInMonth)}`;
+    const monthLabel = viewDate.toLocaleDateString(uiLocale(), { month: 'long', year: 'numeric' });
+    const visible = Object.values(leaves).filter(l => (l.status === 'approved' || l.status === 'pending') && l.dateFrom <= monthEnd && l.dateTo >= monthStart);
+    const empRows = Object.entries(employees).filter(([id, e]) => !e.isDisabled && visible.some(l => l.empId === id)).sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
+    if (!visible.length || !empRows.length) return notify(L('nothingToExport', {}, '⚠️ No leave data this month to export.'), { type: 'warning' });
+    if (!Object.keys(centerCalendars).length) await loadCenterCalendars();
+    const offByEmp = {};
+    await Promise.all(empRows.map(async ([id]) => { offByEmp[id] = await getOffDates(id); }));
+
+    // Exact site palette (leave.css tokens)
+    const P = {
+      annual: { solid: '#4682B4', faint: '#dbeafe', on: '#ffffff', ink: '#1e3a5f' },
+      sick:   { solid: '#eab308', faint: '#fef9c3', on: '#422006', ink: '#713f12' },
+      unpaid: { solid: '#f97316', faint: '#ffedd5', on: '#431407', ink: '#7c2d12' },
+      pt:     { solid: '#ec4899', faint: '#fce7f3', on: '#ffffff', ink: '#831843' },
+      extra:  { solid: '#10b981', faint: '#d1fae5', on: '#052e1f', ink: '#065f46' }
+    };
+    const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+    const NAME_W = 230, CW = 44, RH = 34, HH = 46, PAD = 28, TITLE_H = 64, LEG_H = 62;
+    const TW = NAME_W + CW * daysInMonth, TH = HH + RH * empRows.length;
+    const W = PAD * 2 + TW, H = PAD + TITLE_H + TH + LEG_H + PAD;
+    const S = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(W * S); canvas.height = Math.round(H * S);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(S, S);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+
+    const rr = (x, yy, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, yy); ctx.arcTo(x + w, yy, x + w, yy + h, r); ctx.arcTo(x + w, yy + h, x, yy + h, r); ctx.arcTo(x, yy + h, x, yy, r); ctx.arcTo(x, yy, x + w, yy, r); ctx.closePath(); };
+    const stripes = (x, yy, w, h, color) => { ctx.save(); ctx.strokeStyle = color; ctx.globalAlpha = 0.55; ctx.lineWidth = 3; ctx.beginPath(); for (let o = -h; o < w; o += 8) { ctx.moveTo(x + o, yy); ctx.lineTo(x + o + h, yy + h); } ctx.stroke(); ctx.restore(); };
+    const cellX = d => PAD + NAME_W + (d - 1) * CW;
+    const tStr = todayStr();
+
+    // Title + subtitle
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#0f172a'; ctx.font = '700 20px ' + FONT;
+    ctx.fillText('🏖️ ' + L('exportImgTitle', {}, 'Leave Overview') + ' — ' + monthLabel, PAD, PAD + 14);
+    ctx.fillStyle = '#64748b'; ctx.font = '400 12px ' + FONT;
+    ctx.fillText(L('exportImgSub', {}, 'Approved = solid · Pending = faint'), PAD, PAD + 38);
+
+    const TY = PAD + TITLE_H;
+    // Header
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(PAD, TY, NAME_W, HH);
+    ctx.fillStyle = '#64748b'; ctx.font = '600 10px ' + FONT;
+    ctx.fillText(String(t('thEmployee')).toUpperCase(), PAD + 12, TY + HH / 2);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dow = new Date(y, m, d).getDay(), x = cellX(d);
+      const weekend = dow === 0 || dow === 6;
+      ctx.fillStyle = weekend ? '#f1f5f9' : '#f8fafc'; ctx.fillRect(x, TY, CW, HH);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#64748b'; ctx.font = '600 12px ' + FONT; ctx.fillText(String(d), x + CW / 2, TY + 16);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '400 9px ' + FONT; ctx.fillText(DOW[dow], x + CW / 2, TY + 32);
+      ctx.textAlign = 'left';
+      if (`${y}-${pad(m + 1)}-${pad(d)}` === tStr) { ctx.strokeStyle = '#4682B4'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, TY + 1, CW - 2, HH - 2); }
+    }
+
+    // Rows
+    empRows.forEach(([empId, emp], r) => {
+      const rowY = TY + HH + r * RH;
+      const weeklyOff = getWeeklyOffDays(empId), offDates = offByEmp[empId] || new Set();
+      ctx.fillStyle = r % 2 === 1 ? '#f8fafc' : '#ffffff'; ctx.fillRect(PAD, rowY, NAME_W, RH);
+      ctx.fillStyle = '#1f2937'; ctx.font = '500 13px ' + FONT;
+      ctx.fillText(emp.englishName || '-', PAD + 12, rowY + RH / 2, NAME_W - 24);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${y}-${pad(m + 1)}-${pad(d)}`, dow = new Date(y, m, d).getDay(), x = cellX(d);
+        const weekend = dow === 0 || dow === 6;
+        ctx.fillStyle = weekend ? '#f8fafc' : '#ffffff'; ctx.fillRect(x, rowY, CW, RH);
+        const pub = getPublicHolidayForEmp(empId, ds);
+        const isOff = weeklyOff.has(dow) || offDates.has(ds);
+        const covering = visible.filter(l => l.empId === empId && l.dateFrom <= ds && l.dateTo >= ds).sort((a, b) => (a.status === 'approved' ? -1 : 1) - (b.status === 'approved' ? -1 : 1));
+        const cx = x + CW / 2, cy = rowY + RH / 2;
+        ctx.textAlign = 'center';
+        if (pub) {
+          ctx.fillStyle = '#fef2f2'; ctx.fillRect(x, rowY, CW, RH);
+          ctx.font = '400 12px ' + FONT; ctx.fillText('🎌', cx, cy);
+        } else if (isOff) {
+          ctx.fillStyle = '#ecfdf5'; ctx.fillRect(x, rowY, CW, RH);
+          ctx.fillStyle = '#047857'; ctx.font = '800 8px ' + FONT; ctx.fillText(t('off'), cx, cy);
+        } else if (covering.length === 1) {
+          const lv = covering[0], pal = P[lv.type] || P.annual;
+          const rx = x + 2, ry = rowY + 2, rw = CW - 4, rh = RH - 4;
+          rr(rx, ry, rw, rh, 6);
+          ctx.fillStyle = lv.status === 'approved' ? pal.solid : pal.faint; ctx.fill();
+          if (lv.status === 'pending') { ctx.save(); rr(rx, ry, rw, rh, 6); ctx.clip(); stripes(rx, ry, rw, rh, pal.solid); ctx.restore(); }
+          if (lv.durationType === 'hours') { ctx.fillStyle = lv.status === 'approved' ? pal.on : pal.ink; ctx.font = '700 11px ' + FONT; ctx.fillText(lv.amount + 'h', cx, cy); }
+        } else if (covering.length > 1) {
+          const a = covering[0], b = covering[1];
+          const pa = P[a.type] || P.annual, pb = P[b.type] || P.annual;
+          const bgA = a.status === 'approved' ? pa.solid : pa.faint, bgB = b.status === 'approved' ? pb.solid : pb.faint;
+          const rx = x + 2, ry = rowY + 2, rw = CW - 4, rh = RH - 4;
+          ctx.save(); rr(rx, ry, rw, rh, 6); ctx.clip();
+          ctx.fillStyle = bgA; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + rw, ry); ctx.lineTo(rx, ry + rh); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = bgB; ctx.beginPath(); ctx.moveTo(rx + rw, ry); ctx.lineTo(rx + rw, ry + rh); ctx.lineTo(rx, ry + rh); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(rx + rw, ry); ctx.lineTo(rx, ry + rh); ctx.stroke();
+          ctx.restore();
+          const token = l => l.durationType === 'hours' ? l.amount + 'h' : (LV_ABBR[l.type] || (l.type || '').toUpperCase());
+          ctx.fillStyle = '#1f2937'; ctx.font = '800 9px ' + FONT; ctx.fillText(covering.map(token).join('+'), cx, cy);
+        }
+        ctx.textAlign = 'left';
+        if (ds === tStr) { ctx.strokeStyle = '#4682B4'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, rowY + 1, CW - 2, RH - 2); }
+        ctx.strokeStyle = '#f1f4f8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, rowY + RH); ctx.lineTo(x + CW, rowY + RH); ctx.stroke();
+      }
+      ctx.strokeStyle = '#f1f4f8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(PAD, rowY + RH); ctx.lineTo(PAD + NAME_W, rowY + RH); ctx.stroke();
+    });
+
+    // Grid borders
+    ctx.strokeStyle = '#e7ebf0'; ctx.lineWidth = 1;
+    ctx.strokeRect(PAD + 0.5, TY + 0.5, TW - 1, TH - 1);
+    ctx.beginPath(); ctx.moveTo(PAD + NAME_W, TY); ctx.lineTo(PAD + NAME_W, TY + TH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PAD, TY + HH); ctx.lineTo(PAD + TW, TY + HH); ctx.stroke();
+
+    // Legend
+    const LY = TY + TH + 16;
+    rr(PAD, LY, W - PAD * 2, 44, 12); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#e7ebf0'; ctx.stroke();
+    let lx = PAD + 16; const lcy = LY + 22;
+    ctx.font = '600 12px ' + FONT; ctx.fillStyle = '#0f172a'; ctx.fillText(L('legendTitle', {}, 'Legend:'), lx, lcy); lx += ctx.measureText(L('legendTitle', {}, 'Legend:')).width + 14;
+    const legendChip = (pal, pending) => {
+      rr(lx, lcy - 7, 26, 14, 4); ctx.fillStyle = pending ? pal.faint : pal.solid; ctx.fill();
+      if (pending) { ctx.save(); rr(lx, lcy - 7, 26, 14, 4); ctx.clip(); stripes(lx, lcy - 7, 26, 14, pal.solid); ctx.restore(); }
+      lx += 32;
+    };
+    const legendText = (txt) => { ctx.fillStyle = '#64748b'; ctx.font = '400 12px ' + FONT; ctx.fillText(txt, lx, lcy); lx += ctx.measureText(txt).width + 18; };
+    legendChip(P.annual); legendText(TYPE_META.annual.label);
+    legendChip(P.sick); legendText(TYPE_META.sick.label);
+    legendChip(P.unpaid); legendText(TYPE_META.unpaid.label);
+    legendChip(P.pt); legendText(TYPE_META.pt.label);
+    ctx.strokeStyle = '#e7ebf0'; ctx.beginPath(); ctx.moveTo(lx, lcy - 10); ctx.lineTo(lx, lcy + 10); ctx.stroke(); lx += 14;
+    legendText(L('legendApproved', {}, 'Approved = solid'));
+    legendChip(P.annual, true); legendText(L('legendPending', {}, 'Pending = faint / cross-hatched'));
+    legendChip(P.extra); legendText(TYPE_META.extra.label);
+
+    const link = document.createElement('a');
+    link.download = 'Kumon_Leave_Overview_' + y + '-' + pad(m + 1) + '.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 0.95);
+    document.body.appendChild(link); link.click(); link.remove();
+    notify(L('imageExported', {}, '✅ Overview image downloaded.'), { type: 'success' });
+  } catch (err) {
+    console.error('Overview image export failed:', err);
+    notify(L('imageExportFailed', {}, '❌ Could not create the image. Please try again.'), { type: 'error' });
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 // ============ OVERVIEW TAB ============
 async function renderOverview() {
   const table = $('overviewTable'), listEl = $('overviewList'); if (!table) return;
@@ -1545,16 +1697,51 @@ function wrCompressDows(dows) {
   runs.push([start, prev]);
   return runs.map(([a, b]) => a === b ? wrDowLabel(a) : `${wrDowLabel(a)}-${wrDowLabel(b)}`).join(', ');
 }
-function wrScheduleLabel(l) {
-  const dates = []; if (l.durationType === 'hours') dates.push(l.dateFrom); else eachDate(l.dateFrom, l.dateTo, d => dates.push(fmtISO(d)));
-  const dayCenters = {}; dates.forEach(ds => { const cs = wrCentersForDate(l.empId, ds); if (cs.length) dayCenters[ds] = cs; });
+function wrLeaveDates(l) {
+  const dates = [];
+  if (l.durationType === 'hours') dates.push(l.dateFrom);
+  else eachDate(l.dateFrom, l.dateTo, d => dates.push(fmtISO(d)));
+  return dates;
+}
+
+function wrScheduleLabelForDates(empId, dates) {
+  const dayCenters = {};
+  dates.forEach(ds => { const cs = wrCentersForDate(empId, ds); if (cs.length) dayCenters[ds] = cs; });
   const covered = Object.keys(dayCenters);
-  if (!covered.length) return wrCenterCodes(l.empId);
+  if (!covered.length) return wrCenterCodes(empId);
   if (covered.length === 1) return '[' + dayCenters[covered[0]].map(getCenterAbbr).join('/') + ']';
-  const byCenter = {}; covered.forEach(ds => dayCenters[ds].forEach(c => (byCenter[c] = byCenter[c] || []).push(ds)));
+  const byCenter = {};
+  covered.forEach(ds => dayCenters[ds].forEach(c => (byCenter[c] = byCenter[c] || []).push(ds)));
   return '[' + Object.entries(byCenter).sort((a, b) => a[1][0].localeCompare(b[1][0])).map(([cid, ds]) => `${getCenterAbbr(cid)}(${wrCompressDows(ds.map(d => new Date(d + 'T00:00:00').getDay()))})`).join(' ') + ']';
 }
+
+function wrScheduleLabel(l) { return wrScheduleLabelForDates(l.empId, wrLeaveDates(l)); }
 function wrEmpLabel(l) { const name = [l.empChinese, l.empName].filter(Boolean).join(' '); const c = wrScheduleLabel(l); return c ? `${name} ${c}` : name; }
+// ---- Group weekly report entries by employee ----
+function wrGroupLeaves(list) {
+  const groups = [], byKey = new Map();
+  list.forEach(l => {
+    const key = l.empId || ('name:' + String(l.empName || '').trim().toLowerCase());
+    let g = byKey.get(key);
+    if (!g) { g = { empId: l.empId || '', first: l, leaves: [] }; byKey.set(key, g); groups.push(g); }
+    g.leaves.push(l);
+  });
+  return groups;
+}
+
+function wrGroupLabel(g) {
+  const e = g.empId ? employees[g.empId] : null;
+  const name = [e?.chineseName || g.first.empChinese, e?.englishName || g.first.empName].filter(Boolean).join(' ');
+  const dates = new Set();
+  g.leaves.forEach(l => wrLeaveDates(l).forEach(ds => dates.add(ds)));
+  const c = wrScheduleLabelForDates(g.empId || g.first.empId, [...dates].sort());
+  return c ? `${name} ${c}` : name;
+}
+
+function wrLeaveDetailText(l) {
+  const label = TYPE_META[l.type]?.label || l.typeLabel || l.type || '';
+  return `${label}: ${wrDatesText(l)}${l.status === 'pending' ? ' ' + t('wrPendingTag') : ''}`;
+}
 function wrDatesText(l) {
   const dowA = getDowAbbr(new Date(l.dateFrom + 'T00:00:00'));
   if (l.durationType === 'hours') { const times = (l.timeFrom && l.timeTo) ? `${l.timeFrom}–${l.timeTo}` : ''; return `${l.dateFrom} (${dowA})${times} · ${l.amount}h`; }
@@ -1567,8 +1754,14 @@ function getWeekLeaves(monday) {
 }
 function wrTitles(monday) { return { this: t('wrThisWeekTitle', { start: wrFmtShort(monday), end: wrFmtShort(wrAddDays(monday, 6)) }), next: t('wrNextWeekTitle', { start: wrFmtShort(wrAddDays(monday, 7)), end: wrFmtShort(wrAddDays(monday, 13)) }) }; }
 function wrSectionText(title, monday) {
-  const lines = getWeekLeaves(monday);
-  return title + '\n' + (lines.length ? lines.map((l, i) => `${i + 1}. ${wrEmpLabel(l)} ${wrDatesText(l)}${l.status === 'pending' ? ' ' + t('wrPendingTag') : ''}`).join('\n') : t('wrNoLeaves'));
+  const groups = wrGroupLeaves(getWeekLeaves(monday));
+  return title + '\n' + (groups.length ? groups.map((g, i) => {
+    if (g.leaves.length === 1) {
+      const l = g.leaves[0];
+      return `${i + 1}. ${wrEmpLabel(l)} ${wrDatesText(l)}${l.status === 'pending' ? ' ' + t('wrPendingTag') : ''}`;
+    }
+    return `${i + 1}. ${wrGroupLabel(g)}\n` + g.leaves.map(l => `- ${wrLeaveDetailText(l)}`).join('\n');
+  }).join('\n') : t('wrNoLeaves'));
 }
 function renderWeeklyReports() {
   if (!currentUser?.isMaster) return;
@@ -1579,8 +1772,16 @@ function renderWeeklyReports() {
 }
 function renderWrList(elId, list) {
   const el = $(elId); if (!el) return;
-  if (!list.length) { el.innerHTML = `<div class="wr-empty">${escapeHtml(t('wrNoLeaves'))}</div>`; return; }
-  el.innerHTML = list.map((l, i) => `<div class="wr-line${l.status === 'pending' ? ' pending' : ''}"><span class="wr-num">${i + 1}.</span><span class="wr-text"><strong>${escapeHtml(wrEmpLabel(l))}</strong> · ${escapeHtml(wrDatesText(l))}</span>${l.status === 'pending' ? `<span class="status-badge pending">${escapeHtml(statusLabel('pending'))}</span>` : ''}</div>`).join('');
+  const groups = wrGroupLeaves(list);
+  if (!groups.length) { el.innerHTML = `<div class="wr-empty">${escapeHtml(t('wrNoLeaves'))}</div>`; return; }
+  el.innerHTML = groups.map((g, i) => {
+    if (g.leaves.length === 1) {
+      const l = g.leaves[0];
+      return `<div class="wr-line${l.status === 'pending' ? ' pending' : ''}"><span class="wr-num">${i + 1}.</span><span class="wr-text"><strong>${escapeHtml(wrEmpLabel(l))}</strong> · ${escapeHtml(wrDatesText(l))}</span>${l.status === 'pending' ? `<span class="status-badge pending">${escapeHtml(statusLabel('pending'))}</span>` : ''}</div>`;
+    }
+    const subs = g.leaves.map(l => `<span class="wr-sub-line${l.status === 'pending' ? ' pending' : ''}">- ${escapeHtml(wrLeaveDetailText(l))}</span>`).join('');
+    return `<div class="wr-line wr-group"><span class="wr-num">${i + 1}.</span><span class="wr-text"><strong>${escapeHtml(wrGroupLabel(g))}</strong>${subs}</span></div>`;
+  }).join('');
 }
 async function copyToClipboard(text, btn) {
   let ok = false;
@@ -1626,6 +1827,7 @@ function wireEvents() {
   $('prevMonth')?.addEventListener('click', () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1); renderOverview(); });
   $('nextMonth')?.addEventListener('click', () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1); renderOverview(); });
   $('todayBtn')?.addEventListener('click', () => { viewDate = new Date(); renderOverview(); });
+  $('exportOverviewImgBtn')?.addEventListener('click', exportOverviewAsImage);
   $('leaveType')?.addEventListener('change', () => { ensureValidTypeSelection(); updateBalancePanel(); refreshSubmitGuard(); });
   document.querySelectorAll('input[name="durationType"]').forEach(r => r.addEventListener('change', () => { toggleHoursFields(); updateBalancePanel(); }));
   $('dateFrom')?.addEventListener('change', () => {
