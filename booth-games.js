@@ -3473,7 +3473,7 @@ const dtCell = dts.length
       const res = [d.score, d.time].filter(Boolean).join(' · ');
       const tip = [d.subject, d.date, d.test, d.score && ('Score 分數 ' + d.score), d.time && ('Time 時間 ' + d.time),
         d.transferredAt ? '✅ Sent 已傳送' : '⏳ Not sent 未傳送'].filter(Boolean).join(' · ');
-      return `<span class="fu-dt-chip${d.transferredAt ? ' sent' : ''}" title="${escapeHtml(tip)}">${d.transferredAt ? '✅' : '📝'} ${escapeHtml(bits)}${res ? ' · ' + escapeHtml(res) : ''}</span>`;
+      return `<span class="fu-dt-chip ${fuDtClass(d.subject)}${d.transferredAt ? ' sent' : ''}" title="${escapeHtml(tip)}">${d.transferredAt ? '✅' : '📝'} ${escapeHtml(bits)}${res ? ' · ' + escapeHtml(res) : ''}</span>`;
     }).join('') + (dts.length > 2 ? `<span class="fu-dt-more">+${dts.length - 2}</span>` : '')
   : '<span class="cell-sub">— Not taken 未測</span>';
 const phone = r.parentPhone
@@ -3695,3 +3695,13 @@ $('fuDiscardBtn').addEventListener('click', () => {
 });
 $('fuSaveBtn').addEventListener('click', saveFollowups);
 })();
+
+// DT pill color per subject 科目顏色
+function fuDtClass(subject) {
+const s = String(subject || '').toLowerCase();
+if (s.includes('efl')) return 'fu-dt-efl';
+if (s.includes('erp')) return 'fu-dt-erp';
+if (s.includes('chinese') || s.includes('中文')) return 'fu-dt-chinese';
+if (s.includes('math') || s.includes('數學')) return 'fu-dt-math';
+return 'fu-dt-other';
+}

@@ -806,3 +806,14 @@ RECORD — KC No. + booth-only remarks
 .fu-actions .btn { flex:1 1 auto; }
 .fu-school { max-width:150px; }
 }
+
+/* ---- DT pills: subject colors 科目顏色 ----
+EFL orange · Math blue-green · Chinese yellow-green · ERP red.
+Bright tints with dark same-hue text for readability. */
+.fu-dt-chip { --dt-bg:#f3eefc; --dt-ink:#5b3fa8; --dt-line:#ddd0f5; background:var(--dt-bg); color:var(--dt-ink); border-color:var(--dt-line); }
+.fu-dt-chip.fu-dt-math { --dt-bg:#bff0e4; --dt-ink:#086054; --dt-line:#7cd6c2; }
+.fu-dt-chip.fu-dt-efl { --dt-bg:#ffdfc2; --dt-ink:#96490a; --dt-line:#f3b97f; }
+.fu-dt-chip.fu-dt-chinese { --dt-bg:#e6f5b8; --dt-ink:#4c6b06; --dt-line:#c4dd82; }
+.fu-dt-chip.fu-dt-erp { --dt-bg:#ffd6d6; --dt-ink:#a31217; --dt-line:#f0a3a3; }
+.fu-dt-chip.fu-dt-other { --dt-bg:#f3eefc; --dt-ink:#5b3fa8; --dt-line:#ddd0f5; }
+.fu-dt-chip.sent { background:var(--dt-bg); color:var(--dt-ink); border-color:var(--dt-line); box-shadow:inset 0 0 0 1px var(--dt-line); }
