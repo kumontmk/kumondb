@@ -883,14 +883,27 @@ function resDrop(rid) {
   resEnsureTick();
 }
 function resVals(rid, gid) {
-  const saved = (regs[rid]?.results || {})[gid] || {};
-  const ed = (resEdits[rid] || {})[gid] || {};
-  return {
-    set: ed.set ?? saved.set ?? '',
-    time: ed.time ?? saved.time ?? '',
-    remarks: ed.remarks ?? saved.remarks ?? ''
-  };
+const saved = (regs[rid]?.results || {})[gid] || {};
+const ed = (resEdits[rid] || {})[gid] || {};
+return {
+set: ed.set ?? saved.set ?? '',
+time: ed.time ?? saved.time ?? '',
+remarks: ed.remarks ?? saved.remarks ?? '',
+score: ed.score ?? saved.score ?? ''
+};
 }
+
+function resUpdateScoreHint(gid) {
+const body = $('drawerBody');
+const inp = body.querySelector(`[data-res="score"][data-gid="${gid}"]`);
+const hint = body.querySelector(`[data-score-hint="${gid}"]`);
+if (!inp || !hint) return;
+const s = String(inp.value || '').trim();
+const n = s ? parseScoreNum(s) : null;
+hint.textContent = n == null ? '' : (isNaN(n) ? '⚠ format' : 'pts 分');
+hint.classList.toggle('bad', isNaN(n));
+}
+
 function resSetEdit(rid, gid, field, value) {
   resEdits[rid] = resEdits[rid] || {};
   resEdits[rid][gid] = resEdits[rid][gid] || { ...resVals(rid, gid) };
@@ -916,82 +929,91 @@ function fmtTimeSec(sec) {
   return m + ':' + s.toFixed(1).padStart(4, '0');
 }
 function resultsSectionHtml(r, rid) {
-  const seen = new Set();
-  const sels = [];
-  (r.selections || []).forEach(s => {
-    if (s && s.gameId && !seen.has(s.gameId)) { seen.add(s.gameId); sels.push(s); }
-  });
-  let html = `<div class="dw-section"><h4>🏁 Game results 遊戲成績</h4>`;
-  if (!sels.length) return html + `<p class="hint">No games selected 未選擇遊戲</p></div>`;
-  html += `<p class="hint res-hint">Record set, time & remarks per challenge — fastest time wins. 記錄每項挑戰的組別、時間及備註 — 最快時間勝出。</p>`;
-  sels.forEach(s => {
-    const gid = s.gameId, g = games[gid] || {};
-    const v = resVals(rid, gid);
-    const t = resTimers[resKey(rid, gid)];
-    const running = !!(t && t.running);
-    const saved = (r.results || {})[gid];
-    const meta = saved && saved.updatedAt
-      ? `✓ Recorded 已記錄 · ${escapeHtml(new Date(saved.updatedAt).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))}${saved.timeSec != null ? ` · ${saved.timeSec}s` : ''}`
-      : '';
-    html +=
-      `<div class="res-game" style="--gc:${g.color || PALETTE[0]}">` +
-      `<div class="res-game-head"><span class="res-emoji">${g.emoji || '🎮'}</span>` +
-      `<div class="res-names"><div class="res-name">${escapeHtml(s.gameName || g.name || g.nameCn || '')}</div>` +
-      `<div class="res-slot">${escapeHtml(slotFullLabel(s))}</div></div>` +
-      `<button type="button" class="res-clear" data-res-clear="${escapeHtml(gid)}" title="Clear this game 清除此項">✕</button></div>` +
-      `<div class="res-grid">` +
-      `<label class="res-field"><span>Set 組</span>` +
-      `<input type="text" data-res="set" data-gid="${escapeHtml(gid)}" maxlength="20" placeholder="e.g. 1" value="${escapeHtml(v.set)}"></label>` +
-      `<div class="res-field"><span>Time 時間 <em class="res-sec" data-sec="${escapeHtml(gid)}"></em></span>` +
-      `<div class="res-time-row">` +
-      `<input type="text" data-res="time" data-gid="${escapeHtml(gid)}" inputmode="decimal" placeholder="1:23.4" class="${running ? 'timing' : ''}" ${running ? 'readonly' : ''} value="${escapeHtml(v.time)}">` +
-      `<button type="button" class="res-timer-btn${running ? ' stop' : ''}" data-timer="${escapeHtml(gid)}" title="${running ? 'Stop 停止' : 'Start stopwatch 開始計時'}">${running ? '⏹' : '▶'}</button>` +
-      `<button type="button" class="res-timer-btn ghost" data-timer-reset="${escapeHtml(gid)}" title="Reset 重設">↺</button>` +
-      `</div></div>` +
-      `<label class="res-field wide"><span>Remarks 備註</span>` +
-      `<input type="text" data-res="remarks" data-gid="${escapeHtml(gid)}" maxlength="200" placeholder="Optional 選填" value="${escapeHtml(v.remarks)}"></label>` +
-      `</div>` +
-      (meta ? `<div class="res-meta">${meta}</div>` : '') +
-      `</div>`;
-  });
-  const stamps = Object.values(r.results || {}).map(x => x && x.updatedAt).filter(Boolean).sort();
-  const statusTxt = stamps.length
-    ? `✓ ${escapeHtml(new Date(stamps[stamps.length - 1]).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))}`
-    : 'Not recorded yet 尚未記錄';
-  html +=
-    `<div class="res-save-bar">` +
-    `<span class="res-status">${statusTxt}</span>` +
-    `<span class="draft-chip${resDirty.has(rid) ? '' : ' hidden'}" data-res-dirty>● Unsaved 未儲存</span>` +
-    `<button type="button" class="btn primary small" data-res-save>💾 Save results 儲存成績</button>` +
-    `</div></div>`;
-  return html;
+const seen = new Set();
+const sels = [];
+(r.selections || []).forEach(s => {
+if (s && s.gameId && !seen.has(s.gameId)) { seen.add(s.gameId); sels.push(s); }
+});
+let html = `<div class="dw-section"><h4>🏁 Game results 遊戲成績</h4>`;
+if (!sels.length) return html + `<p class="hint">No games selected 未選擇遊戲</p></div>`;
+html += `<p class="hint res-hint">Record set, time & remarks per challenge — fastest time wins. 記錄每項挑戰的組別、時間及備註 — 最快時間勝出。</p>`;
+sels.forEach(s => {
+const gid = s.gameId, g = games[gid] || {};
+const isMath = rtGameIsMath(gid);
+const v = resVals(rid, gid);
+const t = resTimers[resKey(rid, gid)];
+const running = !!(t && t.running);
+const saved = (r.results || {})[gid];
+const meta = saved && saved.updatedAt
+? `✓ Recorded 已記錄 · ${escapeHtml(new Date(saved.updatedAt).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))}${saved.timeSec != null ? ` · ${saved.timeSec}s` : ''}${isMath && saved.score ? ` · 🎯 ${escapeHtml(saved.score)}` : ''}`
+: '';
+html +=
+`<div class="res-game${isMath ? ' res-game-math' : ''}" style="--gc:${g.color || PALETTE[0]}">` +
+`<div class="res-game-head"><span class="res-emoji">${g.emoji || '🎮'}</span>` +
+`<div class="res-names"><div class="res-name">${escapeHtml(s.gameName || g.name || g.nameCn || '')}</div>` +
+`<div class="res-slot">${escapeHtml(slotFullLabel(s))}</div></div>` +
+(isMath ? `<span class="res-math-chip" title="Winner = 50% time + 50% score 冠軍＝時間與分數各佔一半">⚖ 50/50</span>` : '') +
+`<button type="button" class="res-clear" data-res-clear="${escapeHtml(gid)}" title="Clear this game 清除此項">✕</button></div>` +
+`<div class="res-grid">` +
+`<label class="res-field"><span>Set 組</span>` +
+`<input type="text" data-res="set" data-gid="${escapeHtml(gid)}" maxlength="20" placeholder="e.g. 1" value="${escapeHtml(v.set)}"></label>` +
+`<div class="res-field"><span>Time 時間 <em class="res-sec" data-sec="${escapeHtml(gid)}"></em></span>` +
+`<div class="res-time-row">` +
+`<input type="text" data-res="time" data-gid="${escapeHtml(gid)}" inputmode="decimal" placeholder="1:23.4" class="${running ? 'timing' : ''}" ${running ? 'readonly' : ''} value="${escapeHtml(v.time)}">` +
+`<button type="button" class="res-timer-btn${running ? ' stop' : ''}" data-timer="${escapeHtml(gid)}" title="${running ? 'Stop 停止' : 'Start stopwatch 開始計時'}">${running ? '⏹' : '▶'}</button>` +
+`<button type="button" class="res-timer-btn ghost" data-timer-reset="${escapeHtml(gid)}" title="Reset 重設">↺</button>` +
+`</div></div>` +
+(isMath
+? `<label class="res-field res-score-field"><span>Score 分數 <em class="res-sec" data-score-hint="${escapeHtml(gid)}"></em></span>` +
+  `<input type="text" data-res="score" data-gid="${escapeHtml(gid)}" inputmode="decimal" maxlength="8" placeholder="e.g. 85" value="${escapeHtml(v.score)}"></label>`
+: '') +
+`<label class="res-field wide"><span>Remarks 備註</span>` +
+`<input type="text" data-res="remarks" data-gid="${escapeHtml(gid)}" maxlength="200" placeholder="Optional 選填" value="${escapeHtml(v.remarks)}"></label>` +
+`</div>` +
+(isMath ? `<div class="res-math-note">⚖ Winner = 50% fastest time + 50% highest score, compared with the best in the grade category. 冠軍＝時間比與分數比各佔一半，對比同年級組別最佳。</div>` : '') +
+(meta ? `<div class="res-meta">${meta}</div>` : '') +
+`</div>`;
+});
+const stamps = Object.values(r.results || {}).map(x => x && x.updatedAt).filter(Boolean).sort();
+const statusTxt = stamps.length
+? `✓ ${escapeHtml(new Date(stamps[stamps.length - 1]).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))}`
+: 'Not recorded yet 尚未記錄';
+html +=
+`<div class="res-save-bar">` +
+`<span class="res-status">${statusTxt}</span>` +
+`<span class="draft-chip${resDirty.has(rid) ? '' : ' hidden'}" data-res-dirty>● Unsaved 未儲存</span>` +
+`<button type="button" class="btn primary small" data-res-save>💾 Save results 儲存成績</button>` +
+`</div></div>`;
+return html;
 }
 function bindResults(rid) {
-  const body = $('drawerBody');
-  body.querySelectorAll('[data-res]').forEach(inp => {
-    inp.addEventListener('input', () => {
-      resSetEdit(rid, inp.dataset.gid, inp.dataset.res, inp.value);
-      inp.classList.remove('invalid');
-      if (inp.dataset.res === 'time') resUpdateSecHint(inp.dataset.gid);
-    });
-  });
-  body.querySelectorAll('[data-timer]').forEach(btn =>
-    btn.addEventListener('click', () => resTimerToggle(rid, btn.dataset.timer)));
-  body.querySelectorAll('[data-timer-reset]').forEach(btn =>
-    btn.addEventListener('click', () => resTimerReset(rid, btn.dataset.timerReset)));
-  body.querySelectorAll('[data-res-clear]').forEach(btn =>
-    btn.addEventListener('click', () => {
-      const gid = btn.dataset.resClear;
-      resTimers[resKey(rid, gid)] = { running:false, start:0, base:0 };
-      resEdits[rid] = resEdits[rid] || {};
-      resEdits[rid][gid] = { set:'', time:'', remarks:'' };
-      resDirty.add(rid);
-      resEnsureTick();
-      fillDrawer(rid);
-    }));
-  const save = body.querySelector('[data-res-save]');
-  if (save) save.addEventListener('click', saveResults);
-  body.querySelectorAll('[data-res="time"]').forEach(inp => resUpdateSecHint(inp.dataset.gid));
+const body = $('drawerBody');
+body.querySelectorAll('[data-res]').forEach(inp => {
+inp.addEventListener('input', () => {
+resSetEdit(rid, inp.dataset.gid, inp.dataset.res, inp.value);
+inp.classList.remove('invalid');
+if (inp.dataset.res === 'time') resUpdateSecHint(inp.dataset.gid);
+if (inp.dataset.res === 'score') resUpdateScoreHint(inp.dataset.gid);
+});
+});
+body.querySelectorAll('[data-timer]').forEach(btn =>
+btn.addEventListener('click', () => resTimerToggle(rid, btn.dataset.timer)));
+body.querySelectorAll('[data-timer-reset]').forEach(btn =>
+btn.addEventListener('click', () => resTimerReset(rid, btn.dataset.timerReset)));
+body.querySelectorAll('[data-res-clear]').forEach(btn =>
+btn.addEventListener('click', () => {
+const gid = btn.dataset.resClear;
+resTimers[resKey(rid, gid)] = { running:false, start:0, base:0 };
+resEdits[rid] = resEdits[rid] || {};
+resEdits[rid][gid] = { set:'', time:'', remarks:'', score:'' };
+resDirty.add(rid);
+resEnsureTick();
+fillDrawer(rid);
+}));
+const save = body.querySelector('[data-res-save]');
+if (save) save.addEventListener('click', saveResults);
+body.querySelectorAll('[data-res="time"]').forEach(inp => resUpdateSecHint(inp.dataset.gid));
+body.querySelectorAll('[data-res="score"]').forEach(inp => resUpdateScoreHint(inp.dataset.gid));
 }
 function resUpdateSecHint(gid) {
   const body = $('drawerBody');
@@ -1027,83 +1049,84 @@ function resEnsureTick() {
   if (anyRunning && !resTickTimer) resTickTimer = setInterval(resTick, 100);
   if (!anyRunning && resTickTimer) { clearInterval(resTickTimer); resTickTimer = null; }
 }
-function resTick() {
-  Object.keys(resTimers).forEach(k => {
-    const [rid, gid] = k.split('|');
-    if (!regs[rid]) { delete resTimers[k]; delete resEdits[rid]; resDirty.delete(rid); return; }
-    const t = resTimers[k];
-    if (!t.running || drawerRegId !== rid) return;
-    const inp = $('drawerBody').querySelector(`[data-res="time"][data-gid="${gid}"]`);
-    if (inp) { inp.value = fmtTimeSec((t.base + Date.now() - t.start) / 1000); resUpdateSecHint(gid); }
-  });
-  resEnsureTick();
-}
+
 async function saveResults() {
-  const rid = drawerRegId;
-  if (!rid || !regs[rid]) return;
-  const r = regs[rid];
-  // Auto-stop any running stopwatch so its time is captured.
-  let stopped = false;
-  (r.selections || []).forEach(s => {
-    const t = resTimers[resKey(rid, s.gameId)];
-    if (t && t.running) {
-      t.base += Date.now() - t.start; t.running = false;
-      resSetEdit(rid, s.gameId, 'time', fmtTimeSec(t.base / 1000));
-      stopped = true;
-    }
-  });
-  resEnsureTick();
-  const seen = new Set(), updates = {}, nextLocal = { ...(r.results || {}) };
-  const now = new Date().toISOString();
-  const by = auth.currentUser?.email || '';
-  let badGid = null;
-  (r.selections || []).forEach(s => {
-    const gid = s.gameId;
-    if (!gid || seen.has(gid)) return;
-    seen.add(gid);
-    const v = resVals(rid, gid);
-    const set = String(v.set || '').trim();
-    const time = String(v.time || '').trim();
-    const remarks = String(v.remarks || '').trim();
-    const sec = time ? parseTimeSec(time) : null;
-    if (time && isNaN(sec)) { badGid = gid; return; }
-    const path = `boothEvents/${currentEventId}/registrations/${rid}/results/${gid}`;
-    if (!set && !time && !remarks) {
-      updates[path] = null;
-      delete nextLocal[gid];
-    } else {
-      const obj = { set, time, remarks, updatedAt:now, updatedBy:by };
-      if (sec != null && !isNaN(sec)) obj.timeSec = Math.round(sec * 1000) / 1000;
-      updates[path] = obj;
-      nextLocal[gid] = obj;
-    }
-  });
-  if (badGid) {
-    if (stopped) fillDrawer(rid);
-    const inp = $('drawerBody').querySelector(`[data-res="time"][data-gid="${badGid}"]`);
-    if (inp) { inp.classList.add('invalid'); inp.focus(); }
-    showToast('⚠ Invalid time — use seconds (83.4) or m:ss (1:23.4) 時間格式無效', 'error');
-    return;
-  }
-  if (!Object.keys(updates).length) { showToast('Nothing to save 沒有可儲存的成績', 'info'); return; }
-  const prev = r.results;
-  const prevEdits = resEdits[rid];
-  r.results = nextLocal;
-  delete resEdits[rid];
-  resDirty.delete(rid);
-  const btn = $('drawerBody').querySelector('[data-res-save]');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving…'; }
-  try {
-    await update(ref(db), updates);
-    showToast('🏁 Results saved 成績已儲存', 'success');
-    if (drawerRegId === rid) fillDrawer(rid);
-  } catch (err) {
-    r.results = prev;
-    if (prevEdits) resEdits[rid] = prevEdits;
-    resDirty.add(rid);
-    showToast(`Error: ${err.message}`, 'error');
-    if (drawerRegId === rid) fillDrawer(rid);
-  }
+const rid = drawerRegId;
+if (!rid || !regs[rid]) return;
+const r = regs[rid];
+let stopped = false;
+(r.selections || []).forEach(s => {
+const t = resTimers[resKey(rid, s.gameId)];
+if (t && t.running) {
+t.base += Date.now() - t.start; t.running = false;
+resSetEdit(rid, s.gameId, 'time', fmtTimeSec(t.base / 1000));
+stopped = true;
+}
+});
+resEnsureTick();
+const seen = new Set(), updates = {}, nextLocal = { ...(r.results || {}) };
+const now = new Date().toISOString();
+const by = auth.currentUser?.email || '';
+let badGid = null, badScoreGid = null;
+(r.selections || []).forEach(s => {
+const gid = s.gameId;
+if (!gid || seen.has(gid)) return;
+seen.add(gid);
+const isMath = rtGameIsMath(gid);
+const v = resVals(rid, gid);
+const set = String(v.set || '').trim();
+const time = String(v.time || '').trim();
+const remarks = String(v.remarks || '').trim();
+const scoreRaw = isMath ? String(v.score || '').trim() : '';
+const sec = time ? parseTimeSec(time) : null;
+if (time && isNaN(sec)) { badGid = badGid || gid; return; }
+const scoreNum = scoreRaw ? parseScoreNum(scoreRaw) : null;
+if (scoreRaw && (scoreNum == null || isNaN(scoreNum))) { badScoreGid = badScoreGid || gid; return; }
+const path = `boothEvents/${currentEventId}/registrations/${rid}/results/${gid}`;
+if (!set && !time && !remarks && !scoreRaw) {
+updates[path] = null;
+delete nextLocal[gid];
+} else {
+const obj = { set, time, remarks, updatedAt:now, updatedBy:by };
+if (sec != null && !isNaN(sec)) obj.timeSec = Math.round(sec * 1000) / 1000;
+if (isMath && scoreNum != null && !isNaN(scoreNum)) {
+obj.score = scoreRaw;
+obj.scoreNum = Math.round(scoreNum * 1000) / 1000;
+}
+updates[path] = obj;
+nextLocal[gid] = obj;
+}
+});
+if (badGid || badScoreGid) {
+if (stopped) fillDrawer(rid);
+const gid = badGid || badScoreGid;
+const field = badGid ? 'time' : 'score';
+const inp = $('drawerBody').querySelector(`[data-res="${field}"][data-gid="${gid}"]`);
+if (inp) { inp.classList.add('invalid'); inp.focus(); }
+showToast(badGid
+? '⚠ Invalid time — use seconds (83.4) or m:ss (1:23.4) 時間格式無效'
+: '⚠ Invalid score — numbers only, e.g. 85 分數須為數字', 'error');
+return;
+}
+if (!Object.keys(updates).length) { showToast('Nothing to save 沒有可儲存的成績', 'info'); return; }
+const prev = r.results;
+const prevEdits = resEdits[rid];
+r.results = nextLocal;
+delete resEdits[rid];
+resDirty.delete(rid);
+const btn = $('drawerBody').querySelector('[data-res-save]');
+if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving…'; }
+try {
+await update(ref(db), updates);
+showToast('🏁 Results saved 成績已儲存', 'success');
+if (drawerRegId === rid) fillDrawer(rid);
+} catch (err) {
+r.results = prev;
+if (prevEdits) resEdits[rid] = prevEdits;
+resDirty.add(rid);
+showToast(`Error: ${err.message}`, 'error');
+if (drawerRegId === rid) fillDrawer(rid);
+}
 }
 // ============================================
 // DIAGNOSTIC TESTS (DT) + TRANSFER TO STUDENT RECORD
@@ -2939,6 +2962,7 @@ function showToast(msg, type = 'success', action = null) {
 // ============================================
 // 🏆 RESULTS TAB 比賽成績
 // Live rankings per game & grade category.
+// Math Challenge = 50% time + 50% score.
 // Additive only — reads existing results data,
 // stores its own preferences in localStorage.
 // ============================================
@@ -2959,6 +2983,7 @@ const RT_PRESETS = [
     { label:'P4–P6', min:'P4', max:'P6', prize:'Momax' }
   ] }
 ];
+const RT_EPS = 1e-9;
 const rtUI = { depth:'3', attended:false };
 const rtExpanded = new Set();
 let rtLastEid = null;
@@ -2972,8 +2997,27 @@ function rtPrizeVal(gid, c) { const s = rtPrizeStore(); return s[gid + '::' + c.
 function rtDetect(g) { return RT_PRESETS.find(p => p.rx.test(String(g.name || '') + ' ' + String(g.nameCn || ''))) || null; }
 function rtMedal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank); }
 function rtGameTitle(d) {
-  return d.preset ? `${d.preset.cn} ${d.preset.en}`
-    : [d.g.nameCn, d.g.name].filter(Boolean).join(' ') || 'Game';
+return d.preset ? `${d.preset.cn} ${d.preset.en}`
+  : [d.g.nameCn, d.g.name].filter(Boolean).join(' ') || 'Game';
+}
+function rtGameIsMath(gid) {
+const g = games[gid]; if (!g) return false;
+const pref = rtMapStore()[gid] || 'auto';
+if (pref === 'math') return true;
+if (pref !== 'auto') return false;
+const p = rtDetect(g);
+return !!(p && p.id === 'math');
+}
+function parseScoreNum(raw) {
+const s = String(raw ?? '').trim();
+if (!s) return null;
+if (!/^\d{1,4}(\.\d{1,3})?$/.test(s)) return NaN;
+return parseFloat(s);
+}
+function rtRankIn(d, it, list) {
+return d.isMath
+  ? 1 + list.filter(x => x.pct > it.pct + RT_EPS).length
+  : 1 + list.filter(x => x.sec < it.sec).length;
 }
 
 function rtBuildData() {
@@ -2984,6 +3028,7 @@ Object.entries(games).forEach(([gid, g]) => {
   const preset = pref === 'auto' ? rtDetect(g)
     : pref === 'single' ? null
     : (RT_PRESETS.find(p => p.id === pref) || null);
+  const isMath = !!preset && preset.id === 'math';
   const baseCats = preset ? preset.cats
     : [{ label:rangeLabel(g.minGrade, g.maxGrade), min:g.minGrade, max:g.maxGrade, prize:'🏅 Prize 獎品' }];
   const cats = baseCats.map(c => ({ ...c, entries:[], pending:[] }));
@@ -2993,24 +3038,42 @@ Object.entries(games).forEach(([gid, g]) => {
     if (!sel) return;
     selCount++;
     const res = (r.results || {})[gid];
-    const hasAny = res && (String(res.set || '').trim() || String(res.time || '').trim() || String(res.remarks || '').trim());
+    const hasAny = res && (String(res.set || '').trim() || String(res.time || '').trim() || String(res.remarks || '').trim() || String(res.score || '').trim());
     if (!hasAny) { noResult++; return; }
     let sec = null;
     if (res.timeSec != null && isFinite(Number(res.timeSec))) sec = Number(res.timeSec);
     else if (res.time) { const p = parseTimeSec(res.time); if (p != null && isFinite(p)) sec = p; }
-    const item = { rid, r, set:res.set || '', remarks:res.remarks || '', time:res.time || '', sec, attended:r.status === 'attended' };
+    const scoreRaw = String(res.score || '').trim();
+    let scoreNum = null;
+    if (res.scoreNum != null && isFinite(Number(res.scoreNum))) scoreNum = Number(res.scoreNum);
+    else if (scoreRaw) { const p = parseScoreNum(scoreRaw); if (p != null && isFinite(p)) scoreNum = p; }
+    const item = { rid, r, set:res.set || '', remarks:res.remarks || '', time:res.time || '', sec, score:scoreRaw, scoreNum, attended:r.status === 'attended' };
     let cat = cats.find(c => gradeInRange(r.grade, c.min, c.max));
     if (!cat) {
       if (!extra) extra = { label:'Other grades 其他年級', min:null, max:null, prize:'🏅 Prize 獎品', extra:true, entries:[], pending:[] };
       cat = extra;
     }
-    if (sec != null) { item.time = item.time || fmtTimeSec(sec); cat.entries.push(item); }
+    const ready = sec != null && (!isMath || scoreNum != null);
+    if (ready) { item.time = item.time || fmtTimeSec(sec); cat.entries.push(item); }
     else cat.pending.push(item);
   });
   if (extra) cats.push(extra);
-  cats.forEach(c => c.entries.sort((a, b) => a.sec - b.sec || String(a.r.studentName || '').localeCompare(String(b.r.studentName || ''), 'zh-Hant')));
+  cats.forEach(c => {
+    if (isMath && c.entries.length) {
+      const minSec = Math.min(...c.entries.map(x => x.sec));
+      const maxScore = Math.max(...c.entries.map(x => x.scoreNum));
+      c.entries.forEach(x => {
+        x.timePct = x.sec > 0 ? Math.min(1, minSec / x.sec) : 1;
+        x.scorePct = maxScore > 0 ? Math.min(1, x.scoreNum / maxScore) : 1;
+        x.pct = (x.timePct + x.scorePct) / 2;
+      });
+      c.entries.sort((a, b) => (b.pct - a.pct) || (a.sec - b.sec) || String(a.r.studentName || '').localeCompare(String(b.r.studentName || ''), 'zh-Hant'));
+    } else {
+      c.entries.sort((a, b) => a.sec - b.sec || String(a.r.studentName || '').localeCompare(String(b.r.studentName || ''), 'zh-Hant'));
+    }
+  });
   out.push({
-    gid, g, preset, pref,
+    gid, g, preset, pref, isMath,
     color:(preset && preset.color) || g.color || PALETTE[0],
     cats, selCount, noResult,
     timed:cats.reduce((n, c) => n + c.entries.length, 0),
@@ -3029,7 +3092,7 @@ const match = it => (!attendedOnly || it.attended) &&
 const vis = c.entries.filter(match);
 const pend = c.pending.filter(match);
 if (q && !vis.length && !pend.length) return '';
-const ranked = vis.map(it => ({ it, rank:1 + vis.filter(x => x.sec < it.sec).length }));
+const ranked = vis.map(it => ({ it, rank:rtRankIn(d, it, vis) }));
 const key = d.gid + '|' + ci;
 const limit = (q || depth === 'all' || rtExpanded.has(key)) ? Infinity : Number(depth);
 const rows = ranked.filter(x => x.rank <= limit);
@@ -3040,22 +3103,31 @@ const prize = rtPrizeVal(d.gid, c);
 const rowsHtml = rows.map(({ it, rank }) => {
   const r = it.r;
   const sub = `ID ${regIdLabel(r.seq)}${it.set ? ' · Set 組 ' + escapeHtml(it.set) : ''}${it.remarks ? ' · 💬' : ''}`;
+  const scoreCell = d.isMath
+    ? `<td><div class="rt-time rt-score">${escapeHtml(it.score || (it.scoreNum != null ? String(it.scoreNum) : '—'))}</div><div class="rt-sec-sub">pts 分</div></td>`
+    : '';
+  const pctCell = d.isMath
+    ? `<td><div class="rt-pct">${(it.pct * 100).toFixed(1)}%</div><div class="rt-pct-bar"><div class="rt-pct-fill" style="width:${Math.round(it.pct * 100)}%"></div></div><div class="rt-sec-sub">⏱ ${(it.timePct * 100).toFixed(0)} · 🎯 ${(it.scorePct * 100).toFixed(0)}</div></td>`
+    : '';
   return `<tr class="${rank === 1 ? 'rt-row-1' : ''}" data-rt-open="${escapeHtml(it.rid)}" title="${it.remarks ? escapeHtml(it.remarks) : 'Open record 開啟紀錄'}">` +
     `<td>${rank <= 3 ? `<span class="rt-medal">${rtMedal(rank)}</span>` : `<span class="rt-rank">${rank}</span>`}</td>` +
     `<td><div class="rt-name">${escapeHtml(r.studentName || '')}</div><div class="rt-name-sub">${sub}</div></td>` +
     `<td><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span></td>` +
     `<td><div class="rt-time">${escapeHtml(it.time || fmtTimeSec(it.sec))}</div><div class="rt-sec-sub">${Math.round(it.sec * 10) / 10}s</div></td>` +
+    scoreCell + pctCell +
     `<td><span class="status-badge ${it.attended ? 'st-attended' : 'st-registered'}" title="${it.attended ? 'Attended 已出席' : 'Registered 已報名'}">${it.attended ? '✅' : '📝'}</span></td>` +
     `<td>${rank === 1 ? `<span class="rt-prize-chip">🎁 ${escapeHtml(prize)}</span>` : '—'}</td></tr>`;
 }).join('');
 
 const pendHtml = pend.length
-  ? `<div class="rt-pending"><span class="rt-pending-label">⏳ No time yet 未計時:</span>` +
+  ? `<div class="rt-pending"><span class="rt-pending-label">${d.isMath ? '⏳ Need time & score 待計時及評分:' : '⏳ No time yet 未計時:'}</span>` +
     pend.map(it => `<button type="button" class="rt-pchip" data-rt-open="${escapeHtml(it.rid)}">${escapeHtml(it.r.studentName || '')} · ${escapeHtml(it.r.grade || '')}</button>`).join('') + `</div>`
   : '';
 
 const emptyHtml = !rows.length && !pend.length
-  ? `<div class="rt-empty-cat">No times recorded in this category yet 此組別尚未記錄時間 — open a student record → Game results → ▶ stopwatch. 於學生紀錄 → 遊戲成績 → 計時。</div>`
+  ? `<div class="rt-empty-cat">${d.isMath
+      ? 'No time + score pairs yet 尚未有時間＋分數 — open a student record → Game results → ▶ stopwatch + Score → Save. 於學生紀錄 → 遊戲成績 → 計時＋分數 → 儲存。'
+      : 'No times recorded in this category yet 此組別尚未記錄時間 — open a student record → Game results → ▶ stopwatch. 於學生紀錄 → 遊戲成績 → 計時。'}</div>`
   : '';
 
 const moreHtml = hidden > 0
@@ -3063,14 +3135,18 @@ const moreHtml = hidden > 0
   : (rtExpanded.has(key) && depth !== 'all' && ranked.length > Number(depth)
     ? `<button type="button" class="rt-more" data-rt-more="${escapeHtml(key)}">▴ Collapse 收合</button>` : '');
 
+const headCols = d.isMath
+  ? '<th>Rank 名次</th><th>Student 學生</th><th>Grade 年級</th><th>Time 時間</th><th>Score 分數</th><th>Combined 綜合</th><th>✓</th><th>Prize 獎品</th>'
+  : '<th>Rank 名次</th><th>Student 學生</th><th>Grade 年級</th><th>Time 時間</th><th>✓</th><th>Prize 獎品</th>';
+
 return `<div class="rt-cat">` +
   `<div class="rt-cat-head">` +
   `<span class="rt-band">${escapeHtml(c.label)}</span>` +
-  (tie ? `<span class="rt-tie">⚖ Tie 同時間</span>` : '') +
+  (tie ? `<span class="rt-tie">⚖ Tie 同分</span>` : '') +
   `<span class="rt-prize-wrap">🎁 <input type="text" class="rt-prize" data-rt-prize="${escapeHtml(d.gid + '::' + c.label)}" value="${escapeHtml(prize)}" maxlength="80" title="Prize for the winner 冠軍獎品 — editable 可編輯"></span>` +
   `<span class="rt-cat-count">${vis.length} ranked 已排名</span>` +
   `</div>` +
-  (rowsHtml ? `<div class="rt-table-wrap"><table class="rt-table"><thead><tr><th>Rank 名次</th><th>Student 學生</th><th>Grade 年級</th><th>Time 時間</th><th>✓</th><th>Prize 獎品</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>` : '') +
+  (rowsHtml ? `<div class="rt-table-wrap"><table class="rt-table${d.isMath ? ' rt-table-math' : ''}"><thead><tr>${headCols}</tr></thead><tbody>${rowsHtml}</tbody></table></div>` : '') +
   emptyHtml + pendHtml + moreHtml + `</div>`;
 }
 
@@ -3086,14 +3162,14 @@ const timedTotal = data.reduce((n, d) => n + d.timed, 0);
 const selTotal = data.reduce((n, d) => n + d.selCount, 0);
 const pendTotal = data.reduce((n, d) => n + d.pending, 0);
 const winners = data.reduce((n, d) => n + d.cats.reduce((m, c) =>
-  m + (c.entries.length ? c.entries.filter(x => x.sec === c.entries[0].sec).length : 0), 0), 0);
+  m + (c.entries.length ? c.entries.filter(x => rtRankIn(d, x, c.entries) === 1).length : 0), 0), 0);
 const cov = selTotal ? Math.round(timedTotal / selTotal * 100) : 0;
 
 $('rtStats').innerHTML =
   `<span class="rt-stat">🎮 ${data.length} games 遊戲</span>` +
-  `<span class="rt-stat s-teal">🏁 ${timedTotal} times 已計時</span>` +
+  `<span class="rt-stat s-teal">🏁 ${timedTotal} ranked 已排名</span>` +
   `<span class="rt-stat s-gold">🥇 ${winners} winners 得獎</span>` +
-  (pendTotal ? `<span class="rt-stat s-amber">⏳ ${pendTotal} no time 未計時</span>` : '') +
+  (pendTotal ? `<span class="rt-stat s-amber">⏳ ${pendTotal} incomplete 待補</span>` : '') +
   `<span class="rt-stat">📈 ${cov}% recorded 覆蓋</span>`;
 $('rtExportBtn').disabled = !timedTotal;
 $('rtCopyBtn').disabled = !timedTotal;
@@ -3112,7 +3188,7 @@ const ctx = {
 const map = rtMapStore();
 let html = '';
 if (!timedTotal) {
-  html += `<div class="empty-hero rt-hero"><div class="empty-emoji">🏆</div><h2>No times recorded yet 尚未記錄時間</h2><p>Open a registration → 🏁 Game results → ▶ stopwatch → 💾 Save. Rankings appear here instantly. 開啟報名紀錄 → 遊戲成績 → 計時 → 儲存，排名即時顯示。You can already set categories and prizes below, and print blank award sheets. 可先設定組別及獎品，並列印空白得獎表。</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="regs">📋 Go to registrations 前往報名列表</button></div></div>`;
+  html += `<div class="empty-hero rt-hero"><div class="empty-emoji">🏆</div><h2>No complete results yet 尚未有完整成績</h2><p>Open a registration → 🏁 Game results → ▶ stopwatch (＋ Score for Math Challenge) → 💾 Save. Rankings appear here instantly. 開啟報名紀錄 → 遊戲成績 → 計時（數學挑戰另加分數）→ 儲存，排名即時顯示。You can already set categories and prizes below, and print blank award sheets. 可先設定組別及獎品，並列印空白得獎表。</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="regs">📋 Go to registrations 前往報名列表</button></div></div>`;
 }
 data.forEach(d => {
   const catsHtml = d.cats.map((c, ci) => rtCatHtml(d, c, ci, ctx)).join('');
@@ -3124,15 +3200,19 @@ data.forEach(d => {
     `<option value="single" ${mapVal === 'single' ? 'selected' : ''}>🎯 Single category 單一組別</option>`;
   const pct = d.selCount ? Math.round(d.timed / d.selCount * 100) : 0;
   const subBits = [d.g.name, d.g.nameCn].filter(Boolean).map(escapeHtml).join(' · ');
+  const mathHint = d.isMath
+    ? `<p class="hint rt-math-hint">⚖ Combined = ½ × (best time ÷ your time) + ½ × (your score ÷ top score) — higher wins, equal scores share medals. 綜合＝時間比與分數比各佔一半，越高越前，同分並列。</p>`
+    : '';
   html += `<div class="rt-game" style="--rc:${d.color}">` +
     `<div class="rt-game-head">` +
     `<span class="rt-emoji">${d.g.emoji || '🎮'}</span>` +
     `<div class="rt-titles"><div class="rt-title">${escapeHtml(rtGameTitle(d))}</div>` +
     `<div class="rt-sub">${d.preset ? subBits + ' · ' : ''}${escapeHtml(rangeLabel(d.g.minGrade, d.g.maxGrade))}${d.noResult ? ` · ⏳ ${d.noResult} awaiting 未記錄` : ''}</div></div>` +
+    (d.isMath ? `<span class="rt-formula" title="Winner = 50% time + 50% score 冠軍＝時間與分數各佔一半">⚖ 50% ⏱ + 50% 🎯</span>` : '') +
     `<select class="rt-map" data-rt-map="${escapeHtml(d.gid)}" title="Category preset 組別設定">${opts}</select>` +
-    `<div class="rt-cover"><div class="rt-cover-bar"><div class="rt-cover-fill" style="width:${pct}%"></div></div><span>${d.timed}/${d.selCount} timed</span></div>` +
-    `<button type="button" class="btn ghost small" data-rt-record="${escapeHtml(d.gid)}">📝 Record times 記錄時間</button>` +
-    `</div><div class="rt-body">${catsHtml || '<p class="hint">No matches 沒有符合的紀錄。</p>'}</div></div>`;
+    `<div class="rt-cover"><div class="rt-cover-bar"><div class="rt-cover-fill" style="width:${pct}%"></div></div><span>${d.timed}/${d.selCount} ranked</span></div>` +
+    `<button type="button" class="btn ghost small" data-rt-record="${escapeHtml(d.gid)}">📝 Record 記錄</button>` +
+    `</div><div class="rt-body">${mathHint}${catsHtml || '<p class="hint">No matches 沒有符合的紀錄。</p>'}</div></div>`;
 });
 wrap.innerHTML = html || `<div class="empty-block">🔍 No results match your search 沒有符合搜尋的成績。</div>`;
 }
@@ -3151,12 +3231,10 @@ const data = rtBuildData();
 const all = [];
 data.forEach(d => d.cats.forEach(c => {
   const prize = rtPrizeVal(d.gid, c);
-  c.entries.forEach(it => {
-    const rank = 1 + c.entries.filter(x => x.sec < it.sec).length;
-    all.push({ d, c, it, rank, prize });
-  });
+  c.entries.forEach(it => all.push({ d, c, it, rank:rtRankIn(d, it, c.entries), prize }));
 }));
-if (!all.length) return showToast('No timed results to export 沒有可匯出的成績', 'error');
+if (!all.length) return showToast('No complete results to export 沒有可匯出的成績', 'error');
+const anyMath = data.some(d => d.isMath);
 const wb = XLSX.utils.book_new();
 const rowOf = (x, withGame) => {
 const r = x.it.r;
@@ -3165,31 +3243,45 @@ if (withGame) o['Game 遊戲'] = rtGameTitle(x.d);
 Object.assign(o, {
   'Category 組別':x.c.label, 'Rank 名次':x.rank,
   'ID 編號':regIdLabel(r.seq), 'Student 學生':r.studentName || '', 'Grade 年級':r.grade || '',
-  'Time 時間':x.it.time || fmtTimeSec(x.it.sec), 'Seconds 秒':Math.round(x.it.sec * 1000) / 1000,
+  'Time 時間':x.it.time || fmtTimeSec(x.it.sec), 'Seconds 秒':Math.round(x.it.sec * 1000) / 1000
+});
+if (x.d.isMath) {
+  o['Score 分數'] = x.it.scoreNum != null ? x.it.scoreNum : '';
+  o['Combined %'] = Math.round(x.it.pct * 1000) / 10;
+}
+Object.assign(o, {
   'Set 組':x.it.set || '', 'Attended 出席':x.it.attended ? 'Yes' : 'No',
   'Prize 獎品':x.rank === 1 ? x.prize : '', 'Remarks 備註':x.it.remarks || ''
 });
 return o;
 };
-const ws = XLSX.utils.json_to_sheet(all.map(x => rowOf(x, true)));
-ws['!cols'] = [{ wch:30 },{ wch:14 },{ wch:6 },{ wch:8 },{ wch:22 },{ wch:8 },{ wch:10 },{ wch:9 },{ wch:8 },{ wch:9 },{ wch:30 },{ wch:30 }];
+const sumHeader = ['Game 遊戲','Category 組別','Rank 名次','ID 編號','Student 學生','Grade 年級','Time 時間','Seconds 秒',
+  ...(anyMath ? ['Score 分數','Combined %'] : []), 'Set 組','Attended 出席','Prize 獎品','Remarks 備註'];
+const ws = XLSX.utils.json_to_sheet(all.map(x => rowOf(x, true)), { header:sumHeader });
+ws['!cols'] = sumHeader.map(h => ({ wch: h === 'Student 學生' ? 22 : h === 'Game 遊戲' ? 30 : h === 'Prize 獎品' || h === 'Remarks 備註' ? 30 : h === 'Category 組別' ? 14 : 10 }));
 XLSX.utils.book_append_sheet(wb, ws, 'Summary');
 const used = new Set(['Summary']);
 data.forEach(d => {
 const rows = [];
 d.cats.forEach(c => {
   const prize = rtPrizeVal(d.gid, c);
-  c.entries.forEach(it => rows.push(rowOf({ d, c, it, rank:1 + c.entries.filter(x => x.sec < it.sec).length, prize }, false)));
-  c.pending.forEach(it => rows.push({
-    'Category 組別':c.label, 'Rank 名次':'—', 'ID 編號':regIdLabel(it.r.seq),
-    'Student 學生':it.r.studentName || '', 'Grade 年級':it.r.grade || '',
-    'Time 時間':'⏳ pending', 'Seconds 秒':'', 'Set 組':it.set || '',
-    'Attended 出席':it.attended ? 'Yes' : 'No', 'Prize 獎品':'', 'Remarks 備註':it.remarks || ''
-  }));
+  c.entries.forEach(it => rows.push(rowOf({ d, c, it, rank:rtRankIn(d, it, c.entries), prize }, false)));
+  c.pending.forEach(it => {
+    const o = {
+      'Category 組別':c.label, 'Rank 名次':'—', 'ID 編號':regIdLabel(it.r.seq),
+      'Student 學生':it.r.studentName || '', 'Grade 年級':it.r.grade || '',
+      'Time 時間':it.sec != null ? (it.time || fmtTimeSec(it.sec)) : '⏳ pending', 'Seconds 秒':it.sec != null ? Math.round(it.sec * 1000) / 1000 : ''
+    };
+    if (d.isMath) { o['Score 分數'] = it.scoreNum != null ? it.scoreNum : '⏳ pending'; o['Combined %'] = ''; }
+    Object.assign(o, { 'Set 組':it.set || '', 'Attended 出席':it.attended ? 'Yes' : 'No', 'Prize 獎品':'', 'Remarks 備註':it.remarks || '' });
+    rows.push(o);
+  });
 });
 if (!rows.length) return;
-const ws2 = XLSX.utils.json_to_sheet(rows);
-ws2['!cols'] = [{ wch:14 },{ wch:6 },{ wch:8 },{ wch:22 },{ wch:8 },{ wch:12 },{ wch:9 },{ wch:8 },{ wch:9 },{ wch:30 },{ wch:30 }];
+const header = ['Category 組別','Rank 名次','ID 編號','Student 學生','Grade 年級','Time 時間','Seconds 秒',
+  ...(d.isMath ? ['Score 分數','Combined %'] : []), 'Set 組','Attended 出席','Prize 獎品','Remarks 備註'];
+const ws2 = XLSX.utils.json_to_sheet(rows, { header });
+ws2['!cols'] = header.map(h => ({ wch: h === 'Student 學生' ? 22 : h === 'Prize 獎品' || h === 'Remarks 備註' ? 30 : h === 'Category 組別' ? 14 : 10 }));
 XLSX.utils.book_append_sheet(wb, ws2, rtSheetName(d.preset ? d.preset.en : (d.g.name || d.g.nameCn), used));
 });
 XLSX.writeFile(wb, `BoothResults_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
@@ -3204,15 +3296,23 @@ let any = false;
 data.forEach(d => {
 const catLines = [];
 d.cats.forEach(c => {
-  const top = c.entries.filter(it => (1 + c.entries.filter(x => x.sec < it.sec).length) <= 3);
+  const top = c.entries.filter(it => rtRankIn(d, it, c.entries) <= 3);
   if (!top.length) return;
   catLines.push(`▸ ${c.label} · 🎁 ${rtPrizeVal(d.gid, c)}`);
   top.forEach(it => {
-    const rank = 1 + c.entries.filter(x => x.sec < it.sec).length;
-    catLines.push(`${rtMedal(rank)} ${it.r.studentName || ''} (${it.r.grade || ''}) — ${it.time || fmtTimeSec(it.sec)}`);
+    const rank = rtRankIn(d, it, c.entries);
+    const tail = d.isMath
+      ? `⏱ ${it.time || fmtTimeSec(it.sec)} · 🎯 ${it.scoreNum} · ⚖ ${(it.pct * 100).toFixed(1)}%`
+      : (it.time || fmtTimeSec(it.sec));
+    catLines.push(`${rtMedal(rank)} ${it.r.studentName || ''} (${it.r.grade || ''}) — ${tail}`);
   });
 });
-if (catLines.length) { lines.push(`${d.g.emoji || '🎮'} ${rtGameTitle(d)}`); lines.push(...catLines, ''); any = true; }
+if (catLines.length) {
+  lines.push(`${d.g.emoji || '🎮'} ${rtGameTitle(d)}`);
+  if (d.isMath) lines.push('⚖ Ranked by 50% time + 50% score 時間與分數各佔一半');
+  lines.push(...catLines, '');
+  any = true;
+}
 });
 if (!any) return showToast('No results to copy 沒有成績可複製', 'error');
 await copyText(lines.join('\n'));
@@ -3223,34 +3323,51 @@ showToast('📋 Results copied — paste into WhatsApp 已複製，可貼到 Wha
 function rtPrintHtml(data) {
 const esc = escapeHtml;
 const sheets = data.map(d => {
+const cols = d.isMath ? 6 : 5;
 const rows = d.cats.map(c => {
   const prize = esc(rtPrizeVal(d.gid, c));
-  const winners = c.entries.filter(it => it.sec === (c.entries[0] && c.entries[0].sec));
-  const band = `<tr class="band"><td colspan="5">${esc(c.label)}</td></tr>`;
-  if (!winners.length) return band + `<tr><td>Winner</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`;
-  return band + winners.map(w =>
-    `<tr><td>Winner</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td class="prize">${prize}</td></tr>`).join('');
+  const winners = c.entries.filter(it => rtRankIn(d, it, c.entries) === 1);
+  const band = `<tr class="band"><td colspan="${cols}">${esc(c.label)}</td></tr>`;
+  if (!winners.length) {
+    return band + (d.isMath
+      ? `<tr><td>Winner</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`
+      : `<tr><td>Winner</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`);
+  }
+  return band + winners.map(w => d.isMath
+    ? `<tr><td>Winner</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td>${esc(String(w.scoreNum))}</td><td class="prize">${prize}</td></tr>`
+    : `<tr><td>Winner</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td class="prize">${prize}</td></tr>`).join('');
 }).join('');
+const head = d.isMath
+  ? '<th style="width:12%">Rank</th><th style="width:26%">Name</th><th style="width:10%">Grade</th><th style="width:14%">Time</th><th style="width:10%">Score</th><th>Prize</th>'
+  : '<th style="width:14%">Rank</th><th style="width:30%">Name</th><th style="width:12%">Grade</th><th style="width:16%">Time</th><th>Prize</th>';
 return `<div class="sheet"><div class="sheet-title" style="background:${d.color}">${esc(rtGameTitle(d))}</div>` +
-  `<table><thead><tr><th style="width:14%">Rank</th><th style="width:30%">Name</th><th style="width:12%">Grade</th><th style="width:16%">Time</th><th>Prize</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  (d.isMath ? `<div class="sheet-note">⚖ Winner = 50% time + 50% score 冠軍＝時間與分數各佔一半</div>` : '') +
+  `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }).join('');
 const appendix = data.map(d => {
+const cols = d.isMath ? 7 : 6;
 const rows = d.cats.map(c => {
   if (!c.entries.length) return '';
-  return `<tr class="band"><td colspan="6">${esc(c.label)}</td></tr>` + c.entries.map(it => {
-    const rank = 1 + c.entries.filter(x => x.sec < it.sec).length;
-    return `<tr><td>${rank}</td><td class="name">${esc(it.r.studentName || '')}</td><td>${esc(it.r.grade || '')}</td><td>${esc(it.time || fmtTimeSec(it.sec))}</td><td>${esc(it.set || '')}</td><td>${it.attended ? '✓' : ''}</td></tr>`;
+  return `<tr class="band"><td colspan="${cols}">${esc(c.label)}</td></tr>` + c.entries.map(it => {
+    const rank = rtRankIn(d, it, c.entries);
+    return d.isMath
+      ? `<tr><td>${rank}</td><td class="name">${esc(it.r.studentName || '')}</td><td>${esc(it.r.grade || '')}</td><td>${esc(it.time || fmtTimeSec(it.sec))}</td><td>${esc(String(it.scoreNum))}</td><td>${(it.pct * 100).toFixed(1)}%</td><td>${it.attended ? '✓' : ''}</td></tr>`
+      : `<tr><td>${rank}</td><td class="name">${esc(it.r.studentName || '')}</td><td>${esc(it.r.grade || '')}</td><td>${esc(it.time || fmtTimeSec(it.sec))}</td><td>${esc(it.set || '')}</td><td>${it.attended ? '✓' : ''}</td></tr>`;
   }).join('');
 }).join('');
 if (!rows) return '';
+const head = d.isMath
+  ? '<th>Rank</th><th>Name</th><th>Grade</th><th>Time</th><th>Score</th><th>Combined</th><th>✓</th>'
+  : '<th>Rank</th><th>Name</th><th>Grade</th><th>Time</th><th>Set</th><th>✓</th>';
 return `<div class="sheet"><div class="sheet-title" style="background:${d.color}">${esc(rtGameTitle(d))} — Full rankings 完整排名</div>` +
-  `<table><thead><tr><th>Rank</th><th>Name</th><th>Grade</th><th>Time</th><th>Set</th><th>✓</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }).join('');
 return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Award Sheets</title><style>
 body{font-family:-apple-system,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;color:#111;margin:24px;}
 .hdr{text-align:center;margin-bottom:16px}.hdr h1{font-size:20px;margin:0 0 4px}.hdr p{margin:2px;font-size:12px;color:#333}
 .sheet{border:2px solid #1e40af;margin:0 0 22px;page-break-inside:avoid}
 .sheet-title{padding:8px 10px;text-align:center;font-weight:900;font-size:17px;border-bottom:2px solid #1e40af}
+.sheet-note{padding:4px 10px;text-align:center;font-size:11px;font-weight:700;color:#0b7a6b;background:#f0fbf8;border-bottom:1.5px solid #1e40af}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{border:1.5px solid #1e40af;padding:8px;text-align:center}
 th{font-weight:900}td.name{text-align:left;font-weight:700}.band td{font-weight:900}.prize{font-size:12px}
@@ -3325,7 +3442,7 @@ wrap.addEventListener('click', e => {
     $('regGameFilter').value = rec.dataset.rtRecord;
     persistFilters();
     switchTab('regs');
-    showToast('📝 Filtered — open a student to record times 已篩選，開啟學生即可計時', 'info');
+    showToast('📝 Filtered — open a student to record 已篩選，開啟學生即可記錄', 'info');
     return;
   }
   const more = e.target.closest('[data-rt-more]');
