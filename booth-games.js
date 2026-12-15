@@ -162,6 +162,7 @@ else if (t === 'builder') renderBuilder(false);
 else if (t === 'share') renderShare();
 else if (t === 'checkin') renderCheckin();
 else if (t === 'results') renderResults();
+else if (t === 'followups') renderFollowups();
 }
 
 // ============================================
@@ -3351,3 +3352,346 @@ window.addEventListener('beforeunload', () => {
   if (ciScanner && ciCamActive) ciScanner.stop().catch(() => {});
   
 });
+
+// ============================================
+// 📞 FOLLOW UPS TAB 學生跟進
+// Lists every student with contact + DT details.
+// Group & Enrolled are staged locally and only
+// written on explicit Save, under a NEW node:
+// registrations/{rid}/followUp { group, enrolled }
+// ============================================
+const fuEdits = {};
+let fuSelected = new Set();
+let fuLastVisible = [];
+let fuSaving = false;
+let fuLastEid = null;
+
+function fuSaved(rid) { return regs[rid]?.followUp || {}; }
+function fuVal(rid) {
+const s = fuSaved(rid), e = fuEdits[rid] || {};
+return { group:e.group ?? s.group ?? 'none', enrolled:e.enrolled ?? s.enrolled ?? 'no' };
+}
+function fuDirty(rid) { return !!fuEdits[rid]; }
+function fuSetEdit(rid, field, value) {
+if (!regs[rid]) return;
+const s = fuSaved(rid);
+const def = field === 'group' ? 'none' : 'no';
+const next = { ...(fuEdits[rid] || {}) };
+if (value === (s[field] ?? def)) delete next[field]; else next[field] = value;
+if (Object.keys(next).length) fuEdits[rid] = next; else delete fuEdits[rid];
+fuMarkRow(rid);
+fuRefreshBar();
+fuRenderStats();
+}
+function fuMarkRow(rid) {
+const tr = $('fuTableBody').querySelector(`tr[data-fu-row="${rid}"]`);
+if (!tr) return;
+const dirty = fuDirty(rid);
+tr.classList.toggle('fu-row-dirty', dirty);
+const dot = tr.querySelector('.fu-dot');
+if (dot) dot.classList.toggle('hidden', !dirty);
+const v = fuVal(rid);
+const gs = tr.querySelector('[data-fu-group]');
+if (gs) { gs.value = v.group; gs.className = 'fu-select fu-g-' + v.group; }
+const es = tr.querySelector('[data-fu-enrolled]');
+if (es) { es.value = v.enrolled; es.className = 'fu-select fu-e-' + v.enrolled; }
+}
+function fuRefreshBar() {
+Object.keys(fuEdits).forEach(id => { if (!regs[id]) delete fuEdits[id]; });
+const n = Object.keys(fuEdits).length;
+$('fuSaveBar').classList.toggle('hidden', n === 0);
+$('fuDirtyChip').textContent = `● ${n} unsaved 未儲存`;
+}
+function fuRenderStats() {
+const all = Object.entries(regs);
+let dt = 0, grp = 0, en = 0, call = 0;
+all.forEach(([id, r]) => {
+  const v = fuVal(id);
+  if (Object.keys(r.diagnosticTests || {}).length) dt++;
+  if (v.group !== 'none') grp++;
+  if (v.enrolled === 'yes') en++;
+  if (v.enrolled !== 'yes' && v.group === 'none') call++;
+});
+$('fuStats').innerHTML =
+  `<span class="fu-stat">👥 ${all.length} students 學生</span>` +
+  `<span class="fu-stat s-violet">📝 ${dt} DT taken 已測</span>` +
+  `<span class="fu-stat s-teal">💬 ${grp} in group 已加群組</span>` +
+  `<span class="fu-stat s-green">🎓 ${en} enrolled 已報讀</span>` +
+  `<span class="fu-stat s-amber">📞 ${call} to follow up 待跟進</span>`;
+}
+function fuFiltered() {
+const q = ($('fuSearch').value || '').trim().toLowerCase();
+const gf = $('fuGroupFilter').value, ef = $('fuEnrolledFilter').value;
+const df = $('fuDtFilter').value, cf = $('fuCurrentFilter').value, af = $('fuAppFilter').value;
+const sort = $('fuSort').value;
+const entries = Object.entries(regs).filter(([id, r]) => {
+  const v = fuVal(id);
+  if (gf && v.group !== gf) return false;
+  if (ef && v.enrolled !== ef) return false;
+  if (cf && (r.isCurrentStudent || 'no') !== cf) return false;
+  if (af) {
+    const w = !!r.contactApps?.wechat, wa = !!r.contactApps?.whatsapp;
+    if (af === 'wechat' && !w) return false;
+    if (af === 'whatsapp' && !wa) return false;
+    if (af === 'none' && (w || wa)) return false;
+  }
+  const dts = Object.values(r.diagnosticTests || {}).filter(Boolean);
+  if (df === 'taken' && !dts.length) return false;
+  if (df === 'none' && dts.length) return false;
+  if (df === 'sent' && !dts.some(d => d.transferredAt)) return false;
+  if (df === 'pending' && !dts.some(d => !d.transferredAt)) return false;
+  if (q) {
+    const hay = [regIdLabel(r.seq), r.studentName, r.school, r.parentPhone, r.code, r.wechatId, r.currentCenter]
+      .filter(Boolean).join(' ').toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+});
+const cmp = {
+  newest:(a, b) => String(b[1].submittedAt || '').localeCompare(String(a[1].submittedAt || '')),
+  name:(a, b) => String(a[1].studentName || '').localeCompare(String(b[1].studentName || ''), 'zh-Hant'),
+  grade:(a, b) => gradeIdx(a[1].grade) - gradeIdx(b[1].grade),
+  age:(a, b) => (Number(a[1].ageYears) || 0) - (Number(b[1].ageYears) || 0),
+  id:(a, b) => (Number(a[1].seq) || 0) - (Number(b[1].seq) || 0)
+}[sort] || (() => 0);
+return entries.sort(cmp);
+}
+function fuRowHtml(id, r) {
+const v = fuVal(id);
+const dirty = fuDirty(id);
+const apps = [
+  r.contactApps?.wechat ? '<span class="app-badge app-wechat">💬 WeChat</span>' : '',
+  r.contactApps?.whatsapp ? '<span class="app-badge app-whatsapp">📱 WhatsApp</span>' : ''
+].join(' ') || '<span class="cell-sub">—</span>';
+const kumon = r.isCurrentStudent === 'yes'
+  ? `<div>✅ Yes 是</div><div class="cell-sub">${escapeHtml(r.currentCenter || '')}</div>`
+  : '<span class="prospect-chip">🌱 No 否</span>';
+const dts = Object.values(r.diagnosticTests || {}).filter(Boolean);
+const dtCell = dts.length
+  ? dts.slice(0, 2).map(d => {
+      const bits = [d.subject, d.test].filter(Boolean).join(' ') || 'DT';
+      const res = [d.score, d.time].filter(Boolean).join(' · ');
+      const tip = [d.subject, d.date, d.test, d.score && ('Score 分數 ' + d.score), d.time && ('Time 時間 ' + d.time),
+        d.transferredAt ? '✅ Sent 已傳送' : '⏳ Not sent 未傳送'].filter(Boolean).join(' · ');
+      return `<span class="fu-dt-chip${d.transferredAt ? ' sent' : ''}" title="${escapeHtml(tip)}">${d.transferredAt ? '✅' : '📝'} ${escapeHtml(bits)}${res ? ' · ' + escapeHtml(res) : ''}</span>`;
+    }).join('') + (dts.length > 2 ? `<span class="fu-dt-more">+${dts.length - 2}</span>` : '')
+  : '<span class="cell-sub">— Not taken 未測</span>';
+const phone = r.parentPhone
+  ? `<a class="fu-tel" href="tel:${escapeHtml(r.parentPhone)}">${escapeHtml(r.parentPhone)}</a>`
+  : '<span class="cell-sub">—</span>';
+const age = r.ageYears != null
+  ? `<span title="${r.ageYears}y ${r.ageMonths ?? 0}m">${r.ageYears}y</span>`
+  : '<span class="cell-sub">—</span>';
+return `<tr data-fu-row="${escapeHtml(id)}" class="${dirty ? 'fu-row-dirty' : ''}${fuSelected.has(id) ? ' row-selected' : ''}">` +
+  `<td class="col-check"><input type="checkbox" data-fu-check="${escapeHtml(id)}" ${fuSelected.has(id) ? 'checked' : ''}></td>` +
+  `<td class="row-num" style="font-family:'Courier New',monospace;font-weight:800;color:#245a94;">${escapeHtml(regIdLabel(r.seq))}</td>` +
+  `<td><div class="cell-name">${escapeHtml(r.studentName || '')}<span class="fu-dot${dirty ? '' : ' hidden'}" title="Unsaved 未儲存">●</span></div>${r.wechatId ? `<div class="cell-sub">💬 ${escapeHtml(r.wechatId)}</div>` : ''}</td>` +
+  `<td><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span></td>` +
+  `<td class="fu-school">${escapeHtml(r.school || '') || '<span class="cell-sub">—</span>'}</td>` +
+  `<td>${age}</td>` +
+  `<td>${phone}</td>` +
+  `<td>${apps}</td>` +
+  `<td>${kumon}</td>` +
+  `<td class="fu-dt-cell">${dtCell}</td>` +
+  `<td><select class="fu-select fu-g-${v.group}" data-fu-group="${escapeHtml(id)}" title="Added to group 已加群組">` +
+    `<option value="none" ${v.group === 'none' ? 'selected' : ''}>— None 未加</option>` +
+    `<option value="wechat" ${v.group === 'wechat' ? 'selected' : ''}>💬 WeChat</option>` +
+    `<option value="whatsapp" ${v.group === 'whatsapp' ? 'selected' : ''}>📱 WhatsApp</option>` +
+  `</select></td>` +
+  `<td><select class="fu-select fu-e-${v.enrolled}" data-fu-enrolled="${escapeHtml(id)}" title="Enrolled 已報讀？">` +
+    `<option value="no" ${v.enrolled === 'no' ? 'selected' : ''}>❌ No 未報讀</option>` +
+    `<option value="yes" ${v.enrolled === 'yes' ? 'selected' : ''}>✅ Yes 已報讀</option>` +
+  `</select></td>` +
+  `<td><button type="button" class="btn-small primary" data-fu-open="${escapeHtml(id)}" title="Open full record 開啟完整紀錄">👁</button></td>` +
+  `</tr>`;
+}
+function renderFollowups() {
+if (creatingNew) return;
+const tbody = $('fuTableBody'); if (!tbody) return;
+if (fuLastEid !== currentEventId) {
+  fuLastEid = currentEventId;
+  fuSelected.clear();
+  Object.keys(fuEdits).forEach(k => delete fuEdits[k]);
+  const s = $('fuSearch'); if (s) s.value = '';
+}
+[...fuSelected].forEach(id => { if (!regs[id]) fuSelected.delete(id); });
+Object.keys(fuEdits).forEach(id => { if (!regs[id]) delete fuEdits[id]; });
+const entries = fuFiltered();
+fuLastVisible = entries.map(([id]) => id);
+tbody.innerHTML = entries.map(([id, r]) => fuRowHtml(id, r)).join('');
+$('fuEmpty').classList.toggle('hidden', entries.length > 0);
+$('fuCount').textContent = `${entries.length} of ${Object.keys(regs).length} students 位學生`;
+$('fuBulkBar').classList.toggle('hidden', fuSelected.size === 0);
+$('fuBulkCount').textContent = `${fuSelected.size} selected 已選`;
+const all = $('fuCheckAll');
+all.checked = fuLastVisible.length > 0 && fuLastVisible.every(id => fuSelected.has(id));
+all.indeterminate = fuSelected.size > 0 && !all.checked;
+fuRenderStats();
+fuRefreshBar();
+}
+async function saveFollowups() {
+if (fuSaving) return;
+const ids = Object.keys(fuEdits).filter(id => regs[id]);
+if (!ids.length) return showToast('Nothing to save 沒有可儲存的變更', 'info');
+fuSaving = true;
+const btn = $('fuSaveBtn');
+btn.disabled = true; btn.textContent = '⏳ Saving… 儲存中';
+const now = new Date().toISOString();
+const by = auth.currentUser?.email || '';
+const updates = {}, prev = {}, prevEdits = {};
+ids.forEach(id => {
+  const r = regs[id];
+  prev[id] = r.followUp;
+  prevEdits[id] = fuEdits[id];
+  const v = fuVal(id);
+  const obj = { group:v.group, enrolled:v.enrolled, updatedAt:now, updatedBy:by };
+  r.followUp = obj;
+  updates[`boothEvents/${currentEventId}/registrations/${id}/followUp`] = obj;
+  delete fuEdits[id];
+});
+renderFollowups();
+try {
+  await update(ref(db), updates);
+  showToast(`💾 Saved ${ids.length} follow-up(s) 已儲存跟進`, 'success');
+} catch (err) {
+  ids.forEach(id => {
+    if (regs[id]) {
+      if (prev[id] === undefined) delete regs[id].followUp; else regs[id].followUp = prev[id];
+    }
+    if (prevEdits[id]) fuEdits[id] = prevEdits[id];
+  });
+  renderFollowups();
+  showToast(`Error: ${err.message}`, 'error');
+} finally {
+  fuSaving = false;
+  btn.disabled = false;
+  btn.textContent = '💾 Save follow-ups 儲存跟進';
+}
+}
+function exportFuExcel(ids) {
+if (typeof XLSX === 'undefined') return showToast('SheetJS (XLSX) not loaded', 'error');
+const list = (ids || fuFiltered().map(([id]) => id)).map(id => [id, regs[id]]).filter(([, r]) => r);
+if (!list.length) return showToast('No students to export 沒有可匯出的學生', 'error');
+const rows = list.map(([id, r]) => {
+  const v = fuVal(id);
+  const dts = Object.values(r.diagnosticTests || {}).filter(Boolean);
+  return {
+    'ID 編號':regIdLabel(r.seq),
+    'Name 姓名':r.studentName || '',
+    'Grade 年級':r.grade || '',
+    'School 學校':r.school || '',
+    'Age 年齡':r.ageYears ?? '',
+    'Phone 電話':r.parentPhone || '',
+    'WeChat':r.contactApps?.wechat ? 'Y' : '',
+    'WhatsApp':r.contactApps?.whatsapp ? 'Y' : '',
+    'WeChat ID':r.wechatId || '',
+    'Current 現讀':r.isCurrentStudent === 'yes' ? 'Yes' : 'No',
+    'Center 教室':r.currentCenter || '',
+    'DT Taken 已測':dts.length,
+    'DT Results 成績':dts.map(d => [d.subject, d.date, d.test, d.score, d.time, d.transferredAt ? 'sent' : 'pending'].filter(Boolean).join(' · ')).join(' ; '),
+    'Group 群組':v.group,
+    'Enrolled 報讀':v.enrolled,
+    'Status 狀態':r.status || 'registered',
+    'Submitted 提交':r.submittedAt || '',
+    'Remarks 備註':r.remarks || ''
+  };
+});
+const ws = XLSX.utils.json_to_sheet(rows);
+ws['!cols'] = [{ wch:8 },{ wch:22 },{ wch:8 },{ wch:26 },{ wch:6 },{ wch:15 },{ wch:8 },{ wch:10 },{ wch:16 },{ wch:9 },{ wch:20 },{ wch:9 },{ wch:60 },{ wch:10 },{ wch:9 },{ wch:11 },{ wch:22 },{ wch:30 }];
+const wb = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb, ws, 'Follow Ups');
+XLSX.writeFile(wb, `BoothFollowUps_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
+showToast(`📊 Exported ${list.length} student(s) 已匯出跟進名單`, 'success');
+}
+async function fuCopyCallList() {
+const list = fuFiltered().filter(([id]) => fuVal(id).enrolled !== 'yes');
+if (!list.length) return showToast('No un-enrolled students in view 目前沒有未報讀學生', 'error');
+const lines = [
+  `📞 Follow-up call list 跟進致電名單 — ${config.title || config.titleCn || 'Booth Games'}`,
+  `📅 ${eventRangeLabel(config)}`, ''
+];
+list.forEach(([id, r]) => {
+  const v = fuVal(id);
+  const apps = [r.contactApps?.wechat ? 'WeChat' : '', r.contactApps?.whatsapp ? 'WhatsApp' : ''].filter(Boolean).join('/') || '—';
+  lines.push(`${r.studentName || ''} (${r.grade || ''}) — ${r.parentPhone || 'no phone 無電話'} · ${apps}${v.group !== 'none' ? ` · in ${v.group} group 已加群組` : ''}`);
+});
+await copyText(lines.join('\n'));
+showToast(`📋 Copied ${list.length} student(s) to call 已複製致電名單`, 'success');
+}
+(function fuBind() {
+const sec = document.getElementById('tab-followups');
+if (!sec || sec.dataset.bound) return;
+sec.dataset.bound = '1';
+const ids = ['fuSearch','fuGroupFilter','fuEnrolledFilter','fuDtFilter','fuCurrentFilter','fuAppFilter','fuSort'];
+const persist = () => {
+  try {
+    localStorage.setItem('booth_fu_filters', JSON.stringify({
+      group:$('fuGroupFilter').value, enrolled:$('fuEnrolledFilter').value, dt:$('fuDtFilter').value,
+      current:$('fuCurrentFilter').value, app:$('fuAppFilter').value, sort:$('fuSort').value
+    }));
+  } catch {}
+};
+try {
+  const f = JSON.parse(localStorage.getItem('booth_fu_filters') || '{}');
+  if (f.group) $('fuGroupFilter').value = f.group;
+  if (f.enrolled) $('fuEnrolledFilter').value = f.enrolled;
+  if (f.dt) $('fuDtFilter').value = f.dt;
+  if (f.current) $('fuCurrentFilter').value = f.current;
+  if (f.app) $('fuAppFilter').value = f.app;
+  if (f.sort) $('fuSort').value = f.sort;
+} catch {}
+ids.forEach(id => $(id).addEventListener('input', () => { persist(); renderFollowups(); }));
+$('fuClearFilters').addEventListener('click', () => {
+  $('fuSearch').value = '';
+  $('fuGroupFilter').value = ''; $('fuEnrolledFilter').value = ''; $('fuDtFilter').value = '';
+  $('fuCurrentFilter').value = ''; $('fuAppFilter').value = ''; $('fuSort').value = 'newest';
+  persist(); renderFollowups();
+});
+$('fuCheckAll').addEventListener('change', e => {
+  if (e.target.checked) fuLastVisible.forEach(id => fuSelected.add(id));
+  else fuSelected.clear();
+  renderFollowups();
+});
+const tbody = $('fuTableBody');
+tbody.addEventListener('change', e => {
+  const g = e.target.closest('[data-fu-group]');
+  if (g) { fuSetEdit(g.dataset.fuGroup, 'group', g.value); return; }
+  const en = e.target.closest('[data-fu-enrolled]');
+  if (en) { fuSetEdit(en.dataset.fuEnrolled, 'enrolled', en.value); return; }
+  const ch = e.target.closest('[data-fu-check]');
+  if (ch) {
+    const id = ch.dataset.fuCheck;
+    if (ch.checked) fuSelected.add(id); else fuSelected.delete(id);
+    renderFollowups();
+  }
+});
+tbody.addEventListener('click', e => {
+  const open = e.target.closest('[data-fu-open]');
+  if (open) { openDrawer(open.dataset.fuOpen); return; }
+  if (e.target.closest('select,input,a,button')) return;
+  const tr = e.target.closest('[data-fu-row]');
+  if (tr) openDrawer(tr.dataset.fuRow);
+});
+const stage = (field, value) => {
+  const targets = [...fuSelected].filter(id => regs[id]);
+  if (!targets.length) return;
+  targets.forEach(id => fuSetEdit(id, field, value));
+  renderFollowups();
+  showToast(`📝 Staged ${targets.length} change(s) — press 💾 Save 已暫存，請按儲存`, 'info');
+};
+$('fuBulkGroupNone').addEventListener('click', () => stage('group', 'none'));
+$('fuBulkGroupWeChat').addEventListener('click', () => stage('group', 'wechat'));
+$('fuBulkGroupWhatsApp').addEventListener('click', () => stage('group', 'whatsapp'));
+$('fuBulkEnrollYes').addEventListener('click', () => stage('enrolled', 'yes'));
+$('fuBulkEnrollNo').addEventListener('click', () => stage('enrolled', 'no'));
+$('fuBulkExportBtn').addEventListener('click', () => exportFuExcel([...fuSelected]));
+$('fuBulkClearBtn').addEventListener('click', () => { fuSelected.clear(); renderFollowups(); });
+$('fuExportBtn').addEventListener('click', () => exportFuExcel());
+$('fuCopyCallsBtn').addEventListener('click', fuCopyCallList);
+$('fuDiscardBtn').addEventListener('click', () => {
+  Object.keys(fuEdits).forEach(k => delete fuEdits[k]);
+  renderFollowups();
+  showToast('✖ Changes discarded — nothing was saved 已放棄變更', 'info');
+});
+$('fuSaveBtn').addEventListener('click', saveFollowups);
+})();

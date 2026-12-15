@@ -771,3 +771,38 @@ RECORD — KC No. + booth-only remarks
 .rt-actions { width:100%; }
 .rt-actions .btn { flex:1 1 auto; }
 }
+
+/* ============================================
+📞 FOLLOW UPS TAB 學生跟進
+============================================ */
+.fu-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+.fu-stats { display:flex; gap:.45rem; flex-wrap:wrap; margin-bottom:.8rem; }
+.fu-stat { font-size:.74rem; font-weight:800; padding:.22rem .65rem; border-radius:999px; background:#eef4fb; color:var(--blue-deep); border:1px solid #d5e3f3; white-space:nowrap; }
+.fu-stat.s-violet { background:#f3eefc; color:#5b3fa8; border-color:#ddd0f5; }
+.fu-stat.s-teal { background:#dcf5ef; color:#0b7a6b; border-color:#b5e8dc; }
+.fu-stat.s-green { background:var(--bg-green); color:var(--green); border-color:#bbf7d0; }
+.fu-stat.s-amber { background:var(--bg-amber); color:var(--amber); border-color:#fde68a; }
+.fu-table { min-width:1280px; }
+#tab-followups .data-table td { vertical-align:middle; }
+.fu-school { max-width:200px; font-size:.82rem; }
+.fu-tel { color:var(--blue-deep); font-weight:800; text-decoration:none; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.fu-tel:hover { text-decoration:underline; }
+.fu-dot { color:var(--gold); margin-left:.35rem; font-size:.8rem; animation:pulse 2s ease-in-out infinite; }
+.fu-row-dirty { background:#fffbeb !important; }
+.fu-dt-cell { max-width:250px; }
+.fu-dt-chip { display:inline-block; font-size:.7rem; font-weight:800; background:#f3eefc; color:#5b3fa8; border:1px solid #ddd0f5; padding:.12rem .5rem; border-radius:999px; margin:.1rem .15rem .1rem 0; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
+.fu-dt-chip.sent { background:var(--bg-green); color:var(--green); border-color:#bbf7d0; }
+.fu-dt-more { font-size:.7rem; font-weight:900; color:var(--muted); }
+.fu-select { padding:.35rem .5rem; border-radius:8px; border:1.5px solid var(--line); font-size:.8rem; font-weight:800; background:#fff; cursor:pointer; font-family:inherit; transition:background .15s, border-color .15s, box-shadow .15s; max-width:150px; }
+.fu-select:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(47,111,178,.14); }
+.fu-g-none { color:var(--muted); }
+.fu-g-wechat { background:#dcf5ef; border-color:#9fdfd0; color:#0b7a6b; }
+.fu-g-whatsapp { background:#e0edfb; border-color:#bcd2e8; color:#1d5c9e; }
+.fu-e-yes { background:var(--bg-green); border-color:#bbf7d0; color:var(--green); }
+.fu-e-no { background:var(--bg-amber); border-color:#fde68a; color:var(--amber); }
+#fuSaveBar { z-index:60; }
+@media (max-width:768px) {
+.fu-actions { width:100%; }
+.fu-actions .btn { flex:1 1 auto; }
+.fu-school { max-width:150px; }
+}

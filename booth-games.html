@@ -57,6 +57,7 @@
     <button class="tab-btn" data-tab="results">🏆 Results 比賽成績</button>
     <button class="tab-btn" data-tab="share">🔗 Share &amp; QR</button>
     <button class="tab-btn" data-tab="checkin">🎟️ Check-in</button>
+    <button class="tab-btn" data-tab="followups">📞 Follow Ups 跟進</button>
   </nav>
 
   <!-- ================= DASHBOARD ================= -->
@@ -329,6 +330,100 @@
     <p class="hint">Ranked by fastest recorded time within each grade category — equal times share the medal. Click any row to open the student record. 以各年級組別最快時間排名，同時間並列；按任何一行可開啟學生紀錄。</p>
   </div>
   <div id="rtGames"></div>
+</section>
+<!-- 📞 FOLLOW UPS TAB 學生跟進 -->
+<section id="tab-followups" class="tab-content">
+  <div class="card">
+    <div class="card-head">
+      <h3>📞 Follow-ups 學生跟進</h3>
+      <div class="fu-actions">
+        <button type="button" class="btn secondary small" id="fuCopyCallsBtn">📋 Copy call list 複製致電名單</button>
+        <button type="button" class="btn primary small" id="fuExportBtn">📊 Export Excel 匯出</button>
+      </div>
+    </div>
+    <div class="fu-stats" id="fuStats"></div>
+    <div class="regs-toolbar">
+      <input type="search" id="fuSearch" placeholder="🔍 Search name, school, phone or ID 搜尋姓名、學校、電話或編號…">
+      <select id="fuGroupFilter">
+        <option value="">All groups 全部群組</option>
+        <option value="none">— Not in group 未加群組</option>
+        <option value="wechat">💬 WeChat group</option>
+        <option value="whatsapp">📱 WhatsApp group</option>
+      </select>
+      <select id="fuEnrolledFilter">
+        <option value="">Enrolled: all 報讀全部</option>
+        <option value="yes">✅ Enrolled 已報讀</option>
+        <option value="no">❌ Not enrolled 未報讀</option>
+      </select>
+      <select id="fuDtFilter">
+        <option value="">DT: all 全部</option>
+        <option value="taken">📝 DT taken 已測</option>
+        <option value="none">No DT 未測</option>
+        <option value="pending">⏳ Pending send 待傳送</option>
+        <option value="sent">✅ Sent to record 已傳送</option>
+      </select>
+      <select id="fuCurrentFilter">
+        <option value="">All families 全部</option>
+        <option value="yes">Current students 現有學生</option>
+        <option value="no">Prospects 新客戶</option>
+      </select>
+      <select id="fuAppFilter">
+        <option value="">All apps 全部</option>
+        <option value="wechat">💬 WeChat</option>
+        <option value="whatsapp">📱 WhatsApp</option>
+        <option value="none">No app 沒有</option>
+      </select>
+      <select id="fuSort">
+        <option value="newest">Newest first 最新</option>
+        <option value="name">Name 姓名</option>
+        <option value="grade">Grade 年級</option>
+        <option value="age">Age 年齡</option>
+        <option value="id">ID 編號 (001 → 999)</option>
+      </select>
+      <button type="button" class="btn ghost small" id="fuClearFilters">✖ Clear 清除</button>
+    </div>
+    <div class="bulk-bar hidden" id="fuBulkBar">
+      <span id="fuBulkCount">0 selected 已選</span>
+      <button type="button" class="btn-small secondary" id="fuBulkGroupNone">— No group 未加</button>
+      <button type="button" class="btn-small secondary" id="fuBulkGroupWeChat">💬 WeChat group</button>
+      <button type="button" class="btn-small secondary" id="fuBulkGroupWhatsApp">📱 WhatsApp group</button>
+      <button type="button" class="btn-small secondary" id="fuBulkEnrollYes">✅ Enrolled 已報讀</button>
+      <button type="button" class="btn-small secondary" id="fuBulkEnrollNo">❌ Not enrolled 未報讀</button>
+      <button type="button" class="btn-small primary" id="fuBulkExportBtn">📊 Export selected</button>
+      <button type="button" class="btn-small danger" id="fuBulkClearBtn">Clear selection</button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table fu-table">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" id="fuCheckAll"></th>
+            <th>ID 編號</th>
+            <th>Name 姓名</th>
+            <th>Grade 年級</th>
+            <th>School 學校</th>
+            <th>Age 年齡</th>
+            <th>Phone 電話</th>
+            <th>App 聯絡</th>
+            <th>Kumon 公文式</th>
+            <th>DT 診斷測試</th>
+            <th>Group 已加群組</th>
+            <th>Enrolled 報讀</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="fuTableBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-block hidden" id="fuEmpty">📞 No students match. Share the public link or add students manually. 沒有符合的學生 — 請分享公開連結或手動登記。</div>
+    <div class="regs-foot" id="fuCount"></div>
+    <p class="hint">Group and Enrolled changes are staged until you press 💾 Save — nothing is written before that. Click any row to open the full record (DTs, contact, games). 群組及報讀變更需按「儲存」才生效；按任何一行可開啟完整紀錄。</p>
+  </div>
+  <div class="save-bar hidden" id="fuSaveBar">
+    <span class="draft-chip" id="fuDirtyChip">● 0 unsaved 未儲存</span>
+    <span class="spacer"></span>
+    <button type="button" class="btn ghost" id="fuDiscardBtn">✖ Discard 放棄</button>
+    <button type="button" class="btn primary" id="fuSaveBtn">💾 Save follow-ups 儲存跟進</button>
+  </div>
 </section>
 </main>
 
