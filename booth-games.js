@@ -3587,6 +3587,7 @@ const rows = list.map(([id, r]) => {
     'WeChat ID':r.wechatId || '',
     'Current 現讀':r.isCurrentStudent === 'yes' ? 'Yes' : 'No',
     'Center 教室':r.currentCenter || '',
+    'KC No. 平板編號':r.kcNo || '',
     'DT Taken 已測':dts.length,
     'DT Results 成績':dts.map(d => [d.subject, d.date, d.test, d.score, d.time, d.transferredAt ? 'sent' : 'pending'].filter(Boolean).join(' · ')).join(' ; '),
     'Group 群組':v.group,
@@ -3597,7 +3598,7 @@ const rows = list.map(([id, r]) => {
   };
 });
 const ws = XLSX.utils.json_to_sheet(rows);
-ws['!cols'] = [{ wch:8 },{ wch:22 },{ wch:8 },{ wch:26 },{ wch:6 },{ wch:15 },{ wch:8 },{ wch:10 },{ wch:16 },{ wch:9 },{ wch:20 },{ wch:9 },{ wch:60 },{ wch:10 },{ wch:9 },{ wch:11 },{ wch:22 },{ wch:30 }];
+ws['!cols'] = [{ wch:8 },{ wch:22 },{ wch:8 },{ wch:26 },{ wch:6 },{ wch:15 },{ wch:8 },{ wch:10 },{ wch:16 },{ wch:9 },{ wch:20 },{ wch:16 },{ wch:9 },{ wch:60 },{ wch:10 },{ wch:9 },{ wch:11 },{ wch:22 },{ wch:30 }];
 const wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, ws, 'Follow Ups');
 XLSX.writeFile(wb, `BoothFollowUps_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
