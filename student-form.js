@@ -3080,28 +3080,45 @@ async function loadStudentData() {
                 studentData.createdAt = new Date().toISOString();
                 studentData.lastGradeUpdateYear = getAcademicYearSafe();
             }
-        if (isEdit) {
-            const snap = await get(ref(db, `centers/${centerId}/students/${studentId}`));
-            if (snap.exists()) {
-                const existingData = snap.val();
-                const oldSubjects = Array.isArray(existingData.subjects) ? existingData.subjects : Object.values(existingData.subjects || {});
-                studentData.subjects = studentData.subjects.map(newSub => {
-                    const oldSub = oldSubjects.find(s => s.name === newSub.name);
-                    if (oldSub) {
-                        if (Array.isArray(oldSub.progress)) newSub.progress = oldSub.progress;
-                        if (!newSub.pendingRequest && oldSub.pendingRequest) {
-                            newSub.pendingRequest = oldSub.pendingRequest;
-                        }
-                    }
-                    return newSub;
-                });
-                if (existingData.poNote) studentData.poNote = existingData.poNote;
-                    if (existingData.createdAt) studentData.createdAt = existingData.createdAt;
-                    // Preserve the stamp so manual grade edits are never re-bumped.
-                    // Legacy records without a stamp get stamped (grade assumed correct, no bump).
-                    studentData.lastGradeUpdateYear = Number(existingData.lastGradeUpdateYear) || getAcademicYearSafe();
-                }
-        }
+     if (isEdit) {
+         const snap = await get(ref(db, `centers/${centerId}/students/${studentId}`));
+         if (snap.exists()) {
+             const existingData = snap.val();
+             const oldSubjects = Array.isArray(existingData.subjects) ? existingData.subjects : Object.values(existingData.subjects || {});
+             // Match each form subject to its stored counterpart (name + status first,
+             // then name) so merged fields land on the right entry even when the same
+             // subject appears twice (e.g. an old drop + a new current).
+             const oldPool = oldSubjects.map(s => ({ sub: s || {}, used: false }));
+             const takeOldSub = (newSub) => {
+                 let hit = oldPool.find(o => !o.used && o.sub.name === newSub.name && o.sub.status === newSub.status);
+                 if (!hit) hit = oldPool.find(o => !o.used && o.sub.name === newSub.name);
+                 if (hit) hit.used = true;
+                 return hit ? hit.sub : null;
+             };
+             studentData.subjects = studentData.subjects.map(newSub => {
+                 const oldSub = takeOldSub(newSub);
+                 if (oldSub) {
+                     // Keep every stored field this form does not manage:
+                     // enrolled, startDate, paymentType, cd1, cd2, payment1, payment2,
+                     // admFee, bag, refCode, selectedDT, resumed, dropBook, etc.
+                     // Fields the form does manage still overwrite the old values.
+                     newSub = { ...oldSub, ...newSub };
+                     if (oldSub.progress) {
+                         newSub.progress = Array.isArray(oldSub.progress) ? oldSub.progress : Object.values(oldSub.progress);
+                     }
+                     if (!newSub.pendingRequest && oldSub.pendingRequest) {
+                         newSub.pendingRequest = oldSub.pendingRequest;
+                     }
+                 }
+                 return newSub;
+             });
+             if (existingData.poNote) studentData.poNote = existingData.poNote;
+             if (existingData.createdAt) studentData.createdAt = existingData.createdAt;
+             // Preserve the stamp so manual grade edits are never re-bumped.
+             // Legacy records without a stamp get stamped (grade assumed correct, no bump).
+             studentData.lastGradeUpdateYear = Number(existingData.lastGradeUpdateYear) || getAcademicYearSafe();
+         }
+     }
         try {
             showLoader();
 

@@ -809,59 +809,43 @@ function openDrawer(id) {
   $('regDrawer').classList.remove('hidden');
 }
 function closeDrawer() {
-  const rid = drawerRegId;
-  if (rid && regs[rid] && (resDirty.has(rid) || dtDirty.has(rid) || recDirty.has(rid))) {
-    if (!confirm('Discard unsaved game results / DTs / record notes? 放棄未儲存的成績／診斷測試／備註？')) return;
-    resDrop(rid); dtDrop(rid); recDrop(rid);
-  }
-  if (rid && !regs[rid]) { resDrop(rid); dtDrop(rid); recDrop(rid); }
-  drawerRegId = null;
-  $('drawerScrim').classList.add('hidden');
-  $('regDrawer').classList.add('hidden');
+const rid = drawerRegId;
+if (rid && regs[rid] && (resDirty.has(rid) || dtDirty.has(rid) || recDirty.has(rid) || infoDirty.has(rid))) {
+if (!confirm('Discard unsaved student info / game results / DTs / record notes? 放棄未儲存的學生資料／成績／診斷測試／備註？')) return;
+resDrop(rid); dtDrop(rid); recDrop(rid); infoDrop(rid);
+}
+if (rid && !regs[rid]) { resDrop(rid); dtDrop(rid); recDrop(rid); infoDrop(rid); }
+drawerRegId = null;
+$('drawerScrim').classList.add('hidden');
+$('regDrawer').classList.add('hidden');
 }
 function dwRow(label, value) {
   return `<div class="dw-row"><span class="dw-label">${label}</span><span class="dw-value">${value || '—'}</span></div>`;
 }
 function fillDrawer(id) {
-  const r = regs[id]; if (!r) { closeDrawer(); return; }
-  const status = r.status || 'registered';
-  $('drawerTitle').innerHTML = `${escapeHtml(r.studentName || '')} <span class="status-badge st-${status}" style="margin-left:.4rem">${status === 'attended' ? '✅ Attended' : '📝 Registered'}</span>`;
-  const apps = [r.contactApps?.wechat ? '💬 WeChat' : '', r.contactApps?.whatsapp ? '📱 WhatsApp' : ''].filter(Boolean).join(' · ');
-  const interests = normalizeInterests(r.interests).map(i => `<span class="interest-chip">${escapeHtml(interestLabel(i))}</span>`).join('');
-  const selHtml = (r.selections || []).map((s, i) => {
-    const g = games[s.gameId];
-    return `<span class="game-chip" style="--gc:${g?.color || PALETTE[0]}">${g?.emoji || '🎮'} ${escapeHtml(s.gameName || g?.name || '')} · ${escapeHtml(slotFullLabel(s))}<button type="button" class="chip-x" data-rm-game="${i}" title="Remove game 移除遊戲">✕</button></span>`;
-  }).join('');
-  $('drawerBody').innerHTML =
-    `<div class="dw-section"><h4>🧒 Child 小朋友</h4>` +
-    dwRow('Grade 年級', `<span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(gradeLabel(r.grade))}</span>`) +
-    dwRow('School 學校', escapeHtml(r.school || '')) +
-    dwRow('Birthday 生日', escapeHtml(r.birthday ? fmtDate(r.birthday, false) : '')) +
-    dwRow('Age 年齡', r.ageYears != null ? `${r.ageYears}y ${r.ageMonths ?? 0}m · ${r.ageYears}歲` : '') +
-    `</div>` +
-    `<div class="dw-section"><h4>📞 Contact 聯絡</h4>` +
-    dwRow('Phone 電話', r.parentPhone ? `<a href="tel:${escapeHtml(r.parentPhone)}">${escapeHtml(r.parentPhone)}</a>` : '') +
-    dwRow('Apps 聯絡方式', escapeHtml(apps)) +
-    dwRow('WeChat ID', escapeHtml(r.wechatId || '')) +
-    `</div>` +
-    `<div class="dw-section"><h4>📚 Kumon 公文式</h4>` +
-    dwRow('Current student', r.isCurrentStudent === 'yes' ? '✅ Yes 是' : '🌱 No 否') +
-    (r.isCurrentStudent === 'yes' ? dwRow('Center 教室', escapeHtml(r.currentCenter)) + dwRow('Subjects 科目', escapeHtml(r.currentSubjects)) : '') +
-    dwRow('Interested 興趣', `<div class="dw-chips">${interests || '—'}</div>`) +
-    `</div>` +
-    `<div class="dw-section"><h4>🎪 Games 遊戲</h4><div class="dw-chips">${selHtml || '—'}</div><button type="button" class="btn ghost small dw-add-game" id="dwAddGameBtn">＋ Add game 新增遊戲</button></div>` +
-    resultsSectionHtml(r, id) +
-    dtSectionHtml(r, id) +
-    `<div class="dw-section"><h4>🗂 Record 紀錄</h4>` +
-    dwRow('ID 編號', '<strong>' + escapeHtml(regIdLabel(r.seq)) + '</strong>') +
-    dwRow('Submitted 提交', r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-GB') : '') +
-    recSectionHtml(r, id) +
-    `</div>`;
-  $('drawerAttendBtn').textContent = status === 'attended' ? '↩ Undo check-in 取消報到' : '✓ Check in 報到';
-  bindDrawerGames(id);
-  bindResults(id);
-  bindDt(id);
-  bindRec(id);
+const r = regs[id]; if (!r) { closeDrawer(); return; }
+const status = r.status || 'registered';
+$('drawerTitle').innerHTML = `${escapeHtml(r.studentName || '')} <span class="status-badge st-${status}" style="margin-left:.4rem">${status === 'attended' ? '✅ Attended' : '📝 Registered'}</span>`;
+const selHtml = (r.selections || []).map((s, i) => {
+const g = games[s.gameId];
+return `<span class="game-chip" style="--gc:${g?.color || PALETTE[0]}">${g?.emoji || '🎮'} ${escapeHtml(s.gameName || g?.name || '')} · ${escapeHtml(slotFullLabel(s))}<button type="button" class="chip-x" data-rm-game="${i}" title="Remove game 移除遊戲">✕</button></span>`;
+}).join('');
+$('drawerBody').innerHTML =
+`<div id="dwInfoWrap">${infoSectionsHtml(r, id)}</div>` +
+`<div class="dw-section"><h4>🎪 Games 遊戲</h4><div class="dw-chips">${selHtml || '—'}</div><button type="button" class="btn ghost small dw-add-game" id="dwAddGameBtn">＋ Add game 新增遊戲</button></div>` +
+resultsSectionHtml(r, id) +
+dtSectionHtml(r, id) +
+`<div class="dw-section"><h4>🗂 Record 紀錄</h4>` +
+dwRow('ID 編號', '<strong>' + escapeHtml(regIdLabel(r.seq)) + '</strong>') +
+dwRow('Submitted 提交', r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-GB') : '') +
+recSectionHtml(r, id) +
+`</div>`;
+$('drawerAttendBtn').textContent = status === 'attended' ? '↩ Undo check-in 取消報到' : '✓ Check in 報到';
+bindDrawerGames(id);
+bindResults(id);
+bindDt(id);
+bindRec(id);
+bindInfo(id);
 }
 
 // ============================================
@@ -3174,6 +3158,12 @@ $('rtStats').innerHTML =
 $('rtExportBtn').disabled = !timedTotal;
 $('rtCopyBtn').disabled = !timedTotal;
 $('rtPrintBtn').disabled = !data.length;
+const wBtn = $('rtWinnersBtn');
+if (wBtn) {
+  wBtn.disabled = !winners;
+  const c = $('rtWinnersCount');
+  if (c) c.textContent = winners;
+}
 
 if (!data.length) {
   wrap.innerHTML = `<div class="empty-hero"><div class="empty-emoji">🎪</div><h2>No games in this event 此活動尚未新增遊戲</h2><p>Add games and time slots first — results will rank here automatically. 請先新增遊戲及時段，成績會自動排名。</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="builder">🛠️ Go to Form & Games 前往設定</button></div></div>`;
@@ -3823,3 +3813,317 @@ if (s.includes('chinese') || s.includes('中文')) return 'fu-dt-chinese';
 if (s.includes('math') || s.includes('數學')) return 'fu-dt-math';
 return 'fu-dt-other';
 }
+
+// ============================================
+// ✏️ EDIT STUDENT INFO 編輯學生資料
+// Editable Child / Contact / Kumon sections in
+// the drawer. Staged locally, written on Save.
+// ============================================
+const infoEdits = {};
+const infoDirty = new Set();
+const infoEditing = new Set();
+let infoSaving = false;
+
+function infoDrop(rid) { delete infoEdits[rid]; infoDirty.delete(rid); infoEditing.delete(rid); }
+function infoVals(rid) {
+const r = regs[rid] || {};
+const e = infoEdits[rid] || {};
+const pick = k => e[k] ?? r[k] ?? '';
+return {
+  studentName:pick('studentName'), grade:pick('grade'), school:pick('school'),
+  birthday:pick('birthday'), parentPhone:pick('parentPhone'),
+  wechat:e.wechat ?? !!r.contactApps?.wechat,
+  whatsapp:e.whatsapp ?? !!r.contactApps?.whatsapp,
+  wechatId:pick('wechatId'),
+  current:e.current ?? (r.isCurrentStudent || 'no'),
+  currentCenter:pick('currentCenter'), currentSubjects:pick('currentSubjects'),
+  interests:e.interests ?? normalizeInterests(r.interests)
+};
+}
+function infoSetEdit(rid, field, value) {
+infoEdits[rid] = infoEdits[rid] || {};
+infoEdits[rid][field] = value;
+infoDirty.add(rid);
+$('drawerBody').querySelectorAll('[data-info-dirty]').forEach(c => c.classList.remove('hidden'));
+}
+function infoAgeHint(rid) {
+const wrap = $('dwInfoWrap'); if (!wrap) return;
+const inp = wrap.querySelector('[data-info="birthday"]');
+const hint = wrap.querySelector('[data-info-age]');
+if (!inp || !hint) return;
+const a = inp.value ? calcAge(inp.value) : null;
+hint.textContent = a ? `🎂 ${a.years}y ${a.months}m · ${a.years}歲${a.months}個月` : 'Optional — age is calculated automatically 選填 — 自動計算年齡';
+hint.classList.toggle('has-age', !!a);
+}
+function infoSectionsHtml(r, rid) {
+if (!infoEditing.has(rid)) {
+const apps = [r.contactApps?.wechat ? '💬 WeChat' : '', r.contactApps?.whatsapp ? '📱 WhatsApp' : ''].filter(Boolean).join(' · ');
+const interests = normalizeInterests(r.interests).map(i => `<span class="interest-chip">${escapeHtml(interestLabel(i))}</span>`).join('');
+return `<div class="info-bar"><span class="info-bar-title">🧾 Student record 學生紀錄</span>` +
+  `<button type="button" class="btn ghost small" data-info-edit>✏️ Edit 編輯</button></div>` +
+  `<div class="dw-section"><h4>🧒 Child 小朋友</h4>` +
+  dwRow('Name 姓名', escapeHtml(r.studentName || '')) +
+  dwRow('Grade 年級', `<span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(gradeLabel(r.grade))}</span>`) +
+  dwRow('School 學校', escapeHtml(r.school || '')) +
+  dwRow('Birthday 生日', escapeHtml(r.birthday ? fmtDate(r.birthday, false) : '')) +
+  dwRow('Age 年齡', r.ageYears != null ? `${r.ageYears}y ${r.ageMonths ?? 0}m · ${r.ageYears}歲` : '') +
+  `</div>` +
+  `<div class="dw-section"><h4>📞 Contact 聯絡</h4>` +
+  dwRow('Phone 電話', r.parentPhone ? `<a href="tel:${escapeHtml(r.parentPhone)}">${escapeHtml(r.parentPhone)}</a>` : '') +
+  dwRow('Apps 聯絡方式', escapeHtml(apps)) +
+  dwRow('WeChat ID', escapeHtml(r.wechatId || '')) +
+  `</div>` +
+  `<div class="dw-section"><h4>📚 Kumon 公文式</h4>` +
+  dwRow('Current student', r.isCurrentStudent === 'yes' ? '✅ Yes 是' : '🌱 No 否') +
+  (r.isCurrentStudent === 'yes' ? dwRow('Center 教室', escapeHtml(r.currentCenter)) + dwRow('Subjects 科目', escapeHtml(r.currentSubjects)) : '') +
+  dwRow('Interested 興趣', `<div class="dw-chips">${interests || '—'}</div>`) +
+  `</div>`;
+}
+const v = infoVals(rid);
+const gradeOpts = '<option value="">Grade 年級…</option>' + GRADES.map(g => `<option value="${g}" ${g === v.grade ? 'selected' : ''}>${escapeHtml(gradeLabel(g))}</option>`).join('');
+const intChips = INTERESTS.map(o => `<button type="button" class="mr-chip${v.interests.includes(o.id) ? ' selected' : ''}" data-info-int="${o.id}" title="${escapeHtml(o.en)}">${escapeHtml(o.cn)}</button>`).join('');
+return `<div class="info-bar editing"><span class="info-bar-title">✏️ Editing 編輯中</span>` +
+  `<span class="draft-chip${infoDirty.has(rid) ? '' : ' hidden'}" data-info-dirty>● Unsaved 未儲存</span></div>` +
+  `<div class="info-zone">` +
+  `<div class="dw-section"><h4>🧒 Child 小朋友</h4><div class="mr-grid inner">` +
+  `<div class="mr-field span2"><label>Student name 學生姓名 *</label><input type="text" data-info="studentName" maxlength="60" value="${escapeHtml(v.studentName)}"></div>` +
+  `<div class="mr-field"><label>Grade 年級 *</label><select data-info="grade">${gradeOpts}</select></div>` +
+  `<div class="mr-field"><label>Birthday 生日</label><input type="date" data-info="birthday" max="${localDateStr()}" value="${escapeHtml(v.birthday)}"><span class="mr-sub" data-info-age></span></div>` +
+  `<div class="mr-field span2"><label>School 學校</label><input type="text" data-info="school" maxlength="80" value="${escapeHtml(v.school)}"></div>` +
+  `</div></div>` +
+  `<div class="dw-section"><h4>📞 Contact 聯絡</h4><div class="mr-grid inner">` +
+  `<div class="mr-field span2"><label>Parent phone 家長電話</label><input type="tel" data-info="parentPhone" maxlength="20" placeholder="6612 3456" value="${escapeHtml(v.parentPhone)}"></div>` +
+  `<div class="mr-field span2"><label>Contact apps 聯絡方式</label><div class="mr-chips">` +
+  `<button type="button" class="mr-chip${v.wechat ? ' selected' : ''}" data-info-app="wechat">💬 WeChat 微信</button>` +
+  `<button type="button" class="mr-chip${v.whatsapp ? ' selected' : ''}" data-info-app="whatsapp">📱 WhatsApp</button>` +
+  `</div></div>` +
+  `<div class="mr-field span2${v.wechat ? '' : ' hidden'}"><label>WeChat ID 微信號</label><input type="text" data-info="wechatId" maxlength="60" value="${escapeHtml(v.wechatId)}"></div>` +
+  `</div></div>` +
+  `<div class="dw-section"><h4>📚 Kumon 公文式</h4><div class="mr-grid inner">` +
+  `<div class="mr-field span2"><label>Current Kumon student? 目前在讀公文式？</label><div class="mr-chips">` +
+  `<button type="button" class="mr-chip${v.current === 'yes' ? ' selected' : ''}" data-info-cur="yes">✅ Yes 是</button>` +
+  `<button type="button" class="mr-chip${v.current !== 'yes' ? ' selected' : ''}" data-info-cur="no">🌱 No 否</button>` +
+  `</div></div>` +
+  `<div class="mr-field span2${v.current === 'yes' ? '' : ' hidden'}"><div class="mr-grid inner">` +
+  `<div class="mr-field"><label>Center 教室 *</label><input type="text" data-info="currentCenter" maxlength="60" value="${escapeHtml(v.currentCenter)}"></div>` +
+  `<div class="mr-field"><label>Subject(s) 科目 *</label><input type="text" data-info="currentSubjects" maxlength="60" value="${escapeHtml(v.currentSubjects)}"></div>` +
+  `</div></div>` +
+  `<div class="mr-field span2"><label>Subjects of interest 想了解科目</label><div class="mr-chips">${intChips}</div></div>` +
+  `</div></div>` +
+  `</div>` +
+  `<div class="res-save-bar info-save-bar"><span class="res-status">Changes apply on Save 按儲存才生效</span>` +
+  `<button type="button" class="btn ghost small" data-info-cancel>✖ Cancel 取消</button>` +
+  `<button type="button" class="btn primary small" data-info-save>💾 Save info 儲存資料</button></div>`;
+}
+function refreshInfo(rid) {
+const wrap = $('dwInfoWrap'); if (!wrap || !regs[rid]) return;
+wrap.innerHTML = infoSectionsHtml(regs[rid], rid);
+bindInfo(rid);
+infoAgeHint(rid);
+}
+function bindInfo(rid) {
+const wrap = $('dwInfoWrap'); if (!wrap) return;
+wrap.querySelector('[data-info-edit]')?.addEventListener('click', () => {
+  infoEditing.add(rid);
+  refreshInfo(rid);
+});
+wrap.querySelector('[data-info-cancel]')?.addEventListener('click', () => {
+  infoDrop(rid);
+  refreshInfo(rid);
+  showToast('✖ Changes discarded — nothing was saved 已放棄變更', 'info');
+});
+wrap.querySelector('[data-info-save]')?.addEventListener('click', () => saveInfo(rid));
+wrap.querySelectorAll('[data-info]').forEach(inp => {
+  const fn = () => {
+    infoSetEdit(rid, inp.dataset.info, inp.value);
+    inp.classList.remove('invalid');
+    if (inp.dataset.info === 'birthday') infoAgeHint(rid);
+  };
+  inp.addEventListener('input', fn);
+  inp.addEventListener('change', fn);
+});
+wrap.querySelectorAll('[data-info-app]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.infoApp;
+  infoSetEdit(rid, k, !infoVals(rid)[k]);
+  refreshInfo(rid);
+}));
+wrap.querySelectorAll('[data-info-cur]').forEach(b => b.addEventListener('click', () => {
+  infoSetEdit(rid, 'current', b.dataset.infoCur);
+  refreshInfo(rid);
+}));
+wrap.querySelectorAll('[data-info-int]').forEach(b => b.addEventListener('click', () => {
+  const id = b.dataset.infoInt;
+  const o = INTERESTS.find(x => x.id === id);
+  let list = [...infoVals(rid).interests];
+  if (o?.exclusive) {
+    list = list.includes(id) ? list.filter(x => x !== id) : [id];
+  } else {
+    list = list.filter(x => !INTERESTS.find(y => y.id === x)?.exclusive);
+    list = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
+  }
+  infoSetEdit(rid, 'interests', list);
+  refreshInfo(rid);
+}));
+infoAgeHint(rid);
+}
+async function saveInfo(rid) {
+if (infoSaving) return;
+const r = regs[rid]; if (!r) return;
+const v = infoVals(rid);
+const wrap = $('dwInfoWrap');
+const mark = sel => { const el = wrap?.querySelector(sel); if (el) { el.classList.add('invalid'); el.focus(); } };
+const name = String(v.studentName || '').trim();
+const grade = v.grade;
+const birth = String(v.birthday || '').trim();
+const phone = String(v.parentPhone || '').trim();
+if (!name) { mark('[data-info="studentName"]'); return showToast('Enter the student name 請填寫學生姓名', 'error'); }
+if (!grade) { mark('[data-info="grade"]'); return showToast('Choose the grade 請選擇年級', 'error'); }
+if (birth && !calcAge(birth)) { mark('[data-info="birthday"]'); return showToast('Birthday is not valid 出生日期無效', 'error'); }
+if (phone && !validPhone(phone)) { mark('[data-info="parentPhone"]'); return showToast('Phone number is not valid 電話號碼無效', 'error'); }
+const current = v.current === 'yes' ? 'yes' : 'no';
+const center = String(v.currentCenter || '').trim();
+const subjects = String(v.currentSubjects || '').trim();
+if (current === 'yes') {
+  if (!center) { mark('[data-info="currentCenter"]'); return showToast('Enter the current center 請填寫教室', 'error'); }
+  if (!subjects) { mark('[data-info="currentSubjects"]'); return showToast('Enter the current subject(s) 請填寫科目', 'error'); }
+}
+const a = birth ? calcAge(birth) : null;
+const payload = {
+  studentName:name, grade,
+  school:String(v.school || '').trim(),
+  birthday:birth,
+  ageYears:a ? a.years : null, ageMonths:a ? a.months : null,
+  parentPhone:phone ? normalizePhone(phone) : '',
+  contactApps:{ wechat:!!v.wechat, whatsapp:!!v.whatsapp },
+  wechatId:v.wechat ? String(v.wechatId || '').trim() : '',
+  isCurrentStudent:current,
+  currentCenter:current === 'yes' ? center : '',
+  currentSubjects:current === 'yes' ? subjects : '',
+  interests:[...v.interests],
+  infoUpdatedAt:new Date().toISOString(),
+  infoUpdatedBy:auth.currentUser?.email || ''
+};
+const prev = {}; Object.keys(payload).forEach(k => prev[k] = r[k]);
+const prevEdits = infoEdits[rid];
+infoSaving = true;
+Object.assign(r, payload);
+infoDrop(rid);
+renderAll();
+if (drawerRegId === rid) fillDrawer(rid);
+try {
+  await update(ref(db, `boothEvents/${currentEventId}/registrations/${rid}`), payload);
+  showToast('💾 Student info saved 已儲存學生資料', 'success');
+} catch (err) {
+  Object.assign(r, prev);
+  infoEditing.add(rid);
+  if (prevEdits) infoEdits[rid] = prevEdits;
+  infoDirty.add(rid);
+  renderAll();
+  if (drawerRegId === rid) fillDrawer(rid);
+  showToast(`Error: ${err.message}`, 'error');
+} finally { infoSaving = false; }
+}
+
+// ============================================
+// 🥇 WINNERS-ONLY EXPORT 只匯出得獎者
+// Full student record + DT completion for every
+// rank-1 finisher (ties included), per category.
+// ============================================
+function rtExportWinnersExcel() {
+if (typeof XLSX === 'undefined') return showToast('SheetJS (XLSX) not loaded', 'error');
+const data = rtBuildData();
+const anyMath = data.some(d => d.isMath);
+const winRows = [];
+const students = new Map();
+data.forEach(d => d.cats.forEach(c => {
+  const prize = rtPrizeVal(d.gid, c);
+  c.entries.forEach(it => {
+    if (rtRankIn(d, it, c.entries) !== 1) return;
+    const r = it.r;
+    const dts = Object.values(r.diagnosticTests || {}).filter(Boolean);
+    const sentCount = dts.filter(x => x.transferredAt).length;
+    const dtSent = !dts.length ? '' : (sentCount === dts.length ? 'Yes' : sentCount ? 'Partial' : 'No');
+    const fu = (typeof fuVal === 'function') ? fuVal(it.rid) : { group:'none', enrolled:'no' };
+    const apps = [r.contactApps?.wechat ? 'WeChat' : '', r.contactApps?.whatsapp ? 'WhatsApp' : ''].filter(Boolean).join(' / ');
+    const dtResults = dts.map(x => [x.subject, x.date, x.test, x.score, x.time, x.transferredAt ? 'sent' : 'pending'].filter(Boolean).join(' · ')).join(' ; ');
+    const dtSubjects = [...new Set(dts.map(x => x.subject).filter(Boolean))].join('; ');
+    const personal = {
+      'ID 編號':regIdLabel(r.seq),
+      'Student 學生':r.studentName || '',
+      'Grade 年級':r.grade || '',
+      'School 學校':r.school || '',
+      'Age 年齡':r.ageYears != null ? `${r.ageYears}y ${r.ageMonths ?? 0}m` : '',
+      'Birthday 生日':r.birthday || '',
+      'Phone 電話':r.parentPhone || '',
+      'Contact apps 聯絡':apps,
+      'WeChat ID':r.wechatId || '',
+      'Current 現讀':r.isCurrentStudent === 'yes' ? 'Yes' : 'No',
+      'Center 教室':r.currentCenter || '',
+      'Current subjects 科目':r.currentSubjects || '',
+      'Interested 興趣':normalizeInterests(r.interests).map(interestLabel).join('; ')
+    };
+    const dtBlock = {
+      'DT Completed 已完成DT':dts.length ? 'Yes' : 'No',
+      'DT Count 數目':dts.length,
+      'DT Subjects 科目':dtSubjects,
+      'DT Results 成績':dtResults,
+      'DT Sent 已傳送':dtSent,
+      'KC No. 平板編號':r.kcNo || ''
+    };
+    const tail = {
+      'Group 群組':fu.group,
+      'Enrolled 報讀':fu.enrolled,
+      'Booth remarks 攤位備註':r.remarks || '',
+      'Status 狀態':r.status || 'registered',
+      'Submitted 提交':r.submittedAt || ''
+    };
+    winRows.push({
+      'Game 遊戲':rtGameTitle(d),
+      'Category 組別':c.label,
+      'Rank 名次':1,
+      'Prize 獎品':prize,
+      ...personal,
+      'Time 時間':it.time || fmtTimeSec(it.sec),
+      'Seconds 秒':Math.round(it.sec * 1000) / 1000,
+      ...(anyMath ? { 'Score 分數':d.isMath ? (it.scoreNum ?? '') : '', 'Combined %':d.isMath ? Math.round(it.pct * 1000) / 10 : '' } : {}),
+      'Set 組':it.set || '',
+      'Attended 出席':it.attended ? 'Yes' : 'No',
+      'Game remarks 備註':it.remarks || '',
+      ...dtBlock,
+      ...tail
+    });
+    if (!students.has(it.rid)) students.set(it.rid, { personal, dtBlock, tail, wins:[], prizes:[] });
+    const agg = students.get(it.rid);
+    agg.wins.push(`${rtGameTitle(d)} · ${c.label}`);
+    agg.prizes.push(prize);
+  });
+}));
+if (!winRows.length) return showToast('No winners yet — record results first 尚未有得獎者', 'error');
+const wb = XLSX.utils.book_new();
+const ws = XLSX.utils.json_to_sheet(winRows);
+ws['!cols'] = Object.keys(winRows[0]).map(k => ({
+  wch:/Remarks|Results|Interested|Prize|Game|Student|School|Center|subjects|Submitted/.test(k) ? 30
+    : /Category|Contact|Birthday|Time|Combined|DT Sent|DT Subjects/.test(k) ? 16 : 12
+}));
+XLSX.utils.book_append_sheet(wb, ws, 'Winners');
+const stuRows = [...students.values()].map(a => ({
+  ...a.personal,
+  'Wins 得獎':a.wins.join(' ; '),
+  'Prizes 獎品':[...new Set(a.prizes)].join(' ; '),
+  ...a.dtBlock,
+  ...a.tail
+}));
+const ws2 = XLSX.utils.json_to_sheet(stuRows);
+ws2['!cols'] = Object.keys(stuRows[0]).map(k => ({
+  wch:/Wins|Prizes|Remarks|Results|Interested|Student|School|Center|subjects|Submitted/.test(k) ? 34 : 14
+}));
+XLSX.utils.book_append_sheet(wb, ws2, 'Winner Students');
+XLSX.writeFile(wb, `BoothWinners_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
+showToast(`🥇 Exported ${winRows.length} winning result(s) · ${students.size} student(s) 已匯出得獎者`, 'success');
+}
+(function rtBindWinners() {
+const btn = document.getElementById('rtWinnersBtn');
+if (!btn || btn.dataset.bound) return;
+btn.dataset.bound = '1';
+btn.addEventListener('click', rtExportWinnersExcel);
+})();

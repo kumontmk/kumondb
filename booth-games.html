@@ -310,7 +310,10 @@
       <h3>🏆 Competition results 比賽成績 <span class="rt-live">● LIVE 即時</span></h3>
       <div class="rt-actions">
         <button type="button" class="btn secondary small" id="rtCopyBtn">📋 Copy summary 複製摘要</button>
-        <button type="button" class="btn secondary small" id="rtExportBtn">📊 Export Excel 匯出</button>
+        <div class="rt-export-stack">
+          <button type="button" class="btn secondary small" id="rtExportBtn">📊 Export Excel 匯出</button>
+          <button type="button" class="btn small rt-winners-btn" id="rtWinnersBtn">🥇 Winners only 只匯出得獎者 <span class="rt-winners-count" id="rtWinnersCount">0</span></button>
+        </div>
         <button type="button" class="btn primary small" id="rtPrintBtn">🖨️ Award sheets 列印得獎表</button>
       </div>
     </div>

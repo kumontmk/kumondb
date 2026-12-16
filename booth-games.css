@@ -836,3 +836,31 @@ Bright tints with dark same-hue text for readability. */
 .res-game-math .res-grid { grid-template-columns:64px minmax(0,1fr); }
 .res-game-math .res-score-field { grid-column:1 / -1; }
 }
+
+/* ============================================
+✏️ EDIT STUDENT INFO 編輯學生資料
+============================================ */
+.info-bar { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin:0 0 .8rem; }
+.info-bar-title { font-family:var(--display); font-weight:900; font-size:.74rem; letter-spacing:.7px; text-transform:uppercase; color:var(--blue-deep); }
+.info-bar.editing .info-bar-title { color:var(--amber); }
+.info-zone { border:1.5px dashed #fde68a; background:#fffdf5; border-radius:12px; padding:.8rem .8rem .2rem; margin-bottom:.7rem; animation:fadeUp .2s ease; }
+.info-zone .dw-section h4 { color:var(--amber); }
+.info-zone .mr-field input, .info-zone .mr-field select { font-size:16px; }
+.info-zone .mr-field input[type="date"] { -webkit-appearance:none; appearance:none; min-width:0; max-width:100%; }
+.info-save-bar { margin:.2rem 0 1rem; }
+.info-save-bar .res-status { min-width:90px; }
+@media (max-width:480px) {
+.info-zone { padding:.6rem .6rem .1rem; }
+.info-save-bar { flex-wrap:wrap; }
+}
+
+/* ============================================
+🥇 WINNERS-ONLY EXPORT 只匯出得獎者
+============================================ */
+.rt-export-stack { display:flex; flex-direction:column; gap:.35rem; align-items:stretch; min-width:190px; }
+.rt-winners-btn { background:linear-gradient(120deg,#f2b100,#f7c948); color:#5b3a00; box-shadow:0 3px 10px rgba(242,177,0,.35); display:inline-flex; align-items:center; justify-content:center; gap:.3rem; }
+.rt-winners-btn:hover:not(:disabled) { box-shadow:0 6px 16px rgba(242,177,0,.45); }
+.rt-winners-count { background:rgba(255,255,255,.8); color:#5b3a00; border-radius:999px; padding:.02rem .45rem; font-size:.7rem; font-weight:900; font-variant-numeric:tabular-nums; }
+@media (max-width:768px) {
+.rt-export-stack { min-width:100%; }
+}
