@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>To Do List - Kumon DB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="todo.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p id="loaderText">Loading board… 載入中…</p>
+</div>
+
+<div class="aurora aurora-a" aria-hidden="true"></div>
+<div class="aurora aurora-b" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header>
+  <nav>
+    <a class="back-link" href="centers.html" data-i18n="todo.back">← Centers</a>
+    <span id="userEmail" title=""></span>
+    <div class="notif-and-lang">
+      <button id="notifBtn" class="notif-btn" type="button" aria-label="Notifications">🔔<span id="notifBadge" class="notif-badge" style="display:none">0</span></button>
+      <div id="notifDropdown" class="notif-dropdown hidden" role="menu">
+        <div class="notif-header">
+          <h4 data-i18n="todo.notifTitle">Notifications</h4>
+          <div class="notif-header-actions">
+            <button id="notifMarkAll" class="mark-read-btn" type="button" data-i18n="todo.markAll">Mark all read</button>
+            <button id="notifClear" class="mark-read-btn" type="button" data-i18n="todo.clearAll">Clear</button>
+          </div>
+        </div>
+        <div id="notifList" class="notif-list"></div>
+      </div>
+    </div>
+  </nav>
+    <h1 id="pageTitle">📋 <span data-i18n="todo.title">To Do List</span></h1>
+</header>
+
+<main class="workspace">
+
+  <div id="controlDeck" class="control-deck">
+    <div class="deck-row deck-row-1">
+      <div class="board-switch" role="tablist">
+        <button id="teamTab" class="board-tab active" type="button" data-board="team">👥 <span data-i18n="todo.team">Team</span></button>
+        <button id="personalTab" class="board-tab" type="button" data-board="personal">🙋 <span data-i18n="todo.personal">Personal</span></button>
+      </div>
+      <div class="board-meta">
+        <h2 id="boardTitle">Team Board</h2>
+        <div id="memberStack" class="member-stack" title=""></div>
+      </div>
+      <div class="view-tabs" role="tablist">
+        <button class="view-tab active" type="button" data-view="board">🗂 <span data-i18n="todo.viewBoard">Board</span></button>
+        <button class="view-tab" type="button" data-view="table">📋 <span data-i18n="todo.viewTable">Table</span></button>
+        <button class="view-tab" type="button" data-view="calendar">📅 <span data-i18n="todo.viewCalendar">Calendar</span></button>
+        <button class="view-tab" type="button" data-view="reports">📊 <span data-i18n="todo.viewReports">Reports</span></button>
+      </div>
+      <div class="deck-actions">
+        <button id="saveViewBtn" class="btn ghost small" type="button">💾 <span data-i18n="todo.saveView">Save view</span></button>
+        <div class="export-wrap">
+          <button id="exportBtn" class="btn ghost small" type="button">📤 <span data-i18n="todo.export">Export</span></button>
+          <div id="exportMenu" class="mini-menu hidden">
+            <button type="button" data-export="csv">📊 <span data-i18n="todo.exportCSV">Export CSV</span></button>
+            <button type="button" data-export="json">🧾 <span data-i18n="todo.exportJSON">Export JSON</span></button>
+            <button type="button" data-export="copy">📋 <span data-i18n="todo.copySummary">Copy summary</span></button>
+            <button type="button" data-export="print">🖨 <span data-i18n="todo.print">Print report</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deck-row toolbar">
+      <input id="fSearch" type="search" placeholder="Search cards…  ( / )" autocomplete="off">
+      <select id="fAssignee" aria-label="Assignee"></select>
+      <select id="fLabel" aria-label="Label"></select>
+      <select id="fPriority" aria-label="Priority"></select>
+      <select id="fDue" aria-label="Due"></select>
+      <select id="fSort" aria-label="Sort"></select>
+      <label class="toggle-pill"><input id="fMine" type="checkbox"><span data-i18n="todo.mine">My cards</span></label>
+      <label class="toggle-pill"><input id="fHideDone" type="checkbox"><span data-i18n="todo.hideDone">Hide done</span></label>
+      <button id="densityBtn" class="btn ghost small icon-btn" type="button" title="Density">⇕</button>
+      <button id="resetFilters" class="btn ghost small icon-btn" type="button" title="Clear filters">✖</button>
+    </div>
+
+    <div id="savedViewsRow" class="saved-views"></div>
+  </div>
+
+  <section id="viewBoard" class="view active">
+    <div id="boardCols" class="board-cols"></div>
+  </section>
+
+  <section id="viewTable" class="view">
+    <div id="tableWrap" class="panel"></div>
+  </section>
+
+  <section id="viewCalendar" class="view">
+    <div id="calWrap" class="panel"></div>
+  </section>
+
+  <section id="viewReports" class="view">
+    <div id="reportsWrap"></div>
+  </section>
+
+  <div id="denied" class="denied hidden">
+    <div class="denied-card">
+      <div class="denied-icon">🔒</div>
+      <h2 data-i18n="todo.deniedTitle">Managers only</h2>
+      <p data-i18n="todo.deniedBody">The To Do List is available to manager accounts. Returning to Centers…</p>
+      <a class="btn primary" href="centers.html" data-i18n="todo.backCenters">← Back to Centers</a>
+    </div>
+  </div>
+
+</main>
+
+<div id="drawerScrim" class="drawer-scrim hidden"></div>
+<aside id="drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+  <div class="drawer-head">
+    <h3 id="drawerTitle" data-i18n="todo.cardDetails">Card details</h3>
+    <button id="drawerClose" class="close-btn" type="button" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body">
+    <input id="dTitle" class="d-title" type="text" maxlength="140" autocomplete="off">
+    <div class="dirty-row">
+      <span id="dDirtyChip" class="draft-chip hidden">● <span data-i18n="todo.unsaved">Unsaved</span></span>
+      <span id="dUpdated" class="d-updated"></span>
+    </div>
+
+    <div class="dw-section">
+      <h4 data-i18n="todo.description">Description</h4>
+      <textarea id="dDesc" rows="3"></textarea>
+    </div>
+
+    <div class="dw-grid">
+      <div class="field"><label data-i18n="todo.column">Column</label><select id="dColumn"></select></div>
+      <div class="field"><label data-i18n="todo.priority">Priority</label><select id="dPriority"></select></div>
+      <div class="field"><label data-i18n="todo.dueDate">Due date</label><input id="dDue" type="date"></div>
+      <div class="field"><label data-i18n="todo.dueTime">Due time</label><input id="dDueTime" type="time"></div>
+    </div>
+
+    <div class="dw-section">
+      <h4 data-i18n="todo.labels">Labels</h4>
+      <div id="dLabelChips" class="chip-row"></div>
+      <div class="new-label-row">
+        <input id="dNewLabel" type="text" maxlength="24" data-i18n-ph="todo.newLabelPh" placeholder="New label…">
+        <input id="dNewLabelColor" type="color" value="#2f6fb2">
+        <button id="dAddLabel" class="btn small secondary" type="button">＋</button>
+      </div>
+    </div>
+
+    <div class="dw-section">
+      <h4 data-i18n="todo.assignees">Assignees</h4>
+      <input id="dAssigneeSearch" type="search" data-i18n-ph="todo.searchPeople" placeholder="Search people…" autocomplete="off">
+      <div id="dAssigneeList" class="assignee-list"></div>
+    </div>
+
+    <div class="dw-grid">
+      <div class="field"><label data-i18n="todo.studentKC">Student KC No.</label><input id="dStudentKC" type="text" maxlength="20" placeholder="KC-0000"></div>
+      <div class="field"><label data-i18n="todo.studentName">Student name</label><input id="dStudentName" type="text" maxlength="60"></div>
+      <div class="field"><label data-i18n="todo.center">Center</label><select id="dCenter"></select></div>
+      <div class="field"><label data-i18n="todo.eventTitle">Linked event</label><input id="dEventTitle" type="text" maxlength="80"></div>
+      <div class="field span2"><label data-i18n="todo.eventUrl">Event link (URL)</label><input id="dEventUrl" type="url" placeholder="https://…"></div>
+    </div>
+
+    <div class="dw-section">
+      <h4><span data-i18n="todo.checklist">Checklist</span> <span id="dCheckProgress" class="check-progress"></span></h4>
+      <div id="dCheckList" class="check-list"></div>
+      <div class="add-row">
+        <input id="dCheckInput" type="text" maxlength="120" data-i18n-ph="todo.addItemPh" placeholder="Add item…">
+        <button id="dCheckAdd" class="btn small secondary" type="button">＋</button>
+      </div>
+    </div>
+
+    <div class="dw-section">
+      <h4 data-i18n="todo.attachments">Attachments</h4>
+      <label class="btn small ghost file-btn">📁 <span data-i18n="todo.upload">Upload files</span><input id="dFiles" type="file" multiple hidden></label>
+      <p class="hint" data-i18n="todo.uploadHint">Images are auto-compressed. Max 1.5 MB per file, 4 MB per card.</p>
+      <div id="dAttachList" class="attach-list"></div>
+    </div>
+
+    <div class="dw-section">
+      <h4 data-i18n="todo.comments">Comments</h4>
+      <div id="dComments" class="comment-list"></div>
+      <div class="comment-composer">
+        <textarea id="dCommentInput" rows="2" data-i18n-ph="todo.commentPh" placeholder="Write a comment…"></textarea>
+        <button id="dCommentPost" class="btn small primary" type="button" data-i18n="todo.post">Post</button>
+      </div>
+    </div>
+
+    <div class="dw-section">
+      <h4 data-i18n="todo.activity">Activity</h4>
+      <div id="dActivity" class="activity-list"></div>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button id="dDelete" class="btn danger-ghost small" type="button">🗑 <span data-i18n="todo.delete">Delete</span></button>
+    <button id="dDuplicate" class="btn ghost small" type="button">⧉ <span data-i18n="todo.duplicate">Duplicate</span></button>
+    <span class="spacer"></span>
+    <button id="dCancel" class="btn secondary" type="button" data-i18n="todo.cancel">Cancel</button>
+    <button id="dSave" class="btn primary" type="button">💾 <span data-i18n="todo.save">Save</span></button>
+  </div>
+</aside>
+
+<div id="modalRoot"></div>
+<div id="toastHost" class="toast-host"></div>
+
+<script type="module" src="todo.js"></script>
+</body>
+</html>
