@@ -511,3 +511,47 @@ body.dragging .k-card:hover{transform:none;box-shadow:0 1px 4px rgba(22,35,59,.0
   box-shadow:0 0 0 3px rgba(18,165,148,.3);transform:translateY(-1px);
 }
 .k-empty{pointer-events:none}
+
+/* ============================================================
+   COMPACT CARDS · FULL-WIDTH WORKSPACE · WRAPPING BOARD
+   Columns flow onto new rows instead of scrolling sideways.
+   ============================================================ */
+.workspace{max-width:none;padding-left:1.75rem;padding-right:1.75rem}
+
+.board-cols{flex-wrap:wrap;overflow-x:visible;align-content:flex-start}
+
+.k-col{flex:0 0 258px;max-width:258px}
+.k-col-head{padding:.5rem .6rem .35rem}
+.col-title{font-size:.87rem}
+.k-cards{padding:.3rem .5rem;gap:.45rem}
+.k-card{padding:.5rem .6rem}
+.k-title{font-size:.84rem}
+.strips{margin-bottom:.3rem}
+.strip{height:6px;width:28px}
+.k-badges{margin-top:.35rem;gap:.25rem}
+.k-badge{font-size:.65rem;padding:.08rem .45rem}
+.k-foot{margin-top:.4rem}
+.k-check-bar{max-width:80px}
+.k-avatars .avatar{width:21px;height:21px;font-size:.55rem}
+.k-composer{padding:.4rem .5rem .55rem}
+.add-card{padding:.42rem;font-size:.78rem}
+.add-col-tile{flex:0 0 258px;padding:.7rem}
+.col-ph{flex-basis:258px}
+
+body.compact .k-col{flex-basis:230px;max-width:230px}
+body.compact .k-card{padding:.38rem .5rem}
+body.compact .k-title{font-size:.78rem}
+body.compact .strip{height:5px;width:22px}
+body.compact .k-badges{margin-top:.25rem}
+body.compact .k-foot{margin-top:.25rem}
+body.compact .add-col-tile{flex-basis:230px}
+
+@media (max-width:768px){
+.workspace{padding-left:.7rem;padding-right:.7rem}
+.k-col{flex-basis:252px;max-width:252px}
+.add-col-tile{flex-basis:252px}
+}
+@media (max-width:520px){
+.k-col,body.compact .k-col{flex:1 1 100%;max-width:none}
+.add-col-tile,body.compact .add-col-tile{flex:1 1 100%}
+}

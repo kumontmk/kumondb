@@ -841,7 +841,7 @@ function createColumn(){
   const col = { title, color:S.newColColor, order:maxOrder(colsSorted())+ORDER_STEP, wip:null, isDone:false, createdAt:Date.now(), createdBy:S.uid };
   S.data.columns[id] = col; S.addingCol = false;
   renderBoard();
-  $('#boardCols').scrollLeft = $('#boardCols').scrollWidth;
+  $(`.k-col[data-col="${id}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' });
   set(colRef(id), col).catch(err => { console.error(err); delete S.data.columns[id]; renderBoard(); toast(tt('todo.saveError','Save failed.'),'error'); });
 }
 function renameColumn(id, title){
@@ -1018,17 +1018,20 @@ function dragLoop(){
   D.raf = requestAnimationFrame(dragLoop);
 }
 function dragAutoScroll(){
-  if (D.type !== 'due' && D.board) {
-    const r = D.board.getBoundingClientRect();
-    if (D.x < r.left + 72) D.board.scrollLeft -= 16;
-    else if (D.x > r.right - 72) D.board.scrollLeft += 16;
-  }
-  const list = D.hoverList;
-  if (list && list.scrollHeight > list.clientHeight + 2) {
-    const r = list.getBoundingClientRect();
-    if (D.y < r.top + 56) list.scrollTop -= 12;
-    else if (D.y > r.bottom - 56) list.scrollTop += 12;
-  }
+const vh = window.innerHeight;
+if (D.y < 110) window.scrollBy(0, -14);
+else if (D.y > vh - 80) window.scrollBy(0, 14);
+if (D.type !== 'due' && D.board) {
+const r = D.board.getBoundingClientRect();
+if (D.x < r.left + 72) D.board.scrollLeft -= 16;
+else if (D.x > r.right - 72) D.board.scrollLeft += 16;
+}
+const list = D.hoverList;
+if (list && list.scrollHeight > list.clientHeight + 2) {
+const r = list.getBoundingClientRect();
+if (D.y < r.top + 56) list.scrollTop -= 12;
+else if (D.y > r.bottom - 56) list.scrollTop += 12;
+}
 }
 function stackAt(x, y){
   try { return document.elementsFromPoint(x, y) || []; } catch { return []; }
@@ -1040,70 +1043,78 @@ function setDropTarget(el){
   if (D.dropEl) D.dropEl.classList.add('drop-target');
 }
 function dragHitTest(){
-  const stack = stackAt(D.x, D.y);
-  if (D.type === 'card') {
-    let colEl = null;
-    for (const n of stack) { const c = n.closest?.('.k-col'); if (c) { colEl = c; break; } }
-    if (!colEl && D.board) {
-      const br = D.board.getBoundingClientRect();
-      if (D.y > br.top - 90 && D.y < br.bottom + 90) {
-        colEl = $$('.k-col', D.board).find(c => {
-          const r = c.getBoundingClientRect();
-          return D.x >= r.left - 8 && D.x <= r.right + 8;
-        }) || null;
-      }
-    }
-    if (!colEl) { setDropTarget(null); D.hoverList = null; D.target = null; return; }
-    setDropTarget(colEl);
-    const list = colEl.querySelector('.k-cards');
-    if (!list) return;
-    D.hoverList = list;
-    const cards = $$('.k-card', list).filter(c => c !== D.el);
-    let before = null, after = null;
-    for (const c of cards) {
-      const r = c.getBoundingClientRect();
-      if (D.y < r.top + r.height / 2) { after = c; break; }
-      before = c;
-    }
-    if (D.ph.parentNode !== list || D.ph.nextElementSibling !== after) {
-      if (after) list.insertBefore(D.ph, after); else list.appendChild(D.ph);
-    }
-    D.target = { colId: colEl.dataset.col, beforeId: before?.dataset.card || null, afterId: after?.dataset.card || null };
-    return;
-  }
-  if (D.type === 'col') {
-    if (!D.board) return;
-    const cols = $$('.k-col', D.board).filter(c => c !== D.el);
-    let after = null;
-    for (const c of cols) {
-      const r = c.getBoundingClientRect();
-      if (D.x < r.left + r.width / 2) { after = c; break; }
-    }
-    const tile = $('.add-col-tile', D.board);
-    if (after) { if (D.ph.nextElementSibling !== after) D.board.insertBefore(D.ph, after); }
-    else if (tile) { if (D.ph.nextElementSibling !== tile) D.board.insertBefore(D.ph, tile); }
-    else if (D.ph !== D.board.lastElementChild) D.board.appendChild(D.ph);
-    const prev = D.ph.previousElementSibling;
-    const next = D.ph.nextElementSibling;
-    D.target = {
-      beforeId: prev && prev.matches('.k-col') ? prev.dataset.col : null,
-      afterId: next && next.matches('.k-col') ? next.dataset.col : null
-    };
-    setDropTarget(null);
-    return;
-  }
-  if (D.type === 'due') {
-    let day = null;
-    for (const n of stack) { const d = n.closest?.('.cal-day'); if (d) { day = d; break; } }
-    if (!day) {
-      day = $$('.cal-day').find(d => {
-        const r = d.getBoundingClientRect();
-        return D.x >= r.left && D.x <= r.right && D.y >= r.top && D.y <= r.bottom;
-      }) || null;
-    }
-    setDropTarget(day);
-    D.target = day ? { date: day.dataset.date } : null;
-  }
+const stack = stackAt(D.x, D.y);
+if (D.type === 'card') {
+let colEl = null;
+for (const n of stack) { const c = n.closest?.('.k-col'); if (c) { colEl = c; break; } }
+if (!colEl && D.board) {
+const br = D.board.getBoundingClientRect();
+if (D.y > br.top - 90 && D.y < br.bottom + 90) {
+colEl = $$('.k-col', D.board).find(c => {
+const r = c.getBoundingClientRect();
+return D.x >= r.left - 8 && D.x <= r.right + 8 && D.y >= r.top - 8 && D.y <= r.bottom + 8;
+}) || null;
+}
+}
+if (!colEl) { setDropTarget(null); D.hoverList = null; D.target = null; return; }
+setDropTarget(colEl);
+const list = colEl.querySelector('.k-cards');
+if (!list) return;
+D.hoverList = list;
+const cards = $$('.k-card', list).filter(c => c !== D.el);
+let before = null, after = null;
+for (const c of cards) {
+const r = c.getBoundingClientRect();
+if (D.y < r.top + r.height / 2) { after = c; break; }
+before = c;
+}
+if (D.ph.parentNode !== list || D.ph.nextElementSibling !== after) {
+if (after) list.insertBefore(D.ph, after); else list.appendChild(D.ph);
+}
+D.target = { colId: colEl.dataset.col, beforeId: before?.dataset.card || null, afterId: after?.dataset.card || null };
+return;
+}
+if (D.type === 'col') {
+if (!D.board) return;
+const cols = $$('.k-col', D.board).filter(c => c !== D.el);
+let after = null, lastInRow = null;
+for (const c of cols) {
+const r = c.getBoundingClientRect();
+if (D.y < r.top - 10) { after = c; break; }
+if (D.y <= r.bottom + 10) {
+if (D.x < r.left + r.width / 2) { after = c; break; }
+lastInRow = c;
+}
+}
+if (!after && lastInRow) {
+let nxt = lastInRow.nextElementSibling;
+while (nxt && !nxt.matches('.k-col')) nxt = nxt.nextElementSibling;
+after = nxt;
+}
+const tile = $('.add-col-tile', D.board);
+if (after) { if (D.ph.nextElementSibling !== after) D.board.insertBefore(D.ph, after); }
+else if (tile) { if (D.ph.nextElementSibling !== tile) D.board.insertBefore(D.ph, tile); }
+else if (D.ph !== D.board.lastElementChild) D.board.appendChild(D.ph);
+let prev = D.ph.previousElementSibling;
+while (prev && !(prev.matches('.k-col') && prev !== D.el)) prev = prev.previousElementSibling;
+let next = D.ph.nextElementSibling;
+while (next && !(next.matches('.k-col') && next !== D.el)) next = next.nextElementSibling;
+D.target = { beforeId: prev?.dataset.col || null, afterId: next?.dataset.col || null };
+setDropTarget(null);
+return;
+}
+if (D.type === 'due') {
+let day = null;
+for (const n of stack) { const d = n.closest?.('.cal-day'); if (d) { day = d; break; } }
+if (!day) {
+day = $$('.cal-day').find(d => {
+const r = d.getBoundingClientRect();
+return D.x >= r.left && D.x <= r.right && D.y >= r.top && D.y <= r.bottom;
+}) || null;
+}
+setDropTarget(day);
+D.target = day ? { date: day.dataset.date } : null;
+}
 }
 function onDragMove(e){
   if (e.pointerId !== D.pointerId || (!D.pending && !D.active)) return;
