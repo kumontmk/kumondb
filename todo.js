@@ -1991,3 +1991,79 @@ onAuthStateChanged(auth, user => {
   startedFor = user.uid;
   boot(user).catch(err => { console.error('Boot error:', err); reveal(); toast(tt('todo.loadError','Could not load the board.'),'error'); });
 });
+
+/* ============================================================
+   MOBILE COMMAND BAR — slim sticky deck, collapsible filters
+   ============================================================ */
+(function installMobileDeck(){
+const deck = $('#controlDeck');
+const row1 = deck?.querySelector('.deck-row-1');
+const toolbar = deck?.querySelector('.toolbar');
+const actions = deck?.querySelector('.deck-actions');
+const saved = $('#savedViewsRow');
+const search = $('#fSearch');
+if (!deck || !row1 || !toolbar || !search) return;
+const mq = window.matchMedia('(max-width:768px)');
+S.filtersOpen = false;
+
+const bar = document.createElement('div');
+bar.className = 'm-bar';
+bar.id = 'mBar';
+bar.innerHTML = `<button class="m-filters" id="mFiltersBtn" type="button" aria-expanded="false" aria-controls="controlDeck"><span class="m-filters-ic" aria-hidden="true">⚙️</span><span class="m-filters-label">Filters</span><span class="m-filters-badge hidden" id="mFiltersBadge">0</span><span class="m-chev" aria-hidden="true">▾</span></button>`;
+row1.after(bar);
+const btn = $('#mFiltersBtn', bar);
+const badge = $('#mFiltersBadge', bar);
+const label = $('.m-filters-label', bar);
+
+const activeCount = () => {
+const f = S.filters;
+return ['assignee','label','priority','due'].filter(k => f[k]).length + (f.mine?1:0) + (f.hideDone?1:0);
+};
+function refresh(){
+const n = activeCount();
+badge.textContent = n > 9 ? '9+' : String(n);
+badge.classList.toggle('hidden', n === 0);
+btn.classList.toggle('has-active', n > 0);
+const zh = getLang() === 'zh-TW';
+label.textContent = S.filtersOpen ? (zh?'完成':'Done') : (zh?'篩選':'Filters');
+btn.classList.toggle('open', S.filtersOpen);
+btn.setAttribute('aria-expanded', String(S.filtersOpen));
+}
+function setOpen(open){
+S.filtersOpen = !!open;
+deck.classList.toggle('filters-open', S.filtersOpen);
+refresh();
+requestAnimationFrame(measureDeck);
+}
+btn.addEventListener('click', () => setOpen(!S.filtersOpen));
+
+function layout(){
+if (mq.matches) {
+if (search.parentElement !== bar) bar.prepend(search);
+if (actions && actions.parentElement !== deck) deck.insertBefore(actions, saved || null);
+} else {
+if (search.parentElement !== toolbar) toolbar.prepend(search);
+if (actions && actions.parentElement !== row1) row1.appendChild(actions);
+setOpen(false);
+}
+refresh();
+requestAnimationFrame(measureDeck);
+}
+if (mq.addEventListener) mq.addEventListener('change', layout);
+else mq.addListener?.(layout);
+layout();
+
+const later = () => setTimeout(refresh, 0);
+['fAssignee','fLabel','fPriority','fDue','fSort','fMine','fHideDone'].forEach(id => $('#'+id)?.addEventListener('change', later));
+search.addEventListener('input', later);
+$('#resetFilters')?.addEventListener('click', later);
+saved?.addEventListener('click', e => { if (e.target.closest('[data-view-id]')) setOpen(false); later(); });
+$$('.view-tab').forEach(b => b.addEventListener('click', () => setOpen(false)));
+$('#teamTab')?.addEventListener('click', () => setOpen(false));
+$('#personalTab')?.addEventListener('click', () => setOpen(false));
+document.addEventListener('keydown', e => {
+if (e.key === 'Escape' && S.filtersOpen && !S.drawer && !$('#modalRoot').firstElementChild) setOpen(false);
+});
+i18nReady.catch(()=>{}).then(refresh);
+refresh();
+})();

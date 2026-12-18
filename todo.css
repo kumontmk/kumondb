@@ -555,3 +555,52 @@ body.compact .add-col-tile{flex-basis:230px}
 .k-col,body.compact .k-col{flex:1 1 100%;max-width:none}
 .add-col-tile,body.compact .add-col-tile{flex:1 1 100%}
 }
+
+/* ============================================================
+   MOBILE COMMAND BAR — slim sticky deck, collapsible filters
+   Desktop untouched; activates at <=768px.
+   ============================================================ */
+.m-bar{display:none}
+.m-filters-badge{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--gold);color:var(--navy);font-size:.66rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+
+@media (max-width:768px){
+header{padding:.5rem .75rem;gap:.4rem}
+header h1{font-size:.98rem}
+header nav{gap:.4rem}
+header a,header button{padding:.4rem .6rem;font-size:.78rem}
+header span#userEmail{max-width:88px;font-size:.78rem}
+.notif-btn{font-size:1rem;padding:.3rem .5rem}
+
+.control-deck{display:flex;flex-direction:column;gap:.5rem;padding:.55rem .6rem;max-height:calc(100dvh - var(--hdr-h) - 8px);overflow-y:auto;overscroll-behavior:contain}
+.deck-row-1{order:1;margin-bottom:0;gap:.45rem}
+.board-switch{order:1}
+.board-tab{padding:.34rem .7rem;font-size:.76rem}
+.board-meta{order:2;margin-left:auto}
+.board-meta h2{display:none}
+.view-tabs{order:3;width:100%;margin-left:0;justify-content:space-between}
+.view-tab{padding:.36rem .55rem;font-size:.74rem;flex:1;text-align:center}
+
+.m-bar{display:flex;order:2;align-items:center;gap:.5rem;position:sticky;top:0;z-index:3;margin:0 -.6rem;padding:.45rem .6rem;background:linear-gradient(180deg,#ffffff,#f4f9fd);box-shadow:0 1px 0 var(--line);border-radius:10px}
+.m-bar input[type="search"]{flex:1;min-width:0;height:42px;padding:.45rem .7rem;border:1.5px solid var(--line);border-radius:10px;font-size:16px;background:#fff}
+.m-filters{position:relative;display:inline-flex;align-items:center;gap:.35rem;height:42px;padding:0 .8rem;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--navy);font-weight:800;font-size:.8rem;font-family:var(--display);cursor:pointer;white-space:nowrap;transition:all .15s}
+.m-filters.has-active{border-color:var(--gold);background:var(--bg-amber)}
+.m-filters.open{background:linear-gradient(120deg,var(--steel-deep),var(--steel));border-color:transparent;color:#fff}
+.m-filters.open .m-filters-badge{background:#fff;color:var(--steel-deep)}
+.m-chev{transition:transform .2s;font-size:.7rem}
+.m-filters.open .m-chev{transform:rotate(180deg)}
+
+.control-deck:not(.filters-open) .toolbar,
+.control-deck:not(.filters-open) .deck-actions,
+.control-deck:not(.filters-open) .saved-views{display:none}
+.toolbar{order:3;gap:.5rem}
+.toolbar select{flex:1 1 40%;max-width:none;min-width:0;height:42px;font-size:.8rem}
+.toggle-pill{padding:.5rem .8rem}
+.deck-actions{order:4;width:100%;display:flex;gap:.5rem}
+.deck-actions .btn{flex:1}
+.saved-views{order:5;margin-top:0}
+.control-deck.filters-open .toolbar{animation:fadeUp .2s ease}
+
+.drag-hint{font-size:.68rem;margin-bottom:.4rem}
+.k-col{max-height:none}
+.k-cards{overflow:visible}
+}

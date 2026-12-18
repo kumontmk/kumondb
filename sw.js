@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kumon-db-cache-32.5.2';
+const CACHE_NAME = 'kumon-db-cache-32.5.3';
 const APP_SHELL = [
   'index.html',
   'style.css',
