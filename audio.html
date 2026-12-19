@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Kumon Audio">
+  <link rel="manifest" href="manifest-audio.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Kumon Audio Portal</title>
+  <link rel="stylesheet" href="audio.css">
+</head>
+<body>
+  <!-- Subtle ambient gradient background -->
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
+  <!-- ================= VIEW 1: LOGIN ================= -->
+  <section id="loginView" class="view view-login">
+    <div class="login-topbar">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" data-lang="zh-TW">繁體</button>
+        <button type="button" class="lang-btn" data-lang="zh-CN">简体</button>
+      </div>
+    </div>
+
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-badge">🎧</div>
+        <h1 data-i18n="appTitle">Kumon Audio Portal</h1>
+        <p class="login-sub" data-i18n="loginSub">Listen to your daily English &amp; Chinese audio exercises</p>
+      </div>
+
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="field">
+          <label for="loginEmail" data-i18n="emailLabel">Registered Email</label>
+          <input type="email" id="loginEmail" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false"
+            data-i18n-placeholder="emailPlaceholder" placeholder="parent@example.com" required>
+        </div>
+
+        <div class="field">
+          <label for="loginPin" data-i18n="pinLabel">Password (Last 4 Digits of Phone)</label>
+          <div class="pin-wrap">
+            <input type="password" id="loginPin" inputmode="text" autocomplete="current-password"
+              data-i18n-placeholder="pinPlaceholder" placeholder="e.g. 1234" required>
+            <button type="button" id="togglePinVis" class="pin-eye" aria-label="Show password">👁️</button>
+          </div>
+          <p class="field-hint" data-i18n="pinHint">Last 4 digits of Mom's phone (or Dad's if Mom has none).</p>
+        </div>
+
+        <label class="remember-row">
+          <input type="checkbox" id="rememberMe" checked>
+          <span data-i18n="rememberMe">Keep me signed in on this device</span>
+        </label>
+
+        <div id="loginError" class="error-box hidden" role="alert"></div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn-primary btn-full">
+          <span data-i18n="signInBtn">Sign In &amp; Listen</span> →
+        </button>
+      </form>
+
+      <div class="login-help">
+        <span data-i18n="noEmailHelp">No email registered yet? Please contact your Kumon centre to add your email.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 2: SIBLING PROFILE PICKER ================= -->
+  <section id="pickerView" class="view view-picker hidden">
+    <div class="picker-card">
+      <div class="picker-top">
+        <span class="picker-emoji">👨‍👩‍👧‍👦</span>
+        <h2 data-i18n="whoPracticing">Who is practicing today?</h2>
+        <p data-i18n="chooseProfile">Tap your name to open your audio levels</p>
+      </div>
+      <div id="pickerGrid" class="picker-grid"></div>
+      <button type="button" id="pickerLogoutBtn" class="btn-ghost" data-i18n="signOut">Sign Out</button>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 3: STUDENT AUDIO LIBRARY ================= -->
+  <section id="appView" class="view view-app hidden">
+    <header class="app-header">
+      <div class="app-header-left">
+        <div class="avatar-circle" id="studentAvatar">K</div>
+        <div class="student-meta">
+          <div class="student-name" id="studentNameDisplay">Student</div>
+          <div class="student-center" id="studentCenterDisplay">Kumon Audio</div>
+        </div>
+      </div>
+      <div class="app-header-right">
+        <button type="button" id="switchProfileBtn" class="hdr-chip hidden" data-i18n="switchChild">👥 Switch</button>
+        <div class="lang-switch compact" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="zh-TW">繁</button>
+          <button type="button" class="lang-btn" data-lang="zh-CN">简</button>
+        </div>
+        <button type="button" id="logoutBtn" class="hdr-chip" title="Sign Out" aria-label="Sign Out">🚪</button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Daily Practice Stats -->
+      <section class="stats-strip">
+        <div class="stat-pill">
+          <span class="stat-val" id="statStreak">🔥 0</span>
+          <span class="stat-lbl" data-i18n="streakLabel">Day Streak</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-val" id="statTodayMin">0m</span>
+          <span class="stat-lbl" data-i18n="todayLabel">Today</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-val" id="statCompleted">0</span>
+          <span class="stat-lbl" data-i18n="doneLabel">Completed</span>
+        </div>
+      </section>
+
+      <!-- Continue Listening Card -->
+      <section id="resumeCard" class="resume-card hidden">
+        <div class="resume-left">
+          <span class="resume-tag" data-i18n="continueListening">CONTINUE LISTENING</span>
+          <strong id="resumeTitle" class="resume-title">—</strong>
+          <span id="resumeMeta" class="resume-meta">—</span>
+        </div>
+        <button type="button" id="resumePlayBtn" class="resume-play-btn" aria-label="Resume track">▶</button>
+      </section>
+
+      <!-- Subject Tabs -->
+      <div id="subjectTabs" class="subject-tabs" role="tablist"></div>
+
+      <!-- Level Chips (Assigned + All Lower Levels) -->
+      <div class="section-row">
+        <span class="section-label" data-i18n="selectLevel">Unlocked Levels</span>
+        <span class="section-hint" id="levelSummaryHint"></span>
+      </div>
+      <div id="levelChips" class="level-chips"></div>
+
+      <!-- CD / Disc Pills (shown when level has CD 1 / CD 2 folders) -->
+      <div id="cdTabs" class="cd-tabs hidden"></div>
+
+      <!-- Track Search / Quick Jump -->
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="search" id="trackSearchInput" data-i18n-placeholder="searchTracks" placeholder="Jump to track or worksheet (e.g. 01, 51-60, Story)…">
+        <button type="button" id="clearSearchBtn" class="search-clear hidden" aria-label="Clear search">✕</button>
+      </div>
+
+      <!-- Track List -->
+      <div id="tracksLoading" class="loading-box hidden">
+        <div class="spinner"></div>
+        <span data-i18n="loadingTracks">Loading your audio tracks…</span>
+      </div>
+      <div id="tracksError" class="error-box hidden"></div>
+      <div id="tracksContainer" class="tracks-list"></div>
+    </main>
+
+    <!-- ================= STICKY MINI PLAYER ================= -->
+    <div id="miniPlayer" class="mini-player hidden">
+      <div class="mini-progress-track"><div id="miniProgressBar" class="mini-progress-fill"></div></div>
+      <div class="mini-body">
+        <button type="button" id="miniExpandArea" class="mini-info">
+          <span class="mini-disc" id="miniDiscIcon">🎵</span>
+          <div class="mini-text">
+            <strong id="miniTitle">Select a track</strong>
+            <span id="miniSub">—</span>
+          </div>
+        </button>
+        <div class="mini-controls">
+          <button type="button" id="miniRewBtn" class="mini-btn" aria-label="Rewind 5 seconds">-5s</button>
+          <button type="button" id="miniPlayBtn" class="mini-play" aria-label="Play or pause">▶</button>
+          <button type="button" id="miniExpandBtn" class="mini-btn" aria-label="Expand player">⌃</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= FULL-SCREEN NOW PLAYING SHEET ================= -->
+    <div id="playerSheet" class="player-sheet hidden" aria-modal="true" role="dialog">
+      <div class="sheet-inner">
+        <div class="sheet-head">
+          <button type="button" id="sheetCloseBtn" class="sheet-close" aria-label="Minimize player">⌄</button>
+          <div class="sheet-head-meta">
+            <span class="sheet-kicker" id="sheetSubjectBadge">English EFL</span>
+            <span class="sheet-level" id="sheetLevelBadge">Level A</span>
+          </div>
+          <span style="width:40px;"></span>
+        </div>
+
+        <div class="sheet-art">
+          <div class="art-ring" id="artRing">
+            <div class="art-core">🎧</div>
+          </div>
+          <h2 id="sheetTitle" class="sheet-title">Track Title</h2>
+          <p id="sheetSub" class="sheet-sub">CD 1</p>
+        </div>
+
+        <!-- Scrub Bar -->
+        <div class="sheet-scrub">
+          <input type="range" id="seekSlider" min="0" max="100" value="0" step="0.1" aria-label="Audio progress">
+          <div class="time-row">
+            <span id="curTimeText">0:00</span>
+            <span id="durTimeText">0:00</span>
+          </div>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="sheet-transport">
+          <button type="button" id="prevTrackBtn" class="tp-btn" aria-label="Previous track">⏮</button>
+          <button type="button" id="rew5Btn" class="tp-btn tp-skip" aria-label="Back 5 seconds">↺ 5s</button>
+          <button type="button" id="playPauseBtn" class="tp-play" aria-label="Play or pause">▶</button>
+          <button type="button" id="fwd5Btn" class="tp-btn tp-skip" aria-label="Forward 5 seconds">5s ↻</button>
+          <button type="button" id="nextTrackBtn" class="tp-btn" aria-label="Next track">⏭</button>
+        </div>
+
+        <!-- Language-Learner Tools: Speed, Repeat, A-B Loop -->
+        <div class="sheet-tools">
+          <button type="button" id="speedBtn" class="tool-pill">⚡ 1.0×</button>
+          <button type="button" id="repeatBtn" class="tool-pill">➡️ Auto-Next</button>
+          <button type="button" id="abLoopBtn" class="tool-pill">🔁 A–B Loop</button>
+        </div>
+        <div id="abStatusText" class="ab-status hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <audio id="audioEl" preload="metadata" playsinline></audio>
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="audio.js"></script>
+</body>
+</html>

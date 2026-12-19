@@ -20,22 +20,90 @@ body {
 .hidden { display: none !important; }
 .hint { font-size: 0.85rem; color: var(--text-light); margin-bottom: 0.75rem; }
 
-header {
-  background: var(--primary); color: var(--white); padding: 1rem 2rem;
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;
-  position: sticky; top: 0; z-index: 1000;
+/* ===== UNIFIED ADMIN HEADER (identical on every admin page - do not diverge) ===== */
+body > header {
+  background: #87CEEB;
+  color: #fff;
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
   width: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
 }
-header nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; min-width: 0; }
-header a, header button {
-  color: var(--white); text-decoration: none; background: rgba(255, 255, 255, 0.2);
-  padding: 0.5rem 1rem; border-radius: var(--radius); border: none; cursor: pointer; font-size: 0.95rem; font-weight: 500;
+body > header h1, body > header h2, body > header .page-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: #fff;
+  font-family: inherit;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-header a:hover, header button:hover { background: rgba(255, 255, 255, 0.3); }
-.page-title {
-  font-size: 1.15rem; font-weight: 600; color: var(--white);
-  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+body > header > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
 }
+body > header nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+  min-width: 0;
+}
+body > header nav label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+body > header a, body > header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #fff;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+body > header a:hover, body > header button:hover { background: rgba(255, 255, 255, 0.35); }
+body > header .header-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+body > header select { font-family: inherit; font-size: 0.9rem; color: #fff; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 0.45rem 0.75rem; }
+body > header select option { color: #222; }
+body > header span { font-size: 0.9rem; }
+
+@media (max-width: 768px) {
+  body > header { padding: 0.75rem 1rem; gap: 0.5rem 0.75rem; }
+  body > header > div:first-child { flex: 1 1 100%; gap: 0.75rem; }
+  body > header h1, body > header h2, body > header .page-title { font-size: 1.05rem; min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body > header a, body > header button { padding: 0.45rem 0.8rem; font-size: 0.85rem; min-height: 36px; }
+  body > header nav { gap: 0.5rem; margin-left: 0; width: 100%; }
+  body > header nav label { flex: 1 1 160px; }
+  body > header nav select { flex: 1 1 auto; min-width: 0; min-height: 36px; }
+  body > header .event-status { margin-left: auto; white-space: nowrap; font-size: 0.8rem; padding: 0.25rem 0.65rem; }
+}
+/* ===== END UNIFIED ADMIN HEADER ===== */
 
 .dashboard { padding: 2rem; max-width: 1400px; margin: 0 auto; width: 100%; }
 
@@ -188,79 +256,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .settings-grid { grid-template-columns: 1fr 1fr; }
   .field label { min-height: 0; }
   .scan-row { flex-direction: column; }
-
-  /* Row 1: [← Centers] [title…] */
-  header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.5rem;
-    padding: 0.6rem 0.75rem;
-  }
-  header > div:first-child {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-  header > div:first-child a {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding: 0.35rem 0.65rem;
-    font-size: 0.85rem;
-  }
-  .page-title {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: 1rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Row 2: [Event: picker] [+ New Event] [● Active] — one clean line */
-  header nav {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-  }
-  header nav label {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-  }
-  header nav label span { white-space: nowrap; font-size: 0.85rem; }
-  header nav select {
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    padding: 0.45rem 0.6rem !important; /* beats the inline style on #eventSelect */
-    font-size: 0.95rem !important;      /* beats inline font-size too */
-  }
-  #newEventBtn {
-    white-space: nowrap;
-    padding: 0.45rem 0.7rem;
-    font-size: 0.85rem;
-  }
-  .event-status {
-    margin-left: 0;
-    white-space: nowrap;
-    font-size: 0.75rem;
-    padding: 0.2rem 0.6rem;
-  }
 }
 @media (max-width: 480px) {
   .settings-grid { grid-template-columns: 1fr; }
-  /* Very narrow: picker gets its own row; button + badge share the next row */
-  header nav {
-    grid-template-columns: 1fr auto;
-    gap: 0.4rem 0.5rem;
-  }
-  header nav label { grid-column: 1 / -1; }
-  #newEventBtn { justify-self: start; }
-  .event-status { margin-left: 0; justify-self: end; }
 }
 
 /* ✏️ Edit-honoree award rows */

@@ -580,6 +580,7 @@ async function applyDashboardPermissions(user) {
       'card-bulletin': ['bulletin', 'centreBulletin', 'centerBulletin'],
       'card-labelEditor': ['labelEditor'],
       'card-changeClasses': ['changeClasses'],
+      'card-audioManager': ['studentManagement', 'editStudent', 'editStudentDetails'],
     };
 
     for (const [cardId, aliases] of Object.entries(cardRules)) {

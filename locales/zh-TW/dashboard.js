@@ -115,6 +115,8 @@ export default {
       manageCalendarDesc: "檢視並管理中心日曆活動",
       bulletin: "中心公告",
       bulletinDesc: "產生並下載每月中心公告",
+      audioManager: "學生音頻管理",
+      audioManagerDesc: "管理學生音頻級別、帳號與 Synology 音軌",
       dropBook: "退學紀錄",
       dropBookDesc: "管理學生退學與暫停",
       myNotes: "我的備註",

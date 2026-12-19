@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
+  <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audio Portal Manager - Kumon DB</title>
+  <link rel="stylesheet" href="audio-manager.css">
+</head>
+<body>
+  <div id="page-loader"><div class="spinner"></div></div>
+
+  <div id="accessDenied" class="access-denied hidden">
+    <div class="access-denied-content">
+      <h2>🔐 Access Restricted</h2>
+      <p>You do not have permission to manage the Student Audio Portal.</p>
+      <a href="dashboard.html" class="am-btn am-btn-primary">← Back to Dashboard</a>
+    </div>
+  </div>
+
+  <div id="mainContent" class="hidden">
+    <header>
+      <nav>
+        <a href="dashboard.html">← Dashboard</a>
+      </nav>
+      <h1>🎧 Audio Portal Manager</h1>
+      <div class="header-right">
+        <select id="centerSelect" aria-label="Select Center" title="Switch Center"></select>
+        <span id="nasBadge" class="am-hdr-pill am-nas-checking">⏳ Checking Synology…</span>
+        <a href="audio.html" target="_blank" rel="noopener">🌐 Student Portal ↗</a>
+      </div>
+    </header>
+
+    <main class="am-wrap">
+      <!-- KPI Summary Strip -->
+      <section class="am-kpis">
+        <button type="button" class="am-kpi active" data-filter="all">
+          <span class="am-kpi-num" id="kpiTotal">0</span>
+          <span class="am-kpi-lbl">Eligible Current Students</span>
+        </button>
+        <button type="button" class="am-kpi kpi-green" data-filter="active">
+          <span class="am-kpi-num" id="kpiActive">0</span>
+          <span class="am-kpi-lbl">Active &amp; Ready</span>
+        </button>
+        <button type="button" class="am-kpi kpi-red" data-filter="missing_email">
+          <span class="am-kpi-num" id="kpiMissingEmail">0</span>
+          <span class="am-kpi-lbl">Missing Email (Ask Parent)</span>
+        </button>
+        <button type="button" class="am-kpi kpi-amber" data-filter="needs_attention">
+          <span class="am-kpi-num" id="kpiNeedsAttention">0</span>
+          <span class="am-kpi-lbl">Needs Sync / Phone / Level</span>
+        </button>
+        <button type="button" class="am-kpi kpi-sky" data-filter="practiced">
+          <span class="am-kpi-num" id="kpiPracticed">0</span>
+          <span class="am-kpi-lbl">Practiced (Last 7 Days)</span>
+        </button>
+      </section>
+
+      <!-- Section Tabs -->
+      <div class="am-tabs">
+        <button type="button" class="am-tab active" data-panel="students">👥 Students &amp; Accounts</button>
+        <button type="button" class="am-tab" data-panel="library">📂 Synology Audio Library</button>
+        <button type="button" class="am-tab" data-panel="setup">⚙️ Connection &amp; Setup</button>
+      </div>
+
+      <!-- PANEL 1: STUDENTS -->
+      <section id="panel-students" class="am-panel active">
+        <div class="am-toolbar">
+          <input type="search" id="searchInput" placeholder="🔍 Search student name, ID, email, or phone…">
+          <select id="subjectFilter">
+            <option value="all">All Subjects (EFL / ERP / Chinese)</option>
+            <option value="English EFL">English EFL</option>
+            <option value="English ERP">English ERP</option>
+            <option value="Chinese (Trad)">Chinese (Trad)</option>
+            <option value="Chinese (Simp)">Chinese (Simp)</option>
+          </select>
+          <select id="statusFilter">
+            <option value="all">All Statuses</option>
+            <option value="active">✅ Active &amp; Ready</option>
+            <option value="missing_email">📧 Missing Email</option>
+            <option value="needs_attention">⚠️ Needs Sync / Phone / Level</option>
+            <option value="disabled">⏸️ Disabled</option>
+            <option value="practiced">🔥 Practiced (7d)</option>
+          </select>
+          <div class="am-toolbar-actions">
+            <button type="button" id="bulkSyncBtn" class="am-btn am-btn-primary">⚡ Sync All Current Students</button>
+            <button type="button" id="exportMissingBtn" class="am-btn am-btn-secondary">📥 Missing Emails CSV</button>
+          </div>
+        </div>
+
+        <div id="bulkProgress" class="am-progress hidden">
+          <div class="am-progress-bar"><div id="bulkProgressFill" class="am-progress-fill"></div></div>
+          <span id="bulkProgressText">Syncing…</span>
+        </div>
+
+        <div class="am-table-wrap">
+          <table class="am-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Status</th>
+                <th>Login Email</th>
+                <th>Password</th>
+                <th>Audio Subject(s) &amp; Level</th>
+                <th>Listening Activity</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTbody">
+              <tr><td colspan="7" class="am-empty">Loading eligible students…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PANEL 2: SYNOLOGY LIBRARY -->
+      <section id="panel-library" class="am-panel">
+        <div class="am-card">
+          <div class="am-card-head">
+            <div>
+              <h2 style="margin:0;">📂 Live Synology <code>KumonAudio</code> Library</h2>
+              <p class="am-muted" style="margin:0.25rem 0 0;">Scanned live from your DS418. Upload new level folders into File Station → <code>KumonAudio</code> and click Refresh.</p>
+            </div>
+            <button type="button" id="refreshLibraryBtn" class="am-btn am-btn-primary">🔄 Refresh Scan</button>
+          </div>
+          <div id="libraryBody" class="am-library-grid">
+            <p class="am-muted">Click Refresh Scan or switch here to inspect your Synology audio library.</p>
+          </div>
+        </div>
+
+        <div id="previewBar" class="am-preview-bar hidden">
+          <div class="am-preview-info">
+            <strong id="previewTitle">Preview</strong>
+            <span id="previewMeta" class="am-muted"></span>
+          </div>
+          <audio id="previewAudio" controls preload="none"></audio>
+          <button type="button" id="closePreviewBtn" class="am-btn am-btn-secondary">✕</button>
+        </div>
+      </section>
+
+      <!-- PANEL 3: SETUP & DIAGNOSTICS -->
+      <section id="panel-setup" class="am-panel">
+        <div class="am-setup-grid">
+          <div class="am-card">
+            <h3>🌐 Synology API Endpoint</h3>
+            <p class="am-muted">Default endpoint points to your Synology DS418 isolated HTTPS portal. Only change this if you move to a custom domain or Cloudflare Tunnel.</p>
+            <div class="am-form-row">
+              <input type="url" id="apiUrlInput" placeholder="https://kumon.synology.me:50195/api.php">
+              <button type="button" id="saveApiUrlBtn" class="am-btn am-btn-primary">Save URL</button>
+              <button type="button" id="testApiBtn" class="am-btn am-btn-secondary">Test Ping</button>
+            </div>
+            <pre id="pingResultBox" class="am-code-box hidden"></pre>
+          </div>
+
+          <div class="am-card">
+            <h3>🔗 Public Student Portal Link</h3>
+            <p class="am-muted">Share this link with parents and students (they can add it to their iPhone or Android Home Screen like an app).</p>
+            <div class="am-form-row">
+              <input type="text" id="portalUrlReadonly" readonly>
+              <button type="button" id="copyPortalUrlBtn" class="am-btn am-btn-primary">📋 Copy Link</button>
+            </div>
+            <div class="am-info-note">
+              <strong>Sibling Support:</strong> Parents whose children share the same email &amp; phone PIN log in once and tap which child is practicing.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="am-toast hidden"></div>
+
+  <script type="module" src="audio-manager.js"></script>
+</body>
+</html>

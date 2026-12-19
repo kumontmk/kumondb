@@ -5,6 +5,15 @@ import { i18nReady, t } from './student-form-i18n.js';
 import { OVER_F6 } from './grade-rollover.js';
 import { getAcademicYearSafe } from './academic-year.js';
 import { ensurePoLangStyles, ensurePoLangField, applyPoLangs, readPoLangs, updatePoLangHint, normalizePoLanguages, poLangRequiredMsg } from './po-language.js';
+import {
+    AUDIO_SUBJECTS,
+    evaluateStudentAudioStatus,
+    syncStudentAudioPortal,
+    removeStudentAudioPortal,
+    buildParentShareMessage,
+    getUnlockedLevels,
+    normalizeAudioLevel
+} from './audio-portal-shared.js';
 
 
 const REQUIRED_PERMISSION = 'editStudent';
@@ -1263,7 +1272,273 @@ function initApp() {
             if (btn.dataset.tab === 'schedule') renderSchedule();
             if (btn.dataset.tab === 'dt-at') renderATTable();
             if (btn.dataset.tab === 'family') renderFamilyTab();
+            if (btn.dataset.tab === 'audio') renderAudioPortalTab();
         });
+    });
+
+    // ============================================
+    // 🎧 AUDIO PORTAL TAB STATE & LIVE PREVIEW
+    // ============================================
+    let audioPortalState = { enabled: true, customPin: '', levels: {} };
+    let audioPortalLastLoginKey = '';
+    let audioPortalSyncedAt = '';
+    let audioActivityLoadedForId = '';
+    const apEscapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function getLiveStudentDraftForAudio() {
+        const subjects = [];
+        document.querySelectorAll('.subject-entry').forEach(entry => {
+            const name = entry.querySelector('.subject-name')?.value || '';
+            const status = entry.querySelector('.status')?.value || '';
+            const currentLevel = entry.querySelector('.current-level-db')?.value || '';
+            const startLevel = entry.querySelector('.start-level')?.value || '';
+            if (name) subjects.push({ name, status, currentLevel, startLevel });
+        });
+        return {
+            nickname: document.getElementById('nickname')?.value?.trim() || '',
+            nameCn: document.getElementById('nameCn')?.value?.trim() || '',
+            namePinyin: document.getElementById('namePinyin')?.value?.trim() || '',
+            email: document.getElementById('email')?.value?.trim() || '',
+            phone: {
+                mom: document.getElementById('phoneMom')?.value?.trim() || '',
+                dad: document.getElementById('phoneDad')?.value?.trim() || '',
+                own: document.getElementById('phoneOwn')?.value?.trim() || '',
+            },
+            subjects,
+            audioPortal: {
+                enabled: audioPortalState.enabled !== false,
+                customPin: String(audioPortalState.customPin || '').trim(),
+                levels: { ...(audioPortalState.levels || {}) },
+                lastLoginKey: audioPortalLastLoginKey,
+            },
+        };
+    }
+
+    function loadAudioPortalStateFromRecord(s) {
+        const ap = (s && typeof s.audioPortal === 'object' && s.audioPortal) ? s.audioPortal : {};
+        audioPortalState = {
+            enabled: ap.enabled !== false,
+            customPin: String(ap.customPin || '').trim(),
+            levels: (ap.levels && typeof ap.levels === 'object') ? { ...ap.levels } : {},
+        };
+        audioPortalLastLoginKey = String(ap.lastLoginKey || '').trim();
+        audioPortalSyncedAt = String(ap.syncedAt || '').trim();
+
+        const enabledEl = document.getElementById('audioPortalEnabled');
+        const customPinEl = document.getElementById('audioCustomPin');
+        if (enabledEl) enabledEl.checked = audioPortalState.enabled;
+        if (customPinEl) customPinEl.value = audioPortalState.customPin;
+    }
+
+    function collectAudioPortalData() {
+        const enabledEl = document.getElementById('audioPortalEnabled');
+        const customPinEl = document.getElementById('audioCustomPin');
+        const enabled = enabledEl ? !!enabledEl.checked : audioPortalState.enabled !== false;
+        const customPin = customPinEl ? customPinEl.value.trim() : String(audioPortalState.customPin || '').trim();
+        // Keep only non-empty levels sorted cleanly for deterministic dirty checks
+        const sortedLevels = {};
+        Object.keys(audioPortalState.levels || {}).sort().forEach(k => {
+            const val = String(audioPortalState.levels[k] || '').trim();
+            if (val) sortedLevels[k] = val;
+        });
+        return { enabled, customPin, levels: sortedLevels };
+    }
+
+    async function loadAudioActivityForStudent(sid) {
+        const card = document.getElementById('audioActivityCard');
+        const body = document.getElementById('audioActivityBody');
+        const meta = document.getElementById('audioLastSyncMeta');
+        if (!card || !body) return;
+        if (!sid) {
+            card.classList.add('hidden');
+            return;
+        }
+        if (meta) {
+            meta.textContent = audioPortalSyncedAt
+                ? `Synced: ${new Date(audioPortalSyncedAt).toLocaleString()}`
+                : 'Not yet synced — click Save Student';
+        }
+        if (audioActivityLoadedForId === sid) return;
+        audioActivityLoadedForId = sid;
+        try {
+            const snap = await get(ref(db, `publicAudioProgress/${sid}`));
+            card.classList.remove('hidden');
+            if (!snap.exists()) {
+                body.innerHTML = `<p class="hint" style="grid-column:1/-1;margin:0;">No listening activity recorded yet.</p>`;
+                return;
+            }
+            const p = snap.val() || {};
+            const completedCount = Object.keys(p.completed || {}).length;
+            const totalSec = Object.values(p.dailySeconds || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
+            const totalMins = Math.round(totalSec / 60);
+            const streak = Number(p.streak?.current || 0);
+            const lastLogin = p.lastLoginAt ? new Date(p.lastLoginAt).toLocaleDateString() : '—';
+            const lastTrack = p.lastPlayed?.title
+                ? `${p.lastPlayed.subject || ''} ${p.lastPlayed.level || ''} · ${p.lastPlayed.title}`
+                : '—';
+            body.innerHTML = `
+                <div class="ap-stat-tile"><div class="ap-stat-num">${completedCount}</div><div class="ap-stat-lbl">Tracks Completed</div></div>
+                <div class="ap-stat-tile"><div class="ap-stat-num">${totalMins} min</div><div class="ap-stat-lbl">Total Listening</div></div>
+                <div class="ap-stat-tile"><div class="ap-stat-num">🔥 ${streak}d</div><div class="ap-stat-lbl">Practice Streak</div></div>
+                <div class="ap-stat-tile"><div class="ap-stat-num" style="font-size:0.95rem;">${lastLogin}</div><div class="ap-stat-lbl">Last Active</div></div>
+                <div class="ap-stat-tile" style="grid-column:1/-1;text-align:left;"><div class="ap-stat-lbl">Last Played Track</div><div style="font-weight:600;color:#0f172a;margin-top:0.2rem;font-size:0.88rem;">${apEscapeHtml(lastTrack)}</div></div>
+            `;
+        } catch (err) {
+            console.warn('Audio progress load skipped:', err);
+            card.classList.add('hidden');
+        }
+    }
+
+    function renderAudioPortalTab() {
+        const banner = document.getElementById('audioStatusBanner');
+        const userEl = document.getElementById('audioUsernamePreview');
+        const pinEl = document.getElementById('audioAutoPinPreview');
+        const copyBtn = document.getElementById('audioCopyCredsBtn');
+        const levelsBox = document.getElementById('audioLevelsContainer');
+        if (!banner || !levelsBox) return;
+
+        const draft = getLiveStudentDraftForAudio();
+        const ev = evaluateStudentAudioStatus(draft);
+
+        // Banner
+        banner.className = 'ap-banner';
+        if (ev.status === 'active') {
+            banner.classList.add('ap-banner-ok');
+            banner.innerHTML = `✅ <span><strong>Ready &amp; Active:</strong> Account will sync in real time when you click <strong>Save Student</strong>.</span>`;
+        } else if (ev.status === 'missing_email') {
+            banner.classList.add('ap-banner-warn');
+            banner.innerHTML = `⚠️ <span><strong>No Email in System:</strong> Please ask the parent for their email and enter it in the <strong>Contact Info</strong> tab — no other way to log in.</span>`;
+        } else if (ev.status === 'missing_pin') {
+            banner.classList.add('ap-banner-warn');
+            banner.innerHTML = `⚠️ <span><strong>Missing Password Digits:</strong> Add Mom's (or Dad's) phone number in <strong>Contact Info</strong>, or set a Custom Password Override below.</span>`;
+        } else if (ev.status === 'missing_level') {
+            banner.classList.add('ap-banner-warn');
+            banner.innerHTML = `⚠️ <span><strong>Audio Level Needed:</strong> Select an Audio Level below so this student can listen to tracks.</span>`;
+        } else if (ev.status === 'disabled') {
+            banner.classList.add('ap-banner-muted');
+            banner.innerHTML = `⏸️ <span><strong>Portal Disabled:</strong> Toggle <strong>Portal Active</strong> on and click Save to re-enable access.</span>`;
+        } else {
+            banner.classList.add('ap-banner-muted');
+            banner.innerHTML = `ℹ️ <span><strong>Not Eligible:</strong> Audio Portal is for Current students enrolled in <strong>English EFL</strong>, <strong>English ERP</strong>, <strong>Chinese (Trad)</strong>, or <strong>Chinese (Simp)</strong>.</span>`;
+        }
+
+        // Credentials preview
+        if (userEl) {
+            if (ev.hasEmail) {
+                userEl.textContent = ev.email;
+                userEl.classList.remove('ap-cred-missing');
+            } else {
+                userEl.textContent = 'Missing — Ask parent for email';
+                userEl.classList.add('ap-cred-missing');
+            }
+        }
+        if (pinEl) {
+            if (ev.pin) {
+                const srcLabel = ev.pinSource === 'custom'
+                    ? 'Custom Override'
+                    : (ev.pinSource === 'mom' ? 'Mom Phone' : 'Dad Phone');
+                pinEl.innerHTML = `${apEscapeHtml(ev.pin)} <span class="ap-pin-source">${srcLabel}</span>`;
+                pinEl.classList.remove('ap-cred-missing');
+            } else {
+                pinEl.textContent = 'No 4-digit phone found';
+                pinEl.classList.add('ap-cred-missing');
+            }
+        }
+        if (copyBtn) {
+            copyBtn.disabled = !ev.canActivate;
+            copyBtn.style.opacity = ev.canActivate ? '1' : '0.5';
+        }
+
+        // Subject audio level pickers
+        if (!ev.eligibleSubjects.length) {
+            levelsBox.innerHTML = `<p class="hint" style="margin:0;">Add a Current English (EFL/ERP) or Chinese (Trad/Simp) subject in the Subjects tab first.</p>`;
+        } else {
+            levelsBox.innerHTML = ev.eligibleSubjects.map(sub => {
+                const cfg = AUDIO_SUBJECTS[sub.name];
+                const chosen = normalizeAudioLevel(sub.name, audioPortalState.levels?.[sub.name] || sub.fallbackLevel || '');
+                const unlocked = chosen ? getUnlockedLevels(sub.name, chosen) : [];
+                const hasCustomChosen = chosen && !cfg.levels.includes(chosen);
+                const opts = `<option value="">-- Select Level --</option>`
+                    + (hasCustomChosen ? `<option value="${apEscapeHtml(chosen)}" selected>${apEscapeHtml(chosen)}</option>` : '')
+                    + cfg.levels.map(lv =>
+                        `<option value="${lv}" ${lv === chosen ? 'selected' : ''}>${lv}</option>`
+                    ).join('');
+                const unlockText = unlocked.length
+                    ? `🔓 Unlocks ${unlocked.length} level(s): <strong>${unlocked[0]} → ${unlocked[unlocked.length - 1]}</strong>`
+                    : '⚠️ Select a level to unlock tracks';
+                return `
+                  <div class="ap-subj-card" style="border-left-color:${cfg.color};">
+                    <div class="ap-subj-top">
+                      <span class="ap-subj-name">${apEscapeHtml(sub.name)}</span>
+                      <span class="ap-subj-cur">Current Level: <strong>${apEscapeHtml(sub.currentLevel || sub.startLevel || 'Not set')}</strong></span>
+                    </div>
+                    <div class="ap-subj-controls">
+                      <label>Audio Level:</label>
+                      <select class="ap-level-select" data-subject="${apEscapeHtml(sub.name)}">${opts}</select>
+                    </div>
+                    <div class="ap-unlock-preview">${unlockText}</div>
+                  </div>
+                `;
+            }).join('');
+
+            levelsBox.querySelectorAll('.ap-level-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const subj = sel.dataset.subject;
+                    if (!audioPortalState.levels) audioPortalState.levels = {};
+                    audioPortalState.levels[subj] = sel.value;
+                    renderAudioPortalTab();
+                });
+            });
+        }
+
+        if (studentId) {
+            loadAudioActivityForStudent(studentId);
+        }
+    }
+
+    document.getElementById('audioPortalEnabled')?.addEventListener('change', (e) => {
+        audioPortalState.enabled = !!e.target.checked;
+        renderAudioPortalTab();
+    });
+
+    document.getElementById('audioCustomPin')?.addEventListener('input', (e) => {
+        audioPortalState.customPin = e.target.value.trim();
+        renderAudioPortalTab();
+    });
+
+    document.getElementById('audioClearPinBtn')?.addEventListener('click', () => {
+        const input = document.getElementById('audioCustomPin');
+        if (input) input.value = '';
+        audioPortalState.customPin = '';
+        renderAudioPortalTab();
+    });
+
+    document.getElementById('audioSyncLevelsBtn')?.addEventListener('click', () => {
+        const draft = getLiveStudentDraftForAudio();
+        const ev = evaluateStudentAudioStatus(draft);
+        if (!audioPortalState.levels) audioPortalState.levels = {};
+        let updatedCount = 0;
+        ev.eligibleSubjects.forEach(sub => {
+            if (sub.fallbackLevel) {
+                audioPortalState.levels[sub.name] = sub.fallbackLevel;
+                updatedCount++;
+            }
+        });
+        renderAudioPortalTab();
+        showToast(updatedCount ? 'Matched Audio Levels to Current Level(s)' : 'No Current Level set in Subjects tab yet', updatedCount ? 'success' : 'info');
+    });
+
+    document.getElementById('audioCopyCredsBtn')?.addEventListener('click', async () => {
+        const draft = getLiveStudentDraftForAudio();
+        const ev = evaluateStudentAudioStatus(draft);
+        if (!ev.canActivate) return;
+        const msg = buildParentShareMessage(draft, ev);
+        try {
+            await navigator.clipboard.writeText(msg);
+            showToast('📋 Copied parent login instructions!', 'success');
+        } catch {
+            prompt('Copy login details:', msg);
+        }
     });
 
 function renderSchedule() {
@@ -2041,6 +2316,7 @@ function renderSchedule() {
             assignedTeachers, 
             familySiblingLinks,
             familySiblingIds: familySiblingLinks.map(x => x.studentId).join(','),
+            audioPortal: collectAudioPortalData(),
         };
     }
 
@@ -2711,6 +2987,8 @@ function renderStudentRecord(s) {
     updateCurrentLevelsSummary();
     renderTeachersTab();
     renderATTable();
+    loadAudioPortalStateFromRecord(s);
+    renderAudioPortalTab();
 }
 
 async function loadStudentData() {
@@ -2823,6 +3101,7 @@ async function loadStudentData() {
                     showLoader();
 
                     await cleanupStudentSiblingLinks(studentId);
+                    try { await removeStudentAudioPortal(db, studentId, audioPortalLastLoginKey); } catch (e) { console.warn('Audio cleanup:', e); }
                     await remove(ref(db, `centers/${centerId}/students/${studentId}`));
 
                     showToast(t('studentForm.deleted'), 'success');
@@ -2879,8 +3158,14 @@ async function loadStudentData() {
             const data = snap.val();
             data.transferredFrom = centerId;
             data.transferredAt = new Date().toISOString();
-            await push(ref(db, `centers/${targetId}/students`), data);
+            const oldAudioKey = data?.audioPortal?.lastLoginKey || audioPortalLastLoginKey || '';
+            const pushedRef = await push(ref(db, `centers/${targetId}/students`), data);
             await moveStudentSiblingLinks(studentId, targetId);
+            try {
+                if (oldAudioKey) await removeStudentAudioPortal(db, studentId, oldAudioKey);
+                const targetCenterName = (allCenters.find(c => c.id === targetId) || {}).name || '';
+                await syncStudentAudioPortal(db, pushedRef.key, targetId, targetCenterName, data, '');
+            } catch (e) { console.warn('Audio transfer sync:', e); }
             await remove(sourceRef);
             showToast(t('studentForm.transferred'), 'success');
             setTimeout(() => navigateBack(), 1500);
@@ -3069,6 +3354,10 @@ async function loadStudentData() {
             if (hasConflict) return;
         }
         const currentFormData = collectFormData();
+        const customPinLen = (currentFormData.audioPortal?.customPin || '').length;
+        if (customPinLen > 0 && customPinLen < 4) {
+            return showError('Audio Portal custom password must be at least 4 characters (or leave blank to use phone last 4 digits).');
+        }
         for (const sub of currentFormData.subjects) {
             if (sub.pencilSkill && !sub.pencilSkill.ws) return showError(t('studentForm.pencilWSRequired'));
         }
@@ -3114,6 +3403,13 @@ async function loadStudentData() {
              });
              if (existingData.poNote) studentData.poNote = existingData.poNote;
              if (existingData.createdAt) studentData.createdAt = existingData.createdAt;
+             if (existingData.audioPortal?.lastLoginKey) {
+                 studentData.audioPortal = {
+                     ...(studentData.audioPortal || {}),
+                     lastLoginKey: existingData.audioPortal.lastLoginKey,
+                     syncedAt: existingData.audioPortal.syncedAt || ''
+                 };
+             }
              // Preserve the stamp so manual grade edits are never re-bumped.
              // Legacy records without a stamp get stamped (grade assumed correct, no bump).
              studentData.lastGradeUpdateYear = Number(existingData.lastGradeUpdateYear) || getAcademicYearSafe();
@@ -3140,6 +3436,17 @@ async function loadStudentData() {
             await syncStudentSiblingLinks(savedStudentId);
             // 🔗 Keep family request links up-to-date automatically
             await syncFamilyPortalsSnapshot(savedStudentId, studentData);
+            // 🎧 Real-time sync for Student Audio Portal account & levels
+            try {
+                const cName = (allCenters.find(c => c.id === centerId) || {}).name || '';
+                const prevKey = studentData.audioPortal?.lastLoginKey || audioPortalLastLoginKey || '';
+                const syncRes = await syncStudentAudioPortal(db, savedStudentId, centerId, cName, studentData, prevKey);
+                if (syncRes?.synced) {
+                    audioPortalLastLoginKey = syncRes.loginKey || '';
+                }
+            } catch (audioErr) {
+                console.warn('🎧 Audio Portal sync skipped (check RTDB rules for publicAudioLogin):', audioErr);
+            }
             showToast(isEdit ? t('studentForm.updated') : t('studentForm.added'), 'success');
             setTimeout(() => navigateBack(), 1500);
 

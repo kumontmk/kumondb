@@ -195,6 +195,7 @@
           <button type="button" class="tab-btn" data-tab="dt-at" data-i18n="studentForm.dtAtTab">📝 DT & AT</button>
           <button type="button" class="tab-btn" data-tab="qr" data-i18n="studentForm.qrTab">📷 QR Code</button>
           <button type="button" class="tab-btn" data-tab="family" data-i18n="studentForm.familyTab">👨‍👩‍👧 Family</button>
+          <button type="button" class="tab-btn" data-tab="audio" data-i18n="studentForm.audioTab">🎧 Audio Portal</button>
         </div>
 
         <!-- ✅ WRAPPER FOR ALL TAB CONTENTS (Creates the unified folder effect) -->
@@ -412,6 +413,82 @@
               <p id="familyNoSiblings" class="hint" data-i18n="studentForm.noSiblingsLinked">
                   No siblings linked yet.
               </p>
+          </div>
+
+          <!-- 🎧 NEW TAB CONTENT: AUDIO PORTAL -->
+          <div class="tab-content" id="tab-audio">
+            <div class="ap-header-row">
+              <div>
+                <h3 style="margin:0; color:var(--primary-dark);" data-i18n="studentForm.audioTitle">🎧 Student Audio Portal</h3>
+                <p class="hint" style="margin:0.3rem 0 0;" data-i18n="studentForm.audioHint">
+                  Set audio exercise levels &amp; credentials for English (EFL/ERP) and Chinese (Trad/Simp). Updates apply in real time when you click Save Student.
+                </p>
+              </div>
+              <label class="ap-toggle-pill" title="Enable or disable Audio Portal login for this student">
+                <input type="checkbox" id="audioPortalEnabled" checked>
+                <span data-i18n="studentForm.audioEnabled">Portal Active</span>
+              </label>
+            </div>
+
+            <div id="audioStatusBanner" class="ap-banner ap-banner-info"></div>
+
+            <div class="ap-grid">
+              <!-- Credentials Card -->
+              <div class="ap-card">
+                <div class="ap-card-head">
+                  <h4 data-i18n="studentForm.audioCredsTitle">🔐 Login Credentials</h4>
+                  <button type="button" id="audioCopyCredsBtn" class="secondary ap-sm-btn" data-i18n="studentForm.audioCopyCreds">📋 Copy Login Info</button>
+                </div>
+
+                <div class="ap-cred-row">
+                  <span class="ap-cred-label" data-i18n="studentForm.audioUsernameLabel">Username (Email)</span>
+                  <div class="ap-cred-value" id="audioUsernamePreview">—</div>
+                </div>
+                <div class="ap-cred-row">
+                  <span class="ap-cred-label" data-i18n="studentForm.audioAutoPinLabel">Default Password (Phone Last 4)</span>
+                  <div class="ap-cred-value" id="audioAutoPinPreview">—</div>
+                </div>
+
+                <div class="ap-custom-pin-box">
+                  <label for="audioCustomPin" data-i18n="studentForm.audioCustomPinLabel">Custom Password Override (Optional)</label>
+                  <div class="ap-pin-input-row">
+                    <input type="text" id="audioCustomPin" maxlength="20" autocomplete="off"
+                      data-i18n-placeholder="studentForm.audioCustomPinPlaceholder"
+                      placeholder="Leave blank to use phone last 4 digits (Mom → Dad)">
+                    <button type="button" id="audioClearPinBtn" class="secondary ap-sm-btn" title="Reset to phone last 4 digits">↺</button>
+                  </div>
+                  <p class="hint" style="margin:0.35rem 0 0; font-size:0.8rem;" data-i18n="studentForm.audioCustomPinHint">
+                    Min 4 characters. Leave empty to auto-use Mom's phone last 4 digits (or Dad's if Mom has none).
+                  </p>
+                </div>
+
+                <div class="ap-portal-links">
+                  <a href="audio.html" target="_blank" rel="noopener" class="ap-link-btn" data-i18n="studentForm.audioOpenPortal">🌐 Open Student Portal ↗</a>
+                  <a href="audio-manager.html" class="ap-link-btn ap-link-muted" data-i18n="studentForm.audioOpenManager">🎛️ Audio Manager</a>
+                </div>
+              </div>
+
+              <!-- Audio Levels Card -->
+              <div class="ap-card">
+                <div class="ap-card-head">
+                  <h4 data-i18n="studentForm.audioLevelsTitle">📚 Audio Exercise Levels</h4>
+                  <button type="button" id="audioSyncLevelsBtn" class="secondary ap-sm-btn" data-i18n="studentForm.audioSyncLevels">↻ Match Current Level</button>
+                </div>
+                <p class="hint" style="margin:0 0 0.75rem; font-size:0.82rem;" data-i18n="studentForm.audioLevelsRule">
+                  Students automatically unlock their assigned level and all lower levels (from 7A up to selected level).
+                </p>
+                <div id="audioLevelsContainer" class="ap-levels-list"></div>
+              </div>
+            </div>
+
+            <!-- Live Listening Activity Card -->
+            <div id="audioActivityCard" class="ap-card ap-activity-card hidden">
+              <div class="ap-card-head">
+                <h4 data-i18n="studentForm.audioActivityTitle">📊 Listening Activity</h4>
+                <span id="audioLastSyncMeta" class="ap-meta-tag"></span>
+              </div>
+              <div id="audioActivityBody" class="ap-activity-grid"></div>
+            </div>
           </div>
 
         </div> <!-- ✅ CLOSE .tab-contents-wrapper -->

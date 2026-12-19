@@ -21,35 +21,69 @@ body.notes-page {
     margin: 0;
     padding: 0;
 }
-header{
-        position: sticky;
-    top: 0;
-    z-index: 1000;
+/* ===== UNIFIED ADMIN HEADER (identical on every admin page - do not diverge) ===== */
+header {
+  background: #87CEEB;
+  color: #fff;
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
 }
-/* Header */
-.notes-page header.app-header {
-    background: var(--notes-primary);
-    color: var(--notes-white);
-    padding: 1rem 2rem;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 1rem;
-    box-shadow: var(--notes-shadow);
+header h1, header h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: #fff;
+  font-family: inherit;
 }
-.notes-page header.app-header h1 { margin: 0; font-size: 1.5rem; }
-.notes-page header.app-header #userInfo { font-size: 0.9rem; opacity: 0.9; }
-.notes-page header.app-header .back-link {
-    color: var(--notes-white);
-    text-decoration: none;
-    background: rgba(255,255,255,0.2);
-    padding: 0.5rem 1rem;
-    border-radius: var(--notes-radius);
-    font-weight: 500;
-    transition: background 0.2s;
+header nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
-.notes-page header.app-header .back-link:hover { background: rgba(255,255,255,0.3); }
+header a, header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #fff;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+header a:hover, header button:hover { background: rgba(255, 255, 255, 0.35); }
+/* right-aligned group (user email, bell, language, logout...) */
+header .header-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+header select { font-family: inherit; font-size: 0.9rem; color: #fff; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 0.45rem 0.75rem; }
+header select option { color: #222; }
+header span { font-size: 0.9rem; }
+
+@media (max-width: 768px) {
+  header { padding: 0.75rem 1rem; gap: 0.5rem 0.75rem; }
+  header h1, header h2 { font-size: 1.05rem; min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header a, header button { padding: 0.45rem 0.8rem; font-size: 0.85rem; min-height: 36px; }
+  header nav { gap: 0.5rem; }
+}
+/* ===== END UNIFIED ADMIN HEADER ===== */
+.notes-page header.app-header #userInfo { margin-left: auto; font-size: 0.9rem; }
 
 /* Container */
 .notes-page .container {
@@ -314,5 +348,4 @@ header{
     .notes-page .notes-grid { grid-template-columns: 1fr; }
     .notes-page .notes-header { flex-direction: column; align-items: stretch; }
     .notes-page .container { padding: 1rem; }
-    .notes-page header.app-header { padding: 1rem; }
 }

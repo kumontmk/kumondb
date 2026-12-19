@@ -34,66 +34,68 @@ body {
   overflow-x: clip; /* Changed from 'hidden' to 'clip' */
 }
 
-/* 🔝 HEADER & NAV */
+/* ===== UNIFIED ADMIN HEADER (identical on every admin page - do not diverge) ===== */
 header {
-  background: var(--primary);
-  color: var(--white);
-  padding: 0.75rem 1rem;
+  background: #87CEEB;
+  color: #fff;
+  padding: 1rem 2rem;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 0.5rem;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   position: sticky;
   top: 0;
   z-index: 1000;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  white-space: nowrap;
-  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
 }
-
-header h1 {
-  font-size: 1.1rem;
+header h1, header h2 {
+  font-size: 1.25rem;
   font-weight: 600;
-  flex-shrink: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
   margin: 0;
+  color: #fff;
+  font-family: inherit;
 }
-
 header nav {
   display: flex;
-  gap: 0.5rem;
   align-items: center;
-  flex-shrink: 0;
-  flex-wrap: nowrap;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
-
-header a,
-header button {
-  color: var(--white);
-  text-decoration: none;
-  background: rgba(255, 255, 255, 0.2);
-  padding: 0.5rem 0.85rem;
-  border-radius: var(--radius);
-  border: none;
-  cursor: pointer;
-  font-size: 0.85rem;
-  min-height: 36px;
+header a, header button {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  transition: background 0.2s;
+  gap: 0.4rem;
+  color: #fff;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
-  flex-shrink: 0;
+  transition: background 0.2s;
 }
+header a:hover, header button:hover { background: rgba(255, 255, 255, 0.35); }
+/* right-aligned group (user email, bell, language, logout...) */
+header .header-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+header select { font-family: inherit; font-size: 0.9rem; color: #fff; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 0.45rem 0.75rem; }
+header select option { color: #222; }
+header span { font-size: 0.9rem; }
 
-header a:hover,
-header button:hover {
-  background: rgba(255, 255, 255, 0.3);
+@media (max-width: 768px) {
+  header { padding: 0.75rem 1rem; gap: 0.5rem 0.75rem; }
+  header h1, header h2 { font-size: 1.05rem; min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header a, header button { padding: 0.45rem 0.8rem; font-size: 0.85rem; min-height: 36px; }
+  header nav { gap: 0.5rem; }
 }
+/* ===== END UNIFIED ADMIN HEADER ===== */
 
 /* 🔐 ACCESS DENIED */
 .access-denied {
@@ -1083,24 +1085,6 @@ tr.disabled-row td:first-child {
 📱 MOBILE RESPONSIVE - Card Layout
 ============================================ */
 @media (max-width: 768px) {
-  header {
-    padding: 0.65rem 0.85rem;
-  }
-
-  header h1 {
-    font-size: 0.95rem;
-  }
-
-  header a,
-  header button {
-    font-size: 0.8rem;
-    padding: 0.45rem 0.7rem;
-  }
-
-  header nav {
-    gap: 0.4rem;
-  }
-
   .students-page {
     padding: 0.75rem;
   }
@@ -1308,16 +1292,6 @@ tr.disabled-row td:first-child {
 
 /* Small mobile */
 @media (max-width: 480px) {
-  header h1 {
-    font-size: 0.85rem;
-  }
-
-  header a,
-  header button {
-    font-size: 0.75rem;
-    padding: 0.4rem 0.6rem;
-  }
-
   .students-page {
     padding: 0.5rem;
   }

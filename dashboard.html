@@ -25,18 +25,10 @@
   </div>
 
 <header>
-  <!-- ROW 1: Back (left) · Welcome + Logout (right) -->
-  <div class="header-row header-top">
-    <a href="centers.html" id="backToCentersBtn" data-i18n="dashboard.backToCenters">← Centers</a>
-    <div class="header-user">
-      <span class="user-info" id="userInfo">Welcome</span>
-    </div>
-  </div>
-
-  <!-- ROW 2: Center name (left) · Page title (right) -->
-  <div class="header-row header-title">
-    <h1><span id="title-center-name">Center</span></h1>
-    <h1><span id="title-center-name" class="header-page" data-i18n="dashboard.headerTitle">Dashboard</span></h1>
+  <a href="centers.html" id="backToCentersBtn" data-i18n="dashboard.backToCenters">← Centers</a>
+  <h1><span id="title-center-name">Center</span> <span class="header-page" data-i18n="dashboard.headerTitle">Dashboard</span></h1>
+  <div class="header-right">
+    <span class="user-info" id="userInfo">Welcome</span>
   </div>
 </header>
 
@@ -171,6 +163,11 @@
         <div class="card-icon">📜</div>
         <h3 data-i18n="dashboard.cards.bulletin">Centre Bulletin</h3>
         <p data-i18n="dashboard.cards.bulletinDesc">Generate and download monthly centre bulletins</p>
+      </a>
+      <a href="audio-manager.html" id="card-audioManager" class="center-card">
+        <div class="card-icon">🎧</div>
+        <h3 data-i18n="dashboard.cards.audioManager">Audio Portal</h3>
+        <p data-i18n="dashboard.cards.audioManagerDesc">Manage student audio levels, logins &amp; Synology tracks</p>
       </a>
     </div>
 

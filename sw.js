@@ -1,13 +1,18 @@
-const CACHE_NAME = 'kumon-db-cache-32.5.3';
+const CACHE_NAME = 'kumon-db-cache-32.7.1';
 const APP_SHELL = [
   'index.html',
   'style.css',
   'auth.js',
   'manifest.webmanifest',
   'manifest-parent.webmanifest',
+  'manifest-audio.webmanifest',
   'parent-request.html',
   'parent-request.css',
   'parent-request.js',
+  'audio.html',
+  'audio.css',
+  'audio.js',
+  'audio-portal-shared.js',
   'favicon.svg',
   'dblogo.png',
   'dblogo-192.png',

@@ -51,30 +51,83 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .grain{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.05;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
 
-/* ---------- header (site-consistent) ---------- */
-header{
-  background:#87CEEB;color:#fff;padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center;
-  flex-wrap:wrap;gap:.5rem;box-shadow:0 2px 8px rgba(0,0,0,.1);position:sticky;top:0;z-index:1000;
+/* ===== UNIFIED ADMIN HEADER (identical on every admin page - do not diverge) ===== */
+body > header {
+  background: #87CEEB;
+  color: #fff;
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
 }
-header h1{font-size:1.25rem;font-weight:600;font-family:inherit}
-header nav{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;position:relative}
-header a,header button{
-  color:#fff;text-decoration:none;background:rgba(255,255,255,.2);padding:.5rem 1rem;border-radius:8px;border:none;
-  cursor:pointer;font-size:.9rem;font-weight:500;transition:background .2s;
+body > header h1, body > header h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: #fff;
+  font-family: inherit;
 }
-header a:hover,header button:hover{background:rgba(255,255,255,.35)}
-header span#userEmail{font-size:.9rem;opacity:.95;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;padding:0}
+body > header h1 span, body > header h2 span { font-size: inherit; }
+body > header nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  position: relative;
+}
+body > header a, body > header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #fff;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+body > header a:hover, body > header button:hover { background: rgba(255, 255, 255, 0.35); }
+body > header .header-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+body > header select { font-family: inherit; font-size: 0.9rem; color: #fff; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 0.45rem 0.75rem; }
+body > header select option { color: #222; }
+body > header span { font-size: 0.9rem; }
+body > header span#userEmail{font-size:.9rem;opacity:.95;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;padding:0}
 .language-switch{padding:.45rem .65rem;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.18);color:#fff;font-size:.9rem;cursor:pointer;outline:none}
 .language-switch option{color:#333;background:#fff}
-.notif-and-lang{display:flex;align-items:center;gap:.5rem}
-.notif-btn{position:relative;font-size:1.15rem;padding:.4rem .6rem;display:inline-flex;align-items:center;justify-content:center}
+.notif-and-lang{position:relative;display:flex;align-items:center;gap:.5rem}
+.notif-btn{position:relative;font-size:1.05rem;padding:.45rem .7rem;display:inline-flex;align-items:center;justify-content:center}
 .notif-badge{position:absolute;top:-5px;right:-5px;background:#dc2626;color:#fff;font-size:.66rem;font-weight:800;padding:2px 6px;border-radius:999px;min-width:18px;text-align:center;line-height:1.2;box-shadow:0 2px 4px rgba(0,0,0,.25)}
+
+@media (max-width: 768px) {
+  body > header { padding: 0.75rem 1rem; gap: 0.5rem 0.75rem; }
+  body > header h1, body > header h2 { font-size: 1.05rem; min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body > header a, body > header button { padding: 0.45rem 0.8rem; font-size: 0.85rem; min-height: 36px; }
+  body > header nav { gap: 0.5rem; }
+  body > header span#userEmail { max-width: 110px; font-size: 0.8rem; }
+  body > header .notif-btn { padding: 0.4rem 0.65rem; min-height: 36px; }
+}
+/* ===== END UNIFIED ADMIN HEADER ===== */
 .notif-dropdown{position:absolute;top:100%;right:0;margin-top:.55rem;width:360px;max-height:70vh;background:#fff;border-radius:12px;box-shadow:var(--shadow-lg);z-index:1200;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);color:var(--ink)}
 .notif-header{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.8rem 1rem;border-bottom:1px solid var(--line);background:#f6fafd;flex-wrap:wrap}
 .notif-header h4{font-size:.95rem;color:var(--navy)}
 .notif-header-actions{display:flex;gap:.3rem}
-.mark-read-btn{background:none;border:none;color:var(--steel-deep);font-size:.78rem;font-weight:800;cursor:pointer;padding:.25rem .5rem;border-radius:6px}
-.mark-read-btn:hover{background:rgba(124,196,232,.25)}
+body > header .notif-dropdown .mark-read-btn{background:none;border:none;color:var(--steel-deep);font-size:.78rem;font-weight:800;cursor:pointer;padding:.25rem .5rem;border-radius:6px;min-height:auto}
+body > header .notif-dropdown .mark-read-btn:hover{background:rgba(124,196,232,.25)}
 .notif-list{overflow-y:auto;flex:1}
 .notif-item{display:flex;gap:.7rem;padding:.8rem 1rem;border-bottom:1px solid #f1f5f9;cursor:pointer;align-items:flex-start;transition:background .15s}
 .notif-item:hover{background:#f5f9fe}
@@ -420,11 +473,6 @@ body.compact .k-foot{margin-top:.3rem}
   .view-tabs{margin-left:0;order:5;width:100%}
 }
 @media (max-width:768px){
-  header{padding:.7rem .9rem}
-  header h1{font-size:1.05rem}
-  header nav{gap:.45rem}
-  header a,header button{padding:.45rem .7rem;font-size:.82rem}
-  header span#userEmail{max-width:120px;font-size:.8rem}
   .workspace{padding:.8rem .7rem 3rem}
   .control-deck{padding:.6rem .65rem}
   .toolbar input[type="search"]{min-width:100%;order:-1}
@@ -564,13 +612,6 @@ body.compact .add-col-tile{flex-basis:230px}
 .m-filters-badge{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--gold);color:var(--navy);font-size:.66rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
 
 @media (max-width:768px){
-header{padding:.5rem .75rem;gap:.4rem}
-header h1{font-size:.98rem}
-header nav{gap:.4rem}
-header a,header button{padding:.4rem .6rem;font-size:.78rem}
-header span#userEmail{max-width:88px;font-size:.78rem}
-.notif-btn{font-size:1rem;padding:.3rem .5rem}
-
 .control-deck{display:flex;flex-direction:column;gap:.5rem;padding:.55rem .6rem;max-height:calc(100dvh - var(--hdr-h) - 8px);overflow-y:auto;overscroll-behavior:contain}
 .deck-row-1{order:1;margin-bottom:0;gap:.45rem}
 .board-switch{order:1}

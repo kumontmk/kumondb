@@ -135,6 +135,8 @@ export default {
       manageCalendarDesc: "View and manage the center's calendar events",
       bulletin: "Centre Bulletin",
       bulletinDesc: "Generate and download monthly centre bulletins",
+      audioManager: "Audio Portal",
+      audioManagerDesc: "Manage student audio levels, logins & Synology tracks",
       dropBook: "Drop Book",
       dropBookDesc: "Manage student drops and pauses",
       myNotes: "My Notes",

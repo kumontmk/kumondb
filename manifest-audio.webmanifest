@@ -1,0 +1,24 @@
+{
+  "name": "Kumon Audio Portal",
+  "short_name": "Kumon Audio",
+  "description": "Listen to Kumon English (EFL/ERP) and Chinese audio exercises anytime.",
+  "start_url": "./audio.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f0f9ff",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "dblogo-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
