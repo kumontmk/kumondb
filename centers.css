@@ -757,6 +757,10 @@ Keeps bell and language switch grouped
   background: #eff6ff;
 }
 
+.notif-item.profileEdit .notif-icon {
+  background: #f0fdf4;
+}
+
 /* =========================================
    PENDING MANAGER APPROVALS MODAL
 ========================================= */
@@ -1168,3 +1172,18 @@ nav {
 .cs-txt-primary:hover{background:#0b5ed7}
 
 body:not(.is-manager-or-admin) .manager-only { display: none !important; }
+body.is-manager-or-admin .non-manager-only { display: none !important; }
+
+.card-pending-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.3);
+}

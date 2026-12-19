@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="theme-color" content="#87CEEB">
+  <title>Teacher Profiles - Kumon DB</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
+  <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
+  <link rel="stylesheet" href="teacher-profiles.css">
+</head>
+<body>
+  <div id="page-loader">
+    <div class="spinner"></div>
+    <p id="loaderText" data-i18n="tp.loading">Loading profiles…</p>
+  </div>
+
+  <header>
+    <nav>
+      <a href="centers.html" data-i18n="tp.backToCenters">← Centers</a>
+    </nav>
+    <h1 id="pageTitle">🪪 <span id="pageTitleText" data-i18n="tp.pageTitleTeacher">My Profile</span></h1>
+    <div class="header-right">
+      <span id="userEmail" title=""></span>
+    </div>
+  </header>
+
+  <!-- ACCESS DENIED / ERROR FALLBACK -->
+  <div id="accessDenied" class="access-denied hidden">
+    <div class="access-denied-content">
+      <div class="denied-icon">🔐</div>
+      <h2 id="deniedTitle" data-i18n="tp.accessDeniedTitle">Access Restricted</h2>
+      <p id="deniedBody" data-i18n="tp.accessDeniedBody">Please sign in with your staff account to view your profile.</p>
+      <a href="centers.html" class="btn primary" data-i18n="tp.backBtn">← Back to Centers</a>
+    </div>
+  </div>
+
+  <main id="appMain" class="tp-main hidden">
+    <!-- ADMIN / MANAGER TOP NAVIGATION & TABS -->
+    <div id="adminNavBar" class="tp-admin-bar hidden">
+      <div class="tp-tabs" role="tablist">
+        <button type="button" class="tp-tab active" data-tab="directory" id="tabBtnDirectory">
+          👩‍🏫 <span data-i18n="tp.tabDirectory">Teacher Profiles</span>
+        </button>
+        <button type="button" class="tp-tab" data-tab="approvals" id="tabBtnApprovals">
+          ⏳ <span data-i18n="tp.tabApprovals">Pending Approvals</span>
+          <span id="pendingTabBadge" class="tp-tab-badge hidden">0</span>
+        </button>
+      </div>
+      <div class="tp-admin-bar-actions">
+        <button type="button" id="openMyProfileBtn" class="btn ghost small">
+          🪪 <span data-i18n="tp.tabMyProfile">My Profile</span>
+        </button>
+        <button type="button" id="exportCsvBtn" class="btn ghost small">
+          ⬇ <span data-i18n="tp.exportCsv">Export CSV</span>
+        </button>
+        <a href="employees.html" class="btn ghost small">
+          👥 <span data-i18n="tp.openEmployees">Employee Mgmt</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- =====================================
+         SECTION 1: ADMIN DIRECTORY VIEW
+    ====================================== -->
+    <section id="directorySection" class="tp-section hidden">
+      <div id="kpiStrip" class="tp-kpis"></div>
+
+      <div class="tp-toolbar">
+        <input
+          type="search"
+          id="searchInput"
+          class="tp-search"
+          data-i18n-placeholder="tp.searchPlaceholder"
+          placeholder="Search name, nickname, email, subject, center…"
+          autocomplete="off"
+        >
+        <select id="roleFilter" aria-label="Filter by role"></select>
+        <select id="centerFilter" aria-label="Filter by center"></select>
+        <select id="termsFilter" aria-label="Filter by terms">
+          <option value="all" data-i18n="tp.filterTermsAll">All Terms</option>
+          <option value="Full-time">Full-time</option>
+          <option value="Part-time">Part-time</option>
+        </select>
+        <label class="tp-toggle-chip">
+          <input type="checkbox" id="pendingOnlyFilter">
+          <span data-i18n="tp.filterPendingOnly">Pending edits only</span>
+        </label>
+        <label class="tp-toggle-chip">
+          <input type="checkbox" id="showDisabledFilter">
+          <span data-i18n="tp.filterShowDisabled">Show disabled</span>
+        </label>
+        <div class="tp-view-switch" role="group" aria-label="Layout">
+          <button type="button" class="tp-view-btn active" data-view="cards" id="viewCardsBtn">
+            ▦ <span data-i18n="tp.viewGrid">Cards</span>
+          </button>
+          <button type="button" class="tp-view-btn" data-view="table" id="viewTableBtn">
+            ☰ <span data-i18n="tp.viewList">Table</span>
+          </button>
+        </div>
+        <button type="button" id="resetFiltersBtn" class="btn ghost small" data-i18n="tp.resetFilters">Reset</button>
+      </div>
+
+      <div id="directoryBody"></div>
+    </section>
+
+    <!-- =====================================
+         SECTION 2: ADMIN APPROVALS QUEUE VIEW
+    ====================================== -->
+    <section id="approvalsSection" class="tp-section hidden">
+      <div class="tp-section-head">
+        <div>
+          <h2 data-i18n="tp.approvalsTitle">Profile Edit Approvals</h2>
+          <p data-i18n="tp.approvalsSubtitle">Review teacher-submitted profile edits and photo uploads before posting them live.</p>
+        </div>
+        <div class="tp-status-pills" id="approvalStatusPills">
+          <button type="button" class="tp-pill active" data-status="pending">
+            <span data-i18n="tp.filterApprovalPending">Pending</span>
+            <span class="tp-pill-count" id="countApprovalPending">0</span>
+          </button>
+          <button type="button" class="tp-pill" data-status="approved">
+            <span data-i18n="tp.filterApprovalApproved">Approved</span>
+            <span class="tp-pill-count" id="countApprovalApproved">0</span>
+          </button>
+          <button type="button" class="tp-pill" data-status="rejected">
+            <span data-i18n="tp.filterApprovalRejected">Rejected</span>
+            <span class="tp-pill-count" id="countApprovalRejected">0</span>
+          </button>
+          <button type="button" class="tp-pill" data-status="all">
+            <span data-i18n="tp.filterApprovalAll">All</span>
+            <span class="tp-pill-count" id="countApprovalAll">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="approvalsBody"></div>
+    </section>
+
+    <!-- =====================================
+         SECTION 3: PROFILE DETAIL VIEW
+         (Used by Teachers for My Profile AND
+          by Managers/Admins viewing a teacher)
+    ====================================== -->
+    <section id="profileSection" class="tp-section hidden">
+      <div id="profileContainer"></div>
+    </section>
+  </main>
+
+  <!-- =====================================
+       MODAL 1: EDIT PROFILE MODAL
+  ====================================== -->
+  <div id="editModal" class="tp-modal hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="tp-modal-dialog wide">
+      <div class="tp-modal-head">
+        <div>
+          <h3 id="editModalTitle">Edit Profile</h3>
+          <p id="editModalSub" class="tp-modal-sub"></p>
+        </div>
+        <button type="button" class="tp-modal-close" id="closeEditModalBtn" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="editProfileForm" class="tp-modal-body" novalidate>
+        <div id="editRoleNotice" class="tp-notice"></div>
+
+        <!-- PHOTO UPLOADER -->
+        <div class="tp-edit-group">
+          <h4 class="tp-edit-group-title">📷 <span data-i18n="tp.fieldPhoto">Profile Photo</span></h4>
+          <div class="tp-photo-uploader">
+            <div class="tp-photo-preview-wrap">
+              <div id="editPhotoPreview" class="tp-avatar lg"></div>
+              <span id="editPhotoBadge" class="tp-photo-status-pill hidden"></span>
+            </div>
+            <div id="photoDropZone" class="tp-photo-dropzone" tabindex="0" role="button">
+              <input type="file" id="photoFileInput" accept="image/*" class="hidden">
+              <div class="tp-drop-icon">🖼️</div>
+              <div class="tp-drop-text" data-i18n="tp.photoDropHint">Click to choose a photo or drag &amp; drop here</div>
+              <div class="tp-drop-sub" data-i18n="tp.photoRequirements">JPG, PNG, or WebP · Automatically resized for fast loading</div>
+              <div class="tp-photo-btn-row">
+                <button type="button" id="choosePhotoBtn" class="btn primary small">📷 <span data-i18n="tp.uploadPhoto">Upload Photo</span></button>
+                <button type="button" id="removePhotoBtn" class="btn ghost small hidden">🗑️ <span data-i18n="tp.removePhoto">Remove Photo</span></button>
+              </div>
+              <div id="photoUploadStatus" class="tp-photo-msg"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PERSONAL & CONTACT -->
+        <div class="tp-edit-group">
+          <h4 class="tp-edit-group-title">👤 <span data-i18n="tp.sectionPersonal">Personal &amp; Contact</span></h4>
+          <div class="tp-form-grid">
+            <div class="tp-field">
+              <label for="fEnglishName" data-i18n="tp.fieldEnglishName">English Name</label>
+              <input type="text" id="fEnglishName">
+              <small id="fEnglishNameHint" class="tp-field-hint hidden" data-i18n="tp.managedByAdmin">Managed by Admin</small>
+            </div>
+            <div class="tp-field">
+              <label for="fChineseName" data-i18n="tp.fieldChineseName">Chinese Name</label>
+              <input type="text" id="fChineseName">
+            </div>
+            <div class="tp-field">
+              <label for="fNickname" data-i18n="tp.fieldNickname">Preferred / Display Name</label>
+              <input type="text" id="fNickname" placeholder="e.g. Teacher Joy, Miss Chan">
+            </div>
+            <div class="tp-field">
+              <label for="fPhone" data-i18n="tp.fieldPhone">Mobile / Phone Number</label>
+              <input type="tel" id="fPhone" placeholder="e.g. +853 6XXX XXXX">
+            </div>
+            <div class="tp-field">
+              <label for="fWhatsapp" data-i18n="tp.fieldWhatsapp">WhatsApp / WeChat</label>
+              <input type="text" id="fWhatsapp" placeholder="Phone or WeChat ID">
+            </div>
+            <div class="tp-field">
+              <label for="fBirthday" data-i18n="tp.fieldBirthday">Date of Birth</label>
+              <input type="date" id="fBirthday">
+            </div>
+            <div class="tp-field">
+              <label for="fGender" data-i18n="tp.fieldGender">Gender</label>
+              <select id="fGender">
+                <option value="" data-i18n="tp.genderSelect">Select…</option>
+                <option value="Female" data-i18n="tp.genderFemale">Female</option>
+                <option value="Male" data-i18n="tp.genderMale">Male</option>
+                <option value="Prefer not to say" data-i18n="tp.genderPreferNot">Prefer not to say</option>
+              </select>
+            </div>
+            <div class="tp-field">
+              <label for="fNationality" data-i18n="tp.fieldNationality">Nationality</label>
+              <input type="text" id="fNationality" placeholder="e.g. Filipino, Chinese, Portuguese">
+            </div>
+            <div class="tp-field full">
+              <label for="fLanguages" data-i18n="tp.fieldLanguages">Languages Spoken</label>
+              <input type="text" id="fLanguages" placeholder="e.g. English, Cantonese, Mandarin, Tagalog">
+            </div>
+          </div>
+        </div>
+
+        <!-- TEACHING & PROFESSIONAL -->
+        <div class="tp-edit-group">
+          <h4 class="tp-edit-group-title">📚 <span data-i18n="tp.sectionOverview">About &amp; Teaching Profile</span></h4>
+          <div class="tp-form-grid">
+            <div class="tp-field full">
+              <label for="fSubjectsTaught" data-i18n="tp.fieldSubjectsTaught">Subjects / Levels Taught</label>
+              <input type="text" id="fSubjectsTaught" placeholder="e.g. Math (7A–O), English (7A–L), Early Learner">
+            </div>
+            <div class="tp-field">
+              <label for="fEducation" data-i18n="tp.fieldEducation">Education / Qualification</label>
+              <input type="text" id="fEducation" placeholder="e.g. B.Ed in Mathematics">
+            </div>
+            <div class="tp-field">
+              <label for="fExperience" data-i18n="tp.fieldExperience">Teaching Experience</label>
+              <input type="text" id="fExperience" placeholder="e.g. 5 years">
+            </div>
+            <div class="tp-field full">
+              <label for="fCertifications" data-i18n="tp.fieldCertifications">Certifications &amp; Training</label>
+              <input type="text" id="fCertifications" placeholder="e.g. Kumon Instructor Training, TEFL, First Aid">
+            </div>
+            <div class="tp-field full">
+              <label for="fSpecialties" data-i18n="tp.fieldSpecialties">Teaching Specialties / Strengths</label>
+              <input type="text" id="fSpecialties" placeholder="e.g. Early Learners, Phonics, High-Level Math">
+            </div>
+            <div class="tp-field full">
+              <label for="fBio" data-i18n="tp.fieldBio">About Me / Bio</label>
+              <textarea id="fBio" rows="3" placeholder="Write a short introduction…"></textarea>
+            </div>
+            <div class="tp-field full">
+              <label for="fPhilosophy" data-i18n="tp.fieldPhilosophy">Teaching Philosophy / Motto</label>
+              <textarea id="fPhilosophy" rows="2" placeholder="Favorite teaching motto or approach…"></textarea>
+            </div>
+            <div class="tp-field full">
+              <label for="fHobbies" data-i18n="tp.fieldHobbies">Interests &amp; Hobbies</label>
+              <input type="text" id="fHobbies" placeholder="e.g. Reading, Music, Hiking">
+            </div>
+          </div>
+        </div>
+
+        <!-- EMERGENCY CONTACT & HOME ADDRESS -->
+        <div class="tp-edit-group">
+          <h4 class="tp-edit-group-title">🆘 <span data-i18n="tp.sectionEmergency">Emergency Contact &amp; Home Address</span></h4>
+          <div class="tp-form-grid">
+            <div class="tp-field">
+              <label for="fEmergencyName" data-i18n="tp.fieldEmergencyName">Emergency Contact Name</label>
+              <input type="text" id="fEmergencyName">
+            </div>
+            <div class="tp-field">
+              <label for="fEmergencyPhone" data-i18n="tp.fieldEmergencyPhone">Emergency Contact Number</label>
+              <input type="tel" id="fEmergencyPhone">
+            </div>
+            <div class="tp-field full">
+              <label for="fHomeAddress" data-i18n="tp.fieldHomeAddress">Home Address</label>
+              <textarea id="fHomeAddress" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- ADDITIONAL CUSTOM INFO PER TEACHER -->
+        <div class="tp-edit-group">
+          <div class="tp-edit-group-head">
+            <h4 class="tp-edit-group-title">🧩 <span data-i18n="tp.sectionCustom">Additional Information</span></h4>
+            <button type="button" id="addCustomFieldBtn" class="btn ghost small" data-i18n="tp.addCustomFieldBtn">+ Add Field</button>
+          </div>
+          <div id="customFieldsList" class="tp-custom-list"></div>
+        </div>
+
+        <!-- ADMIN INTERNAL NOTES (Managers/Admins only) -->
+        <div id="adminNotesEditGroup" class="tp-edit-group hidden">
+          <h4 class="tp-edit-group-title">🔒 <span data-i18n="tp.sectionAdminNotes">Internal Manager Notes</span></h4>
+          <p class="tp-field-hint" style="margin-bottom:0.5rem;" data-i18n="tp.sectionAdminNotesHint">Visible only to Master Admins and Managers</p>
+          <textarea id="fAdminNotes" rows="3" placeholder="Private manager notes for this teacher…"></textarea>
+        </div>
+
+        <!-- EMPLOYEE NOTE FOR ADMIN (Teachers only) -->
+        <div id="employeeNoteGroup" class="tp-edit-group hidden">
+          <h4 class="tp-edit-group-title">📝 <span data-i18n="tp.employeeNoteLabel">Note for Admin (optional)</span></h4>
+          <textarea id="fEmployeeNote" rows="2" data-i18n-placeholder="tp.employeeNotePlaceholder" placeholder="Briefly describe what you updated…"></textarea>
+        </div>
+      </form>
+
+      <div class="tp-modal-foot">
+        <button type="button" id="cancelEditModalBtn" class="btn ghost" data-i18n="tp.cancelBtn">Cancel</button>
+        <button type="button" id="submitEditModalBtn" class="btn primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL 2: REVIEW / DIFF APPROVAL MODAL
+  ====================================== -->
+  <div id="reviewModal" class="tp-modal hidden" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <div class="tp-modal-dialog wide">
+      <div class="tp-modal-head">
+        <div>
+          <h3 id="reviewModalTitle" data-i18n="tp.reviewModalTitle">Review Profile Edit Request</h3>
+          <p id="reviewModalSub" class="tp-modal-sub"></p>
+        </div>
+        <button type="button" class="tp-modal-close" id="closeReviewModalBtn" aria-label="Close">&times;</button>
+      </div>
+
+      <div id="reviewModalBody" class="tp-modal-body"></div>
+
+      <div id="reviewModalFoot" class="tp-modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL 3: PHOTO LIGHTBOX
+  ====================================== -->
+  <div id="photoLightbox" class="tp-lightbox hidden" role="dialog" aria-modal="true" aria-label="Photo Preview">
+    <button type="button" class="tp-lightbox-close" id="closeLightboxBtn" aria-label="Close">&times;</button>
+    <img id="lightboxImg" src="" alt="Teacher Photo">
+    <div id="lightboxCaption" class="tp-lightbox-caption"></div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toastStack" class="tp-toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="teacher-profiles-i18n.js"></script>
+  <script type="module" src="teacher-profiles.js"></script>
+  <script type="module" src="./activity-logger-init.js"></script>
+</body>
+</html>

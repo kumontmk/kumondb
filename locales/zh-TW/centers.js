@@ -14,6 +14,11 @@ export default {
     centerAdministration: "中心工具 ",
     employeeManagement: "員工管理 ",
     employeeManagementDesc: "新增/編輯員工、QR code 與打卡紀錄 ",
+    teacherProfiles: "教師檔案",
+    teacherProfilesDesc: "檢視所有教師檔案、相片並審核個人資料修改申請",
+    myProfile: "我的個人檔案",
+    myProfileDesc: "檢視您的個人檔案、上傳相片並提交修改申請供管理員審核",
+    pendingBadge: "{{count}} 待審核",
     centerManagement: "中心管理 ",
     centerManagementDesc: "新增/編輯中心、GPS 座標並註冊 NFC 標籤 ",
     employeeTimecard: "員工考勤 ",
@@ -51,6 +56,12 @@ export default {
   common: {
     unknown: "未知 ",
     logout: "登出 "
+  },
+  notifications: {
+    profileEditPending: "個人檔案修改待審核",
+    profileEditApproved: "您的個人檔案修改已批准並發佈",
+    profileEditRejected: "您的個人檔案修改申請未獲批准",
+    myProfileTitle: "我的個人檔案"
   },
   missing: {
     title: "⚠️ 缺少下班打卡紀錄 ",

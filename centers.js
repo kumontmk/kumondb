@@ -1101,6 +1101,7 @@ async function processPendingVerification(id, approve, ui) {
 let unifiedNotifications = [];
 let unifiedLeavesCache = {};
 let unifiedAnnouncementsCache = {};
+let unifiedProfileEditsCache = {};
 let unifiedNotificationState = {};
 let unifiedCurrentUserUid = null;
 let unifiedNotifSubscribed = false;
@@ -1243,9 +1244,106 @@ function buildAnnouncementNotificationItems() {
   return items;
 }
 
+function flattenProfileEdits(raw) {
+  const list = [];
+  if (!raw || typeof raw !== 'object') return list;
+  Object.entries(raw).forEach(([empId, empEdits]) => {
+    if (!empEdits || typeof empEdits !== 'object') return;
+    Object.entries(empEdits).forEach(([editId, edit]) => {
+      if (!edit || typeof edit !== 'object') return;
+      list.push({ empId, editId, ...edit });
+    });
+  });
+  return list;
+}
+
+function updateTeacherProfileCardBadge() {
+  const badge = document.getElementById('teacherProfilePendingBadge');
+  if (!badge) return;
+  if (!isCurrentUserManager) {
+    badge.style.display = 'none';
+    return;
+  }
+  const pendingCount = flattenProfileEdits(unifiedProfileEditsCache)
+    .filter((e) => normalizeText(e.status) === 'pending')
+    .length;
+  if (pendingCount > 0) {
+    const label = t('admin.pendingBadge', { count: pendingCount });
+    badge.textContent = label && label !== 'admin.pendingBadge' ? label : `${pendingCount} pending`;
+    badge.style.display = 'inline-block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function buildProfileEditNotificationItems() {
+  const items = [];
+  const edits = flattenProfileEdits(unifiedProfileEditsCache);
+  edits.forEach((edit) => {
+    const status = normalizeText(edit.status);
+    if (!['pending', 'approved', 'rejected'].includes(status)) return;
+
+    if (isCurrentUserManager) {
+      if (status !== 'pending') return;
+    } else {
+      const myIds = new Set([currentEmployeeId, unifiedCurrentUserUid].filter(Boolean).map(String));
+      if (!myIds.has(String(edit.empId || '')) && !myIds.has(String(edit.submittedByUid || ''))) return;
+      if (status !== 'approved' && status !== 'rejected') return;
+    }
+
+    const submittedAt = timestampMs(edit.submittedAt);
+    const reviewedAt = timestampMs(edit.reviewedAt);
+    const eventTime = status === 'pending' ? (submittedAt || reviewedAt) : (reviewedAt || submittedAt);
+    if (!eventTime) return;
+    if (isNotificationCleared(eventTime)) return;
+
+    const notificationId = `profileEdit:${edit.empId}:${edit.editId}:${status}`;
+    const changeCount = edit.changes && typeof edit.changes === 'object' ? Object.keys(edit.changes).length : 0;
+
+    let icon = '🪪';
+    let title = isCurrentUserManager
+      ? (edit.empName || notifText('common.unknown', 'Unknown'))
+      : notifText('notifications.myProfileTitle', 'My Profile');
+    let desc;
+    if (isCurrentUserManager) {
+      desc = notifText('notifications.profileEditPending', 'Profile edit awaiting approval');
+    } else if (status === 'approved') {
+      icon = '✅';
+      desc = notifText('notifications.profileEditApproved', 'Your profile edits were approved & posted');
+    } else {
+      icon = '❌';
+      desc = notifText('notifications.profileEditRejected', 'Your profile edit request was not approved');
+    }
+
+    const metaParts = [];
+    if (changeCount > 0) metaParts.push(`${changeCount} ${changeCount === 1 ? 'field' : 'fields'}`);
+    if (status === 'rejected' && edit.reviewComment) metaParts.push(edit.reviewComment.slice(0, 60));
+    metaParts.push(getTimeAgo(eventTime));
+
+    items.push({
+      id: notificationId,
+      category: 'profileEdit',
+      time: eventTime,
+      isUnread: !isNotificationRead(notificationId, eventTime, 'profileEdit'),
+      icon,
+      title,
+      desc,
+      meta: metaParts.join(' · '),
+      route: isCurrentUserManager
+        ? `teacher-profiles.html?tab=approvals&emp=${encodeURIComponent(edit.empId)}`
+        : 'teacher-profiles.html'
+    });
+  });
+  return items;
+}
+
 function processUnifiedNotifications() {
-  const items = [...buildLeaveNotificationItems(), ...buildAnnouncementNotificationItems()]
-    .sort((a, b) => b.time - a.time);
+  updateTeacherProfileCardBadge();
+  const items = [
+    ...buildLeaveNotificationItems(),
+    ...buildAnnouncementNotificationItems(),
+    ...buildProfileEditNotificationItems()
+  ].sort((a, b) => b.time - a.time);
   unifiedNotifications = items;
 
   const unreadCount = items.filter((item) => item.isUnread).length;
@@ -1305,7 +1403,7 @@ async function markSingleNotificationRead(notificationId, notificationTime, cate
 
 async function markAllNotificationsRead() {
   const now = Date.now();
-  const updates = { readAllAt_leave: now, readAllAt_announcement: now };
+  const updates = { readAllAt_leave: now, readAllAt_announcement: now, readAllAt_profileEdit: now };
   unifiedNotificationState = { ...unifiedNotificationState, ...updates };
   processUnifiedNotifications();
   if (!unifiedCurrentUserUid) return;
@@ -1322,6 +1420,7 @@ async function clearAllNotifications() {
     clearedAt: now,
     readAllAt_leave: now,
     readAllAt_announcement: now,
+    readAllAt_profileEdit: now,
     read: null
   };
   unifiedNotificationState = {
@@ -1329,6 +1428,7 @@ async function clearAllNotifications() {
     clearedAt: now,
     readAllAt_leave: now,
     readAllAt_announcement: now,
+    readAllAt_profileEdit: now,
     read: {}
   };
   processUnifiedNotifications();
@@ -1418,6 +1518,25 @@ function initUnifiedNotifications(user) {
     (error) => console.error('Error loading leaves for notifications:', error)
   );
 
+  const profileEditsSource = isCurrentUserManager
+    ? ref(db, 'teacherProfileEdits')
+    : ref(db, `teacherProfileEdits/${currentEmployeeId || user.uid}`);
+
+  onValue(
+    profileEditsSource,
+    (snapshot) => {
+      const val = snapshot.val() || {};
+      if (isCurrentUserManager) {
+        unifiedProfileEditsCache = val;
+      } else {
+        const key = currentEmployeeId || user.uid;
+        unifiedProfileEditsCache = val && Object.keys(val).length ? { [key]: val } : {};
+      }
+      processUnifiedNotifications();
+    },
+    (error) => console.error('Error loading profile edits for notifications:', error)
+  );
+
   onValue(
     ref(db, `users/${user.uid}/notificationState`),
     (snapshot) => {
@@ -1428,6 +1547,7 @@ function initUnifiedNotifications(user) {
         const oldLeaveLastSeen = parseInt(localStorage.getItem('leaveNotifLastSeen') || '0', 10);
         updates.readAllAt_leave = oldLeaveLastSeen || now;
         updates.readAllAt_announcement = now;
+        updates.readAllAt_profileEdit = 0;
       } else {
         if (typeof existing.readAllAt_leave !== 'number') {
           const oldLeaveLastSeen = parseInt(localStorage.getItem('leaveNotifLastSeen') || '0', 10);
@@ -1435,6 +1555,9 @@ function initUnifiedNotifications(user) {
         }
         if (typeof existing.readAllAt_announcement !== 'number') {
           updates.readAllAt_announcement = now;
+        }
+        if (typeof existing.readAllAt_profileEdit !== 'number') {
+          updates.readAllAt_profileEdit = 0;
         }
       }
       if (Object.keys(updates).length > 0) {
@@ -1561,6 +1684,7 @@ function startCentersPage() {
 
   i18nSettled.then(() => {
     renderBulletinPreview();
+    updateTeacherProfileCardBadge();
     renderUnifiedNotifications();
   });
 

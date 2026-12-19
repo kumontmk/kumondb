@@ -14,6 +14,11 @@ export default {
     centerAdministration: "Center Tools ",
     employeeManagement: "Employee Management ",
     employeeManagementDesc: "Add/edit staff, QR codes  & timeclock records ",
+    teacherProfiles: "Teacher Profiles",
+    teacherProfilesDesc: "View all teacher profiles, photos & approve profile edits",
+    myProfile: "My Profile",
+    myProfileDesc: "View your profile, upload a photo & submit updates for admin approval",
+    pendingBadge: "{{count}} pending",
     centerManagement: "Center Management ",
     centerManagementDesc: "Add/edit centers, GPS coordinates, and register NFC tags ",
     employeeTimecard: "Employee Timecard ",
@@ -51,6 +56,12 @@ export default {
   common: {
     unknown: "Unknown ",
     logout: "Logout "
+  },
+  notifications: {
+    profileEditPending: "Profile edit awaiting approval",
+    profileEditApproved: "Your profile edits were approved & posted",
+    profileEditRejected: "Your profile edit request was not approved",
+    myProfileTitle: "My Profile"
   },
   missing: {
     title: "⚠️ Missing Clock-Out Records ",
