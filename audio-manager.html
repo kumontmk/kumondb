@@ -6,7 +6,7 @@
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Audio Portal Manager - Kumon DB</title>
+  <title>My Kumon Manager - Kumon DB</title>
   <link rel="stylesheet" href="audio-manager.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
   <div id="accessDenied" class="access-denied hidden">
     <div class="access-denied-content">
       <h2>🔐 Access Restricted</h2>
-      <p>You do not have permission to manage the Student Audio Portal.</p>
+      <p>You do not have permission to manage the My Kumon Student Portal.</p>
       <a href="dashboard.html" class="am-btn am-btn-primary">← Back to Dashboard</a>
     </div>
   </div>
@@ -25,11 +25,11 @@
       <nav>
         <a href="dashboard.html">← Dashboard</a>
       </nav>
-      <h1>🎧 Audio Portal Manager</h1>
+      <h1>🎓 My Kumon Manager</h1>
       <div class="header-right">
         <select id="centerSelect" aria-label="Select Center" title="Switch Center"></select>
         <span id="nasBadge" class="am-hdr-pill am-nas-checking">⏳ Checking Synology…</span>
-        <a href="student.html" target="_blank" rel="noopener">🌐 Student Portal ↗</a>
+        <a href="student.html" target="_blank" rel="noopener">🌐 Open My Kumon ↗</a>
       </div>
     </header>
 
@@ -156,8 +156,8 @@
           </div>
 
           <div class="am-card">
-            <h3>🔗 Public Student Portal Link</h3>
-            <p class="am-muted">Share this link with parents and students (they can add it to their iPhone or Android Home Screen like an app).</p>
+            <h3>🔗 Public My Kumon Link</h3>
+            <p class="am-muted">Share this link with parents and students (they can add it to their iPhone or Android Home Screen as the <strong>My Kumon</strong> app).</p>
             <div class="am-form-row">
               <input type="text" id="portalUrlReadonly" readonly>
               <button type="button" id="copyPortalUrlBtn" class="am-btn am-btn-primary">📋 Copy Link</button>

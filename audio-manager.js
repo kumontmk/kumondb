@@ -409,9 +409,9 @@ function renderTable() {
       const msg = buildParentShareMessage(row.data, row.evalRes);
       try {
         await navigator.clipboard.writeText(msg);
-        showToast(`📋 Copied login message for ${buildDisplayName(row.data)}`);
+        showToast(`📋 Copied My Kumon login message for ${buildDisplayName(row.data)}`);
       } catch {
-        prompt('Copy login details:', msg);
+        prompt('Copy My Kumon login details:', msg);
       }
     });
   });
@@ -615,9 +615,9 @@ document.getElementById('copyPortalUrlBtn')?.addEventListener('click', async () 
   const url = getPortalUrl();
   try {
     await navigator.clipboard.writeText(url);
-    showToast('📋 Copied Student Audio Portal link!');
+    showToast('📋 Copied My Kumon link!');
   } catch {
-    prompt('Student Audio Portal URL:', url);
+    prompt('My Kumon URL:', url);
   }
 });
 

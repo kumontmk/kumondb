@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kumon-db-cache-32.8.1';
+const CACHE_NAME = 'kumon-db-cache-32.8.2';
 const APP_SHELL = [
   'index.html',
   'style.css',
@@ -53,7 +53,23 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/__/') || url.pathname.includes('identitytoolkit')) return;
 
   if (request.mode === 'navigate') {
+    // Network-first for code & manifests so updates apply immediately without stale copies
+  if (/\.(js|css|webmanifest|html)$/i.test(url.pathname)) {
     event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || new Response('', { status: 503, statusText: 'Offline' })))
+    );
+    return;
+  }
+
+  event.respondWith(
       fetch(request)
         .then((response) => {
           const copy = response.clone();
@@ -61,6 +77,22 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => caches.match(request).then((cached) => cached || caches.match('index.html')))
+    );
+    return;
+  }
+
+  // Network-first for code & manifests so updates apply immediately without stale copies
+  if (/\.(js|css|webmanifest|html)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || new Response('', { status: 503, statusText: 'Offline' })))
     );
     return;
   }

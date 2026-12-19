@@ -102,7 +102,11 @@ export function normalizeEmail(email) {
 
 export function isValidEmail(email) {
   const e = normalizeEmail(email);
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return false;
+  // Reject placeholder/dummy emails used in legacy records (e.g. noemail@kumon.com.hk)
+  const local = e.split('@')[0];
+  if (/^(no[-_.]?email|none|n\/?a|nil|null|empty|unknown|missing|test)$/.test(local)) return false;
+  return true;
 }
 
 /**
@@ -527,18 +531,26 @@ export async function removeStudentAudioPortal(db, studentId, prevLoginKey) {
 }
 
 /**
- * Generates a bilingual WhatsApp/WeChat-friendly login instructions message for parents.
+ * Generates a bilingual WhatsApp/WeChat-friendly My Kumon login instructions message for parents.
  */
 export function buildParentShareMessage(studentData, evalRes) {
   const portalUrl = getPortalUrl();
   const name = buildDisplayName(studentData);
   const allSubj = (evalRes.allCurrentSubjects || []).map(s => s.name).join(', ');
+  const hasAudio = Object.keys(evalRes.activeSubjects || {}).length > 0;
   const audioSummary = Object.entries(evalRes.activeSubjects || {})
     .map(([subName, info]) => `• ${subName}: Level ${info.level} (7A–${info.level})`)
     .join('\n');
 
+  const tipEn = hasAudio
+    ? `💡 Track progress from start to now & listen to audio exercises anytime! Tap Share → "Add to Home Screen" to install the My Kumon app.`
+    : `💡 View student details, enrolled subjects & progress from start to now! Tap Share → "Add to Home Screen" to install the My Kumon app.`;
+  const tipZh = hasAudio
+    ? `💡 可隨時查看由起步至今的學習進度及收聽音頻練習！在手機瀏覽器點擊「加入主畫面」即可安裝「My Kumon」應用程式。`
+    : `💡 可隨時查看學生資料、修讀科目及由起步至今的學習進度！在手機瀏覽器點擊「加入主畫面」即可安裝「My Kumon」應用程式。`;
+
   return [
-    `🎓 My Kumon 功文學生專區`,
+    `🎓 My Kumon — Student Portal 功文學生專區`,
     `Student 學生: ${name}`,
     allSubj ? `Subjects 修讀科目: ${allSubj}` : '',
     ``,
@@ -547,7 +559,7 @@ export function buildParentShareMessage(studentData, evalRes) {
     `🔑 Password 密碼: ${evalRes.pin}`,
     audioSummary ? `\n🎧 Audio Levels 已開放音頻級別:\n${audioSummary}` : '',
     ``,
-    `💡 View progress from start to now & listen to audio exercises!`,
-    `💡 提示：可查看學習進度及收聽音頻練習，點擊瀏覽器「加入主畫面」即可像 App 一樣快速開啟！`
+    tipEn,
+    tipZh,
   ].filter(Boolean).join('\n');
 }
