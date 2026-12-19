@@ -1,10 +1,15 @@
 // ============================================================
-// 🎧 KUMON AUDIO PORTAL — Shared Logic & Real-Time Firebase Sync
-//    Used by student-form.js, audio-manager.js, and audio.js
+// 🎧 KUMON STUDENT PORTAL — Shared Logic & Real-Time Firebase Sync
+//    Used by student-form.js, audio-manager.js, reports.js, and student.js
 // ============================================================
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 export const DEFAULT_AUDIO_API_URL = 'https://kumon.synology.me:50195/api.php';
+
+export const MATH_LEVELS = [
+  '6A', '5A', '4A', '3A', '2A',
+  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'
+];
 
 export const EFL_LEVELS = [
   '7A', '6A', '5A', '4A', '3A', '2A',
@@ -53,13 +58,28 @@ export const AUDIO_SUBJECTS = {
   },
 };
 
+export const ALL_ACADEMIC_SUBJECTS = {
+  'Math': {
+    shortLabel: 'Math',
+    labelZh: '數學',
+    levels: MATH_LEVELS,
+    color: '#0d9488',
+    icon: '🔢',
+    hasAudio: false,
+  },
+  'English EFL': { ...AUDIO_SUBJECTS['English EFL'], icon: '🔤', hasAudio: true },
+  'English ERP': { ...AUDIO_SUBJECTS['English ERP'], icon: '📘', hasAudio: true },
+  'Chinese (Trad)': { ...AUDIO_SUBJECTS['Chinese (Trad)'], icon: '🀄', hasAudio: true },
+  'Chinese (Simp)': { ...AUDIO_SUBJECTS['Chinese (Simp)'], icon: '🀄', hasAudio: true },
+};
+
 export const ELIGIBLE_SUBJECT_NAMES = Object.keys(AUDIO_SUBJECTS);
 
 export function getPortalUrl() {
   try {
-    return new URL('audio.html', window.location.href).href;
+    return new URL('student.html', window.location.href).href;
   } catch {
-    return 'https://kumontmk.github.io/kumondb/audio.html';
+    return 'https://kumontmk.github.io/kumondb/student.html';
   }
 }
 
@@ -92,7 +112,6 @@ export function isValidEmail(email) {
 export function extractLast4FromPhone(rawPhone) {
   const str = String(rawPhone || '').trim();
   if (!str) return '';
-  // Split on common multi-number delimiters first so we take the FIRST phone number
   const parts = str.split(/[/,;|\n]+/);
   for (const part of parts) {
     const digits = part.replace(/\D/g, '');
@@ -104,9 +123,17 @@ export function extractLast4FromPhone(rawPhone) {
   return allDigits.length >= 4 ? allDigits.slice(-4) : '';
 }
 
+export function resolveAutoPhonePin(phoneObj = {}) {
+  const mom = extractLast4FromPhone(phoneObj?.mom);
+  if (mom) return { pin: mom, source: 'mom' };
+  const dad = extractLast4FromPhone(phoneObj?.dad);
+  if (dad) return { pin: dad, source: 'dad' };
+  return { pin: '', source: 'none' };
+}
+
 /**
  * Resolves the student's effective password/PIN:
- * 1. Custom PIN override if set by admin in the Audio Portal tab.
+ * 1. Custom PIN override if set by admin in the Student Portal / Audio tab.
  * 2. Last 4 digits of Mom's phone (first number if multiple).
  * 3. Last 4 digits of Dad's phone (first number if multiple).
  */
@@ -119,14 +146,6 @@ export function resolveStudentPin(phoneObj = {}, customPin = '') {
   return { pin: auto.pin, source: auto.source, autoPin: auto.pin };
 }
 
-export function resolveAutoPhonePin(phoneObj = {}) {
-  const mom = extractLast4FromPhone(phoneObj?.mom);
-  if (mom) return { pin: mom, source: 'mom' };
-  const dad = extractLast4FromPhone(phoneObj?.dad);
-  if (dad) return { pin: dad, source: 'dad' };
-  return { pin: '', source: 'none' };
-}
-
 /**
  * Normalizes stored level strings (e.g. "3a", "A 100", "A1", "A2", "Level 2A")
  * into canonical Kumon level codes for the given subject.
@@ -134,10 +153,9 @@ export function resolveAutoPhonePin(phoneObj = {}) {
 export function normalizeAudioLevel(subjectName, rawLevel) {
   const raw = String(rawLevel || '').trim();
   if (!raw) return '';
-  const cfg = AUDIO_SUBJECTS[subjectName];
+  const cfg = ALL_ACADEMIC_SUBJECTS[subjectName] || AUDIO_SUBJECTS[subjectName];
   if (!cfg) return raw;
 
-  // Strip optional leading "Level " and trailing worksheet numbers like "3A 150" or "A-50"
   let token = raw.replace(/^(level|lvl)\s*/i, '').trim();
   token = token.split(/[\s(,/]+/)[0].replace(/-\d+$/, '').trim();
   if (!token) token = raw;
@@ -163,7 +181,7 @@ export function normalizeAudioLevel(subjectName, rawLevel) {
     if (cfg.levels.includes(mapped)) return mapped;
   }
 
-  // If EFL has "AI"/"AII", map to "A"
+  // If EFL or Math has "AI"/"AII", map to "A"
   const romanMatch = token.match(/^([A-O])I{1,2}$/i);
   if (romanMatch) {
     const base = romanMatch[1].toUpperCase();
@@ -186,9 +204,9 @@ export function getUnlockedLevels(subjectName, assignedLevel) {
 }
 
 /**
- * Extracts eligible CURRENT subjects from a student record.
+ * Extracts ALL CURRENT subjects from a student record (including Math).
  */
-export function getEligibleCurrentSubjects(studentData) {
+export function getAllCurrentSubjects(studentData) {
   const raw = studentData?.subjects;
   const list = Array.isArray(raw) ? raw : Object.values(raw || {});
   const out = [];
@@ -196,7 +214,7 @@ export function getEligibleCurrentSubjects(studentData) {
   for (const sub of list) {
     if (!sub || !sub.name) continue;
     if (String(sub.status || '').toLowerCase() !== 'current') continue;
-    if (!AUDIO_SUBJECTS[sub.name] || seen.has(sub.name)) continue;
+    if (seen.has(sub.name)) continue;
     seen.add(sub.name);
     out.push({
       name: sub.name,
@@ -206,6 +224,13 @@ export function getEligibleCurrentSubjects(studentData) {
     });
   }
   return out;
+}
+
+/**
+ * Extracts eligible CURRENT audio subjects (English EFL/ERP & Chinese Trad/Simp).
+ */
+export function getEligibleCurrentSubjects(studentData) {
+  return getAllCurrentSubjects(studentData).filter(sub => !!AUDIO_SUBJECTS[sub.name]);
 }
 
 /**
@@ -233,22 +258,116 @@ export function buildDisplayName(studentData) {
 }
 
 /**
- * Evaluates a student's complete Audio Portal status & credentials.
+ * Builds the student's safe public profile + Start-to-Now academic progress snapshot
+ * for the Student Portal (excludes private phone/address/birthday/internal notes).
+ */
+export function buildStudentAcademicSnapshot(studentData, centerName = '', centerNameMap = {}) {
+  const raw = studentData?.subjects;
+  const list = Array.isArray(raw) ? raw : Object.values(raw || {});
+  const statusRank = { current: 0, completer: 1, pause: 2, drop: 3 };
+
+  const academicSubjects = list
+    .filter(s => s && s.name && String(s.status || '').toLowerCase() !== 'inquiry')
+    .map(s => {
+      const progRaw = Array.isArray(s.progress) ? s.progress : Object.values(s.progress || {});
+      const byMonth = new Map();
+      for (const p of progRaw) {
+        if (!p || !p.month) continue;
+        const m = String(p.month).trim();
+        const lvl = normalizeAudioLevel(s.name, p.currLevel || '');
+        if (!lvl) continue;
+        byMonth.set(m, {
+          month: m,
+          currLevel: lvl,
+          currWS: (p.currWS !== undefined && p.currWS !== '' && p.currWS !== null) ? Number(p.currWS) || 0 : 0,
+        });
+      }
+      const progress = Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month));
+      const latestProg = progress.length ? progress[progress.length - 1] : null;
+      const firstProg = progress.length ? progress[0] : null;
+
+      const startLevel = normalizeAudioLevel(s.name, s.startLevel || firstProg?.currLevel || s.currentLevel || '');
+      const currentLevel = normalizeAudioLevel(s.name, s.currentLevel || latestProg?.currLevel || s.startLevel || '');
+      const startWS = (s.startWS !== undefined && s.startWS !== '' && s.startWS !== null) ? Number(s.startWS) || 0 : 0;
+      const currentWS = (s.currentWS !== undefined && s.currentWS !== '' && s.currentWS !== null)
+        ? Number(s.currentWS) || 0
+        : (latestProg?.currWS || 0);
+
+      const slotsRaw = Array.isArray(s.timeslots) ? s.timeslots : Object.values(s.timeslots || {});
+      const timeslots = slotsRaw
+        .filter(ts => ts && (ts.day || ts.time))
+        .map(ts => ({
+          day: String(ts.day || '').trim(),
+          time: String(ts.time || '').trim(),
+          centerName: centerNameMap[ts.center] || centerName || '',
+        }));
+
+      const item = {
+        name: String(s.name).trim(),
+        status: String(s.status || 'current').toLowerCase(),
+        startDate: String(s.enrolDate || s.startDate || '').trim(),
+        startLevel,
+        startWS,
+        currentLevel,
+        currentWS,
+        timeslots,
+        progress,
+      };
+      if (s.pencilSkill && (s.pencilSkill.level || s.pencilSkill.ws)) {
+        item.pencilSkill = {
+          level: String(s.pencilSkill.level || '').trim(),
+          ws: String(s.pencilSkill.ws || '').trim(),
+        };
+      }
+      return item;
+    })
+    .sort((a, b) => (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9));
+
+  const profile = {
+    studentNumber: String(studentData?.studentNumber || '').trim(),
+    grade: String(studentData?.grade || '').trim(),
+    school: String(studentData?.school || '').trim(),
+    overallStatus: String(studentData?.overallStatus || 'Current').trim(),
+    centerName: centerName || '',
+  };
+
+  return { profile, academicSubjects };
+}
+
+/**
+ * Evaluates a student's complete Student Portal & Audio access status.
+ *
+ * STRICT AUDIO LEVEL LOCK:
+ * - Once `audioPortal.levelsInitialized` is true (or `audioPortal.levels` already has entries),
+ *   a student's Audio Exercise Level is read ONLY from `audioPortal.levels` and is NEVER
+ *   overwritten by `currentLevel` changes from Student Form or Monthly Reports.
+ * - Only before first-time initialization (initial bulk sync) does it pre-fill once from
+ *   `currentLevel` / `startLevel`.
  */
 export function evaluateStudentAudioStatus(studentData) {
   const email = normalizeEmail(studentData?.email);
   const hasEmail = isValidEmail(email);
-  const ap = studentData?.audioPortal || {};
-  const enabled = ap.enabled !== false; // default enabled when eligible
+  const ap = (studentData?.audioPortal && typeof studentData.audioPortal === 'object') ? studentData.audioPortal : {};
+  const enabled = ap.enabled !== false; // default enabled when current
   const customPin = String(ap.customPin || '').trim();
   const pinInfo = resolveStudentPin(studentData?.phone || {}, customPin);
+
+  const allCurrentSubjects = getAllCurrentSubjects(studentData);
   const eligibleSubjects = getEligibleCurrentSubjects(studentData);
   const savedLevels = (ap.levels && typeof ap.levels === 'object') ? ap.levels : {};
+  const levelsInitialized = Boolean(ap.levelsInitialized) || Object.keys(savedLevels).length > 0;
 
   const activeSubjects = {};
   const missingLevelSubjects = [];
   for (const sub of eligibleSubjects) {
-    const rawLevel = String(savedLevels[sub.name] || sub.fallbackLevel || '').trim();
+    let rawLevel = '';
+    if (levelsInitialized) {
+      // Strictly locked to Audio Manager / Audio Portal tab — NEVER pull from currentLevel!
+      rawLevel = String(savedLevels[sub.name] ?? '').trim();
+    } else {
+      // First-time pre-fill only (before initial sync)
+      rawLevel = String(savedLevels[sub.name] || sub.fallbackLevel || '').trim();
+    }
     const level = normalizeAudioLevel(sub.name, rawLevel);
     if (level) {
       activeSubjects[sub.name] = {
@@ -261,15 +380,16 @@ export function evaluateStudentAudioStatus(studentData) {
     }
   }
 
+  const hasAnyCurrentSubject = allCurrentSubjects.length > 0;
   const hasEligibleSubjects = eligibleSubjects.length > 0;
-  const hasAnyLevel = Object.keys(activeSubjects).length > 0;
+  const hasAnyAudioLevel = Object.keys(activeSubjects).length > 0;
   const hasPin = pinInfo.pin.length >= 4;
 
   let status = 'active';
   let reason = '';
-  if (!hasEligibleSubjects) {
+  if (!hasAnyCurrentSubject) {
     status = 'ineligible';
-    reason = 'No current EFL / ERP / Chinese subject';
+    reason = 'No current enrolled subject';
   } else if (!enabled) {
     status = 'disabled';
     reason = 'Disabled by admin';
@@ -279,9 +399,6 @@ export function evaluateStudentAudioStatus(studentData) {
   } else if (!hasPin) {
     status = 'missing_pin';
     reason = 'Missing Mom/Dad phone number (need 4 digits)';
-  } else if (!hasAnyLevel) {
-    status = 'missing_level';
-    reason = 'Audio level not set yet';
   }
 
   return {
@@ -295,7 +412,12 @@ export function evaluateStudentAudioStatus(studentData) {
     pinSource: pinInfo.source,
     autoPin: pinInfo.autoPin,
     customPin,
+    allCurrentSubjects,
     eligibleSubjects,
+    hasEligibleSubjects,
+    hasAnyAudioLevel,
+    portalOnly: hasAnyCurrentSubject && !hasEligibleSubjects,
+    levelsInitialized,
     activeSubjects,
     missingLevelSubjects,
     lastLoginKey: String(ap.lastLoginKey || '').trim(),
@@ -303,11 +425,20 @@ export function evaluateStudentAudioStatus(studentData) {
 }
 
 /**
- * Real-time atomic sync of a student's Audio Portal login record in Firebase RTDB.
- * Safely handles sibling shared emails/PINs (writes only under `/students/{studentId}`)
- * and cleans up any previous loginKey if email/PIN changed or access was revoked.
+ * Real-time atomic sync of a student's Student Portal & Audio account in Firebase RTDB.
+ * - Syncs Profile, Enrolled Subjects, Start-to-Now Progress, AND Audio Levels.
+ * - Locks `audioPortal.levelsInitialized = true` so subsequent `currentLevel` edits
+ *   in Student Form or Monthly Reports NEVER overwrite the student's Audio Level.
  */
-export async function syncStudentAudioPortal(db, studentId, centerId, centerName, studentData, explicitPrevLoginKey = null) {
+export async function syncStudentAudioPortal(
+  db,
+  studentId,
+  centerId,
+  centerName,
+  studentData,
+  explicitPrevLoginKey = null,
+  centerNameMap = {}
+) {
   if (!db || !studentId || !centerId || !studentData) return { synced: false, status: 'invalid' };
 
   const evalRes = evaluateStudentAudioStatus(studentData);
@@ -330,6 +461,8 @@ export async function syncStudentAudioPortal(db, studentId, centerId, centerName
     updates[`publicAudioLogin/${prevKey}/students/${studentId}`] = null;
   }
 
+  const { profile, academicSubjects } = buildStudentAcademicSnapshot(studentData, centerName, centerNameMap);
+
   const payload = {
     studentId,
     centerId,
@@ -339,25 +472,51 @@ export async function syncStudentAudioPortal(db, studentId, centerId, centerName
     nameCn: String(studentData.nameCn || '').trim(),
     namePinyin: String(studentData.namePinyin || '').trim(),
     enabled: true,
-    subjects: evalRes.activeSubjects,
+    profile,
+    academicSubjects,
+    subjects: evalRes.activeSubjects, // audio-only map (used by Synology api.php)
     updatedAt: nowIso,
   };
+
+  // Persist explicit locked audio levels map (including '' for cleared subjects)
+  const persistedLevels = {};
+  for (const sub of evalRes.eligibleSubjects) {
+    persistedLevels[sub.name] = evalRes.activeSubjects[sub.name]?.level || '';
+  }
 
   updates[`publicAudioLogin/${newKey}/students/${studentId}`] = payload;
   updates[`centers/${centerId}/students/${studentId}/audioPortal/enabled`] = true;
   updates[`centers/${centerId}/students/${studentId}/audioPortal/customPin`] = evalRes.customPin;
-  updates[`centers/${centerId}/students/${studentId}/audioPortal/levels`] = Object.fromEntries(
-    Object.entries(evalRes.activeSubjects).map(([k, v]) => [k, v.level])
-  );
+  updates[`centers/${centerId}/students/${studentId}/audioPortal/levels`] = persistedLevels;
+  updates[`centers/${centerId}/students/${studentId}/audioPortal/levelsInitialized`] = true;
   updates[`centers/${centerId}/students/${studentId}/audioPortal/lastLoginKey`] = newKey;
   updates[`centers/${centerId}/students/${studentId}/audioPortal/syncedAt`] = nowIso;
 
   await update(ref(db), updates);
-  return { synced: true, active: true, status: 'active', loginKey: newKey, payload };
+  return { synced: true, active: true, status: 'active', loginKey: newKey, payload, persistedLevels };
 }
 
 /**
- * Revokes a student's Audio Portal login entry (used on delete or center transfer).
+ * Updates ONLY a student's academic progress & profile on the Student Portal
+ * (called by reports.js after saving Monthly Reports).
+ * GUARANTEED NEVER to touch `audioPortal.levels` or Audio Exercise levels!
+ */
+export async function syncAcademicProgressOnly(db, studentId, centerName, studentData, centerNameMap = {}) {
+  const loginKey = String(studentData?.audioPortal?.lastLoginKey || '').trim();
+  if (!db || !studentId || !loginKey || studentData?.audioPortal?.enabled === false) return false;
+  const { profile, academicSubjects } = buildStudentAcademicSnapshot(studentData, centerName, centerNameMap);
+  const nowIso = new Date().toISOString();
+  const base = `publicAudioLogin/${loginKey}/students/${studentId}`;
+  const updates = {};
+  updates[`${base}/profile`] = profile;
+  updates[`${base}/academicSubjects`] = academicSubjects;
+  updates[`${base}/updatedAt`] = nowIso;
+  await update(ref(db), updates);
+  return true;
+}
+
+/**
+ * Revokes a student's Student Portal login entry (used on delete or center transfer).
  */
 export async function removeStudentAudioPortal(db, studentId, prevLoginKey) {
   const key = String(prevLoginKey || '').trim();
@@ -373,20 +532,22 @@ export async function removeStudentAudioPortal(db, studentId, prevLoginKey) {
 export function buildParentShareMessage(studentData, evalRes) {
   const portalUrl = getPortalUrl();
   const name = buildDisplayName(studentData);
-  const subjSummary = Object.entries(evalRes.activeSubjects || {})
-    .map(([name, info]) => `• ${name}: Level ${info.level} (7A–${info.level})`)
+  const allSubj = (evalRes.allCurrentSubjects || []).map(s => s.name).join(', ');
+  const audioSummary = Object.entries(evalRes.activeSubjects || {})
+    .map(([subName, info]) => `• ${subName}: Level ${info.level} (7A–${info.level})`)
     .join('\n');
 
   return [
-    `🎧 Kumon Audio Portal 功文音頻練習網`,
+    `🎓 My Kumon 功文學生專區`,
     `Student 學生: ${name}`,
+    allSubj ? `Subjects 修讀科目: ${allSubj}` : '',
     ``,
     `🔗 Website 網址: ${portalUrl}`,
     `📧 Login Email 登入電郵: ${evalRes.email}`,
     `🔑 Password 密碼: ${evalRes.pin}`,
-    subjSummary ? `\n📚 Audio Levels 已開放級別:\n${subjSummary}` : '',
+    audioSummary ? `\n🎧 Audio Levels 已開放音頻級別:\n${audioSummary}` : '',
     ``,
-    `💡 Tip: On iPhone/Android, tap Share → "Add to Home Screen" for quick access!`,
-    `💡 提示：在手機瀏覽器點擊「加入主畫面」即可像 App 一樣快速開啟！`
+    `💡 View progress from start to now & listen to audio exercises!`,
+    `💡 提示：可查看學習進度及收聽音頻練習，點擊瀏覽器「加入主畫面」即可像 App 一樣快速開啟！`
   ].filter(Boolean).join('\n');
 }

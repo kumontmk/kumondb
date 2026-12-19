@@ -222,7 +222,7 @@ function getFilteredRows() {
 
   return rows.filter(r => {
     if (subj !== 'all') {
-      const hasSub = r.evalRes.eligibleSubjects.some(s => s.name === subj);
+      const hasSub = r.evalRes.allCurrentSubjects.some(s => s.name === subj);
       if (!hasSub) return false;
     }
     if (stat === 'active' && r.evalRes.status !== 'active') return false;
@@ -290,22 +290,30 @@ function renderTable() {
       ? `<span class="am-mono">${esc(ev.pin)}</span> <span class="am-stu-meta">(${ev.pinSource === 'custom' ? 'Custom' : ev.pinSource === 'mom' ? 'Mom' : 'Dad'})</span>`
       : `<span style="color:#d97706;font-weight:600;">—</span>`;
 
-    const subjHtml = ev.eligibleSubjects.map(sub => {
-      const cfg = AUDIO_SUBJECTS[sub.name];
-      const chosen = normalizeAudioLevel(sub.name, ev.activeSubjects[sub.name]?.level || sub.fallbackLevel || '');
-      const hasCustomChosen = chosen && !cfg.levels.includes(chosen);
-      const opts = `<option value="">--</option>`
-        + (hasCustomChosen ? `<option value="${esc(chosen)}" selected>${esc(chosen)}</option>` : '')
-        + cfg.levels.map(lv =>
-          `<option value="${lv}" ${lv === chosen ? 'selected' : ''}>${lv}</option>`
-        ).join('');
-      return `
-        <div class="am-subj-inline">
-          <span class="am-subj-tag" style="background:${cfg.color};">${esc(sub.name)}</span>
-          <select class="am-lvl-select" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" data-subj="${esc(sub.name)}" aria-label="${esc(sub.name)} audio level">${opts}</select>
-        </div>
-      `;
-    }).join('');
+    let subjHtml = '';
+    if (ev.portalOnly) {
+      subjHtml = `<div class="am-subj-inline"><span class="am-subj-tag" style="background:#0d9488;">Math</span> <span class="am-stu-meta">Profile &amp; Progress only</span></div>`;
+    } else {
+      subjHtml = ev.eligibleSubjects.map(sub => {
+        const cfg = AUDIO_SUBJECTS[sub.name];
+        const chosen = ev.activeSubjects[sub.name]?.level || '';
+        const hasCustomChosen = chosen && !cfg.levels.includes(chosen);
+        const opts = `<option value="">--</option>`
+          + (hasCustomChosen ? `<option value="${esc(chosen)}" selected>${esc(chosen)}</option>` : '')
+          + cfg.levels.map(lv =>
+            `<option value="${lv}" ${lv === chosen ? 'selected' : ''}>${lv}</option>`
+          ).join('');
+        return `
+          <div class="am-subj-inline">
+            <span class="am-subj-tag" style="background:${cfg.color};">${esc(sub.name)}</span>
+            <select class="am-lvl-select" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" data-subj="${esc(sub.name)}" aria-label="${esc(sub.name)} audio level">${opts}</select>
+          </div>
+        `;
+      }).join('');
+      if (ev.allCurrentSubjects.some(s => s.name === 'Math')) {
+        subjHtml += `<div class="am-stu-meta">+ Math (Progress tab)</div>`;
+      }
+    }
 
     return `
       <tr>
@@ -339,18 +347,27 @@ function renderTable() {
       if (!row) return;
       sel.disabled = true;
       try {
-        if (!row.data.audioPortal) row.data.audioPortal = { enabled: true, customPin: '', levels: {} };
+        if (!row.data.audioPortal) row.data.audioPortal = { enabled: true, customPin: '', levels: {}, levelsInitialized: true };
         if (!row.data.audioPortal.levels) row.data.audioPortal.levels = {};
+        // Preserve any other subject's currently active audio level before locking
+        for (const s of row.evalRes.eligibleSubjects) {
+          if (!(s.name in row.data.audioPortal.levels)) {
+            row.data.audioPortal.levels[s.name] = row.evalRes.activeSubjects[s.name]?.level || '';
+          }
+        }
         row.data.audioPortal.levels[subj] = sel.value;
+        row.data.audioPortal.levelsInitialized = true;
+        const centerNameMap = Object.fromEntries(accessibleCenters.map(c => [c.id, c.name]));
         const prevKey = row.evalRes.lastLoginKey;
-        const res = await syncStudentAudioPortal(db, sid, row.centerId, row.centerName, row.data, prevKey);
+        const res = await syncStudentAudioPortal(db, sid, row.centerId, row.centerName, row.data, prevKey, centerNameMap);
         if (res.synced) {
           row.data.audioPortal.lastLoginKey = res.loginKey;
+          if (res.persistedLevels) row.data.audioPortal.levels = res.persistedLevels;
           row.evalRes = evaluateStudentAudioStatus(row.data);
           row.needsSync = row.evalRes.canActivate && !row.evalRes.lastLoginKey;
           updateKPIs();
           renderTable();
-          showToast(`✅ Updated ${buildDisplayName(row.data)} (${subj} → ${sel.value || 'unset'}) live!`);
+          showToast(`🔒 Locked ${buildDisplayName(row.data)} (${subj} → ${sel.value || 'unset'}) live!`);
         }
       } catch (err) {
         showToast(`⚠️ Failed to sync: ${err.message}`);
@@ -365,10 +382,13 @@ function renderTable() {
       if (!row) return;
       btn.disabled = true;
       try {
-        const res = await syncStudentAudioPortal(db, row.id, row.centerId, row.centerName, row.data, row.evalRes.lastLoginKey);
+        const centerNameMap = Object.fromEntries(accessibleCenters.map(c => [c.id, c.name]));
+        const res = await syncStudentAudioPortal(db, row.id, row.centerId, row.centerName, row.data, row.evalRes.lastLoginKey, centerNameMap);
         if (res.synced) {
           if (!row.data.audioPortal) row.data.audioPortal = {};
           row.data.audioPortal.lastLoginKey = res.loginKey;
+          row.data.audioPortal.levelsInitialized = true;
+          if (res.persistedLevels) row.data.audioPortal.levels = res.persistedLevels;
           row.evalRes = evaluateStudentAudioStatus(row.data);
           row.needsSync = false;
           updateKPIs();
@@ -411,11 +431,16 @@ async function bulkSyncAll() {
   let skipped = 0;
   let errors = 0;
 
+  const centerNameMap = Object.fromEntries(accessibleCenters.map(c => [c.id, c.name]));
   for (const r of rows) {
     try {
-      const res = await syncStudentAudioPortal(db, r.id, r.centerId, r.centerName, r.data, r.evalRes.lastLoginKey);
+      const res = await syncStudentAudioPortal(db, r.id, r.centerId, r.centerName, r.data, r.evalRes.lastLoginKey, centerNameMap);
       if (!r.data.audioPortal) r.data.audioPortal = {};
       r.data.audioPortal.lastLoginKey = res.loginKey || '';
+      if (res.active) {
+        r.data.audioPortal.levelsInitialized = true;
+        if (res.persistedLevels) r.data.audioPortal.levels = res.persistedLevels;
+      }
       r.evalRes = evaluateStudentAudioStatus(r.data);
       r.needsSync = false;
       if (res.active) activated++;

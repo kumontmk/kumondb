@@ -2,6 +2,7 @@ import { auth, db, logout } from './auth.js';
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t } from './reports-i18n.js';
+import { syncAcademicProgressOnly } from './audio-portal-shared.js';
 
 
 // ============================================
@@ -1257,6 +1258,17 @@ function initializeReports() {
                 console.log('🧾 REPORT SAVE batchUpdates:', JSON.parse(JSON.stringify(batchUpdates)));
                 if (Object.keys(batchUpdates).length > 0) {
                     await update(ref(db), batchUpdates);
+                    // 📊 Sync academic progress snapshot ONLY to Student Portal (NEVER touches Audio Levels!)
+                    try {
+                        const touchedIds = [...new Set(pending.map(p => p.studentId))];
+                        const cName = sessionStorage.getItem('selectedCenterName') || '';
+                        await Promise.allSettled(touchedIds.map(sid => {
+                            const cs = cachedStudents.find(x => x.id === sid);
+                            return cs?.data ? syncAcademicProgressOnly(db, sid, cName, cs.data) : null;
+                        }));
+                    } catch (portalErr) {
+                        console.warn('Student Portal progress sync skipped:', portalErr);
+                    }
                     showToast(t('reports.savedSuccess'), 'success');
                     
                     // 🔥 Clear dirty state only for the records that were actually saved

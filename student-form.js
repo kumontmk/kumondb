@@ -1279,10 +1279,9 @@ function initApp() {
     // ============================================
     // 🎧 AUDIO PORTAL TAB STATE & LIVE PREVIEW
     // ============================================
-    let audioPortalState = { enabled: true, customPin: '', levels: {} };
+    let audioPortalState = { enabled: true, customPin: '', levels: {}, levelsInitialized: false };
     let audioPortalLastLoginKey = '';
     let audioPortalSyncedAt = '';
-    let audioActivityLoadedForId = '';
     const apEscapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     function getLiveStudentDraftForAudio() {
@@ -1309,6 +1308,7 @@ function initApp() {
                 enabled: audioPortalState.enabled !== false,
                 customPin: String(audioPortalState.customPin || '').trim(),
                 levels: { ...(audioPortalState.levels || {}) },
+                levelsInitialized: !!audioPortalState.levelsInitialized,
                 lastLoginKey: audioPortalLastLoginKey,
             },
         };
@@ -1316,10 +1316,12 @@ function initApp() {
 
     function loadAudioPortalStateFromRecord(s) {
         const ap = (s && typeof s.audioPortal === 'object' && s.audioPortal) ? s.audioPortal : {};
+        const savedLevels = (ap.levels && typeof ap.levels === 'object') ? { ...ap.levels } : {};
         audioPortalState = {
             enabled: ap.enabled !== false,
             customPin: String(ap.customPin || '').trim(),
-            levels: (ap.levels && typeof ap.levels === 'object') ? { ...ap.levels } : {},
+            levels: savedLevels,
+            levelsInitialized: Boolean(ap.levelsInitialized) || Object.keys(savedLevels).length > 0,
         };
         audioPortalLastLoginKey = String(ap.lastLoginKey || '').trim();
         audioPortalSyncedAt = String(ap.syncedAt || '').trim();
@@ -1335,15 +1337,19 @@ function initApp() {
         const customPinEl = document.getElementById('audioCustomPin');
         const enabled = enabledEl ? !!enabledEl.checked : audioPortalState.enabled !== false;
         const customPin = customPinEl ? customPinEl.value.trim() : String(audioPortalState.customPin || '').trim();
-        // Keep only non-empty levels sorted cleanly for deterministic dirty checks
         const sortedLevels = {};
         Object.keys(audioPortalState.levels || {}).sort().forEach(k => {
-            const val = String(audioPortalState.levels[k] || '').trim();
-            if (val) sortedLevels[k] = val;
+            sortedLevels[k] = String(audioPortalState.levels[k] ?? '').trim();
         });
-        return { enabled, customPin, levels: sortedLevels };
+        return {
+            enabled,
+            customPin,
+            levels: sortedLevels,
+            levelsInitialized: !!audioPortalState.levelsInitialized,
+        };
     }
 
+    let audioActivityLoadedForId = '';
     async function loadAudioActivityForStudent(sid) {
         const card = document.getElementById('audioActivityCard');
         const body = document.getElementById('audioActivityBody');
@@ -1404,22 +1410,23 @@ function initApp() {
         banner.className = 'ap-banner';
         if (ev.status === 'active') {
             banner.classList.add('ap-banner-ok');
-            banner.innerHTML = `✅ <span><strong>Ready &amp; Active:</strong> Account will sync in real time when you click <strong>Save Student</strong>.</span>`;
+            if (ev.portalOnly) {
+                banner.innerHTML = `✅ <span><strong>Student Portal Ready (Profile &amp; Progress):</strong> This student can sign in to view their details &amp; Math progress. Audio exercises apply to English (EFL/ERP) &amp; Chinese.</span>`;
+            } else {
+                banner.innerHTML = `✅ <span><strong>Ready &amp; Active:</strong> Portal profile, progress &amp; locked audio levels will sync in real time when you click <strong>Save Student</strong>. Changing Current Level in Reports will never overwrite Audio Levels.</span>`;
+            }
         } else if (ev.status === 'missing_email') {
             banner.classList.add('ap-banner-warn');
             banner.innerHTML = `⚠️ <span><strong>No Email in System:</strong> Please ask the parent for their email and enter it in the <strong>Contact Info</strong> tab — no other way to log in.</span>`;
         } else if (ev.status === 'missing_pin') {
             banner.classList.add('ap-banner-warn');
             banner.innerHTML = `⚠️ <span><strong>Missing Password Digits:</strong> Add Mom's (or Dad's) phone number in <strong>Contact Info</strong>, or set a Custom Password Override below.</span>`;
-        } else if (ev.status === 'missing_level') {
-            banner.classList.add('ap-banner-warn');
-            banner.innerHTML = `⚠️ <span><strong>Audio Level Needed:</strong> Select an Audio Level below so this student can listen to tracks.</span>`;
         } else if (ev.status === 'disabled') {
             banner.classList.add('ap-banner-muted');
             banner.innerHTML = `⏸️ <span><strong>Portal Disabled:</strong> Toggle <strong>Portal Active</strong> on and click Save to re-enable access.</span>`;
         } else {
             banner.classList.add('ap-banner-muted');
-            banner.innerHTML = `ℹ️ <span><strong>Not Eligible:</strong> Audio Portal is for Current students enrolled in <strong>English EFL</strong>, <strong>English ERP</strong>, <strong>Chinese (Trad)</strong>, or <strong>Chinese (Simp)</strong>.</span>`;
+            banner.innerHTML = `ℹ️ <span><strong>Not Eligible:</strong> Student Portal is for Current enrolled students.</span>`;
         }
 
         // Credentials preview
@@ -1449,13 +1456,16 @@ function initApp() {
             copyBtn.style.opacity = ev.canActivate ? '1' : '0.5';
         }
 
-        // Subject audio level pickers
+        // Subject audio level pickers (strictly locked to audioPortal.levels once initialized)
         if (!ev.eligibleSubjects.length) {
-            levelsBox.innerHTML = `<p class="hint" style="margin:0;">Add a Current English (EFL/ERP) or Chinese (Trad/Simp) subject in the Subjects tab first.</p>`;
+            levelsBox.innerHTML = `<p class="hint" style="margin:0;">Audio exercises apply to Current English (EFL/ERP) and Chinese (Trad/Simp) subjects. Math-only students still get full Profile &amp; Progress access on the Student Portal.</p>`;
         } else {
             levelsBox.innerHTML = ev.eligibleSubjects.map(sub => {
                 const cfg = AUDIO_SUBJECTS[sub.name];
-                const chosen = normalizeAudioLevel(sub.name, audioPortalState.levels?.[sub.name] || sub.fallbackLevel || '');
+                const rawChosen = audioPortalState.levelsInitialized
+                    ? (audioPortalState.levels?.[sub.name] ?? '')
+                    : (audioPortalState.levels?.[sub.name] || sub.fallbackLevel || '');
+                const chosen = normalizeAudioLevel(sub.name, rawChosen);
                 const unlocked = chosen ? getUnlockedLevels(sub.name, chosen) : [];
                 const hasCustomChosen = chosen && !cfg.levels.includes(chosen);
                 const opts = `<option value="">-- Select Level --</option>`
@@ -1464,13 +1474,13 @@ function initApp() {
                         `<option value="${lv}" ${lv === chosen ? 'selected' : ''}>${lv}</option>`
                     ).join('');
                 const unlockText = unlocked.length
-                    ? `🔓 Unlocks ${unlocked.length} level(s): <strong>${unlocked[0]} → ${unlocked[unlocked.length - 1]}</strong>`
-                    : '⚠️ Select a level to unlock tracks';
+                    ? `🔒 Locked Audio Access (${unlocked.length} level${unlocked.length > 1 ? 's' : ''}): <strong>${unlocked[0]} → ${unlocked[unlocked.length - 1]}</strong>`
+                    : '⚠️ Select an audio level to unlock tracks (not auto-overwritten by Reports)';
                 return `
                   <div class="ap-subj-card" style="border-left-color:${cfg.color};">
                     <div class="ap-subj-top">
                       <span class="ap-subj-name">${apEscapeHtml(sub.name)}</span>
-                      <span class="ap-subj-cur">Current Level: <strong>${apEscapeHtml(sub.currentLevel || sub.startLevel || 'Not set')}</strong></span>
+                      <span class="ap-subj-cur">Academic Current Level: <strong>${apEscapeHtml(sub.currentLevel || sub.startLevel || 'Not set')}</strong></span>
                     </div>
                     <div class="ap-subj-controls">
                       <label>Audio Level:</label>
@@ -1486,6 +1496,7 @@ function initApp() {
                     const subj = sel.dataset.subject;
                     if (!audioPortalState.levels) audioPortalState.levels = {};
                     audioPortalState.levels[subj] = sel.value;
+                    audioPortalState.levelsInitialized = true;
                     renderAudioPortalTab();
                 });
             });
@@ -1520,10 +1531,11 @@ function initApp() {
         let updatedCount = 0;
         ev.eligibleSubjects.forEach(sub => {
             if (sub.fallbackLevel) {
-                audioPortalState.levels[sub.name] = sub.fallbackLevel;
+                audioPortalState.levels[sub.name] = normalizeAudioLevel(sub.name, sub.fallbackLevel);
                 updatedCount++;
             }
         });
+        if (updatedCount) audioPortalState.levelsInitialized = true;
         renderAudioPortalTab();
         showToast(updatedCount ? 'Matched Audio Levels to Current Level(s)' : 'No Current Level set in Subjects tab yet', updatedCount ? 'success' : 'info');
     });
@@ -3403,12 +3415,16 @@ async function loadStudentData() {
              });
              if (existingData.poNote) studentData.poNote = existingData.poNote;
              if (existingData.createdAt) studentData.createdAt = existingData.createdAt;
-             if (existingData.audioPortal?.lastLoginKey) {
-                 studentData.audioPortal = {
-                     ...(studentData.audioPortal || {}),
-                     lastLoginKey: existingData.audioPortal.lastLoginKey,
-                     syncedAt: existingData.audioPortal.syncedAt || ''
-                 };
+             if (existingData.audioPortal) {
+                 const audioTabEdited = !originalFormData?.audioPortal
+                     || JSON.stringify(currentFormData.audioPortal) !== JSON.stringify(originalFormData.audioPortal);
+                 studentData.audioPortal = audioTabEdited
+                     ? {
+                         ...(studentData.audioPortal || {}),
+                         lastLoginKey: existingData.audioPortal.lastLoginKey || '',
+                         syncedAt: existingData.audioPortal.syncedAt || ''
+                     }
+                     : { ...existingData.audioPortal };
              }
              // Preserve the stamp so manual grade edits are never re-bumped.
              // Legacy records without a stamp get stamped (grade assumed correct, no bump).
@@ -3436,16 +3452,17 @@ async function loadStudentData() {
             await syncStudentSiblingLinks(savedStudentId);
             // 🔗 Keep family request links up-to-date automatically
             await syncFamilyPortalsSnapshot(savedStudentId, studentData);
-            // 🎧 Real-time sync for Student Audio Portal account & levels
+            // 🎧 Real-time sync for Student Portal profile, progress & locked audio levels
             try {
-                const cName = (allCenters.find(c => c.id === centerId) || {}).name || '';
+                const centerNameMap = Object.fromEntries(allCenters.map(c => [c.id, c.name || '']));
+                const cName = centerNameMap[centerId] || '';
                 const prevKey = studentData.audioPortal?.lastLoginKey || audioPortalLastLoginKey || '';
-                const syncRes = await syncStudentAudioPortal(db, savedStudentId, centerId, cName, studentData, prevKey);
+                const syncRes = await syncStudentAudioPortal(db, savedStudentId, centerId, cName, studentData, prevKey, centerNameMap);
                 if (syncRes?.synced) {
                     audioPortalLastLoginKey = syncRes.loginKey || '';
                 }
             } catch (audioErr) {
-                console.warn('🎧 Audio Portal sync skipped (check RTDB rules for publicAudioLogin):', audioErr);
+                console.warn('🎧 Student Portal sync skipped:', audioErr);
             }
             showToast(isEdit ? t('studentForm.updated') : t('studentForm.added'), 'success');
             setTimeout(() => navigateBack(), 1500);
