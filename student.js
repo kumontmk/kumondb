@@ -4,7 +4,15 @@
 // ============================================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getDatabase, ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {
+  getAuth,
+  signInAnonymously,
+  signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
   DEFAULT_AUDIO_API_URL,
   ALL_ACADEMIC_SUBJECTS,
@@ -13,6 +21,7 @@ import {
   normalizeEmail,
   isValidEmail,
   normalizeAudioLevel,
+  parseKumonLevelAndWS,
 } from './audio-portal-shared.js';
 
 const firebaseConfig = {
@@ -65,8 +74,9 @@ const I18N = {
     viewProgressBtn: '📈 View Progress',
     listenAudioBtn: '🎧 Listen Audio',
     levelJourney: 'Kumon Level Journey',
-    progressChartTitle: 'Start to Now Chart',
-    tapPointHint: 'Tap any point to see the level & worksheet for that month.',
+    progressChartTitle: 'Level-by-Level Progress',
+    tapPointHint: 'Tap any level bar to see details. Swipe horizontally to see all levels.',
+    adminLoginLink: 'Teacher / Staff Sign In',
     monthlyTimeline: 'Monthly Milestones',
     noProgressTitle: 'Progress history syncing soon',
     noProgressDesc: 'Your Kumon centre will sync your monthly progress records shortly.',
@@ -110,8 +120,8 @@ const I18N = {
     lblCenter: 'Centre',
   },
   'zh-TW': {
-    appTitle: 'My Kumon 功文學生專區',
-    loginSub: '查看學習進度歷程，隨時收聽功文音頻練習',
+    appTitle: 'My Kumon 公文學生專區',
+    loginSub: '查看學習進度歷程，隨時收聽公文音頻練習',
     emailLabel: '登記電郵',
     emailPlaceholder: 'parent@example.com',
     pinLabel: '密碼（電話號碼後 4 位）',
@@ -119,7 +129,7 @@ const I18N = {
     pinHint: '預設為媽媽電話後 4 位（若無則為爸爸電話後 4 位）。',
     rememberMe: '在此裝置保持登入',
     signInBtn: '登入',
-    noEmailHelp: '尚未登記電郵？請聯絡您的功文中心補填電郵，暫無其他登入方式。',
+    noEmailHelp: '尚未登記電郵？請聯絡您的公文中心補填電郵，暫無其他登入方式。',
     whoPracticing: '今天是哪位同學登入？',
     chooseProfile: '點擊名字進入專屬學習專區',
     signOut: '登出',
@@ -135,12 +145,13 @@ const I18N = {
     studentDetails: '學生資料',
     viewProgressBtn: '📈 查看進度',
     listenAudioBtn: '🎧 收聽音頻',
-    levelJourney: '功文級別歷程',
-    progressChartTitle: '由起點至今的進度圖表',
-    tapPointHint: '點擊圖表上的圓點可查看該月份級別與頁數。',
+    levelJourney: '公文級別歷程',
+    progressChartTitle: '逐級進階圖表（每級進度）',
+    tapPointHint: '點擊任何級別長條查看詳情，左右滑動可瀏覽所有級別。',
+    adminLoginLink: '老師 / 職員登入',
     monthlyTimeline: '每月進度紀錄',
     noProgressTitle: '進度紀錄同步中',
-    noProgressDesc: '功文中心稍後將同步您的每月學習進度。',
+    noProgressDesc: '公文中心稍後將同步您的每月學習進度。',
     startedAt: '起步級別',
     currentLevel: '現時級別',
     levelUp: '⬆ 升級！',
@@ -155,7 +166,7 @@ const I18N = {
     errInvalidEmail: '請輸入有效的電郵地址。',
     errShortPin: '請輸入 4 位密碼（電話號碼後 4 位）。',
     errNotFound: '找不到帳號。請檢查電郵及電話後 4 位，或請中心協助啟用帳號。',
-    errDisabled: '此學生專區帳號目前暫停使用，請聯絡功文中心。',
+    errDisabled: '此學生專區帳號目前暫停使用，請聯絡公文中心。',
     errNetwork: '無法連線到伺服器，請檢查網絡連線。',
     noAudioYetTitle: '此級別音頻即將上線',
     noAudioYetDesc: '級別 {lvl} 暫未上載音頻檔案，您可先複習其他已開放級別或向老師查詢。',
@@ -207,8 +218,9 @@ const I18N = {
     viewProgressBtn: '📈 查看进度',
     listenAudioBtn: '🎧 收听音频',
     levelJourney: '公文级别历程',
-    progressChartTitle: '由起点至今的进度图表',
-    tapPointHint: '点击图表上的圆点可查看该月份级别与页数。',
+    progressChartTitle: '逐级进阶图表（每级进度）',
+    tapPointHint: '点击任何级别长条查看详情，左右滑动可浏览所有级别。',
+    adminLoginLink: '老师 / 职员登录',
     monthlyTimeline: '每月进度记录',
     noProgressTitle: '进度记录同步中',
     noProgressDesc: '公文中心稍后将同步您的每月学习进度。',
@@ -290,6 +302,8 @@ let loginKey = '';
 let bucketStudents = {};
 let activeStudentId = '';
 let activeStudent = null;
+let isAdminMode = false;
+let adminUser = null;
 let unsubscribeStudent = null;
 let activePortalTab = 'home'; // 'home' | 'progress' | 'audio'
 
@@ -368,22 +382,61 @@ function fmtDurationSince(startDate) {
 }
 
 function getAcademicSubjectsForStudent(stu) {
+  let list = [];
   if (Array.isArray(stu?.academicSubjects) && stu.academicSubjects.length) {
-    return stu.academicSubjects;
+    list = stu.academicSubjects;
+  } else {
+    const audioSubs = stu?.subjects || {};
+    list = Object.entries(audioSubs).map(([name, info]) => ({
+      name,
+      status: 'current',
+      startDate: '',
+      startLevel: info?.level || '',
+      startWS: 0,
+      currentLevel: info?.level || '',
+      currentWS: 0,
+      timeslots: [],
+      progress: [],
+    }));
   }
-  // Graceful fallback for accounts synced before academicSubjects existed
-  const audioSubs = stu?.subjects || {};
-  return Object.entries(audioSubs).map(([name, info]) => ({
-    name,
-    status: 'current',
-    startDate: '',
-    startLevel: info?.level || '',
-    startWS: 0,
-    currentLevel: info?.level || '',
-    currentWS: 0,
-    timeslots: [],
-    progress: [],
-  }));
+
+  // Re-parse any embedded WS strings (e.g. "M200", "M180", "3A150") cleanly on the fly
+  // so even previously synced records immediately display the true Level & WS!
+  return list.map(sub => {
+    const cleanProg = (Array.isArray(sub.progress) ? sub.progress : Object.values(sub.progress || {}))
+      .filter(p => p && p.month && p.currLevel)
+      .map(p => {
+        const parsed = parseKumonLevelAndWS(sub.name, p.currLevel, p.currWS);
+        return { month: String(p.month).trim(), currLevel: parsed.level, currWS: parsed.ws };
+      })
+      .sort((a, b) => a.month.localeCompare(b.month));
+
+    const latestProg = cleanProg.length ? cleanProg[cleanProg.length - 1] : null;
+    const firstProg = cleanProg.length ? cleanProg[0] : null;
+    const parsedStart = parseKumonLevelAndWS(sub.name, sub.startLevel || firstProg?.currLevel || sub.currentLevel || '', sub.startWS);
+    const parsedCurr = parseKumonLevelAndWS(sub.name, sub.currentLevel || latestProg?.currLevel || sub.startLevel || '', sub.currentWS);
+
+    // If latest monthly milestone is ahead of stored currentLevel (or same level with newer WS), use latest!
+    let finalCurrLevel = parsedCurr.level || latestProg?.currLevel || parsedStart.level;
+    let finalCurrWS = parsedCurr.ws;
+    if (latestProg?.currLevel) {
+      const cIdx = levelIndexFor(sub.name, finalCurrLevel);
+      const lIdx = levelIndexFor(sub.name, latestProg.currLevel);
+      if (lIdx > cIdx || (lIdx === cIdx && latestProg.currWS > 0)) {
+        finalCurrLevel = latestProg.currLevel;
+        finalCurrWS = latestProg.currWS || finalCurrWS;
+      }
+    }
+
+    return {
+      ...sub,
+      startLevel: parsedStart.level,
+      startWS: parsedStart.ws,
+      currentLevel: finalCurrLevel,
+      currentWS: finalCurrWS,
+      progress: cleanProg,
+    };
+  });
 }
 
 function levelIndexFor(subjectName, level) {
@@ -568,15 +621,153 @@ function logoutStudent() {
   audioEl.pause();
   audioEl.src = '';
   clearSession();
+  if (isAdminMode) {
+    signOut(auth).catch(() => {});
+  }
+  isAdminMode = false;
+  adminUser = null;
   loginKey = '';
   bucketStudents = {};
   activeStudentId = '';
   activeStudent = null;
   catalogSubjects = [];
   currentTrack = null;
+  document.getElementById('adminAudioBanner')?.classList.add('hidden');
+  document.getElementById('audioStatsStrip')?.classList.remove('hidden');
+  document.getElementById('bottomNav')?.classList.remove('hidden');
   document.getElementById('miniPlayer')?.classList.add('hidden');
   document.getElementById('playerSheet')?.classList.add('hidden');
   showView('loginView');
+}
+
+// ------------------------------------------------------------
+// Teacher / Staff Mode (Any Verified Firebase User → All Audio + AT/DT)
+// ------------------------------------------------------------
+async function verifyAdminFirebaseUser(user) {
+  if (!user || user.isAnonymous) return false;
+  if (normalizeEmail(user.email) === 'kumonchamps@gmail.com') return true;
+  try {
+    const snap = await get(ref(db, `users/${user.uid}`));
+    if (snap.exists()) {
+      const u = snap.val() || {};
+      // Allow any verified teacher/staff user present in Firebase `users`
+      if (u.isVerified !== false) return true;
+    }
+  } catch (err) {
+    console.warn('Staff user check:', err);
+  }
+  return false;
+}
+
+async function enterAdminMode(user) {
+  if (unsubscribeStudent) { unsubscribeStudent(); unsubscribeStudent = null; }
+  isAdminMode = true;
+  adminUser = user;
+  activeStudentId = '';
+  activeStudent = null;
+  apiUrl = await getAudioApiUrl(db);
+
+  let staffDisplay = user.displayName || user.email || 'Kumon Staff';
+  try {
+    const snap = await get(ref(db, `users/${user.uid}`));
+    if (snap.exists()) {
+      const u = snap.val() || {};
+      staffDisplay = u.englishName || u.chineseName || staffDisplay;
+    }
+  } catch {}
+
+  showView('appView');
+  document.getElementById('studentNameDisplay').textContent = staffDisplay;
+  document.getElementById('studentCenterDisplay').textContent = user.email || 'Teacher / Staff Audio';
+  document.getElementById('studentAvatar').textContent = staffDisplay.trim().charAt(0).toUpperCase() || 'T';
+  document.getElementById('switchProfileBtn')?.classList.add('hidden');
+
+  // Show Full Audio Library directly
+  document.getElementById('bottomNav')?.classList.add('hidden');
+  document.getElementById('audioStatsStrip')?.classList.add('hidden');
+  document.getElementById('resumeCard')?.classList.add('hidden');
+  document.getElementById('adminAudioBanner')?.classList.remove('hidden');
+  switchPortalTab('audio');
+
+  await fetchAdminCatalog();
+}
+
+async function fetchAdminCatalog() {
+  const loader = document.getElementById('tracksLoading');
+  const errBox = document.getElementById('tracksError');
+  const audioHeader = document.getElementById('audioLevelHeader');
+  const searchWrap = document.getElementById('audioSearchWrap');
+  audioHeader?.classList.remove('hidden');
+  searchWrap?.classList.remove('hidden');
+  loader?.classList.remove('hidden');
+  errBox?.classList.add('hidden');
+
+  try {
+    if (!adminUser) throw new Error('Admin session expired');
+    const idToken = await adminUser.getIdToken(true);
+    const res = await fetch(`${apiUrl}?action=admin_catalog`, {
+      headers: { Authorization: `Bearer ${idToken}` },
+      cache: 'no-store',
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+    // Convert Synology folders into the exact same subject/level format used by the player!
+    // Put AT-DT right at the front or clearly marked with 🔒
+    const folderLabelMap = {
+      'EFL': 'English EFL',
+      'ERP': 'English ERP',
+      'Chinese': 'Chinese',
+      'AT-DT': 'AT / DT (Staff Only)',
+    };
+    const folders = (json.folders || []).slice().sort((a, b) => {
+      if (a.adminOnly && !b.adminOnly) return -1;
+      if (!a.adminOnly && b.adminOnly) return 1;
+      return String(a.folder).localeCompare(String(b.folder));
+    });
+
+    catalogSubjects = folders.map(f => ({
+      name: folderLabelMap[f.folder] || f.folder,
+      folder: f.folder,
+      adminOnly: !!f.adminOnly,
+      assignedLevel: f.levels?.length ? `${f.levels.length} ${f.adminOnly ? 'section(s)' : 'level(s)'}` : 'Empty',
+      levels: (f.levels || []).map(lv => ({
+        level: lv.level,
+        isAssigned: false,
+        available: (lv.trackCount || 0) > 0,
+        trackCount: lv.trackCount || 0,
+        groups: lv.groups || [],
+      })),
+    }));
+
+    if (!catalogSubjects.length) {
+      document.getElementById('subjectTabs').innerHTML = '';
+      document.getElementById('levelChips').innerHTML = '';
+      document.getElementById('tracksContainer').innerHTML = `
+        <div class="empty-state"><span>📂</span><strong>No audio folders found on Synology</strong></div>`;
+      return;
+    }
+
+    if (!catalogSubjects.some(s => s.name === selectedSubjectName)) {
+      selectedSubjectName = catalogSubjects[0].name;
+    }
+    const activeSub = catalogSubjects.find(s => s.name === selectedSubjectName) || catalogSubjects[0];
+    if (!activeSub.levels.some(l => l.level === selectedLevel)) {
+      selectedLevel = activeSub.levels[0]?.level || '';
+    }
+
+    renderSubjectTabs();
+    renderLevelChips();
+    renderTracks();
+  } catch (err) {
+    console.error('Admin catalog error:', err);
+    if (errBox) {
+      errBox.textContent = `Could not load Synology admin library (${err.message})`;
+      errBox.classList.remove('hidden');
+    }
+  } finally {
+    loader?.classList.add('hidden');
+  }
 }
 
 // ------------------------------------------------------------
@@ -746,14 +937,13 @@ function renderProgressTab() {
   const subs = getAcademicSubjectsForStudent(activeStudent);
   const tabsWrap = document.getElementById('progSubjectTabs');
   const heroEl = document.getElementById('progHeroCard');
-  const ladderCard = document.getElementById('progLadderCard');
   const chartCard = document.getElementById('progChartCard');
   const tlCard = document.getElementById('progTimelineCard');
   const emptyEl = document.getElementById('progEmptyState');
 
   if (!subs.length) {
     tabsWrap.innerHTML = '';
-    [heroEl, ladderCard, chartCard, tlCard].forEach(el => el?.classList.add('hidden'));
+    [heroEl, chartCard, tlCard].forEach(el => el?.classList.add('hidden'));
     emptyEl?.classList.remove('hidden');
     return;
   }
@@ -801,51 +991,23 @@ function renderProgressTab() {
       <div class="ph-box">
         <span class="ph-kicker">${esc(t('currentLevel'))}</span>
         <span class="ph-lvl now">${esc(sub.currentLevel || '—')}</span>
-        <span class="ph-sub">${sub.currentWS ? `WS ${sub.currentWS}` : 'Now'}</span>
+        <span class="ph-sub">${sub.currentWS ? `WS ${sub.currentWS} / 200` : 'Now'}</span>
       </div>
     </div>
   `;
 
-  // 2. Visual Kumon Level Ladder Bar
+  // 2. Level-by-Level Staircase Progress Chart (shows EVERY single level from Start → Current + Next!)
+  const milestones = buildMilestonesForSubject(sub);
   const sIdx = levelIndexFor(sub.name, sub.startLevel);
   const cIdx = levelIndexFor(sub.name, sub.currentLevel);
   if (cfg.levels.length && (sIdx >= 0 || cIdx >= 0)) {
-    ladderCard.classList.remove('hidden');
-    const fromIdx = Math.max(0, Math.min(sIdx >= 0 ? sIdx : cIdx, cIdx >= 0 ? cIdx : sIdx));
-    const toIdx = Math.min(cfg.levels.length - 1, Math.max(sIdx, cIdx) + 3);
-    const slice = cfg.levels.slice(fromIdx, toIdx + 1);
-    document.getElementById('progLadderMeta').textContent = `${sub.startLevel || '—'} → ${sub.currentLevel || '—'}`;
-    document.getElementById('progLadderTrack').innerHTML = slice.map((lv, offset) => {
-      const absIdx = fromIdx + offset;
-      let cls = '';
-      if (absIdx === cIdx) cls = 'current';
-      else if (absIdx === sIdx) cls = 'start';
-      else if (sIdx >= 0 && cIdx >= 0 && absIdx > sIdx && absIdx < cIdx) cls = 'passed';
-      return `<div class="ladder-step ${cls}">${esc(lv)}</div>`;
-    }).join('');
-  } else {
-    ladderCard.classList.add('hidden');
-  }
-
-  // 3. Interactive SVG Start-to-Now Progress Chart
-  const milestones = buildMilestonesForSubject(sub);
-  const chartPoints = milestones
-    .map(m => {
-      const idx = levelIndexFor(sub.name, m.level);
-      if (idx < 0) return null;
-      const wsFrac = Math.min(0.95, Math.max(0, (Number(m.ws || 0)) / 200));
-      return { ...m, yVal: idx + wsFrac, lvlIdx: idx };
-    })
-    .filter(Boolean);
-
-  if (chartPoints.length >= 2) {
     chartCard.classList.remove('hidden');
-    renderSvgProgressChart(chartPoints, cfg);
+    renderLevelByLevelChart(sub, cfg, milestones, sIdx, cIdx);
   } else {
     chartCard.classList.add('hidden');
   }
 
-  // 4. Monthly Milestones Timeline (newest first)
+  // 3. Monthly Milestones Timeline (newest first, with worksheet progress bar & +WS badges!)
   if (milestones.length) {
     tlCard.classList.remove('hidden');
     document.getElementById('progTimelineCount').textContent = `${milestones.length} milestone${milestones.length > 1 ? 's' : ''}`;
@@ -854,96 +1016,140 @@ function renderProgressTab() {
       const prevIdx = prev ? levelIndexFor(sub.name, prev.level) : -1;
       const curIdx = levelIndexFor(sub.name, m.level);
       const isLevelUp = !m.isStart && prevIdx >= 0 && curIdx > prevIdx;
-      return { ...m, isLevelUp };
+      const wsDelta = (!m.isStart && prev && curIdx === prevIdx && m.ws > (prev.ws || 0))
+        ? (m.ws - (prev.ws || 0))
+        : 0;
+      return { ...m, isLevelUp, wsDelta };
     }).reverse();
 
-    document.getElementById('progTimelineList').innerHTML = enriched.map(m => `
-      <div class="tl-item ${m.isLevelUp ? 'levelup' : ''} ${m.isStart ? 'start-row' : ''}">
-        <span class="tl-month">${esc(m.label)}</span>
-        <div class="tl-body">
-          <span class="tl-lvl">Level ${esc(m.level)}</span>
-          ${m.ws ? `<span class="tl-ws">WS ${esc(m.ws)}</span>` : ''}
+    document.getElementById('progTimelineList').innerHTML = enriched.map(m => {
+      const wsPct = m.ws ? Math.min(100, Math.max(4, Math.round((m.ws / 200) * 100))) : 0;
+      return `
+        <div class="tl-item ${m.isLevelUp ? 'levelup' : ''} ${m.isStart ? 'start-row' : ''}">
+          <span class="tl-month">${esc(m.label)}</span>
+          <div class="tl-body">
+            <div>
+              <span class="tl-lvl">Level ${esc(m.level)}</span>
+              ${m.ws ? `<span class="tl-ws">WS ${esc(m.ws)} / 200</span>` : ''}
+            </div>
+            ${m.ws ? `<div class="tl-ws-bar"><div class="tl-ws-fill" style="width:${wsPct}%;background:${cfg.color || '#0284c7'};"></div></div>` : ''}
+          </div>
+          ${m.isStart ? `<span class="tl-badge start">${esc(t('startedBadge'))}</span>` : ''}
+          ${m.isLevelUp ? `<span class="tl-badge">${esc(t('levelUp'))}</span>` : ''}
+          ${!m.isLevelUp && m.wsDelta > 0 ? `<span class="tl-badge wsup">+${m.wsDelta} ws ⬆</span>` : ''}
         </div>
-        ${m.isStart ? `<span class="tl-badge start">${esc(t('startedBadge'))}</span>` : ''}
-        ${m.isLevelUp ? `<span class="tl-badge">${esc(t('levelUp'))}</span>` : ''}
-      </div>
-    `).join('');
+      `;
+    }).join('');
   } else {
     tlCard.classList.add('hidden');
   }
 }
 
-function renderSvgProgressChart(points, cfg) {
+function renderLevelByLevelChart(sub, cfg, milestones, sIdx, cIdx) {
   const wrap = document.getElementById('progChartWrap');
   const selectedEl = document.getElementById('progChartSelected');
-  const W = Math.max(340, points.length * 56);
-  const H = 215;
-  const padL = 42, padR = 22, padT = 18, padB = 34;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
+  const color = cfg.color || '#0284c7';
 
-  const minIdx = Math.max(0, Math.min(...points.map(p => p.lvlIdx)));
-  const maxIdx = Math.min(cfg.levels.length - 1, Math.max(...points.map(p => p.lvlIdx)) + 1);
-  const ySpan = Math.max(1, maxIdx - minIdx);
+  const startPos = sIdx >= 0 ? sIdx : cIdx;
+  const curPos = cIdx >= 0 ? cIdx : sIdx;
+  const lowPos = Math.min(startPos, curPos);
+  const highPos = Math.max(startPos, curPos);
+  const endPos = Math.min(cfg.levels.length - 1, highPos + 1); // include 1 next target level ahead!
 
-  const xOf = (i) => padL + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
-  const yOf = (val) => padT + plotH - ((val - minIdx) / ySpan) * plotH;
-
-  // Y-axis gridlines (level names)
-  const stepY = ySpan > 7 ? Math.ceil(ySpan / 6) : 1;
-  let gridSvg = '';
-  for (let li = minIdx; li <= maxIdx; li += stepY) {
-    const y = yOf(li);
-    gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3"/>`;
-    gridSvg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" font-weight="700" fill="#64748b">${esc(cfg.levels[li] || '')}</text>`;
+  // Map any recorded monthly milestone per level (keep latest month + WS for that level)
+  const levelMonthMap = new Map();
+  for (const m of milestones) {
+    const key = normalizeAudioLevel(sub.name, m.level);
+    levelMonthMap.set(key, m);
   }
 
-  const coords = points.map((p, i) => ({ x: xOf(i), y: yOf(p.yVal), p }));
-  const lineD = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-  const areaD = `${lineD} L${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+  const levelsSlice = [];
+  for (let i = lowPos; i <= endPos; i++) {
+    const lv = cfg.levels[i];
+    const isStart = i === startPos;
+    const isCurrent = i === curPos;
+    const isNext = i > curPos;
+    const isCompleted = i < curPos;
+    const recorded = levelMonthMap.get(lv) || null;
+    const curWs = isCurrent ? (Number(sub.currentWS || recorded?.ws || 0)) : 0;
+    const wsPct = isCurrent ? (curWs > 0 ? Math.min(100, Math.max(12, Math.round((curWs / 200) * 100))) : 55) : 100;
 
-  // X-axis labels (thin out if many months)
-  const stepX = points.length > 8 ? Math.ceil(points.length / 6) : 1;
-  let xLabelsSvg = '';
-  coords.forEach((c, i) => {
-    if (i === 0 || i === coords.length - 1 || i % stepX === 0) {
-      xLabelsSvg += `<text x="${c.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#64748b">${esc(c.p.shortLabel)}</text>`;
+    let monthTag = '';
+    if (isStart && sub.startDate) monthTag = sub.startDate.slice(2, 7);
+    else if (recorded && recorded.shortLabel && recorded.shortLabel !== 'Now' && recorded.shortLabel !== 'Start') {
+      monthTag = recorded.shortLabel;
     }
-  });
 
-  const color = cfg.color || '#0284c7';
-  const dotsSvg = coords.map((c, i) => `
-    <g class="chart-pt" data-pt="${i}" style="cursor:pointer;">
-      <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="12" fill="transparent"/>
-      <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${i === coords.length - 1 ? 6 : 4.5}" fill="#fff" stroke="${color}" stroke-width="3"/>
-    </g>
-  `).join('');
+    levelsSlice.push({ lv, stepIdx: i - lowPos, isStart, isCurrent, isNext, isCompleted, curWs, wsPct, monthTag, recorded });
+  }
+
+  const totalSteps = Math.max(1, levelsSlice.length - 1);
+  const minH = 44;
+  const maxH = 152;
 
   wrap.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Student Progress Chart">
-      <defs>
-        <linearGradient id="progGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${color}" stop-opacity="0.28"/>
-          <stop offset="100%" stop-color="${color}" stop-opacity="0.02"/>
-        </linearGradient>
-      </defs>
-      ${gridSvg}
-      <path d="${areaD}" fill="url(#progGrad)"/>
-      <path d="${lineD}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      ${xLabelsSvg}
-      ${dotsSvg}
-    </svg>
+    <div class="lvl-chart-bars" style="--bar-color:${color};">
+      ${levelsSlice.map((item, idx) => {
+        const barH = Math.round(minH + (item.stepIdx / totalSteps) * (maxH - minH));
+        const cls = [
+          'lvl-bar-col',
+          item.isStart ? 'is-start' : '',
+          item.isCurrent ? 'is-current selected' : '',
+          item.isCompleted ? 'is-completed' : '',
+          item.isNext ? 'is-next' : '',
+        ].filter(Boolean).join(' ');
+        const topTag = item.isCurrent
+          ? '★ Now'
+          : (item.isStart ? '🚀 Start' : (item.isNext ? 'Next' : ''));
+        const innerTxt = item.isCurrent
+          ? (item.curWs ? `${item.curWs}` : 'NOW')
+          : (item.isCompleted ? '✓' : '…');
+
+        return `
+          <button type="button" class="${cls}" data-bar-idx="${idx}">
+            <span class="lvl-bar-top-tag">${esc(topTag)}</span>
+            <div class="lvl-bar-body" style="height:${barH}px;">
+              ${item.isCurrent ? `<div class="lvl-bar-fill" style="height:${item.wsPct}%;"></div>` : ''}
+              <span class="lvl-bar-inner-txt">${esc(innerTxt)}</span>
+            </div>
+            <span class="lvl-bar-label">${esc(item.lv)}</span>
+            <span class="lvl-bar-month">${esc(item.monthTag)}</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
   `;
 
-  const setPointLabel = (i) => {
-    const pt = points[i];
-    if (!pt || !selectedEl) return;
-    selectedEl.textContent = `${pt.label}: Level ${pt.level}${pt.ws ? ` · WS ${pt.ws}` : ''}`;
+  const describeItem = (item) => {
+    if (!item || !selectedEl) return;
+    if (item.isCurrent) {
+      const wsInfo = item.curWs ? ` · WS ${item.curWs}/200 (${Math.round((item.curWs / 200) * 100)}%)` : '';
+      const mInfo = item.recorded?.label && item.recorded.label !== 'Now' ? ` · ${item.recorded.label}` : '';
+      selectedEl.textContent = `Level ${item.lv} (Current)${wsInfo}${mInfo}`;
+    } else if (item.isStart) {
+      selectedEl.textContent = `Level ${item.lv} (Started${sub.startDate ? ' ' + sub.startDate.slice(0, 7) : ''})`;
+    } else if (item.isNext) {
+      selectedEl.textContent = `Level ${item.lv} (Next Goal)`;
+    } else {
+      const mInfo = item.recorded?.label ? ` · ${item.recorded.label}` : '';
+      selectedEl.textContent = `Level ${item.lv} · Completed ✓${mInfo}`;
+    }
   };
-  setPointLabel(points.length - 1);
 
-  wrap.querySelectorAll('.chart-pt').forEach(g => {
-    g.addEventListener('click', () => setPointLabel(Number(g.dataset.pt)));
+  const curItem = levelsSlice.find(x => x.isCurrent) || levelsSlice[levelsSlice.length - 1];
+  describeItem(curItem);
+
+  wrap.querySelectorAll('.lvl-bar-col').forEach(btn => {
+    btn.addEventListener('click', () => {
+      wrap.querySelectorAll('.lvl-bar-col').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      describeItem(levelsSlice[Number(btn.dataset.barIdx)]);
+    });
+  });
+
+  // Auto-scroll horizontally to bring Current Level comfortably into view on mobile
+  requestAnimationFrame(() => {
+    wrap.scrollLeft = wrap.scrollWidth;
   });
 }
 
@@ -1028,8 +1234,8 @@ async function fetchCatalog(nocache = false) {
 function renderSubjectTabs() {
   const wrap = document.getElementById('subjectTabs');
   wrap.innerHTML = catalogSubjects.map(s => `
-    <button type="button" class="subj-tab ${s.name === selectedSubjectName ? 'active' : ''}" data-subj="${esc(s.name)}">
-      <span>${s.name.includes('Chinese') ? '🀄' : '🔤'}</span>
+    <button type="button" class="subj-tab ${s.adminOnly ? 'admin-only-tab' : ''} ${s.name === selectedSubjectName ? 'active' : ''}" data-subj="${esc(s.name)}">
+      <span>${s.adminOnly ? '🔒' : (s.name.includes('Chinese') ? '🀄' : '🔤')}</span>
       <span>${esc(s.name)}</span>
     </button>
   `).join('');
@@ -1053,7 +1259,7 @@ function renderLevelChips() {
   const sub = catalogSubjects.find(s => s.name === selectedSubjectName);
   if (!sub) return;
 
-  if (hint) hint.textContent = `7A → ${sub.assignedLevel}`;
+  if (hint) hint.textContent = isAdminMode ? sub.assignedLevel : `7A → ${sub.assignedLevel}`;
   wrap.innerHTML = sub.levels.map(lv => `
     <button type="button" class="lvl-chip ${lv.level === selectedLevel ? 'active' : ''} ${lv.available ? '' : 'unavailable'}" data-lvl="${esc(lv.level)}">
       ${lv.isAssigned ? '<span class="lvl-star">★</span>' : ''}
@@ -1090,6 +1296,15 @@ function renderTracks() {
 
   if (!lvlObj || !lvlObj.available || !lvlObj.groups?.length) {
     cdWrap.classList.add('hidden');
+    if (isAdminMode && sub?.adminOnly) {
+      listWrap.innerHTML = `
+        <div class="empty-state">
+          <span>🔒</span>
+          <strong>No AT / DT tracks uploaded yet</strong>
+          <p>Upload audio files into Synology File Station → <code>KumonAudio / AT-DT / ${esc(selectedLevel || 'AT')}</code> and tap <strong>Refresh</strong>.</p>
+        </div>`;
+      return;
+    }
     listWrap.innerHTML = `
       <div class="empty-state">
         <span>🎧</span>
@@ -1632,11 +1847,100 @@ document.getElementById('abLoopBtn')?.addEventListener('click', () => {
 
 window.addEventListener('pagehide', flushListenSeconds);
 
+// Admin Login toggle & handlers
+const showAdminPanel = (show) => {
+  document.getElementById('loginForm')?.classList.toggle('hidden', show);
+  document.querySelector('.login-help')?.classList.toggle('hidden', show);
+  document.querySelector('.admin-switch-wrap')?.classList.toggle('hidden', show);
+  document.getElementById('adminLoginPanel')?.classList.toggle('hidden', !show);
+};
+
+document.getElementById('showAdminLoginBtn')?.addEventListener('click', () => showAdminPanel(true));
+document.getElementById('backToStudentLoginBtn')?.addEventListener('click', () => showAdminPanel(false));
+
+async function completeAdminSignIn(user) {
+  const errEl = document.getElementById('adminLoginError');
+  const ok = await verifyAdminFirebaseUser(user);
+  if (!ok) {
+    await signOut(auth).catch(() => {});
+    if (errEl) {
+      errEl.textContent = 'Access denied: Account must be a verified teacher/staff user in Kumon DB.';
+      errEl.classList.remove('hidden');
+    }
+    return;
+  }
+  clearSession();
+  await enterAdminMode(user);
+}
+
+document.getElementById('adminGoogleBtn')?.addEventListener('click', async () => {
+  const btn = document.getElementById('adminGoogleBtn');
+  const errEl = document.getElementById('adminLoginError');
+  errEl?.classList.add('hidden');
+  btn.disabled = true;
+  try {
+    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    await completeAdminSignIn(cred.user);
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = err.message || 'Google sign-in failed.';
+      errEl.classList.remove('hidden');
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('adminLoginForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('adminSubmitBtn');
+  const errEl = document.getElementById('adminLoginError');
+  errEl?.classList.add('hidden');
+  const email = normalizeEmail(document.getElementById('adminEmail')?.value);
+  const pw = document.getElementById('adminPassword')?.value || '';
+  if (!email || !pw) {
+    errEl.textContent = 'Please enter your admin email and password.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email, pw);
+    await completeAdminSignIn(cred.user);
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = 'Invalid admin email or password.';
+      errEl.classList.remove('hidden');
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('adminRefreshAudioBtn')?.addEventListener('click', () => {
+  if (isAdminMode) fetchAdminCatalog();
+});
+
 // ------------------------------------------------------------
-// Boot — restore saved session if available
+// Boot — restore Admin Firebase session OR saved Student session
 // ------------------------------------------------------------
 applyLanguage();
 (async function boot() {
+  // Check if an Admin user is already signed in on this device
+  const existingUser = await new Promise((resolve) => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      unsub();
+      resolve(u);
+    });
+  });
+  if (existingUser && !existingUser.isAnonymous) {
+    const isAdmin = await verifyAdminFirebaseUser(existingUser);
+    if (isAdmin) {
+      await enterAdminMode(existingUser);
+      return;
+    }
+  }
+
   const saved = loadSavedSession();
   if (saved?.key) {
     try {

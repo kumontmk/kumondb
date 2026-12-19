@@ -512,10 +512,10 @@ async function loadSynologyLibrary() {
     }
 
     body.innerHTML = json.folders.map(f => `
-      <div class="am-folder-card">
+      <div class="am-folder-card" ${f.adminOnly ? 'style="border-color:#f59e0b;background:#fffbeb;"' : ''}>
         <div class="am-folder-title">
-          <span>📁 ${esc(f.folder)}</span>
-          <span class="am-pill am-pill-ok">${f.levelCount} level(s) · ${f.trackCount} track(s)</span>
+          <span>${f.adminOnly ? '🔒' : '📁'} ${esc(f.folder)}${f.adminOnly ? ' <span class="am-pill am-pill-amber" style="margin-left:0.35rem;">Staff Only</span>' : ''}</span>
+          <span class="am-pill am-pill-ok">${f.levelCount} ${f.adminOnly ? 'section(s)' : 'level(s)'} · ${f.trackCount} track(s)</span>
         </div>
         ${f.levels.map(lv => `
           <details class="am-level-block" ${f.levels.length <= 2 ? 'open' : ''}>

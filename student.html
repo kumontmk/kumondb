@@ -70,6 +70,38 @@
       <div class="login-help">
         <span data-i18n="noEmailHelp">No email registered yet? Please contact your Kumon centre to add your email.</span>
       </div>
+
+      <div class="admin-switch-wrap">
+        <button type="button" id="showAdminLoginBtn" class="btn-link-subtle">🔐 <span data-i18n="adminLoginLink">Teacher / Staff Sign In</span></button>
+      </div>
+
+      <!-- Teacher / Staff Login Panel (any verified Firebase user) -->
+      <div id="adminLoginPanel" class="admin-login-panel hidden">
+        <div class="admin-login-head">
+          <strong>🔐 Teacher / Staff Audio Access</strong>
+          <button type="button" id="backToStudentLoginBtn" class="btn-link-subtle">← Student Login</button>
+        </div>
+        <p class="field-hint" style="margin:0 0 0.9rem;">Sign in with your Kumon DB teacher/staff account to access all audio tracks &amp; AT/DT.</p>
+
+        <button type="button" id="adminGoogleBtn" class="btn-google btn-full">
+          <span>G</span> <span>Continue with Google</span>
+        </button>
+
+        <div class="admin-divider"><span>or email &amp; password</span></div>
+
+        <form id="adminLoginForm" class="login-form" novalidate>
+          <div class="field">
+            <label for="adminEmail">Email</label>
+            <input type="email" id="adminEmail" inputmode="email" autocomplete="email" placeholder="Enter staff email" required>
+          </div>
+          <div class="field">
+            <label for="adminPassword">Password</label>
+            <input type="password" id="adminPassword" autocomplete="current-password" placeholder="Enter password" required>
+          </div>
+          <div id="adminLoginError" class="error-box hidden" role="alert"></div>
+          <button type="submit" id="adminSubmitBtn" class="btn-primary btn-full">🔐 Sign In →</button>
+        </form>
+      </div>
     </div>
   </section>
 
@@ -156,23 +188,14 @@
 
         <div id="progHeroCard" class="prog-hero hidden"></div>
 
-        <!-- Visual Level Ladder Bar -->
-        <div id="progLadderCard" class="prog-card hidden">
-          <div class="prog-card-head">
-            <strong data-i18n="levelJourney">Kumon Level Journey</strong>
-            <span id="progLadderMeta" class="prog-card-meta"></span>
-          </div>
-          <div id="progLadderTrack" class="ladder-track"></div>
-        </div>
-
-        <!-- Interactive SVG Progress Chart -->
+        <!-- Level-by-Level Staircase Progress Chart -->
         <div id="progChartCard" class="prog-card hidden">
           <div class="prog-card-head">
-            <strong data-i18n="progressChartTitle">Start to Now Chart</strong>
+            <strong data-i18n="progressChartTitle">Level-by-Level Progress</strong>
             <span id="progChartSelected" class="prog-point-pill"></span>
           </div>
-          <div id="progChartWrap" class="svg-chart-wrap"></div>
-          <p class="prog-chart-hint" data-i18n="tapPointHint">Tap any point to see the level &amp; worksheet for that month.</p>
+          <div id="progChartWrap" class="lvl-chart-scroll"></div>
+          <p class="prog-chart-hint" data-i18n="tapPointHint">Tap any level bar to see details. Swipe horizontally to see all levels.</p>
         </div>
 
         <!-- Monthly Progress Timeline -->
@@ -193,8 +216,17 @@
 
       <!-- ==================== TAB 3: AUDIO EXERCISES ==================== -->
       <section id="tabAudio" class="portal-tab">
+        <!-- Staff Mode Banner (only visible when signed in as Teacher / Staff) -->
+        <div id="adminAudioBanner" class="admin-banner hidden">
+          <div>
+            <strong>🔐 Teacher / Staff Full Audio Access</strong>
+            <span>All EFL, ERP, Chinese &amp; AT/DT tracks</span>
+          </div>
+          <button type="button" id="adminRefreshAudioBtn" class="admin-refresh-btn">🔄 Refresh</button>
+        </div>
+
         <!-- Daily Practice Stats -->
-        <section class="stats-strip">
+        <section id="audioStatsStrip" class="stats-strip">
           <div class="stat-pill">
             <span class="stat-val" id="statStreak">🔥 0</span>
             <span class="stat-lbl" data-i18n="streakLabel">Day Streak</span>

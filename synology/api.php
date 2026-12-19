@@ -217,41 +217,46 @@ function list_audio_files(string $dir, string $relPrefix, array $allowedExts, st
     return $tracks;
 }
 
-function scan_level_folder(string $audioRoot, string $folderName, string $actualLevelDir, array $allowedExts, string $secret, int $ttl): array {
-    $levelAbs = $audioRoot . '/' . $folderName . '/' . $actualLevelDir;
-    $levelRel = $folderName . '/' . $actualLevelDir;
-    if (!is_dir($levelAbs)) return ['groups' => [], 'trackCount' => 0];
+function is_admin_only_folder(string $name): bool {
+    $norm = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $name));
+    return in_array($norm, ['ATDT', 'DTAT', 'AT', 'DT'], true);
+}
 
-    $entries = @scandir($levelAbs);
+function scan_folder_recursive(string $audioRoot, string $relDir, string $prefixLabel, array $allowedExts, string $secret, int $ttl, int $depth = 0): array {
+    $abs = $audioRoot . '/' . $relDir;
+    if (!is_dir($abs) || $depth > 3) return ['groups' => [], 'trackCount' => 0];
+    $entries = @scandir($abs);
     if (!is_array($entries)) return ['groups' => [], 'trackCount' => 0];
-
-    $subdirs = [];
-    foreach ($entries as $e) {
-        if (is_hidden_entry($e)) continue;
-        if (is_dir($levelAbs . '/' . $e)) $subdirs[] = $e;
-    }
-    natcasesort($subdirs);
 
     $groups = [];
     $total  = 0;
 
-    // Direct audio files in the level folder (e.g. EFL/A/*.mp3)
-    $directTracks = list_audio_files($levelAbs, $levelRel, $allowedExts, $secret, $ttl);
+    $directTracks = list_audio_files($abs, $relDir, $allowedExts, $secret, $ttl);
     if (count($directTracks) > 0) {
-        $groups[] = ['name' => '', 'tracks' => $directTracks];
+        $groups[] = ['name' => $prefixLabel, 'tracks' => $directTracks];
         $total += count($directTracks);
     }
 
-    // Subfolders (e.g. CD 1, CD 2, CD 3)
-    foreach (array_values($subdirs) as $sub) {
-        $subTracks = list_audio_files($levelAbs . '/' . $sub, $levelRel . '/' . $sub, $allowedExts, $secret, $ttl);
-        if (count($subTracks) > 0) {
-            $groups[] = ['name' => $sub, 'tracks' => $subTracks];
-            $total += count($subTracks);
-        }
+    $subdirs = [];
+    foreach ($entries as $e) {
+        if (is_hidden_entry($e)) continue;
+        if (is_dir($abs . '/' . $e)) $subdirs[] = $e;
     }
+    natcasesort($subdirs);
 
+    foreach (array_values($subdirs) as $sub) {
+        $childLabel = $prefixLabel !== '' ? ($prefixLabel . ' / ' . $sub) : $sub;
+        $subScan = scan_folder_recursive($audioRoot, $relDir . '/' . $sub, $childLabel, $allowedExts, $secret, $ttl, $depth + 1);
+        foreach ($subScan['groups'] as $g) {
+            $groups[] = $g;
+        }
+        $total += $subScan['trackCount'];
+    }
     return ['groups' => $groups, 'trackCount' => $total];
+}
+
+function scan_level_folder(string $audioRoot, string $folderName, string $actualLevelDir, array $allowedExts, string $secret, int $ttl): array {
+    return scan_folder_recursive($audioRoot, $folderName . '/' . $actualLevelDir, '', $allowedExts, $secret, $ttl, 0);
 }
 
 function get_unlocked_levels(array $ladder, string $assignedLevel): array {
@@ -287,7 +292,7 @@ if ($action === 'ping') {
     json_out([
         'ok'           => true,
         'service'      => 'kumon-audio-api',
-        'version'      => '1.0.0',
+        'version'      => '1.2.0',
         'audioReady'   => is_dir($AUDIO_ROOT) && is_readable($AUDIO_ROOT),
         'secretReady'  => strlen($STREAM_SECRET) >= 32,
         'curlReady'    => function_exists('curl_init'),
@@ -397,11 +402,19 @@ if ($action === 'admin_catalog') {
         json_out(['ok' => false, 'error' => 'Staff login required'], 403);
     }
 
-    // Confirm token is accepted by Firebase RTDB on staff-only `users/{uid}` node
-    $verifyUrl = $FIREBASE_DB_URL . '/users/' . rawurlencode($uid) . '.json?shallow=true&auth=' . rawurlencode($idToken);
+    // Confirm token is accepted by Firebase RTDB on staff-only `users/{uid}` node & inspect role
+    $verifyUrl = $FIREBASE_DB_URL . '/users/' . rawurlencode($uid) . '.json?auth=' . rawurlencode($idToken);
     $verifyRes = http_get_json($verifyUrl);
-    if (!$verifyRes['ok'] || $verifyRes['data'] === null) {
+    if (!$verifyRes['ok'] || !is_array($verifyRes['data'])) {
         json_out(['ok' => false, 'error' => 'Admin authorization failed'], 403);
+    }
+
+    $userData  = $verifyRes['data'];
+    $jwtEmail  = strtolower(trim((string)($jwtPayload['email'] ?? $userData['email'] ?? '')));
+    // Allow all verified Kumon DB Firebase teacher/staff users (never anonymous students)
+    $isStaffOk = ($jwtEmail === 'kumonchamps@gmail.com') || (!isset($userData['isVerified']) || $userData['isVerified'] !== false);
+    if (!$isStaffOk) {
+        json_out(['ok' => false, 'error' => 'Account not verified'], 403);
     }
 
     $folders = [];
@@ -413,10 +426,24 @@ if ($action === 'admin_catalog') {
             $folderAbs = $AUDIO_ROOT . '/' . $folder;
             if (!is_dir($folderAbs)) continue;
 
+            $adminOnly = is_admin_only_folder($folder);
+
             $levelEntries = @scandir($folderAbs) ?: [];
             natcasesort($levelEntries);
             $levels = [];
             $folderTracks = 0;
+
+            // Direct files inside top folder (e.g. files dropped straight in AT-DT/)
+            $rootFiles = list_audio_files($folderAbs, $folder, $ALLOWED_EXTS, $STREAM_SECRET, $TICKET_TTL);
+            if (count($rootFiles) > 0) {
+                $levels[] = [
+                    'level'      => 'General',
+                    'trackCount' => count($rootFiles),
+                    'groups'     => [['name' => '', 'tracks' => $rootFiles]],
+                ];
+                $folderTracks += count($rootFiles);
+            }
+
             foreach ($levelEntries as $lvl) {
                 if (is_hidden_entry($lvl)) continue;
                 if (!is_dir($folderAbs . '/' . $lvl)) continue;
@@ -430,6 +457,7 @@ if ($action === 'admin_catalog') {
             }
             $folders[] = [
                 'folder'     => $folder,
+                'adminOnly'  => $adminOnly,
                 'levelCount' => count($levels),
                 'trackCount' => $folderTracks,
                 'levels'     => $levels,
@@ -439,6 +467,7 @@ if ($action === 'admin_catalog') {
 
     json_out([
         'ok'         => true,
+        'isStaff'    => true,
         'folders'    => $folders,
         'serverTime' => gmdate('c'),
     ]);

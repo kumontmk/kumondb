@@ -151,48 +151,76 @@ export function resolveStudentPin(phoneObj = {}, customPin = '') {
 }
 
 /**
- * Normalizes stored level strings (e.g. "3a", "A 100", "A1", "A2", "Level 2A")
+ * Parses Kumon level strings that may include an embedded worksheet number
+ * (e.g. "M200", "M180", "3A150", "AII120", "A 100", "A2", "Level 7A")
+ * into canonical `{ level, ws }`.
+ */
+export function parseKumonLevelAndWS(subjectName, rawLevel, fallbackWS = 0) {
+  const raw = String(rawLevel || '').trim();
+  const fbWS = (fallbackWS !== undefined && fallbackWS !== '' && fallbackWS !== null) ? (Number(fallbackWS) || 0) : 0;
+  if (!raw) return { level: '', ws: fbWS };
+
+  const cfg = ALL_ACADEMIC_SUBJECTS[subjectName] || AUDIO_SUBJECTS[subjectName];
+  let cleaned = raw.replace(/^(level|lvl)\s*/i, '').trim();
+  // Drop parenthetical notes like "(1-20)" only after checking standalone token
+  cleaned = cleaned.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+
+  if (!cfg) return { level: cleaned, ws: fbWS };
+
+  // 1. Standalone A1/A2..I1/I2 alias for ERP/Chinese (e.g. "A2" -> "AII", "A2 120" -> "AII" + 120)
+  const aliasMatch = cleaned.match(/^([A-I])([12])(?:\s+[-–/:]?\s*(\d{1,3}))?$/i);
+  if (aliasMatch) {
+    const letter = aliasMatch[1].toUpperCase();
+    const mapped = aliasMatch[2] === '1' ? `${letter}I` : `${letter}II`;
+    const ws = aliasMatch[3] ? (parseInt(aliasMatch[3], 10) || 0) : fbWS;
+    if (cfg.levels.includes(mapped)) return { level: mapped, ws };
+    if (cfg.levels.includes(letter)) return { level: letter, ws };
+  }
+
+  // 2. Match canonical levels longest-first (so AII/III/7A match before AI/II/A) + optional attached WS digits (e.g. M200, 3A150, AII120)
+  const sortedLevels = [...cfg.levels].sort((a, b) => b.length - a.length);
+  for (const lv of sortedLevels) {
+    const escaped = lv.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^${escaped}(?:[\\s\\-–/:]*?(\\d{1,3}))?$`, 'i');
+    const m = cleaned.match(re);
+    if (m) {
+      const embeddedWS = m[1] !== undefined ? parseInt(m[1], 10) : null;
+      return {
+        level: lv,
+        ws: (embeddedWS !== null && !Number.isNaN(embeddedWS) && embeddedWS > 0) ? embeddedWS : fbWS,
+      };
+    }
+  }
+
+  // 3. Fallback: plain A..H on ERP/Chinese -> AI..HI (with optional WS)
+  const plainERP = cleaned.match(/^([A-H])(?:[\s\-–/:]*?(\d{1,3}))?$/i);
+  if (plainERP) {
+    const mapped = `${plainERP[1].toUpperCase()}I`;
+    if (cfg.levels.includes(mapped)) {
+      const embeddedWS = plainERP[2] !== undefined ? parseInt(plainERP[2], 10) : null;
+      return { level: mapped, ws: (embeddedWS && embeddedWS > 0) ? embeddedWS : fbWS };
+    }
+  }
+
+  // 4. Fallback: AI/AII on Math/EFL -> A (with optional WS)
+  const romanBase = cleaned.match(/^([A-O])I{1,2}(?:[\s\-–/:]*?(\d{1,3}))?$/i);
+  if (romanBase) {
+    const base = romanBase[1].toUpperCase();
+    if (cfg.levels.includes(base)) {
+      const embeddedWS = romanBase[2] !== undefined ? parseInt(romanBase[2], 10) : null;
+      return { level: base, ws: (embeddedWS && embeddedWS > 0) ? embeddedWS : fbWS };
+    }
+  }
+
+  return { level: cleaned.split(/[\s,/]+/)[0] || cleaned, ws: fbWS };
+}
+
+/**
+ * Normalizes stored level strings (e.g. "3a", "M200", "A 100", "A1", "A2", "Level 2A")
  * into canonical Kumon level codes for the given subject.
  */
 export function normalizeAudioLevel(subjectName, rawLevel) {
-  const raw = String(rawLevel || '').trim();
-  if (!raw) return '';
-  const cfg = ALL_ACADEMIC_SUBJECTS[subjectName] || AUDIO_SUBJECTS[subjectName];
-  if (!cfg) return raw;
-
-  let token = raw.replace(/^(level|lvl)\s*/i, '').trim();
-  token = token.split(/[\s(,/]+/)[0].replace(/-\d+$/, '').trim();
-  if (!token) token = raw;
-
-  const exact = cfg.levels.find(l => l.toLowerCase() === token.toLowerCase());
-  if (exact) return exact;
-
-  // Map A1/A2..I1/I2 aliases for ERP & Chinese (AI/AII..II/III)
-  const numRoman = token.match(/^([A-I])([12])$/i);
-  if (numRoman) {
-    const letter = numRoman[1].toUpperCase();
-    const num = numRoman[2];
-    const mapped = num === '1' ? `${letter}I` : `${letter}II`;
-    const hit = cfg.levels.find(l => l === mapped);
-    if (hit) return hit;
-    const baseHit = cfg.levels.find(l => l === letter);
-    if (baseHit) return baseHit;
-  }
-
-  // If ERP/Chinese has plain "A".."H" without I/II, map to AI..HI
-  if (/^[A-H]$/i.test(token)) {
-    const mapped = `${token.toUpperCase()}I`;
-    if (cfg.levels.includes(mapped)) return mapped;
-  }
-
-  // If EFL or Math has "AI"/"AII", map to "A"
-  const romanMatch = token.match(/^([A-O])I{1,2}$/i);
-  if (romanMatch) {
-    const base = romanMatch[1].toUpperCase();
-    if (cfg.levels.includes(base)) return base;
-  }
-
-  return token;
+  return parseKumonLevelAndWS(subjectName, rawLevel, 0).level;
 }
 
 /**
@@ -278,24 +306,25 @@ export function buildStudentAcademicSnapshot(studentData, centerName = '', cente
       for (const p of progRaw) {
         if (!p || !p.month) continue;
         const m = String(p.month).trim();
-        const lvl = normalizeAudioLevel(s.name, p.currLevel || '');
-        if (!lvl) continue;
+        const parsed = parseKumonLevelAndWS(s.name, p.currLevel || '', p.currWS);
+        if (!parsed.level) continue;
         byMonth.set(m, {
           month: m,
-          currLevel: lvl,
-          currWS: (p.currWS !== undefined && p.currWS !== '' && p.currWS !== null) ? Number(p.currWS) || 0 : 0,
+          currLevel: parsed.level,
+          currWS: parsed.ws,
         });
       }
       const progress = Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month));
       const latestProg = progress.length ? progress[progress.length - 1] : null;
       const firstProg = progress.length ? progress[0] : null;
 
-      const startLevel = normalizeAudioLevel(s.name, s.startLevel || firstProg?.currLevel || s.currentLevel || '');
-      const currentLevel = normalizeAudioLevel(s.name, s.currentLevel || latestProg?.currLevel || s.startLevel || '');
-      const startWS = (s.startWS !== undefined && s.startWS !== '' && s.startWS !== null) ? Number(s.startWS) || 0 : 0;
-      const currentWS = (s.currentWS !== undefined && s.currentWS !== '' && s.currentWS !== null)
-        ? Number(s.currentWS) || 0
-        : (latestProg?.currWS || 0);
+      const parsedStart = parseKumonLevelAndWS(s.name, s.startLevel || firstProg?.currLevel || s.currentLevel || '', s.startWS);
+      const parsedCurr = parseKumonLevelAndWS(s.name, s.currentLevel || latestProg?.currLevel || s.startLevel || '', s.currentWS);
+
+      const startLevel = parsedStart.level;
+      const startWS = parsedStart.ws;
+      const currentLevel = parsedCurr.level || latestProg?.currLevel || startLevel;
+      const currentWS = parsedCurr.ws || latestProg?.currWS || 0;
 
       const slotsRaw = Array.isArray(s.timeslots) ? s.timeslots : Object.values(s.timeslots || {});
       const timeslots = slotsRaw
@@ -550,7 +579,7 @@ export function buildParentShareMessage(studentData, evalRes) {
     : `💡 可隨時查看學生資料、修讀科目及由起步至今的學習進度！在手機瀏覽器點擊「加入主畫面」即可安裝「My Kumon」應用程式。`;
 
   return [
-    `🎓 My Kumon — Student Portal 功文學生專區`,
+    `🎓 My Kumon — Student Portal 公文學生專區`,
     `Student 學生: ${name}`,
     allSubj ? `Subjects 修讀科目: ${allSubj}` : '',
     ``,
