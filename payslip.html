@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pay Slip Generator - Kumon DB</title>
+  <title data-i18n="payslip.pageTitle">Pay Slip Generator - Kumon DB</title>
   <link rel="stylesheet" href="payslip.css">
 </head>
 <body>
 
   <header>
     <nav>
-      <button id="backToDashboard" type="button">← Centers</button>
+      <button id="backToDashboard" type="button" data-i18n="payslip.backToCenters">← Centers</button>
     </nav>
-    <h1 class="page-title">💵 Pay Slip Generator</h1>
+    <h1 class="page-title" data-i18n="payslip.headerTitle">💵 Pay Slip Generator</h1>
   </header>
 
   <!-- Access gate -->
   <div id="accessDenied" class="access-denied">
     <div class="access-denied-content">
-      <h2>🔐 Access Restricted</h2>
-      <p>Checking your access…</p>
-      <a href="centers.html" class="btn-link">← Back to Centers</a>
+      <h2 data-i18n="payslip.accessRestrictedTitle">🔐 Access Restricted</h2>
+      <p data-i18n="payslip.checkingAccess">Checking your access…</p>
+      <a href="centers.html" class="btn-link" data-i18n="payslip.backToCentersBtn">← Back to Centers</a>
     </div>
   </div>
 
@@ -30,129 +30,129 @@
 
       <!-- Employee & Period -->
       <div class="card">
-        <h2>👤 Employee &amp; Period</h2>
+        <h2 data-i18n="payslip.cardEmployeePeriod">👤 Employee &amp; Period</h2>
         <div class="form-group">
-          <label for="empSelect">Employee (auto-fill from database)</label>
+          <label for="empSelect" data-i18n="payslip.labelEmpSelect">Employee (auto-fill from database)</label>
           <select id="empSelect">
-            <option value="">— Manual entry —</option>
+            <option value="" data-i18n="payslip.manualEntry">— Manual entry —</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="payMonth">Remuneration Month *</label>
+          <label for="payMonth" data-i18n="payslip.labelPayMonth">Remuneration Month *</label>
           <input type="month" id="payMonth" required>
         </div>
         <div class="form-group">
-          <label>Pay Period (editable)</label>
+          <label data-i18n="payslip.labelPayPeriod">Pay Period (editable)</label>
           <div class="period-range">
             <div>
-              <label class="sub-label" for="periodFrom">From</label>
+              <label class="sub-label" for="periodFrom" data-i18n="payslip.labelFrom">From</label>
               <input type="date" id="periodFrom">
             </div>
             <div>
-              <label class="sub-label" for="periodTo">To</label>
+              <label class="sub-label" for="periodTo" data-i18n="payslip.labelTo">To</label>
               <input type="date" id="periodTo">
             </div>
           </div>
           <div class="period-foot">
-            <span id="periodWarning" class="period-warning hidden">⚠ “From” is after “To”.</span>
-            <button id="periodResetBtn" type="button" class="secondary small">↺ Full month</button>
+            <span id="periodWarning" class="period-warning hidden" data-i18n="payslip.periodWarning">⚠ “From” is after “To”.</span>
+            <button id="periodResetBtn" type="button" class="secondary small" data-i18n="payslip.fullMonthBtn">↺ Full month</button>
           </div>
-          <p class="hint">Defaults to the full selected month — adjust for mid-month starters, leavers or custom pay periods.</p>
+          <p class="hint" data-i18n="payslip.periodHint">Defaults to the full selected month — adjust for mid-month starters, leavers or custom pay periods.</p>
         </div>
       </div>
 
       <!-- Employer -->
       <div class="card">
-        <h2>🏢 Employer's Information</h2>
+        <h2 data-i18n="payslip.cardEmployer">🏢 Employer's Information</h2>
         <div class="form-group">
-          <label for="employerName">Name</label>
-          <input type="text" id="employerName" list="employerList" placeholder="Employer / center name">
+          <label for="employerName" data-i18n="payslip.labelName">Name</label>
+          <input type="text" id="employerName" list="employerList" placeholder="Employer / center name" data-i18n-placeholder="payslip.placeholderEmployerName">
           <datalist id="employerList"></datalist>
         </div>
         <div class="form-group">
-          <label for="employerContact">Contact No.</label>
+          <label for="employerContact" data-i18n="payslip.labelContactNo">Contact No.</label>
           <input type="text" id="employerContact">
         </div>
         <div class="form-group">
-          <label for="employerAddress">Office Address</label>
+          <label for="employerAddress" data-i18n="payslip.labelOfficeAddress">Office Address</label>
           <textarea id="employerAddress" rows="2"></textarea>
         </div>
       </div>
 
       <!-- Employee's Information -->
       <div class="card">
-        <h2>🪪 Employee's Information</h2>
+        <h2 data-i18n="payslip.cardEmployeeInfo">🪪 Employee's Information</h2>
         <div class="form-group">
-          <label for="workerName">Name</label>
+          <label for="workerName" data-i18n="payslip.labelName">Name</label>
           <input type="text" id="workerName">
         </div>
         <div class="form-group">
-          <label for="workerPosition">Position</label>
+          <label for="workerPosition" data-i18n="payslip.labelPosition">Position</label>
           <input type="text" id="workerPosition">
         </div>
         <div class="form-group">
-          <label for="ssfNo">Social Security Fund Beneficiary No.</label>
+          <label for="ssfNo" data-i18n="payslip.labelSsfNo">Social Security Fund Beneficiary No.</label>
           <input type="text" id="ssfNo">
         </div>
         <div class="form-group">
-          <label for="taxpayerNo">Taxpayer No.</label>
+          <label for="taxpayerNo" data-i18n="payslip.labelTaxpayerNo">Taxpayer No.</label>
           <input type="text" id="taxpayerNo">
         </div>
-        <p class="hint">Position and numbers auto-fill from the employee record when available; you can always edit them.</p>
+        <p class="hint" data-i18n="payslip.employeeInfoHint">Position and numbers auto-fill from the employee record when available; you can always edit them.</p>
       </div>
 
       <!-- Remuneration -->
       <div class="card">
-        <h2>💰 Remuneration</h2>
+        <h2 data-i18n="payslip.cardRemuneration">💰 Remuneration</h2>
         <div id="remRows" class="rows"></div>
-        <button id="addRemBtn" type="button" class="secondary small">+ Add Item</button>
+        <button id="addRemBtn" type="button" class="secondary small" data-i18n="payslip.addItemBtn">+ Add Item</button>
       </div>
 
       <!-- Deductions -->
       <div class="card">
-        <h2>✂️ Deductions</h2>
+        <h2 data-i18n="payslip.cardDeductions">✂️ Deductions</h2>
         <div id="dedRows" class="rows"></div>
-        <button id="addDedBtn" type="button" class="secondary small">+ Add Deduction</button>
+        <button id="addDedBtn" type="button" class="secondary small" data-i18n="payslip.addDeductionBtn">+ Add Deduction</button>
       </div>
 
       <!-- Totals -->
       <div class="card totals-card">
-        <h2>🧮 Totals (MOP$)</h2>
-        <div class="total-line"><span>Gross / Total Remunerations</span><strong id="totalRem">0</strong></div>
-        <div class="total-line"><span>Total Deductions</span><strong id="totalDed">0</strong></div>
-        <div class="total-line net"><span>Net Income</span><strong id="netTotal">0</strong></div>
+        <h2 data-i18n="payslip.cardTotals">🧮 Totals (MOP$)</h2>
+        <div class="total-line"><span data-i18n="payslip.grossTotalRem">Gross / Total Remunerations</span><strong id="totalRem">0</strong></div>
+        <div class="total-line"><span data-i18n="payslip.totalDeductions">Total Deductions</span><strong id="totalDed">0</strong></div>
+        <div class="total-line net"><span data-i18n="payslip.netIncome">Net Income</span><strong id="netTotal">0</strong></div>
       </div>
 
       <!-- Saved Payslips: multiple named forms per staff member -->
       <div class="card">
-        <h2>🗂 Saved Payslips <span id="savedCount" class="count-pill">0</span></h2>
+        <h2><span data-i18n="payslip.cardSavedPayslips">🗂 Saved Payslips</span> <span id="savedCount" class="count-pill">0</span></h2>
         <div class="form-group">
-          <label for="slipName">Form Name</label>
-          <input type="text" id="slipName" maxlength="80" placeholder="Auto: November 2026 Pay">
-          <p class="hint">Name each form for readability — e.g. “November Salary”, “Bonus”, “Advance”. Leave blank to auto-name. Each staff member can have many named forms.</p>
+          <label for="slipName" data-i18n="payslip.labelFormName">Form Name</label>
+          <input type="text" id="slipName" maxlength="80" placeholder="Auto: November 2026 Pay" data-i18n-placeholder="payslip.placeholderSlipNameDefault">
+          <p class="hint" data-i18n="payslip.formNameHint">Name each form for readability — e.g. “November Salary”, “Bonus”, “Advance”. Leave blank to auto-name. Each staff member can have many named forms.</p>
         </div>
         <div class="form-group">
           <select id="savedSelect">
-            <option value="">— Select saved payslip —</option>
+            <option value="" data-i18n="payslip.selectSavedOption">— Select saved payslip —</option>
           </select>
         </div>
         <div class="btn-row">
-          <button id="loadSavedBtn" type="button" class="secondary">📂 Load</button>
-          <button id="deleteSavedBtn" type="button" class="danger">🗑 Delete</button>
+          <button id="loadSavedBtn" type="button" class="secondary" data-i18n="payslip.loadBtn">📂 Load</button>
+          <button id="deleteSavedBtn" type="button" class="danger" data-i18n="payslip.deleteBtn">🗑 Delete</button>
         </div>
-        <button id="savePayslipBtn" type="button" class="primary big">💾 Save</button>
-        <button id="saveAsNewBtn" type="button" class="secondary big">📄 Save as New</button>
-        <div id="saveStatus" class="save-status" data-state="idle" aria-live="polite">Not saved yet</div>
-        <p class="hint">Tip: Ctrl / ⌘ + S saves instantly. Save updates the loaded form; Save as New keeps it and stores a separate named copy — saved forms are grouped by employee.</p>
+        <button id="savePayslipBtn" type="button" class="primary big" data-i18n="payslip.saveBtn">💾 Save</button>
+        <button id="saveAsNewBtn" type="button" class="secondary big" data-i18n="payslip.saveAsNewBtn">📄 Save as New</button>
+        <div id="saveStatus" class="save-status" data-state="idle" aria-live="polite" data-i18n="payslip.statusNotSaved">Not saved yet</div>
+        <p class="hint" data-i18n="payslip.saveHint">Tip: Ctrl / ⌘ + S saves instantly. Save updates the loaded form; Save as New keeps it and stores a separate named copy — saved forms are grouped by employee.</p>
       </div>
 
       <!-- Export & Print -->
       <div class="card">
-        <h2>📤 Export &amp; Print</h2>
+        <h2 data-i18n="payslip.cardExportPrint">📤 Export &amp; Print</h2>
 
         <div class="export-block">
           <button id="exportWordBtn" type="button" class="primary big export-toggle" aria-expanded="false">
-            ⬇ Export Word <span class="chev">▾</span>
+            <span data-i18n="payslip.exportWordBtn">⬇ Export Word</span> <span class="chev">▾</span>
           </button>
           <div id="wordSizeRow" class="size-row" aria-hidden="true">
             <button type="button" class="size-btn" data-size="a4">
@@ -166,11 +166,11 @@
           </div>
         </div>
 
-        <button id="batchExportBtn" type="button" class="secondary big">⬇ Batch: All Employees (A4, 1 file)</button>
+        <button id="batchExportBtn" type="button" class="secondary big" data-i18n="payslip.batchExportBtn">⬇ Batch: All Employees (A4, 1 file)</button>
 
         <div class="export-block">
           <button id="printBtn" type="button" class="primary big export-toggle" aria-expanded="false">
-            🖨 Print / PDF <span class="chev">▾</span>
+            <span data-i18n="payslip.printPdfBtn">🖨 Print / PDF</span> <span class="chev">▾</span>
           </button>
           <div id="printSizeRow" class="size-row" aria-hidden="true">
             <button type="button" class="size-btn" data-size="a4">
@@ -186,15 +186,15 @@
 
         <div class="export-block">
           <div class="form-group">
-            <label for="batchScope">Batch print scope</label>
+            <label for="batchScope" data-i18n="payslip.labelBatchScope">Batch print scope</label>
             <select id="batchScope">
-              <option value="month">Saved forms — this month</option>
-              <option value="all">Saved forms — all months</option>
-              <option value="auto">All employees — auto-filled (this month)</option>
+              <option value="month" data-i18n="payslip.batchScopeMonth">Saved forms — this month</option>
+              <option value="all" data-i18n="payslip.batchScopeAll">Saved forms — all months</option>
+              <option value="auto" data-i18n="payslip.batchScopeAuto">All employees — auto-filled (this month)</option>
             </select>
           </div>
           <button id="batchPrintBtn" type="button" class="secondary big export-toggle" aria-expanded="false">
-            🖨 Batch Print: All Payslips <span class="chev">▾</span>
+            <span data-i18n="payslip.batchPrintBtn">🖨 Batch Print: All Payslips</span> <span class="chev">▾</span>
           </button>
           <div id="batchPrintSizeRow" class="size-row" aria-hidden="true">
             <button type="button" class="size-btn" data-size="a4">
@@ -208,15 +208,15 @@
           </div>
         </div>
 
-        <button id="resetBtn" type="button" class="secondary big">♻ Reset</button>
-        <p class="hint">Word and Print / PDF offer A4 (full page) or A5 (half page) — the slip layout scales to fit. In the print dialog, choose “Save as PDF” for a PDF file. Batch Print sends every payslip in the chosen scope, one per page.</p>
+        <button id="resetBtn" type="button" class="secondary big" data-i18n="payslip.resetBtn">♻ Reset</button>
+        <p class="hint" data-i18n="payslip.exportHint">Word and Print / PDF offer A4 (full page) or A5 (half page) — the slip layout scales to fit. In the print dialog, choose “Save as PDF” for a PDF file. Batch Print sends every payslip in the chosen scope, one per page.</p>
       </div>
 
     </section>
 
     <!-- Live preview -->
     <section class="preview-pane">
-      <div class="preview-header">📄 Live Preview — A4</div>
+      <div class="preview-header" data-i18n="payslip.previewHeader">📄 Live Preview — A4</div>
       <div class="paper-wrap">
         <div class="paper" id="payslipPreview"></div>
       </div>
@@ -226,6 +226,7 @@
 
   <div id="toasts" class="toasts"></div>
 
+  <script type="module" src="payslip-i18n.js"></script>
   <script type="module" src="payslip.js"></script>
 </body>
 </html>

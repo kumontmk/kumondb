@@ -13,12 +13,18 @@ export const GRADE_CN = {
 
 export const gradeIdx = g => GRADES.indexOf(String(g || '').toUpperCase());
 export const gradeBand = g => String(g || '').charAt(0).toUpperCase();
-export const gradeLabel = g => GRADE_CN[g] ? `${g} ${GRADE_CN[g]}` : String(g || '');
+export const gradeLabel = (g, lang) => {
+  const s = String(g || '');
+  if (!GRADE_CN[s]) return s;
+  if (!lang) return `${s} ${GRADE_CN[s]}`;
+  return String(lang).toLowerCase().startsWith('zh') ? `${s} ${GRADE_CN[s]}` : s;
+};
 export const gradeInRange = (g, min, max) => {
   const i = gradeIdx(g);
   return i >= 0 && i >= gradeIdx(min) && i <= gradeIdx(max);
 };
-export const rangeLabel = (min, max) => min === max ? gradeLabel(min) : `${gradeLabel(min)} – ${gradeLabel(max)}`;
+export const rangeLabel = (min, max, lang) =>
+  min === max ? gradeLabel(min, lang) : `${gradeLabel(min, lang)} – ${gradeLabel(max, lang)}`;
 
 export const INTERESTS = [
   { id:'math',      cn:'數學', en:'Math' },
@@ -44,10 +50,12 @@ export function normalizeInterests(ids) {
   return out;
 }
 
-export const interestLabel = id => {
+export const interestLabel = (id, lang) => {
   const key = INTEREST_ALIASES[id] || id;
   const o = INTERESTS.find(x => x.id === key);
-  return o ? `${o.cn} / ${o.en}` : String(id || '');
+  if (!o) return String(id || '');
+  if (!lang) return `${o.cn} / ${o.en}`;
+  return String(lang).toLowerCase().startsWith('zh') ? o.cn : o.en;
 };
 
 export const GAME_EMOJIS = ['🎯','🎲','🧩','🎨','🎪','🏀','🎳','🪀','🎣','🥁','🧠','🔬','🎈','🤹','🥽','🧮','🎁','🎊'];
@@ -108,23 +116,32 @@ export function calcAge(birth, ref = new Date()) {
   return { years: y, months: m };
 }
 
-export function ageText(birth, ref) {
+export function ageText(birth, ref, lang) {
   const a = calcAge(birth, ref);
   if (!a) return '';
-  return `${a.years}y ${a.months}m · ${a.years}歲${a.months}個月`;
+  if (!lang) return `${a.years}y ${a.months}m · ${a.years}歲${a.months}個月`;
+  return String(lang).toLowerCase().startsWith('zh')
+    ? `${a.years}歲${a.months}個月`
+    : `${a.years}y ${a.months}m`;
 }
 
-export function fmtDate(v, withDay = true) {
+export function fmtDate(v, withDay = true, lang) {
   if (!v) return '—';
   const d = new Date(String(v) + 'T00:00:00');
   if (isNaN(d.valueOf())) return String(v);
+  const isZh = lang && String(lang).toLowerCase().startsWith('zh');
   const opts = { day:'numeric', month:'short', year:'numeric' };
   if (withDay) opts.weekday = 'short';
-  return d.toLocaleDateString('en-GB', opts);
+  return d.toLocaleDateString(isZh ? 'zh-Hant-HK' : 'en-GB', opts);
 }
 
-export function fmtDateShort(v) {
-  return fmtDate(v, false).replace(/ \d{4}$/, '');
+export function fmtDateShort(v, lang) {
+  if (!v) return '—';
+  const d = new Date(String(v) + 'T00:00:00');
+  if (isNaN(d.valueOf())) return String(v);
+  const isZh = lang && String(lang).toLowerCase().startsWith('zh');
+  if (isZh) return d.toLocaleDateString('zh-Hant-HK', { day:'numeric', month:'short' });
+  return fmtDate(v, false, 'en').replace(/ \d{4}$/, '');
 }
 
 export function daysBetween(dateStr) {
@@ -156,12 +173,12 @@ export function normalizeGames(games, cfg) {
   return out;
 }
 
-export function eventRangeLabel(cfg) {
+export function eventRangeLabel(cfg, lang) {
   const c = normalizeEventConfig(cfg);
   const s = c.eventStart || '', e = c.eventEnd || '';
   if (!s && !e) return '';
-  if (!e || s === e) return fmtDate(s);
-  return `${fmtDate(s, false)} → ${fmtDate(e, false)}`;
+  if (!e || s === e) return fmtDate(s, true, lang);
+  return `${fmtDate(s, false, lang)} → ${fmtDate(e, false, lang)}`;
 }
 
 export function venueLines(cfg) {
@@ -180,9 +197,9 @@ export function windowState(cfg) {
 }
 
 export function slotLabel(s) { return s ? `${s.start || '--:--'} – ${s.end || '--:--'}` : '—'; }
-export function slotFullLabel(s) {
+export function slotFullLabel(s, lang) {
   if (!s) return '—';
-  return (s.date ? fmtDate(s.date, false) + ' · ' : '') + slotLabel(s);
+  return (s.date ? fmtDate(s.date, false, lang) + ' · ' : '') + slotLabel(s);
 }
 // Date-aware: slots on different days never overlap.
 export function slotsOverlap(a, b) {
@@ -197,14 +214,15 @@ export function validPhone(s) {
 }
 export function normalizePhone(s) { return String(s || '').replace(/[\s-]/g, ''); }
 
-export function timeAgo(ts) {
+export function timeAgo(ts, lang) {
   const t = new Date(ts).getTime();
   if (isNaN(t)) return '';
   const s = Math.floor((Date.now() - t) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
+  const isZh = lang && String(lang).toLowerCase().startsWith('zh');
+  if (s < 60) return isZh ? '剛剛' : 'just now';
+  if (s < 3600) return isZh ? `${Math.floor(s / 60)} 分鐘前` : `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return isZh ? `${Math.floor(s / 3600)} 小時前` : `${Math.floor(s / 3600)}h ago`;
+  return isZh ? `${Math.floor(s / 86400)} 天前` : `${Math.floor(s / 86400)}d ago`;
 }
 
 export function slugify(s) {

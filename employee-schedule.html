@@ -41,7 +41,7 @@
           <button id="applyPatternBtn" class="action-btn primary" data-i18n="schedule.applyPatterns">Apply Patterns to Month</button>
         </div>
         <input type="text" id="adminSearchInput" class="search-input" data-i18n-placeholder="schedule.searchPlaceholder" placeholder="Search...">
-        <button id="exportExcelBtn" class="action-btn" style="background:#217346; color:#fff;">📊 Export Excel</button>
+        <button id="exportExcelBtn" class="action-btn" style="background:#217346; color:#fff;" data-i18n="schedule.exportExcel">📊 Export Excel</button>
       </div>
       <div id="adminEmptyState" class="empty-state hidden" data-i18n="schedule.adminEmpty">No employees found. Add employees first.</div>
       <div class="table-wrapper">
@@ -58,7 +58,7 @@
         <!-- Detail View (Hidden by default) -->
         <div id="adminMobileDetail" class="admin-mobile-detail hidden">
             <div class="admin-mobile-header">
-                <button id="adminMobileBackBtn" class="nav-btn">← Back</button>
+                <button id="adminMobileBackBtn" class="nav-btn" data-i18n="schedule.back">← Back</button>
                 <div class="admin-mobile-emp-info">
                     <div class="admin-mobile-emp-name"></div>
                     <div class="admin-mobile-emp-role"></div>
@@ -106,7 +106,7 @@
 
           <div id="centerMobileDetail" class="admin-mobile-detail hidden">
               <div class="admin-mobile-header">
-                  <button id="centerMobileBackBtn" class="nav-btn">← Back</button>
+                  <button id="centerMobileBackBtn" class="nav-btn" data-i18n="schedule.back">← Back</button>
                   <div class="admin-mobile-emp-info">
                       <div class="admin-mobile-emp-name"></div>
                       <div class="admin-mobile-emp-role"></div>
@@ -156,7 +156,7 @@
     <div class="schedule-toolbar">
       <div class="nav-group">
         <button id="empPrevMonthBtn" class="nav-btn">‹</button>
-        <span id="empMonthDisplay" class="week-range">Loading...</span>
+        <span id="empMonthDisplay" class="week-range" data-i18n="schedule.loading">Loading...</span>
         <button id="empNextMonthBtn" class="nav-btn">›</button>
         <button id="empTodayBtn" class="nav-btn today-btn" data-i18n="schedule.today">Today</button>
       </div>
@@ -225,7 +225,7 @@
       </div>
                 <!-- 🆕 MOBILE MINI CALENDAR NAVIGATOR -->
                 <div id="modalMiniCalWrap" class="modal-mini-cal hidden">
-                    <div id="modalMiniCalHint" class="modal-mini-cal-hint">👆 Tap any date to view / edit that day's schedule</div>
+                    <div id="modalMiniCalHint" class="modal-mini-cal-hint" data-i18n="schedule.miniCalHint">👆 Tap any date to view / edit that day's schedule</div>
                     <div class="admin-mobile-calendar-nav">
                         <button type="button" id="modalMiniCalPrev" class="nav-btn">‹</button>
                         <span id="modalMiniCalMonth" class="admin-mobile-cal-month"></span>
@@ -248,25 +248,25 @@
   <div id="exportExcelModal" class="modal-overlay hidden">
     <div class="modal-box" style="max-width: 600px;">
       <div class="modal-header">
-        <h2>Export Schedule to Excel</h2>
+        <h2 data-i18n="schedule.exportExcelTitle">Export Schedule to Excel</h2>
         <button class="modal-close" id="closeExportModalBtn">&times;</button>
       </div>
       <div class="modal-body">
         <div class="shift-group">
-          <legend>1. Select Month & Year</legend>
+          <legend data-i18n="schedule.exportSelectMonthYear">1. Select Month &amp; Year</legend>
           <input type="month" id="exportMonthPicker" style="width:100%; padding:0.5rem; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;">
         </div>
         
         <div class="shift-group" style="margin-top:1rem;">
-          <legend>2. Select Employees</legend>
+          <legend data-i18n="schedule.exportSelectEmployees">2. Select Employees</legend>
           <div style="display:flex; gap:1rem; margin-bottom:0.75rem;">
-            <label style="cursor:pointer;"><input type="radio" name="empExportType" value="all" checked> All Employees</label>
-            <label style="cursor:pointer;"><input type="radio" name="empExportType" value="specific"> Specific Employees</label>
+            <label style="cursor:pointer;"><input type="radio" name="empExportType" value="all" checked> <span data-i18n="schedule.exportAllEmployees">All Employees</span></label>
+            <label style="cursor:pointer;"><input type="radio" name="empExportType" value="specific"> <span data-i18n="schedule.exportSpecificEmployees">Specific Employees</span></label>
           </div>
           <div id="specificEmpListWrap" style="display:none; max-height: 250px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem;">
             <div style="margin-bottom:0.5rem; display:flex; gap:1rem; font-size:0.8rem;">
-              <a href="#" id="selectAllEmps" style="color:var(--primary-dark); text-decoration:none; font-weight:600;">Select All</a>
-              <a href="#" id="deselectAllEmps" style="color:var(--primary-dark); text-decoration:none; font-weight:600;">Deselect All</a>
+              <a href="#" id="selectAllEmps" style="color:var(--primary-dark); text-decoration:none; font-weight:600;" data-i18n="schedule.selectAll">Select All</a>
+              <a href="#" id="deselectAllEmps" style="color:var(--primary-dark); text-decoration:none; font-weight:600;" data-i18n="schedule.deselectAll">Deselect All</a>
             </div>
             <div id="specificEmpCheckboxes" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.5rem;">
               <!-- Checkboxes injected via JS -->
@@ -277,8 +277,8 @@
       <div class="modal-footer">
         <div></div>
         <div class="modal-footer-right">
-          <button class="btn-secondary" id="cancelExportBtn">Cancel</button>
-          <button class="btn-primary" id="confirmExportBtn" style="background:#217346;">📊 Export</button>
+          <button class="btn-secondary" id="cancelExportBtn" data-i18n="schedule.cancel">Cancel</button>
+          <button class="btn-primary" id="confirmExportBtn" style="background:#217346;" data-i18n="schedule.exportBtn">📊 Export</button>
         </div>
       </div>
     </div>
@@ -288,58 +288,58 @@
   <div class="modal-overlay hidden" id="exportJpegModal">
     <div class="modal-box" style="max-width: 480px;">
       <div class="modal-header">
-        <h2>📷 Export Schedule as JPEG</h2>
+        <h2 data-i18n="schedule.exportJpegTitle">📷 Export Schedule as JPEG</h2>
         <button class="modal-close" id="closeExportJpegModalBtn" type="button">×</button>
       </div>
       <div class="modal-body">
 
         <!-- 1. Duration -->
         <fieldset class="shift-group">
-          <legend>1. Select Duration</legend>
+          <legend data-i18n="schedule.jpegSelectDuration">1. Select Duration</legend>
           <label class="export-option-row">
             <input type="radio" name="jpegDuration" value="7">
             <span>
-              <span class="option-title">📅 1 Week</span>
-              <span class="option-desc">7 days — compact, ideal for notice boards</span>
+              <span class="option-title" data-i18n="schedule.jpegOneWeek">📅 1 Week</span>
+              <span class="option-desc" data-i18n="schedule.jpegOneWeekDesc">7 days — compact, ideal for notice boards</span>
             </span>
           </label>
           <label class="export-option-row">
             <input type="radio" name="jpegDuration" value="14" checked>
             <span>
-              <span class="option-title">🗓️ 2 Weeks</span>
-              <span class="option-desc">14 days — full fortnight (current behaviour)</span>
+              <span class="option-title" data-i18n="schedule.jpegTwoWeeks">🗓️ 2 Weeks</span>
+              <span class="option-desc" data-i18n="schedule.jpegTwoWeeksDesc">14 days — full fortnight (current behaviour)</span>
             </span>
           </label>
         </fieldset>
 
         <!-- 2. Start date -->
         <fieldset class="shift-group">
-          <legend>2. Starting From</legend>
+          <legend data-i18n="schedule.jpegStartingFrom">2. Starting From</legend>
           <input type="date" id="jpegStartDate">
           <div style="display:flex; gap:0.5rem; margin-top:0.5rem; flex-wrap:wrap;">
-            <button type="button" class="nav-btn" id="jpegThisWeekBtn">This Week</button>
-            <button type="button" class="nav-btn" id="jpegNextWeekBtn">Next Week</button>
+            <button type="button" class="nav-btn" id="jpegThisWeekBtn" data-i18n="schedule.thisWeek">This Week</button>
+            <button type="button" class="nav-btn" id="jpegNextWeekBtn" data-i18n="schedule.nextWeek">Next Week</button>
           </div>
           <div class="jpeg-preview-box" style="margin-top:0.75rem;">
-            <strong>Export range:</strong> <span id="jpegRangePreview">—</span><br>
-            <strong>File name:</strong> <span id="jpegFilePreview" style="word-break:break-all;">—</span>
+            <strong data-i18n="schedule.jpegExportRange">Export range:</strong> <span id="jpegRangePreview">—</span><br>
+            <strong data-i18n="schedule.jpegFileName">File name:</strong> <span id="jpegFilePreview" style="word-break:break-all;">—</span>
           </div>
         </fieldset>
 
         <!-- 3. Options -->
         <fieldset class="shift-group">
-          <legend>3. Options</legend>
+          <legend data-i18n="schedule.jpegOptions">3. Options</legend>
           <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.85rem; cursor:pointer;">
             <input type="checkbox" id="jpegGroupBySubject" style="accent-color:var(--primary-dark); width:16px; height:16px;">
-            Group employees by subject (English / Math / Chinese / Admin)
+            <span data-i18n="schedule.jpegGroupBySubjectLabel">Group employees by subject (English / Math / Chinese / Admin)</span>
           </label>
         </fieldset>
 
       </div>
       <div class="modal-footer">
-        <button class="btn-secondary" id="cancelExportJpegBtn" type="button">Cancel</button>
+        <button class="btn-secondary" id="cancelExportJpegBtn" type="button" data-i18n="schedule.cancel">Cancel</button>
         <div class="modal-footer-right">
-          <button class="btn-primary" id="confirmExportJpegBtn" type="button">📷 Export JPEG</button>
+          <button class="btn-primary" id="confirmExportJpegBtn" type="button" data-i18n="schedule.jpegConfirmBtn">📷 Export JPEG</button>
         </div>
       </div>
     </div>

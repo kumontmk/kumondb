@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Change Classes - Kumon DB</title>
+  <title data-i18n="cc.pageTitle">Change Classes - Kumon DB</title>
   <link rel="stylesheet" href="change-classes.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
@@ -79,20 +79,20 @@
 
           <select id="typeFilter">
             <option value="all" data-i18n="cc.typeAll">All Types</option>
-            <option value="CC_PU">CC PU</option>
-            <option value="CC_NO_PU">CC No PU</option>
-            <option value="MC">MC</option>
-            <option value="MC_PU">MC PU</option>
+            <option value="CC_PU" data-i18n="cc.typeCcPuShort">CC PU</option>
+            <option value="CC_NO_PU" data-i18n="cc.typeCcNoPuShort">CC No PU</option>
+            <option value="MC" data-i18n="cc.typeMcShort">MC</option>
+            <option value="MC_PU" data-i18n="cc.typeMcPuShort">MC PU</option>
           </select>
 
           <select id="subjectFilter">
             <option value="all" data-i18n="cc.subjectAll">All Subjects</option>
-            <option value="Math">Math</option>
-            <option value="English">English</option>
-            <option value="Chinese">Chinese</option>
+            <option value="Math" data-i18n="cc.subjMath">Math</option>
+            <option value="English" data-i18n="cc.subjEnglish">English</option>
+            <option value="Chinese" data-i18n="cc.subjChinese">Chinese</option>
           </select>
 
-          <select id="centerScopeFilter" title="Center scope">
+          <select id="centerScopeFilter" data-i18n-title="cc.centerScopeFilterTitle" title="Center scope">
             <option value="all" data-i18n="cc.centerScopeFilterAll">🏠📥 All records</option>
             <option value="home" data-i18n="cc.centerScopeFilterHome">🏠 My center only</option>
             <option value="incoming" data-i18n="cc.centerScopeFilterIncoming">📥 Incoming only</option>
@@ -249,10 +249,10 @@
           <div class="info-group">
             <label for="typeSelect" data-i18n="cc.type">Type *</label>
             <select id="typeSelect" required>
-              <option value="CC_PU">CC PU (Class Change + Pick Up)</option>
-              <option value="CC_NO_PU" selected>CC No PU</option>
-              <option value="MC">MC (Missed Class)</option>
-              <option value="MC_PU">MC PU</option>
+              <option value="CC_PU" data-i18n="cc.typeCcPuFull">CC PU (Class Change + Pick Up)</option>
+              <option value="CC_NO_PU" selected data-i18n="cc.typeCcNoPuFull">CC No PU</option>
+              <option value="MC" data-i18n="cc.typeMcFull">MC (Missed Class)</option>
+              <option value="MC_PU" data-i18n="cc.typeMcPuFull">MC PU</option>
             </select>
           </div>
 

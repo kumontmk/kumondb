@@ -11,6 +11,19 @@ import {
   ALIGN_VALUES,
   normalizeLayout
 } from './ashr-stage.js';
+import { t as tCore } from './ashr-i18n.js';
+
+const t = (key, fallbackOrOpts, maybeOpts) => {
+  if (fallbackOrOpts && typeof fallbackOrOpts === 'object') {
+    const v = tCore(key, fallbackOrOpts);
+    return (v && v !== key) ? v : key;
+  }
+  const v = maybeOpts ? tCore(key, maybeOpts) : tCore(key);
+  return (v && v !== key) ? v : (fallbackOrOpts ?? key);
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
 
 const clone = o => JSON.parse(JSON.stringify(o));
 const sig = o => JSON.stringify(normalizeLayout(o));
@@ -27,76 +40,82 @@ const ALIGN_ICONS = {
 };
 
 // --------------------------------------------
-// Control schema (labels per group/field)
+// Control schema (i18n keys per group/field)
 // --------------------------------------------
+const ALIGN_LABEL_KEYS = {
+  left: 'stageEditor.alignLeft',
+  center: 'stageEditor.alignCenter',
+  right: 'stageEditor.alignRight'
+};
+
 const GROUPS = [
   {
-    key: 'block', icon: '🧱', title: 'Content Block',
-    note: 'Moves and resizes everything together · Align places the column in the stage',
+    key: 'block', icon: '🧱', titleKey: 'stageEditor.grpBlock', titleFb: 'Content Block',
+    noteKey: 'stageEditor.grpBlockNote', noteFb: 'Moves and resizes everything together · Align places the column in the stage',
     sel: '.st-block',
     fields: [
-      { k: 'x', label: 'Move X', step: 0.5 },
-      { k: 'y', label: 'Move Y', step: 0.5 },
-      { k: 'w', label: 'Width', step: 1 },
-      { k: 'align', label: 'Align', type: 'align', hint: 'Place block at left / center / right of the stage' }
+      { k: 'x', labelKey: 'stageEditor.fieldMoveX', labelFb: 'Move X', step: 0.5 },
+      { k: 'y', labelKey: 'stageEditor.fieldMoveY', labelFb: 'Move Y', step: 0.5 },
+      { k: 'w', labelKey: 'stageEditor.fieldWidth', labelFb: 'Width', step: 1 },
+      { k: 'align', labelKey: 'stageEditor.fieldAlign', labelFb: 'Align', type: 'align', hintKey: 'stageEditor.hintAlignBlock', hintFb: 'Place block at left / center / right of the stage' }
     ]
   },
   {
-    key: 'nameCn', icon: '🀄', title: 'Chinese Name',
-    note: 'Main name line',
+    key: 'nameCn', icon: '🀄', titleKey: 'stageEditor.grpNameCn', titleFb: 'Chinese Name',
+    noteKey: 'stageEditor.grpNameCnNote', noteFb: 'Main name line',
     sel: '.st-name-cn',
     fields: [
-      { k: 's', label: 'Size', step: 1 },
-      { k: 'x', label: 'Move X', step: 0.5 },
-      { k: 'y', label: 'Move Y', step: 0.5 },
-      { k: 'align', label: 'Align', type: 'align', hint: 'Justify inside the content block' }
+      { k: 's', labelKey: 'stageEditor.fieldSize', labelFb: 'Size', step: 1 },
+      { k: 'x', labelKey: 'stageEditor.fieldMoveX', labelFb: 'Move X', step: 0.5 },
+      { k: 'y', labelKey: 'stageEditor.fieldMoveY', labelFb: 'Move Y', step: 0.5 },
+      { k: 'align', labelKey: 'stageEditor.fieldAlign', labelFb: 'Align', type: 'align', hintKey: 'stageEditor.hintAlignInner', hintFb: 'Justify inside the content block' }
     ]
   },
   {
-    key: 'nameEn', icon: '🔤', title: 'English Name',
-    note: 'Secondary name line',
+    key: 'nameEn', icon: '🔤', titleKey: 'stageEditor.grpNameEn', titleFb: 'English Name',
+    noteKey: 'stageEditor.grpNameEnNote', noteFb: 'Secondary name line',
     sel: '.st-name-en',
     fields: [
-      { k: 's', label: 'Size', step: 1 },
-      { k: 'x', label: 'Move X', step: 0.5 },
-      { k: 'y', label: 'Move Y', step: 0.5 },
-      { k: 'align', label: 'Align', type: 'align', hint: 'Justify inside the content block' }
+      { k: 's', labelKey: 'stageEditor.fieldSize', labelFb: 'Size', step: 1 },
+      { k: 'x', labelKey: 'stageEditor.fieldMoveX', labelFb: 'Move X', step: 0.5 },
+      { k: 'y', labelKey: 'stageEditor.fieldMoveY', labelFb: 'Move Y', step: 0.5 },
+      { k: 'align', labelKey: 'stageEditor.fieldAlign', labelFb: 'Align', type: 'align', hintKey: 'stageEditor.hintAlignInner', hintFb: 'Justify inside the content block' }
     ]
   },
   {
-    key: 'meta', icon: '🏫', title: 'Grade & Level',
-    note: 'Gold meta line under the names',
+    key: 'meta', icon: '🏫', titleKey: 'stageEditor.grpMeta', titleFb: 'Grade & Level',
+    noteKey: 'stageEditor.grpMetaNote', noteFb: 'Gold meta line under the names',
     sel: '.st-meta',
     fields: [
-      { k: 's', label: 'Size', step: 1 },
-      { k: 'x', label: 'Move X', step: 0.5 },
-      { k: 'y', label: 'Move Y', step: 0.5 },
-      { k: 'align', label: 'Align', type: 'align', hint: 'Justify inside the content block' }
+      { k: 's', labelKey: 'stageEditor.fieldSize', labelFb: 'Size', step: 1 },
+      { k: 'x', labelKey: 'stageEditor.fieldMoveX', labelFb: 'Move X', step: 0.5 },
+      { k: 'y', labelKey: 'stageEditor.fieldMoveY', labelFb: 'Move Y', step: 0.5 },
+      { k: 'align', labelKey: 'stageEditor.fieldAlign', labelFb: 'Align', type: 'align', hintKey: 'stageEditor.hintAlignInner', hintFb: 'Justify inside the content block' }
     ]
   },
   {
-    key: 'awards', icon: '🏅', title: 'Award Pills',
-    note: 'All award & completer badges as a group',
+    key: 'awards', icon: '🏅', titleKey: 'stageEditor.grpAwards', titleFb: 'Award Pills',
+    noteKey: 'stageEditor.grpAwardsNote', noteFb: 'All award & completer badges as a group',
     sel: '.st-awards',
     fields: [
-      { k: 's', label: 'Size', step: 1 },
-      { k: 'x', label: 'Move X', step: 0.5 },
-      { k: 'y', label: 'Move Y', step: 0.5 },
-      { k: 'gap', label: 'Spacing', step: 5 },
-      { k: 'align', label: 'Align', type: 'align', hint: 'Justify the pill stack inside the content block' }
+      { k: 's', labelKey: 'stageEditor.fieldSize', labelFb: 'Size', step: 1 },
+      { k: 'x', labelKey: 'stageEditor.fieldMoveX', labelFb: 'Move X', step: 0.5 },
+      { k: 'y', labelKey: 'stageEditor.fieldMoveY', labelFb: 'Move Y', step: 0.5 },
+      { k: 'gap', labelKey: 'stageEditor.fieldSpacing', labelFb: 'Spacing', step: 5 },
+      { k: 'align', labelKey: 'stageEditor.fieldAlign', labelFb: 'Align', type: 'align', hintKey: 'stageEditor.hintAlignAwards', hintFb: 'Justify the pill stack inside the content block' }
     ]
   },
   {
-    key: 'scrim', icon: '🌑', title: 'Name Backdrop',
-    note: 'The soft dark glow behind the names — drag its ✛ handle',
+    key: 'scrim', icon: '🌑', titleKey: 'stageEditor.grpScrim', titleFb: 'Name Backdrop',
+    noteKey: 'stageEditor.grpScrimNote', noteFb: 'The soft dark glow behind the names — drag its ✛ handle',
     sel: null,
     fields: [
-      { k: 'a', label: 'Darkness', step: 1 },
-      { k: 'x', label: 'Center X', step: 0.5 },
-      { k: 'y', label: 'Center Y', step: 0.5 },
-      { k: 'w', label: 'Width', step: 1 },
-      { k: 'h', label: 'Height', step: 1 },
-      { k: 'fade', label: 'Soft edge', step: 1 }
+      { k: 'a', labelKey: 'stageEditor.fieldDarkness', labelFb: 'Darkness', step: 1 },
+      { k: 'x', labelKey: 'stageEditor.fieldCenterX', labelFb: 'Center X', step: 0.5 },
+      { k: 'y', labelKey: 'stageEditor.fieldCenterY', labelFb: 'Center Y', step: 0.5 },
+      { k: 'w', labelKey: 'stageEditor.fieldWidth', labelFb: 'Width', step: 1 },
+      { k: 'h', labelKey: 'stageEditor.fieldHeight', labelFb: 'Height', step: 1 },
+      { k: 'fade', labelKey: 'stageEditor.fieldSoftEdge', labelFb: 'Soft edge', step: 1 }
     ]
   }
 ];
@@ -177,8 +196,8 @@ export function initStageEditor(context) {
   row.className = 'sed-open-row';
   row.innerHTML =
     `<button type="button" class="sed-open-btn" id="sedOpenBtn">` +
-    `<span class="sed-open-ico">🎛</span> Edit Stage Layout</button>` +
-    `<span class="sed-open-hint">Size, position & alignment of names, awards and the name backdrop — saves to the audience screen.</span>`;
+    `<span class="sed-open-ico">🎛</span> ${esc(t('stageEditor.openBtn', 'Edit Stage Layout'))}</button>` +
+    `<span class="sed-open-hint">${esc(t('stageEditor.openHint', 'Size, position & alignment of names, awards and the name backdrop — saves to the audience screen.'))}</span>`;
   host.insertAdjacentElement('afterend', row);
   document.getElementById('sedOpenBtn').addEventListener('click', open);
 
@@ -194,7 +213,7 @@ function buildModal() {
   overlay.id = 'stageEditorModal';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', 'Stage Layout Editor');
+  overlay.setAttribute('aria-label', t('stageEditor.title', 'Stage Layout Editor'));
 
   const aspectOpts = ASPECTS.map(a => `<option value="${a}">${a}</option>`).join('');
 
@@ -202,37 +221,37 @@ function buildModal() {
     <div class="sed-dialog" tabindex="-1">
       <header class="sed-head">
         <div class="sed-title"><span class="sed-title-ico">🎛</span>
-          <div><h3>Stage Layout Editor</h3><small>Adjust once — presenter preview & audience screen stay identical</small></div>
+          <div><h3>${esc(t('stageEditor.title', 'Stage Layout Editor'))}</h3><small>${esc(t('stageEditor.subtitle', 'Adjust once — presenter preview & audience screen stay identical'))}</small></div>
         </div>
         <span class="sed-event-chip" id="sedEventChip"></span>
-        <button type="button" class="sed-close" id="sedCloseBtn" title="Close (Esc)">✕</button>
+        <button type="button" class="sed-close" id="sedCloseBtn" title="${esc(t('pres.closeEsc', 'Close (Esc)'))}">✕</button>
       </header>
       <div class="sed-body">
         <div class="sed-preview-col">
           <div class="sed-toolbar">
-            <label class="sed-tool">Content
+            <label class="sed-tool">${esc(t('stageEditor.contentLabel', 'Content'))}
               <select id="sedContent">
-                <option value="light">Sample · 2 pills</option>
-                <option value="busy">Sample · 5 pills</option>
-                <option value="heavy">Stress test · 8 pills</option>
-                <option value="live">On screen now</option>
+                <option value="light">${esc(t('stageEditor.sampleLight', 'Sample · 2 pills'))}</option>
+                <option value="busy">${esc(t('stageEditor.sampleBusy', 'Sample · 5 pills'))}</option>
+                <option value="heavy">${esc(t('stageEditor.sampleHeavy', 'Stress test · 8 pills'))}</option>
+                <option value="live">${esc(t('stageEditor.onScreenNow', 'On screen now'))}</option>
               </select>
             </label>
-            <label class="sed-tool">Preview aspect
+            <label class="sed-tool">${esc(t('stageEditor.aspectLabel', 'Preview aspect'))}
               <select id="sedAspect">${aspectOpts}</select>
             </label>
-            <span class="sed-tool-hint">✋ click to select · drag to move</span>
+            <span class="sed-tool-hint">${esc(t('stageEditor.dragHint', '✋ click to select · drag to move'))}</span>
           </div>
           <div class="sed-stage-host" id="sedStageHost"></div>
-          <div class="sed-preview-note">Layout is percentage-based, so it scales to every aspect ratio. This preview is private — press Save to push it live.</div>
+          <div class="sed-preview-note">${esc(t('stageEditor.previewNote', 'Layout is percentage-based, so it scales to every aspect ratio. This preview is private — press Save to push it live.'))}</div>
         </div>
         <aside class="sed-controls" id="sedControls"></aside>
       </div>
       <footer class="sed-foot">
-        <button type="button" class="sed-btn ghost-danger" id="sedResetAll">↺ Reset all to defaults</button>
+        <button type="button" class="sed-btn ghost-danger" id="sedResetAll">${esc(t('stageEditor.resetAll', '↺ Reset all to defaults'))}</button>
         <span class="sed-status" id="sedStatus"></span>
-        <button type="button" class="sed-btn ghost" id="sedCancelBtn">Cancel</button>
-        <button type="button" class="sed-btn save" id="sedSaveBtn">💾 Save to Stage</button>
+        <button type="button" class="sed-btn ghost" id="sedCancelBtn">${esc(t('common.cancel', 'Cancel'))}</button>
+        <button type="button" class="sed-btn save" id="sedSaveBtn">${esc(t('stageEditor.saveToStage', '💾 Save to Stage'))}</button>
       </footer>
     </div>`;
 
@@ -293,31 +312,39 @@ function buildModal() {
 
 function buildControls() {
   controlsEl.innerHTML = GROUPS.map(g => {
+    const gTitle = t(g.titleKey, g.titleFb);
+    const gNote = t(g.noteKey, g.noteFb);
     const rows = g.fields.map(f => {
+      const fLabel = t(f.labelKey, f.labelFb);
       if (f.type === 'align') {
-        const btns = ALIGN_VALUES.map(v =>
-          `<button type="button" data-v="${v}" title="${f.hint} — ${v}" aria-label="${g.title} align ${v}">${ALIGN_ICONS[v]}</button>`
-        ).join('');
+        const fHint = t(f.hintKey, f.hintFb);
+        const btns = ALIGN_VALUES.map(v => {
+          const alignLabel = t(ALIGN_LABEL_KEYS[v], v);
+          const aria = t('stageEditor.alignAria', `${gTitle} align ${alignLabel}`, { group: gTitle, align: alignLabel });
+          return `<button type="button" data-v="${v}" title="${esc(fHint)} — ${esc(alignLabel)}" aria-label="${esc(aria)}">${ALIGN_ICONS[v]}</button>`;
+        }).join('');
+        const segAria = t('stageEditor.alignmentAria', `${gTitle} alignment`, { group: gTitle });
         return `
           <div class="sed-field sed-align-field" data-g="${g.key}" data-k="align">
-            <label>${f.label}</label>
-            <div class="sed-seg" role="group" aria-label="${g.title} alignment">${btns}</div>
+            <label>${esc(fLabel)}</label>
+            <div class="sed-seg" role="group" aria-label="${esc(segAria)}">${btns}</div>
           </div>`;
       }
       const [lo, hi] = LAYOUT_LIMITS[g.key][f.k];
       return `
         <div class="sed-field" data-g="${g.key}" data-k="${f.k}">
-          <label>${f.label}</label>
-          <input type="range" min="${lo}" max="${hi}" step="${f.step}" value="0" aria-label="${g.title} ${f.label}">
+          <label>${esc(fLabel)}</label>
+          <input type="range" min="${lo}" max="${hi}" step="${f.step}" value="0" aria-label="${esc(gTitle)} ${esc(fLabel)}">
           <span class="sed-numwrap"><input type="number" min="${lo}" max="${hi}" step="${f.step}" value="0"><i>%</i></span>
         </div>`;
     }).join('');
+    const resetTitle = t('stageEditor.resetGroup', `Reset ${gTitle}`, { group: gTitle });
     return `
       <section class="sed-group" data-g="${g.key}">
         <header class="sed-ghead">
           <span class="sed-gicon">${g.icon}</span>
-          <div class="sed-gtitles"><h4>${g.title}</h4><small>${g.note}</small></div>
-          <button type="button" class="sed-greset" title="Reset ${g.title}">↺</button>
+          <div class="sed-gtitles"><h4>${esc(gTitle)}</h4><small>${esc(gNote)}</small></div>
+          <button type="button" class="sed-greset" title="${esc(resetTitle)}">↺</button>
         </header>
         <div class="sed-fields">${rows}</div>
       </section>`;
@@ -368,7 +395,7 @@ function ensureStage() {
 
   guide = document.createElement('div');
   guide.className = 'sed-scrim-guide';
-  guide.innerHTML = '<div class="sed-scrim-handle" title="Drag to move the name backdrop">✛</div>';
+  guide.innerHTML = `<div class="sed-scrim-handle" title="${esc(t('stageEditor.dragScrimTitle', 'Drag to move the name backdrop'))}">✛</div>`;
   stageRoot.appendChild(guide);
 
   stageRoot.addEventListener('pointerdown', onDragStart);
@@ -410,7 +437,7 @@ function open() {
   dirty = false;
   saving = false;
 
-  overlay.querySelector('#sedEventChip').textContent = 'Event ' + ctx.getEventId();
+  overlay.querySelector('#sedEventChip').textContent = t('stageEditor.eventChip', `Event ${ctx.getEventId()}`, { id: ctx.getEventId() });
   previewAspect = ctx.getAspect();
   aspectSel.value = previewAspect;
 
@@ -418,7 +445,9 @@ function open() {
   const liveOpt = contentSel.querySelector('option[value="live"]');
   const hasLive = !!(p && p.mode === 'student' && p.student);
   liveOpt.disabled = !hasLive;
-  liveOpt.textContent = hasLive ? 'On screen now' : 'On screen now (none)';
+  liveOpt.textContent = hasLive
+    ? t('stageEditor.onScreenNow', 'On screen now')
+    : t('stageEditor.onScreenNone', 'On screen now (none)');
   contentSel.value = hasLive ? 'live' : 'light';
 
   refreshAllInputs();
@@ -438,7 +467,7 @@ function open() {
 
 function attemptClose() {
   if (saving) return;
-  if (dirty && !confirm('Discard unsaved layout changes?')) return;
+  if (dirty && !confirm(t('stageEditor.discardConfirm', 'Discard unsaved layout changes?'))) return;
   close();
 }
 
@@ -499,13 +528,13 @@ function markDirty() {
 
 function updateStatus() {
   if (saving) {
-    statusEl.textContent = '⏳ Saving to the live stage…';
+    statusEl.textContent = t('stageEditor.statusSaving', '⏳ Saving to the live stage…');
     statusEl.className = 'sed-status busy';
   } else if (dirty) {
-    statusEl.textContent = '● Unsaved changes — Save pushes to both screens';
+    statusEl.textContent = t('stageEditor.statusDirty', '● Unsaved changes — Save pushes to both screens');
     statusEl.className = 'sed-status dirty';
   } else {
-    statusEl.textContent = '✓ Matches the live stage';
+    statusEl.textContent = t('stageEditor.statusClean', '✓ Matches the live stage');
     statusEl.className = 'sed-status clean';
   }
 }
@@ -523,14 +552,14 @@ async function doSave() {
     baseline = normalizeLayout(working);
     dirty = false;
     saving = false;
-    statusEl.textContent = '✓ Saved — audience screen updated';
+    statusEl.textContent = t('stageEditor.statusSaved', '✓ Saved — audience screen updated');
     statusEl.className = 'sed-status clean';
-    ctx.notify('🎛 Stage layout saved — live on both screens', 'success');
+    ctx.notify(t('stageEditor.savedToast', '🎛 Stage layout saved — live on both screens'), 'success');
     setTimeout(close, 450);
   } catch (err) {
     saving = false;
     saveBtn.disabled = false;
-    statusEl.textContent = '❌ Save failed: ' + (err.message || err);
+    statusEl.textContent = t('stageEditor.saveFailed', `❌ Save failed: ${err.message || err}`, { err: err.message || err });
     statusEl.className = 'sed-status error';
   }
 }

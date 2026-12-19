@@ -4,7 +4,7 @@ import { ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/10
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 // 🌐 Safe i18n boot (No top-level await, prevents old iOS parse deaths)
-let t = (key, fallback) => fallback || key;
+let t = (key, opts) => (typeof opts === 'string' ? opts : key);
 const i18nBoot = (async () => {
   try {
     const mod = await Promise.race([
@@ -21,6 +21,7 @@ const i18nBoot = (async () => {
     if (window.__TC_BOOTED) {
       if (typeof renderTimecardTable === 'function') renderTimecardTable();
       if (typeof updateTapButton === 'function') updateTapButton();
+      if (typeof updateAdminStatusLine === 'function') updateAdminStatusLine();
     }
   } catch (err) {
     console.warn('⚠️ i18n unavailable, using fallback strings:', err);
@@ -204,7 +205,7 @@ function formatAdminEmployeeLabel(emp) {
     ? emp.positions.join(', ')
     : (emp.position || '');
 
-  return `${emp.englishName || '-'}${emp.chineseName ? ' (' + emp.chineseName + ')' : ''} — ${positions || 'Employee'}`;
+  return `${emp.englishName || '-'}${emp.chineseName ? ' (' + emp.chineseName + ')' : ''} — ${positions || getI18nText('timecard.employee', 'Employee')}`;
 }
 
 function getAdminEmployeeSearchText(emp) {
@@ -271,7 +272,7 @@ function renderAdminEmployeeResults(filterText = '') {
   if (!matches.length) {
     const empty = document.createElement('div');
     empty.className = 'admin-search-option disabled';
-    empty.textContent = 'No active employees found';
+    empty.textContent = getI18nText('timecard.noActiveEmployees', 'No active employees found');
     adminEmpResults.appendChild(empty);
   } else {
     matches.slice(0, 50).forEach(([id, emp]) => {
@@ -349,8 +350,15 @@ function updateAdminStatusLine() {
             lastType = last.type;
 
             if (adminStatusLine) {
-                adminStatusLine.textContent =
-                    `📅 ${date} — status: ${last.type.toUpperCase()} (last at ${last.time} @ ${last.location || '-'})`;
+                const stLbl = last.type === 'in'
+                    ? getI18nText('timecard.in', 'IN')
+                    : getI18nText('timecard.out', 'OUT');
+                adminStatusLine.textContent = t('timecard.adminStatusLast', {
+                    date,
+                    status: stLbl,
+                    time: last.time,
+                    location: last.location || '-'
+                });
             }
 
         } else if (loading) {
@@ -365,7 +373,7 @@ function updateAdminStatusLine() {
 
         } else {
             if (adminStatusLine) {
-                adminStatusLine.textContent = `📅 ${date}: no logs — status: OUT`;
+                adminStatusLine.textContent = t('timecard.adminStatusNoLogs', { date });
             }
         }
 
@@ -421,8 +429,9 @@ async function adminSaveAttendance(empId, locationName, type) {
     updateAdminStatusLine();
     await update(tcRef, { logs: newLogs });
     const empName = employees[empId] ? employees[empId].englishName : empId;
-    let msg = `✅ ${empName}: ${type.toUpperCase()} @ ${locationName} (${now})`;
-    if (autoOutLog) msg += ` | ⚡ Auto OUT off-site @ ${autoOutLog.time}`;
+    const statusText = type === 'in' ? getI18nText('timecard.in', 'IN') : getI18nText('timecard.out', 'OUT');
+    let msg = t('timecard.adminClockSuccess', { name: empName, status: statusText, location: locationName, time: now });
+    if (autoOutLog) msg += t('timecard.adminAutoOutOffsite', { time: autoOutLog.time });
     showResultModal(true, msg);
   } catch (err) {
     console.error('💥 Admin attendance update failed:', err);
@@ -530,7 +539,7 @@ function startBootWatchdog() {
       loadEmployees(); // one retry
       setTimeout(() => {
         if (!employeesLoaded) {
-          showResultModal(false, '⚠️ Could not load employee data. Check connection and refresh.');
+          showResultModal(false, getI18nText('timecard.couldNotLoadEmployees', '⚠️ Could not load employee data. Check connection and refresh.'));
         }
       }, 8000);
     }
@@ -983,7 +992,7 @@ function renderTimecardTable() {
             <td>${log.location}</td>
             <td>
                 <span class="status-pill ${statusClass}">
-                    ${(log.type || '').toUpperCase()}
+                    ${log.type === 'in' ? getI18nText('timecard.in', 'IN') : log.type === 'out' ? getI18nText('timecard.out', 'OUT') : (log.type || '').toUpperCase()}
                 </span>
             </td>
             ${editCell}
@@ -1131,7 +1140,7 @@ function openTimecardEditModal(empId, logIndex) {
     const log = logs[logIndex];
 
     if (!log) {
-        showResultModal(false, '❌ Record not found. Please refresh and try again.');
+        showResultModal(false, getI18nText('timecard.recordNotFound', '❌ Record not found. Please refresh and try again.'));
         return;
     }
 
@@ -1221,14 +1230,14 @@ async function saveTimecardEdit() {
         !newTime ||
         !newCenter
     ) {
-        showResultModal(false, '❌ Please provide a valid time and center.');
+        showResultModal(false, getI18nText('timecard.invalidTimeOrCenter', '❌ Please provide a valid time and center.'));
         return;
     }
 
     const currentLogs = currentDayLogs[empId]?.logs || [];
 
     if (!currentLogs[logIndex]) {
-        showResultModal(false, '❌ Record not found. Please refresh and try again.');
+        showResultModal(false, getI18nText('timecard.recordNotFound', '❌ Record not found. Please refresh and try again.'));
         return;
     }
 
@@ -1264,7 +1273,7 @@ async function saveTimecardEdit() {
 
         showResultModal(
             true,
-            `✅ ${empName}: updated to ${newTime} @ ${newCenter}`
+            t('timecard.recordUpdated', { name: empName, time: newTime, center: newCenter })
         );
     } catch (err) {
         console.error('💥 Failed to edit timecard record:', err);
@@ -1395,7 +1404,7 @@ function checkNfcUrlClockIn() {
   if (!centerId) centerId = ssGet('pendingNfcCenter');
 
   if (centerId) {
-    showResultModal(true, '📡 NFC Tag Detected!<br>Loading data & verifying...');
+    showResultModal(true, getI18nText('timecard.nfcDetectedVerifying', '📡 NFC Tag Detected!<br>Loading data & verifying...'));
     const checkInterval = setInterval(() => {
       const employeesLoaded = Object.keys(employees).length > 0;
       const centersLoaded = Object.keys(firebaseCenters).length > 0;
@@ -1404,12 +1413,12 @@ function checkNfcUrlClockIn() {
         window.history.replaceState({}, document.title, window.location.pathname);
         ssRemove('pendingNfcCenter');
         if (!currentEmployeeId) {
-          showResultModal(false, '🚫 You must be logged in.<br>Please log in to the web app, then tap the NFC tag again.');
+          showResultModal(false, getI18nText('timecard.nfcUrlLoginRequired', '🚫 You must be logged in.<br>Please log in to the web app, then tap the NFC tag again.'));
           return;
         }
         const centerData = firebaseCenters[centerId];
         if (centerData) saveAttendance(currentEmployeeId, centerData.name);
-        else showResultModal(false, '❌ Center ID not found in database.');
+        else showResultModal(false, getI18nText('timecard.centerNotFound', '❌ Center ID not found in database.'));
       }
     }, 200);
     setTimeout(() => clearInterval(checkInterval), 8000);
@@ -1632,7 +1641,7 @@ function updateTapButton() {
   }
   if (tapHint) {
     tapHint.textContent = locked
-      ? '📅 Viewing only — return to today to clock in/out'
+      ? getI18nText('timecard.viewingOnlyHint', '📅 Viewing only — return to today to clock in/out')
       : t('timecard.tapToLog');
   }
 }
@@ -1643,12 +1652,12 @@ if (tapLogBtn) {
     
     // 📅 TODAY-ONLY RULE: Hard Guard
     if (!isTodaySelected()) {
-      showResultModal(false, '📅 Attendance can only be recorded for the current day.');
+      showResultModal(false, getI18nText('timecard.todayOnlyError', '📅 Attendance can only be recorded for the current day.'));
       return;
     }
 
     if (!employeesLoaded) {
-      showResultModal(false, '⏳ Still loading employee data, please wait a second...');
+      showResultModal(false, getI18nText('timecard.stillLoadingEmployees', '⏳ Still loading employee data, please wait a second...'));
       return;
     }
     if (!currentEmployeeId || !currentEmployeeData) {
@@ -1711,7 +1720,7 @@ async function saveAttendance(empId, locationName) {
     
     // 📅 TODAY-ONLY RULE: Hard Guard for QR/NFC/URL paths
     if (date !== getTodayStr()) {
-      showResultModal(false, '📅 Attendance can only be recorded for the current day.');
+      showResultModal(false, getI18nText('timecard.todayOnlyError', '📅 Attendance can only be recorded for the current day.'));
       return;
     }
 

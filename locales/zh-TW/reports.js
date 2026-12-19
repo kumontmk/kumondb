@@ -53,10 +53,19 @@ export default {
     searchLabel: '🔍 搜尋學生',
     searchPlaceholder: '姓名、拼音或學生編號…',
     clearSearch: '清除搜尋',
-    noSearchResults: '{month} 沒有符合「{query}」的學生。',
+    noSearchResults: '{{month}} 沒有符合「{{query}}」的學生。',
     removeATTitle: '🗑️ 移除 AT',
     remove: '移除',
+    confirmDefaultTitle: '確定嗎？',
+    confirmDefaultOk: '確認',
     confirmSaveTitle: '💾 儲存更改',
     save: '儲存',
+    subjMath: '數學',
+    subjChinese: '中文',
+    subjChineseTrad: '中文（繁體）',
+    subjChineseSimp: '中文（簡體）',
+    subjEnglishErp: '英文 ERP',
+    subjEnglishEfl: '英文 EFL',
+    subjPencil: 'ZI/ZII 鉛筆'
   }
 };

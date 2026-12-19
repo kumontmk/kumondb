@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Progress Charts - Kumon DB</title>
+<title data-i18n="graphs.docTitle">Progress Charts - Kumon DB</title>
 <link rel="stylesheet" href="graph.css">
 <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
 </head>
@@ -12,23 +12,23 @@
 <!-- 🔐 ACCESS DENIED -->
 <div id="accessDenied" class="access-denied hidden">
   <div class="access-denied-content">
-    <h2>🔐 Access Restricted</h2>
-    <p>You do not have permission to view Progress Charts.</p>
-    <button id="backToDashboardBtn" class="primary">← Back to Dashboard</button>
+    <h2 data-i18n="graphs.accessRestricted">🔐 Access Restricted</h2>
+    <p data-i18n="graphs.accessDeniedMsg">You do not have permission to view Progress Charts.</p>
+    <button id="backToDashboardBtn" class="primary" data-i18n="graphs.backToDashboardBtn">← Back to Dashboard</button>
   </div>
 </div>
 
 <!-- ⏳ LOADER -->
 <div id="loadingOverlay">
   <div class="loading-spinner"></div>
-  <p>Loading graphs...</p>
+  <p data-i18n="graphs.loadingGraphs">Loading graphs...</p>
 </div>
 
 <header>
   <nav>
-    <a href="dashboard.html">← Dashboard</a>
+    <a href="dashboard.html" data-i18n="graphs.backToDashboard">← Dashboard</a>
   </nav>
-  <h2>📈 Progress Charts</h2>
+  <h2 data-i18n="graphs.pageTitle">📈 Progress Charts</h2>
 </header>
 
 <div id="mainContent" class="hidden">
@@ -36,8 +36,8 @@
 
     <!-- 🗂 PAGE TABS -->
     <div class="page-tabs">
-      <button class="page-tab active" id="tabBtnIndividual" data-tab="individual">👤 Individual Progress</button>
-      <button class="page-tab" id="tabBtnCenter" data-tab="center">🏫 Center Progress Map</button>
+      <button class="page-tab active" id="tabBtnIndividual" data-tab="individual" data-i18n="graphs.tabIndividual">👤 Individual Progress</button>
+      <button class="page-tab" id="tabBtnCenter" data-tab="center" data-i18n="graphs.tabCenter">🏫 Center Progress Map</button>
     </div>
 
     <!-- ============================================
@@ -46,20 +46,20 @@
     <section id="tab-individual" class="tab-panel active">
       <div class="chart-container">
         <div class="chart-head-row">
-          <h2>Individual Student Progress</h2>
-          <input type="text" id="studentSearchInput" class="search-input" placeholder="Search student name / ID...">
+          <h2 data-i18n="graphs.individualHeading">Individual Student Progress</h2>
+          <input type="text" id="studentSearchInput" class="search-input" placeholder="Search student name / ID..." data-i18n-placeholder="graphs.searchStudentPlaceholder">
         </div>
         <div class="table-wrapper">
           <table class="analytics-table" style="width:100%; border-collapse:collapse;">
             <thead>
               <tr>
-                <th>Student Name</th>
-                <th>Student ID</th>
-                <th>Subjects</th>
+                <th data-i18n="graphs.thStudentName">Student Name</th>
+                <th data-i18n="graphs.thStudentId">Student ID</th>
+                <th data-i18n="graphs.thSubjects">Subjects</th>
               </tr>
             </thead>
             <tbody id="analyticsStudentTable">
-              <tr><td>Loading students...</td><td>Loading students...</td><td>Loading students...</td></tr>
+              <tr><td data-i18n="graphs.loadingStudents">Loading students...</td><td data-i18n="graphs.loadingStudents">Loading students...</td><td data-i18n="graphs.loadingStudents">Loading students...</td></tr>
             </tbody>
           </table>
         </div>
@@ -73,62 +73,62 @@
 
       <!-- Stat cards -->
       <div class="stats-grid">
-        <div class="stat-card stat-total"><div class="stat-icon">📍</div><div class="stat-body"><div class="stat-value" id="statPlotted">0</div><div class="stat-label">Plotted</div></div></div>
-        <div class="stat-card stat-completed"><div class="stat-icon">✅</div><div class="stat-body"><div class="stat-value" id="statAbove">0</div><div class="stat-label">At / Above Standard</div></div></div>
-        <div class="stat-card stat-ahead"><div class="stat-icon">🚀</div><div class="stat-body"><div class="stat-value" id="statAhead2">0</div><div class="stat-label">2+ Yrs Ahead</div></div></div>
-        <div class="stat-card stat-missed"><div class="stat-icon">⚠️</div><div class="stat-body"><div class="stat-value" id="statBelow">0</div><div class="stat-label">Below Standard</div></div></div>
-        <div class="stat-card stat-completer"><div class="stat-icon">🎓</div><div class="stat-body"><div class="stat-value" id="statCompleters">0</div><div class="stat-label">Completers</div></div></div>
+        <div class="stat-card stat-total"><div class="stat-icon">📍</div><div class="stat-body"><div class="stat-value" id="statPlotted">0</div><div class="stat-label" data-i18n="graphs.statPlotted">Plotted</div></div></div>
+        <div class="stat-card stat-completed"><div class="stat-icon">✅</div><div class="stat-body"><div class="stat-value" id="statAbove">0</div><div class="stat-label" data-i18n="graphs.statAbove">At / Above Standard</div></div></div>
+        <div class="stat-card stat-ahead"><div class="stat-icon">🚀</div><div class="stat-body"><div class="stat-value" id="statAhead2">0</div><div class="stat-label" data-i18n="graphs.statAhead2">2+ Yrs Ahead</div></div></div>
+        <div class="stat-card stat-missed"><div class="stat-icon">⚠️</div><div class="stat-body"><div class="stat-value" id="statBelow">0</div><div class="stat-label" data-i18n="graphs.statBelow">Below Standard</div></div></div>
+        <div class="stat-card stat-completer"><div class="stat-icon">🎓</div><div class="stat-body"><div class="stat-value" id="statCompleters">0</div><div class="stat-label" data-i18n="graphs.statCompleters">Completers</div></div></div>
       </div>
 
       <!-- Controls -->
       <div class="controls">
         <div class="segmented" id="centerSubjectSegmented">
-          <button class="segment active" data-subject="Math">Math</button>
-          <button class="segment" data-subject="English EFL">English EFL</button>
-          <button class="segment" data-subject="English ERP">English ERP</button>
-          <button class="segment" data-subject="Chinese">Chinese</button>
+          <button class="segment active" data-subject="Math" data-i18n="graphs.subjectMath">Math</button>
+          <button class="segment" data-subject="English EFL" data-i18n="graphs.subjectEnglishEFL">English EFL</button>
+          <button class="segment" data-subject="English ERP" data-i18n="graphs.subjectEnglishERP">English ERP</button>
+          <button class="segment" data-subject="Chinese" data-i18n="graphs.subjectChinese">Chinese</button>
         </div>
 
         <div class="date-range-controls">
-          <button class="nav-btn" id="centerPrevMonth" title="Previous month">◀</button>
-          <select id="centerMonthSelect" title="Report month"></select>
-          <button class="nav-btn" id="centerNextMonth" title="Next month">▶</button>
+          <button class="nav-btn" id="centerPrevMonth" title="Previous month" data-i18n-title="graphs.prevMonth">◀</button>
+          <select id="centerMonthSelect" title="Report month" data-i18n-title="graphs.reportMonth"></select>
+          <button class="nav-btn" id="centerNextMonth" title="Next month" data-i18n-title="graphs.nextMonth">▶</button>
         </div>
 
-        <select id="colorMode" title="Color mode">
-          <option value="uniform">🎨 Uniform</option>
-          <option value="standard">📏 Vs Standard</option>
-          <option value="density">🔥 Density</option>
+        <select id="colorMode" title="Color mode" data-i18n-title="graphs.colorMode">
+          <option value="uniform" data-i18n="graphs.colorUniform">🎨 Uniform</option>
+          <option value="standard" data-i18n="graphs.colorStandard">📏 Vs Standard</option>
+          <option value="density" data-i18n="graphs.colorDensity">🔥 Density</option>
         </select>
 
-        <label class="check-chip" title="Show Chinese names instead of Pinyin on the map"><input type="checkbox" id="chineseNameToggle"> 中文姓名</label>
-        <label class="check-chip"><input type="checkbox" id="toggleLines" checked> Reference lines</label>
-        <label class="check-chip"><input type="checkbox" id="toggleCompleters" checked> Completers</label>
-        <label class="check-chip"><input type="checkbox" id="toggleInactive"> Include inactive</label>
+        <label class="check-chip" title="Show Chinese names instead of Pinyin on the map" data-i18n-title="graphs.chineseNameTooltip"><input type="checkbox" id="chineseNameToggle"> <span data-i18n="graphs.chineseNameLabel">中文姓名</span></label>
+        <label class="check-chip"><input type="checkbox" id="toggleLines" checked> <span data-i18n="graphs.refLines">Reference lines</span></label>
+        <label class="check-chip"><input type="checkbox" id="toggleCompleters" checked> <span data-i18n="graphs.completersToggle">Completers</span></label>
+        <label class="check-chip"><input type="checkbox" id="toggleInactive"> <span data-i18n="graphs.includeInactive">Include inactive</span></label>
         
 
-        <input type="text" id="centerSearch" class="search-input" placeholder="🔍 Highlight student...">
+        <input type="text" id="centerSearch" class="search-input" placeholder="🔍 Highlight student..." data-i18n-placeholder="graphs.highlightStudentPlaceholder">
 
-        <button class="export-btn" id="exportPngBtn">🖼 PNG</button>
-        <button class="export-btn" id="exportCsvBtn">📊 CSV</button>
+        <button class="export-btn" id="exportPngBtn" data-i18n="graphs.exportPng">🖼 PNG</button>
+        <button class="export-btn" id="exportCsvBtn" data-i18n="graphs.exportCsv">📊 CSV</button>
       </div>
 
       <!-- Completers band -->
       <div class="completers-band" id="completersBand">
-        <span class="completers-title">🎓 Completers</span>
+        <span class="completers-title" data-i18n="graphs.completersTitle">🎓 Completers</span>
         <span class="completers-list" id="completersList"></span>
       </div>
 
       <!-- Wall chart -->
       <div class="chart-container">
         <div class="chart-head-row">
-          <h2 id="centerMapTitle">Center Progress Map</h2>
+          <h2 id="centerMapTitle" data-i18n="graphs.centerMapTitle">Center Progress Map</h2>
           <span class="month-range" id="centerMapSubtitle"></span>
         </div>
         <div class="chart-scroll-wrapper">
           <div id="centerMapChart"></div>
         </div>
-        <p class="tab-hint">One cell = one grade + one level. Cells hold up to 9 names; more than 9 shows a numbered badge — click it for the full list. Click a name to open that student's individual chart.</p>
+        <p class="tab-hint" data-i18n="graphs.wallChartHint">One cell = one grade + one level. Cells hold up to 9 names; more than 9 shows a numbered badge — click it for the full list. Click a name to open that student's individual chart.</p>
       </div>
     </section>
 
@@ -139,7 +139,7 @@
 <div id="progressModal" class="modal hidden">
   <div class="modal-content">
     <span class="close-modal" id="closeModalBtn">×</span>
-    <h2 id="modalTitle">Student Progress</h2>
+    <h2 id="modalTitle" data-i18n="graphs.modalStudentProgress">Student Progress</h2>
     <div id="progressChartModal"></div>
   </div>
 </div>
@@ -148,11 +148,12 @@
 <div id="cellModal" class="modal hidden">
   <div class="modal-content cell-modal-content">
     <span class="close-modal" id="closeCellModalBtn">×</span>
-    <h2 id="cellModalTitle">Students in cell</h2>
+    <h2 id="cellModalTitle" data-i18n="graphs.cellModalDefaultTitle">Students in cell</h2>
     <div id="cellModalList" class="cell-modal-list"></div>
   </div>
 </div>
 
+<script type="module" src="graphs-i18n.js"></script>
 <script type="module" src="graphs.js"></script>
 </body>
 </html>

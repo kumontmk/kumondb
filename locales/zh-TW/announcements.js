@@ -40,5 +40,8 @@ export default {
   filteringBy: "篩選：",
   clearFilter: "清除",
   filterByTag: "點按以依此標籤篩選",
-  noResultsForTag: "沒有符合此標籤的公告。"
+  noResultsForTag: "沒有符合此標籤的公告。",
+  editorLoadFailed: "富文本編輯器載入失敗。",
+  removeTag: "移除標籤",
+  processingImages: "處理圖片中..."
 };

@@ -1,5 +1,6 @@
 import { auth, requireAuth, logout, db } from './auth.js';
 import { ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { i18nReady, t } from './bulletin-i18n.js';
 
 let centerId = sessionStorage.getItem('selectedCenter');
 let centerName = "";
@@ -38,11 +39,12 @@ const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 const monthNamesCn = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
 document.addEventListener('DOMContentLoaded', async () => {
+    await i18nReady.catch(() => {});
     const isAuth = requireAuth();
     if (!isAuth) return;
 
     if (!centerId) {
-        alert("No center selected.");
+        alert(t('bulletin.noCenterSelected'));
         window.location.href = "centers.html";
         return;
     }
@@ -316,7 +318,7 @@ function saveSelection() {
 
 async function saveTextContent() {
     const btn = document.getElementById('saveContentBtn');
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${t('common.saving')}`;
     try {
         await set(ref(db, `centers/${centerId}/bulletinText`), {
             leftBox: document.getElementById('leftBox').innerHTML,
@@ -326,12 +328,12 @@ async function saveTextContent() {
             bulletinSubtitle: document.getElementById('bulletinSubtitle').innerHTML,
             updatedAt: new Date().toISOString()
         });
-        alert("Content saved successfully!");
+        alert(t('bulletin.saveSuccess'));
     } catch (err) {
         console.error("Error saving content:", err);
-        alert("Failed to save content.");
+        alert(t('bulletin.saveFailed'));
     } finally {
-        btn.innerHTML = '<i class="fas fa-save"></i> Save Text Content';
+        btn.innerHTML = `<i class="fas fa-save"></i> ${t('bulletin.saveContentBtn')}`;
     }
 }
 
@@ -415,7 +417,7 @@ async function downloadPNG() {
     const canvas = document.getElementById('bulletin-canvas');
     const btn = document.getElementById('downloadBtn');
     
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${t('bulletin.generating')}`;
     btn.disabled = true;
 
     const editables = canvas.querySelectorAll('[contenteditable="true"]');
@@ -463,7 +465,7 @@ async function downloadPNG() {
         link.click();
     } catch (err) {
         console.error("Error generating image:", err);
-        alert("Failed to generate image: " + err.message);
+        alert(t('bulletin.generateFailed', { message: err.message }));
     } finally {
         canvas.style.position = originalStyles.position;
         canvas.style.top = originalStyles.top;
@@ -474,7 +476,7 @@ async function downloadPNG() {
         canvas.style.boxShadow = originalStyles.boxShadow;
         
         editables.forEach(el => el.setAttribute('contenteditable', 'true'));
-        btn.innerHTML = '<i class="fas fa-download"></i> Download as JPEG (A2 Poster)';
+        btn.innerHTML = `<i class="fas fa-download"></i> ${t('bulletin.downloadBtn')}`;
         btn.disabled = false;
     }
 }

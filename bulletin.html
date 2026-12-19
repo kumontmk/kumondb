@@ -11,8 +11,8 @@
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Centre Bulletin Generator - Kumon DB</title>
-    <link rel="stylesheet" href="Bulletin.css">
+    <title data-i18n="bulletin.docTitle">Centre Bulletin Generator - Kumon DB</title>
+    <link rel="stylesheet" href="bulletin.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
@@ -20,86 +20,86 @@
 
     <header>
         <nav>
-            <a href="dashboard.html"><i class="fas fa-arrow-left"></i> Dashboard</a>
+            <a href="dashboard.html"><i class="fas fa-arrow-left"></i> <span data-i18n="bulletin.backToDashboard">Dashboard</span></a>
         </nav>
-        <h2><i class="fas fa-newspaper"></i> Centre Bulletin Generator</h2>
+        <h2><i class="fas fa-newspaper"></i> <span data-i18n="bulletin.pageTitle">Centre Bulletin Generator</span></h2>
     </header>
 
     <div class="main-container">
         <aside class="control-panel">
             <div class="card">
-                <h3><i class="fas fa-cog"></i> Settings</h3>
+                <h3><i class="fas fa-cog"></i> <span data-i18n="bulletin.settingsTitle">Settings</span></h3>
                 
                 <div class="form-group">
-                    <label>Month & Year</label>
+                    <label data-i18n="bulletin.monthYear">Month & Year</label>
                     <input type="month" id="bulletinMonth">
                 </div>
 
                 <div class="form-group">
-                    <label>Background Image</label>
+                    <label data-i18n="bulletin.bgImage">Background Image</label>
                     <input type="file" id="bgUpload" accept="image/png, image/jpeg">
                 </div>
 
                 <div class="form-group">
-                    <label>Top-Right Image 1</label>
+                    <label data-i18n="bulletin.topRightImg1">Top-Right Image 1</label>
                     <input type="file" id="img1Upload" accept="image/png">
                 </div>
 
                 <div class="form-group">
-                    <label>Top-Right Image 2</label>
+                    <label data-i18n="bulletin.topRightImg2">Top-Right Image 2</label>
                     <input type="file" id="img2Upload" accept="image/png">
                 </div>
             </div>
 
             <div class="card">
-                <h3><i class="fas fa-font"></i> Text Formatting</h3>
-                <p style="font-size: 0.8rem; color: #666; margin-bottom: 10px;">Highlight text on the poster, then use these tools:</p>
+                <h3><i class="fas fa-font"></i> <span data-i18n="bulletin.textFormatting">Text Formatting</span></h3>
+                <p style="font-size: 0.8rem; color: #666; margin-bottom: 10px;" data-i18n="bulletin.formatHint">Highlight text on the poster, then use these tools:</p>
                 
                 <div class="rich-text-toolbar" id="richTextToolbar">
                     <div class="toolbar-row">
-                        <button data-cmd="bold" title="Bold"><i class="fas fa-bold"></i></button>
-                        <button data-cmd="italic" title="Italic"><i class="fas fa-italic"></i></button>
-                        <button data-cmd="underline" title="Underline"><i class="fas fa-underline"></i></button>
+                        <button data-cmd="bold" title="Bold" data-i18n-title="bulletin.bold"><i class="fas fa-bold"></i></button>
+                        <button data-cmd="italic" title="Italic" data-i18n-title="bulletin.italic"><i class="fas fa-italic"></i></button>
+                        <button data-cmd="underline" title="Underline" data-i18n-title="bulletin.underline"><i class="fas fa-underline"></i></button>
                     </div>
                     <div class="toolbar-row">
-                        <select data-cmd="fontSize" title="Font Size" class="font-size-select">
-                            <option value="1">8pt (Tiny)</option>
-                            <option value="2">10pt (Small)</option>
-                            <option value="3" selected>12pt (Normal)</option>
-                            <option value="4">14pt (Medium)</option>
-                            <option value="5">18pt (Large)</option>
-                            <option value="6">24pt (Extra Large)</option>
-                            <option value="7">36pt (Huge)</option>
+                        <select data-cmd="fontSize" title="Font Size" data-i18n-title="bulletin.fontSize" class="font-size-select">
+                            <option value="1" data-i18n="bulletin.sizeTiny">8pt (Tiny)</option>
+                            <option value="2" data-i18n="bulletin.sizeSmall">10pt (Small)</option>
+                            <option value="3" selected data-i18n="bulletin.sizeNormal">12pt (Normal)</option>
+                            <option value="4" data-i18n="bulletin.sizeMedium">14pt (Medium)</option>
+                            <option value="5" data-i18n="bulletin.sizeLarge">18pt (Large)</option>
+                            <option value="6" data-i18n="bulletin.sizeXLarge">24pt (Extra Large)</option>
+                            <option value="7" data-i18n="bulletin.sizeHuge">36pt (Huge)</option>
                         </select>
                     </div>
                     <div class="toolbar-row">
-                        <label style="font-size: 0.8rem; width: 100%;">Text Color:</label>
-                        <input type="color" data-cmd="foreColor" title="Text Color" value="#000000" style="width: 100%; height: 35px;">
+                        <label style="font-size: 0.8rem; width: 100%;" data-i18n="bulletin.textColorLabel">Text Color:</label>
+                        <input type="color" data-cmd="foreColor" title="Text Color" data-i18n-title="bulletin.textColorTitle" value="#000000" style="width: 100%; height: 35px;">
                     </div>
                     <div class="toolbar-row">
-                        <button data-cmd="justifyLeft" title="Align Left"><i class="fas fa-align-left"></i></button>
-                        <button data-cmd="justifyCenter" title="Align Center"><i class="fas fa-align-center"></i></button>
-                        <button data-cmd="justifyRight" title="Align Right"><i class="fas fa-align-right"></i></button>
+                        <button data-cmd="justifyLeft" title="Align Left" data-i18n-title="bulletin.alignLeft"><i class="fas fa-align-left"></i></button>
+                        <button data-cmd="justifyCenter" title="Align Center" data-i18n-title="bulletin.alignCenter"><i class="fas fa-align-center"></i></button>
+                        <button data-cmd="justifyRight" title="Align Right" data-i18n-title="bulletin.alignRight"><i class="fas fa-align-right"></i></button>
                     </div>
                 </div>
             </div>
 
             <div class="card">
                 <button id="saveContentBtn" class="btn-success">
-                    <i class="fas fa-save"></i> Save Text Content
+                    <i class="fas fa-save"></i> <span data-i18n="bulletin.saveContentBtn">Save Text Content</span>
                 </button>
                 <button id="downloadBtn" class="btn-primary">
-                    <i class="fas fa-download"></i> Download as JPEG (A2 Poster)
+                    <i class="fas fa-download"></i> <span data-i18n="bulletin.downloadBtn">Download as JPEG (A2 Poster)</span>
                 </button>
             </div>
 
             <div class="card">
-                <h3><i class="fas fa-info-circle"></i> Instructions</h3>
+                <h3><i class="fas fa-info-circle"></i> <span data-i18n="bulletin.instructionsTitle">Instructions</span></h3>
                 <ul>
-                    <li><strong>Edit Text:</strong> Click anywhere on the poster to type.</li>
-                    <li><strong>Format:</strong> Highlight text, then use the tools above.</li>
-                    <li><strong>Move Images:</strong> Drag the top-right images anywhere.</li>
-                    <li><strong>Resize Images:</strong> Hover over image and drag the blue dot.</li>
+                    <li><strong data-i18n="bulletin.instEditLabel">Edit Text:</strong> <span data-i18n="bulletin.instEditDesc">Click anywhere on the poster to type.</span></li>
+                    <li><strong data-i18n="bulletin.instFormatLabel">Format:</strong> <span data-i18n="bulletin.instFormatDesc">Highlight text, then use the tools above.</span></li>
+                    <li><strong data-i18n="bulletin.instMoveLabel">Move Images:</strong> <span data-i18n="bulletin.instMoveDesc">Drag the top-right images anywhere.</span></li>
+                    <li><strong data-i18n="bulletin.instResizeLabel">Resize Images:</strong> <span data-i18n="bulletin.instResizeDesc">Hover over image and drag the blue dot.</span></li>
                 </ul>
             </div>
         </aside>
@@ -153,7 +153,8 @@
         </main>
     </div>
 
-    <script type="module" src="Bulletin.js"></script>
+    <script type="module" src="bulletin-i18n.js"></script>
+    <script type="module" src="bulletin.js"></script>
     <script type="module" src="./activity-logger-init.js"></script>
 </body>
 </html>

@@ -68,5 +68,14 @@ export default {
     deleteFailed: "Delete failed: {{message}}",
     missingDataId: "⚠️ Missing data-id",
     search: "Search",
+    manualSearchPlaceholder: "Type student name / nickname / number...",
+    searchStudentPlaceholder: "Search student...",
+    cameraError: "❌ Camera: {{message}}",
+    thisStudent: "This student",
+    unknownStudent: "Unknown Student",
+    visitingFrom: "Visiting from:",
+    visitingFromTitle: "Visiting from {{center}}",
+    anotherCenter: "another center",
+    homeCenter: "Home Center"
   }
 };

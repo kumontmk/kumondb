@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Parent Orientation - Kumon DB</title>
+<title data-i18n="followUps.documentTitle">Parent Orientation - Kumon DB</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>">
 <link rel="stylesheet" href="follow-ups.css">
 </head>
@@ -11,14 +11,14 @@
 
 <div id="page-loader" class="page-loader">
   <div class="spinner"></div>
-  <p>Loading Parent Orientation…</p>
+  <p data-i18n="followUps.loading">Loading Parent Orientation…</p>
 </div>
 
 <header>
   <nav>
-    <a href="dashboard.html">← Dashboard</a>
+    <a href="dashboard.html" data-i18n="followUps.backToDashboard">← Dashboard</a>
   </nav>
-  <h1>📋 Parent Orientation</h1>
+  <h1 data-i18n="followUps.pageTitle">📋 Parent Orientation</h1>
 </header>
 
 <main class="page">
@@ -29,74 +29,74 @@
   </noscript>
 
   <div id="missingJs" class="banner hidden">
-    📄 follow-ups.js failed to load. Keep follow-ups.js and auth.js in the same folder
-    as this page, save, then refresh with Ctrl+Shift+R.
-    <a href="dashboard.html">← Back to Dashboard</a>
+    <span data-i18n="followUps.missingJs">📄 follow-ups.js failed to load. Keep follow-ups.js and auth.js in the same folder
+    as this page, save, then refresh with Ctrl+Shift+R.</span>
+    <a href="dashboard.html" data-i18n="followUps.backToDashboardFull">← Back to Dashboard</a>
   </div>
 
   <section id="accessDenied" class="access-denied hidden">
     <div class="ad-icon">🔐</div>
-    <h2>Access Restricted</h2>
-    <p>You do not have permission to view the Parent Orientation report.</p>
-    <a class="btn" href="dashboard.html">← Back to Dashboard</a>
+    <h2 data-i18n="followUps.accessDeniedTitle">Access Restricted</h2>
+    <p data-i18n="followUps.accessDeniedMsg">You do not have permission to view the Parent Orientation report.</p>
+    <a class="btn" href="dashboard.html" data-i18n="followUps.backToDashboardFull">← Back to Dashboard</a>
   </section>
 
   <div id="mainContent" class="hidden">
 
     <div class="toolbar po-toolbar">
       <div class="field">
-        <label for="centerSelect">Center</label>
+        <label for="centerSelect" data-i18n="followUps.centerLabel">Center</label>
         <select id="centerSelect">
-          <option value="all">🌐 All Centers</option>
+          <option value="all" data-i18n="followUps.allCentersOption">🌐 All Centers</option>
         </select>
       </div>
 
       <div class="po-search">
-        <label for="searchInput">Search</label>
-        <input id="searchInput" type="search" placeholder="Name, phone, school, grade, comment…" autocomplete="off">
+        <label for="searchInput" data-i18n="followUps.searchLabel">Search</label>
+        <input id="searchInput" type="search" placeholder="Name, phone, school, grade, comment…" data-i18n-placeholder="followUps.searchPlaceholder" autocomplete="off">
       </div>
 
-      <div class="po-subject-filter" role="group" aria-label="Filter by subject">
-        <label class="subj-chip math" title="Math"><input type="checkbox" class="po-subj-cb" data-subj="M">M · Math</label>
-        <label class="subj-chip erp" title="English ERP"><input type="checkbox" class="po-subj-cb" data-subj="R">R · ERP</label>
-        <label class="subj-chip efl" title="English EFL"><input type="checkbox" class="po-subj-cb" data-subj="L">L · EFL</label>
-        <label class="subj-chip chi" title="Chinese"><input type="checkbox" class="po-subj-cb" data-subj="C">C · Chinese</label>
+      <div class="po-subject-filter" role="group" aria-label="Filter by subject" data-i18n-aria-label="followUps.filterBySubject">
+        <label class="subj-chip math" title="Math" data-i18n-title="followUps.subjMath"><input type="checkbox" class="po-subj-cb" data-subj="M"><span data-i18n="followUps.chipMath">M · Math</span></label>
+        <label class="subj-chip erp" title="English ERP" data-i18n-title="followUps.subjErp"><input type="checkbox" class="po-subj-cb" data-subj="R"><span data-i18n="followUps.chipErp">R · ERP</span></label>
+        <label class="subj-chip efl" title="English EFL" data-i18n-title="followUps.subjEfl"><input type="checkbox" class="po-subj-cb" data-subj="L"><span data-i18n="followUps.chipEfl">L · EFL</span></label>
+        <label class="subj-chip chi" title="Chinese" data-i18n-title="followUps.subjChi"><input type="checkbox" class="po-subj-cb" data-subj="C"><span data-i18n="followUps.chipChi">C · Chinese</span></label>
       </div>
 
-      <button id="exportBtn" class="btn po-export-btn" type="button" title="Download exactly the rows shown" disabled>⬇ Export Excel</button>
-      <span id="loadStatus" class="status-chip" role="status" title="Tap to retry when a load fails">⏳ Loading…</span>
+      <button id="exportBtn" class="btn po-export-btn" type="button" title="Download exactly the rows shown" data-i18n="followUps.exportExcel" data-i18n-title="followUps.exportBtnTitle" disabled>⬇ Export Excel</button>
+      <span id="loadStatus" class="status-chip" role="status" title="Tap to retry when a load fails" data-i18n="followUps.statusLoading" data-i18n-title="followUps.loadStatusTitle">⏳ Loading…</span>
     </div>
 
     <section id="poSummary" class="balance-grid">
-      <div class="balance-card clickable bc-blue" data-filter="all" role="button" tabindex="0" aria-label="Show all students">
-        <div class="balance-label">Students</div>
+      <div class="balance-card clickable bc-blue" data-filter="all" role="button" tabindex="0" aria-label="Show all students" data-i18n-aria-label="followUps.cardAllAria">
+        <div class="balance-label" data-i18n="followUps.cardStudents">Students</div>
         <div class="balance-num" id="sumTotalNum">0</div>
-        <div class="balance-sub">in current scope</div>
+        <div class="balance-sub" data-i18n="followUps.cardStudentsSub">in current scope</div>
       </div>
-      <div class="balance-card clickable bc-green" data-filter="done" role="button" tabindex="0" aria-label="Show PO completed">
-        <div class="balance-label">PO Completed</div>
+      <div class="balance-card clickable bc-green" data-filter="done" role="button" tabindex="0" aria-label="Show PO completed" data-i18n-aria-label="followUps.cardDoneAria">
+        <div class="balance-label" data-i18n="followUps.cardPoCompleted">PO Completed</div>
         <div class="balance-num" id="sumDoneNum">0</div>
         <div class="po-progress"><div class="po-progress-fill" id="sumDoneBar"></div></div>
-        <div class="balance-sub"><span id="sumDonePct">0%</span> oriented</div>
+        <div class="balance-sub"><span id="sumDonePct">0%</span> <span data-i18n="followUps.cardOriented">oriented</span></div>
       </div>
-      <div class="balance-card clickable bc-amber" data-filter="enrolledNoPo" role="button" tabindex="0" aria-label="Show enrolled students without PO">
-        <div class="balance-label">Enrolled · No PO</div>
+      <div class="balance-card clickable bc-amber" data-filter="enrolledNoPo" role="button" tabindex="0" aria-label="Show enrolled students without PO" data-i18n-aria-label="followUps.cardEnrolledAria">
+        <div class="balance-label" data-i18n="followUps.cardEnrolledNoPo">Enrolled · No PO</div>
         <div class="balance-num" id="sumEnrolledNum">0</div>
-        <div class="balance-sub">enrolled, PO pending</div>
+        <div class="balance-sub" data-i18n="followUps.cardEnrolledSub">enrolled, PO pending</div>
       </div>
-      <div class="balance-card clickable bc-sky" data-filter="inquiryNoPo" role="button" tabindex="0" aria-label="Show inquiry-only students without PO">
-        <div class="balance-label">Not Enrolled · No PO</div>
+      <div class="balance-card clickable bc-sky" data-filter="inquiryNoPo" role="button" tabindex="0" aria-label="Show inquiry-only students without PO" data-i18n-aria-label="followUps.cardInquiryAria">
+        <div class="balance-label" data-i18n="followUps.cardNotEnrolledNoPo">Not Enrolled · No PO</div>
         <div class="balance-num" id="sumInquiryNum">0</div>
-        <div class="balance-sub">inquiry only, PO pending</div>
+        <div class="balance-sub" data-i18n="followUps.cardInquirySub">inquiry only, PO pending</div>
       </div>
     </section>
 
     <section class="po-section">
       <div class="po-filter-row">
         <div id="poStatusChips" class="tab-row po-status-chips">
-          <button class="tab-btn" type="button" data-filter="enrolledNoPo" aria-pressed="false">Enrolled · No PO <span class="po-chip-n" id="cntEnrolledNoPo">0</span></button>
-          <button class="tab-btn" type="button" data-filter="inquiryNoPo" aria-pressed="false">Not Enrolled · No PO <span class="po-chip-n" id="cntInquiryNoPo">0</span></button>
-          <button class="tab-btn" type="button" data-filter="done" aria-pressed="false">PO Done <span class="po-chip-n" id="cntDone">0</span></button>
+          <button class="tab-btn" type="button" data-filter="enrolledNoPo" aria-pressed="false"><span data-i18n="followUps.chipEnrolledNoPo">Enrolled · No PO</span> <span class="po-chip-n" id="cntEnrolledNoPo">0</span></button>
+          <button class="tab-btn" type="button" data-filter="inquiryNoPo" aria-pressed="false"><span data-i18n="followUps.chipNotEnrolledNoPo">Not Enrolled · No PO</span> <span class="po-chip-n" id="cntInquiryNoPo">0</span></button>
+          <button class="tab-btn" type="button" data-filter="done" aria-pressed="false"><span data-i18n="followUps.chipPoDone">PO Done</span> <span class="po-chip-n" id="cntDone">0</span></button>
         </div>
         <span id="showingCount" class="po-showing"></span>
       </div>
@@ -108,7 +108,7 @@
             <tr><td colspan="14">
               <div class="empty-state">
                 <div class="empty-icon">⏳</div>
-                <div class="empty-title">Loading students from all centers…</div>
+                <div class="empty-title" data-i18n="followUps.loadingAllCentersTable">Loading students from all centers…</div>
               </div>
             </td></tr>
           </tbody>
@@ -116,14 +116,14 @@
       </div>
 
       <div id="poSaveBar" class="po-savebar hidden" role="status">
-        <span class="po-savebar-text" id="poSaveText">0 unsaved edits</span>
+        <span class="po-savebar-text" id="poSaveText" data-i18n="followUps.unsavedDefault">0 unsaved edits</span>
         <div class="po-savebar-actions">
-          <button id="poDiscardBtn" type="button" class="btn po-discard-btn">Discard</button>
-          <button id="poSaveBtn" type="button" class="btn po-save-btn">💾 Save changes</button>
+          <button id="poDiscardBtn" type="button" class="btn po-discard-btn" data-i18n="followUps.discardBtn">Discard</button>
+          <button id="poSaveBtn" type="button" class="btn po-save-btn" data-i18n="followUps.saveChangesBtn">💾 Save changes</button>
         </div>
       </div>
 
-      <p class="po-legend sub">
+      <p class="po-legend sub" data-i18n="followUps.legend">
         M = Math · R = English ERP · L = English EFL · C = Chinese. “Yes” marks any non-dropped
         subject (inquiry, current, pause or completer). “Not enrolled” = inquiry only, never
         enrolled. Students with no subjects listed are not included. If no inquiry date is on
@@ -142,22 +142,22 @@
 
 <div id="poModal" class="po-modal hidden" role="dialog" aria-modal="true" aria-labelledby="poModalTitle">
   <div class="po-modal-card">
-    <h3 id="poModalTitle">Parent Orientation</h3>
+    <h3 id="poModalTitle" data-i18n="followUps.modalTitle">Parent Orientation</h3>
     <p class="po-modal-name" id="poModalName"></p>
     <div class="po-modal-field">
-      <span class="po-modal-label">Status</span>
+      <span class="po-modal-label" data-i18n="followUps.modalStatus">Status</span>
       <div class="po-modal-status" id="poModalStatus">
-        <button type="button" class="po-modal-opt" data-po="yes" aria-pressed="false">YES</button>
-        <button type="button" class="po-modal-opt" data-po="no" aria-pressed="false">NOT YET</button>
+        <button type="button" class="po-modal-opt" data-po="yes" aria-pressed="false" data-i18n="followUps.poYes">YES</button>
+        <button type="button" class="po-modal-opt" data-po="no" aria-pressed="false" data-i18n="followUps.poNotYet">NOT YET</button>
       </div>
     </div>
     <div class="po-modal-field">
-      <label class="po-modal-label" for="poModalDate">PO date</label>
+      <label class="po-modal-label" for="poModalDate" data-i18n="followUps.modalPoDate">PO date</label>
       <input type="date" id="poModalDate" class="po-inline-input">
     </div>
     <div class="po-modal-actions">
-      <button type="button" class="btn po-discard-btn" id="poModalCancel">Cancel</button>
-      <button type="button" class="btn po-save-btn" id="poModalConfirm">Confirm</button>
+      <button type="button" class="btn po-discard-btn" id="poModalCancel" data-i18n="common.cancel">Cancel</button>
+      <button type="button" class="btn po-save-btn" id="poModalConfirm" data-i18n="followUps.confirmBtn">Confirm</button>
     </div>
   </div>
 </div>
@@ -165,29 +165,29 @@
 <!-- ⬇ Export options modal -->
 <div id="exModal" class="po-modal hidden" role="dialog" aria-modal="true" aria-labelledby="exModalTitle">
     <div class="po-modal-card ex-modal-card">
-        <h3 id="exModalTitle">⬇ Export Excel</h3>
-        <p class="po-modal-name">Each selected list becomes a titled section in one sheet, like your PO paper report.</p>
+        <h3 id="exModalTitle" data-i18n="followUps.exportExcel">⬇ Export Excel</h3>
+        <p class="po-modal-name" data-i18n="followUps.exSubtitle">Each selected list becomes a titled section in one sheet, like your PO paper report.</p>
 
         <div class="po-modal-field">
             <div class="ex-head-row">
-                <span class="po-modal-label">Centers</span>
-                <button type="button" id="exCentersToggle" class="ex-mini-btn">Select all</button>
+                <span class="po-modal-label" data-i18n="followUps.exCenters">Centers</span>
+                <button type="button" id="exCentersToggle" class="ex-mini-btn" data-i18n="followUps.selectAll">Select all</button>
             </div>
             <div id="exCenterList" class="ex-center-list"></div>
         </div>
 
         <div class="po-modal-field">
-            <span class="po-modal-label">Lists</span>
-            <label class="ex-list-opt"><input type="checkbox" id="exSecEnrolled" checked> Enrolled · No PO</label>
-            <label class="ex-list-opt"><input type="checkbox" id="exSecInquiry" checked> Inquiry (Not Enrolled) · No PO</label>
+            <span class="po-modal-label" data-i18n="followUps.exLists">Lists</span>
+            <label class="ex-list-opt"><input type="checkbox" id="exSecEnrolled" checked> <span data-i18n="followUps.exOptEnrolled">Enrolled · No PO</span></label>
+            <label class="ex-list-opt"><input type="checkbox" id="exSecInquiry" checked> <span data-i18n="followUps.exOptInquiry">Inquiry (Not Enrolled) · No PO</span></label>
         </div>
 
         <p class="ex-preview" id="exPreview"></p>
-        <p class="ex-note">Current search and subject filters still apply. Unsaved edits are not included — press Save changes first if needed.</p>
+        <p class="ex-note" data-i18n="followUps.exNote">Current search and subject filters still apply. Unsaved edits are not included — press Save changes first if needed.</p>
 
         <div class="po-modal-actions">
-            <button type="button" id="exCancel" class="btn po-discard-btn">Cancel</button>
-            <button type="button" id="exConfirm" class="btn po-save-btn">⬇ Export</button>
+            <button type="button" id="exCancel" class="btn po-discard-btn" data-i18n="common.cancel">Cancel</button>
+            <button type="button" id="exConfirm" class="btn po-save-btn" data-i18n="followUps.exConfirmBtn">⬇ Export</button>
         </div>
     </div>
 </div>
@@ -195,6 +195,7 @@
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script type="module" src="follow-ups-i18n.js"></script>
 <script type="module" src="follow-ups.js"
   onerror="document.getElementById('missingJs').classList.remove('hidden');document.getElementById('page-loader').classList.add('hidden');"></script>
 </body>

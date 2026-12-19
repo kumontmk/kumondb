@@ -34,7 +34,7 @@
             <button class="tab-btn" data-main-tab="overview" data-i18n="tabOverview">📅 Overview</button>
             <button class="tab-btn" data-main-tab="entitlements" id="tabEntitlements" data-i18n="tabEntitlements">Leave Entitlements</button>
             <button class="tab-btn" type="button" data-main-tab="weeklyreports" id="tabWeeklyReports" data-i18n="tabWeeklyReports">📋 Weekly Reports</button>
-            <button class="tab-btn" data-main-tab="cancelrequests" type="button">🚫 Cancel Request</button>
+            <button class="tab-btn" data-main-tab="cancelrequests" type="button"><span data-i18n="tabCancelRequests">🚫 Cancel Request</span></button>
         </div>
 
         <!-- APPLICATION TAB -->
@@ -43,7 +43,7 @@
                 <button id="applyBtn" class="primary" data-i18n="applyForLeave">＋ Apply for Leave</button>
                 <div class="month-picker" id="monthPicker">
                     <button type="button" class="month-picker-btn" id="monthPickerBtn" aria-expanded="false">
-                        📅<span id="monthPickerLabel">All months</span>
+                        📅<span id="monthPickerLabel" data-i18n="allMonthsBtn">All months</span>
                     </button>
                     <div class="month-picker-pop hidden" id="monthPickerPop">
                         <div class="mp-year-row">
@@ -72,7 +72,7 @@
                 </div>
                 <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; white-space: nowrap; color: var(--text-light); font-weight: 600;">
                     <input type="checkbox" id="hidePastYearsToggle">
-                    <span>Hide past years</span>
+                    <span data-i18n="hidePastYears">Hide past years</span>
                 </label>
             </div>
 
@@ -87,7 +87,7 @@
         <div id="main-tab-overview" class="tab-content">
             <div class="overview-controls">
                 <button id="prevMonth" class="secondary">‹</button>
-                <h2 id="monthLabel">Month</h2>
+                <h2 id="monthLabel" data-i18n="monthLabel">Month</h2>
                 <button id="nextMonth" class="secondary">›</button>
                 <button id="todayBtn" class="primary" data-i18n="today">Today</button>
                 <button class="secondary" id="exportOverviewImgBtn" type="button" data-i18n="exportImage">📷 Export Image</button>
@@ -121,7 +121,7 @@
                 </div>
                 <div class="filter-group">
                     <label for="entEmpSearch" data-i18n="employee">Employee</label>
-                    <input type="text" id="entEmpSearch" placeholder="Search by name..." />
+                    <input type="text" id="entEmpSearch" placeholder="Search by name..." data-i18n-placeholder="searchByName" />
                 </div>
                 <button class="primary" id="exportEntitlementsBtn" type="button" data-i18n="exportExcel">Export to Excel</button>
             </div>
@@ -158,9 +158,9 @@
         <section id="main-tab-weeklyreports" class="tab-content">
             <div class="wr-controls">
                 <div class="year-pager">
-                <button class="pager-btn" id="wrPrev" type="button" title="Previous week">‹</button>
+                <button class="pager-btn" id="wrPrev" type="button" title="Previous week" data-i18n-title="wrPrevWeek">‹</button>
                 <span id="wrWeekLabel">—</span>
-                <button class="pager-btn" id="wrNext" type="button" title="Next week">›</button>
+                <button class="pager-btn" id="wrNext" type="button" title="Next week" data-i18n-title="wrNextWeek">›</button>
                 </div>
                 <button class="secondary" id="wrThisWeekBtn" type="button" data-i18n="wrThisWeekBtn">This Week</button>
                 <button class="primary" id="wrCopyAll" type="button" data-i18n="wrCopyAll">📋 Copy Full Report</button>
@@ -185,15 +185,15 @@
         <!-- 🚫 CANCEL REQUEST TAB PANEL -->
         <div class="tab-content" id="main-tab-cancelrequests">
         <div id="cxAdminQueueWrap" class="hidden">
-            <h3 class="cx-section-title" id="cxQueueTitle">⏳ Pending cancellation requests</h3>
+            <h3 class="cx-section-title" id="cxQueueTitle" data-i18n="cx_queueTitle">⏳ Pending cancellation requests</h3>
             <div id="cxAdminQueue" class="cx-list"></div>
         </div>
         <div id="cxMyLeavesWrap">
-            <h3 class="cx-section-title" id="cxMyTitle">🗓️ My approved leaves</h3>
+            <h3 class="cx-section-title" id="cxMyTitle" data-i18n="cx_myTitle">🗓️ My approved leaves</h3>
             <div id="cxMyLeaves" class="cx-list"></div>
         </div>
         <div id="cxHistoryWrap" class="hidden">
-            <h3 class="cx-section-title" id="cxHistoryTitle">🕓 Request history</h3>
+            <h3 class="cx-section-title" id="cxHistoryTitle" data-i18n="cx_historyTitle">🕓 Request history</h3>
             <div id="cxHistory" class="cx-list"></div>
         </div>
         </div>
@@ -298,26 +298,26 @@
     <div id="editEntitlementModal" class="modal hidden">
     <div class="modal-content">
         <button class="close-btn" id="closeEditEntModal">&times;</button>
-        <h3>Edit Entitlement</h3>
+        <h3 data-i18n="editEntitlementTitle">Edit Entitlement</h3>
         <p id="editEntEmpName" class="modal-subtitle"></p>
         <form id="editEntitlementForm">
         <div class="form-grid">
             <div>
-            <label for="entAnnual">Annual</label>
+            <label for="entAnnual" data-i18n="thAnnual">Annual</label>
             <input type="number" id="entAnnual" step="0.5" min="0">
             </div>
             <div>
-            <label for="entSick">Sick</label>
+            <label for="entSick" data-i18n="thSick">Sick</label>
             <input type="number" id="entSick" step="0.5" min="0">
             </div>
             <div>
-            <label for="entTimeOff">PT / TimeOff</label>
+            <label for="entTimeOff" data-i18n="thPT">PT / TimeOff</label>
             <input type="number" id="entTimeOff" step="0.5" min="0">
             </div>
         </div>
         <div class="modal-actions">
-            <button type="button" class="secondary" id="cancelEditEntBtn">Cancel</button>
-            <button type="submit" class="primary">Save</button>
+            <button type="button" class="secondary" id="cancelEditEntBtn" data-i18n="cancel">Cancel</button>
+            <button type="submit" class="primary" data-i18n="save">Save</button>
         </div>
         </form>
     </div>
@@ -327,7 +327,7 @@
     <div id="empScheduleModal" class="modal">
     <div class="modal-content wide">
         <span class="close-btn" id="closeEmpScheduleModal">&times;</span>
-        <h3 id="empScheduleModalTitle" style="margin-bottom: 1rem; color: var(--primary-dark);">Employee Schedule</h3>
+        <h3 id="empScheduleModalTitle" style="margin-bottom: 1rem; color: var(--primary-dark);" data-i18n="empScheduleTitle">Employee Schedule</h3>
         <div class="emp-schedule-cal-wrapper">
         <div id="empScheduleCalGrid" class="emp-schedule-cal-grid"></div>
         </div>
@@ -338,26 +338,26 @@
     <div class="modal hidden" id="cxRequestModal">
     <div class="modal-content wide">
         <button class="close-btn" id="cxCloseRequestBtn" type="button">×</button>
-        <h3 id="cxRequestTitle">Request leave cancellation</h3>
+        <h3 id="cxRequestTitle" data-i18n="cx_requestTitle">Request leave cancellation</h3>
         <div class="modal-subtitle" id="cxRequestSummary"></div>
         <div id="cxDaysWrap" class="hidden">
-        <label class="cx-days-label" id="cxDaysLabel">Select the day(s) to cancel:</label>
+        <label class="cx-days-label" id="cxDaysLabel" data-i18n="cx_daysLabel">Select the day(s) to cancel:</label>
         <div class="cx-days-toolbar">
-            <label class="cx-selectall"><input type="checkbox" id="cxSelectAllDays"> <span id="cxSelectAllLabel">Select all selectable days</span></label>
+            <label class="cx-selectall"><input type="checkbox" id="cxSelectAllDays"> <span id="cxSelectAllLabel" data-i18n="cx_selectAllDays">Select all selectable days</span></label>
             <span class="cx-daycount" id="cxDayCount"></span>
         </div>
         <div class="cx-days-list" id="cxDaysList"></div>
         </div>
         <div class="form-grid" style="margin-top:1rem;">
         <div class="full-width">
-            <label for="cxReason">Reason for cancellation *</label>
+            <label for="cxReason" data-i18n="cx_reasonLabel">Reason for cancellation *</label>
             <textarea id="cxReason" rows="3" maxlength="500"></textarea>
         </div>
         </div>
         <div class="cx-impact" id="cxImpact"></div>
         <div class="modal-actions">
-        <button class="secondary" id="cxCancelRequestBtn" type="button">Cancel</button>
-        <button class="danger" id="cxSubmitRequestBtn" type="button">Submit request</button>
+        <button class="secondary" id="cxCancelRequestBtn" type="button" data-i18n="cancel">Cancel</button>
+        <button class="danger" id="cxSubmitRequestBtn" type="button" data-i18n="cx_submitBtn">Submit request</button>
         </div>
     </div>
     </div>
@@ -366,21 +366,22 @@
     <div class="modal hidden" id="cxReviewModal">
     <div class="modal-content wide">
         <button class="close-btn" id="cxCloseReviewBtn" type="button">×</button>
-        <h3 id="cxReviewTitle">Review cancellation request</h3>
+        <h3 id="cxReviewTitle" data-i18n="cx_reviewTitle">Review cancellation request</h3>
         <div id="cxReviewBody"></div>
         <div class="form-grid" style="margin-top:1rem;">
         <div class="full-width">
-            <label for="cxReviewNote">Note (optional)</label>
+            <label for="cxReviewNote" data-i18n="cx_reviewNoteLabel">Note (optional)</label>
             <textarea id="cxReviewNote" rows="2" maxlength="300"></textarea>
         </div>
         </div>
         <div class="modal-actions">
-        <button class="danger" id="cxRejectBtn" type="button">❌ Reject</button>
-        <button class="primary" id="cxApproveBtn" type="button">✅ Approve &amp; cancel leave</button>
+        <button class="danger" id="cxRejectBtn" type="button" data-i18n="cx_rejectBtn">❌ Reject</button>
+        <button class="primary" id="cxApproveBtn" type="button" data-i18n="cx_approveBtn">✅ Approve &amp; cancel leave</button>
         </div>
     </div>
     </div>
 
+    <script type="module" src="leave-i18n.js"></script>
     <script type="module" src="leave.js"></script>
     <script type="module" src="./activity-logger-init.js"></script>
 </body>

@@ -194,6 +194,39 @@ function roleChipClass(pos) {
   return 'role-other';
 }
 
+function positionLabel(pos) {
+  const map = {
+    'English Teacher': 'tp.posEnglishTeacher',
+    'Math Teacher': 'tp.posMathTeacher',
+    'Chinese Teacher': 'tp.posChineseTeacher',
+    'Tutorial Teacher': 'tp.posTutorialTeacher',
+    'Admin': 'tp.posAdmin',
+    'Manager': 'tp.posManager',
+    'Master Admin': 'tp.posMasterAdmin',
+    'Custodian': 'tp.posCustodian'
+  };
+  return map[pos] ? t(map[pos]) : (pos || '');
+}
+
+function termsLabel(terms) {
+  if (terms === 'Full-time') return t('tp.termsFullTime');
+  if (terms === 'Part-time') return t('tp.termsPartTime');
+  return terms || '';
+}
+
+function genderLabel(g) {
+  if (g === 'Female') return t('tp.genderFemale');
+  if (g === 'Male') return t('tp.genderMale');
+  if (g === 'Prefer not to say') return t('tp.genderPreferNot');
+  return g || '';
+}
+
+function residencyLabel(r) {
+  if (r === 'Resident') return t('tp.residencyResident');
+  if (r === 'Non-Resident') return t('tp.residencyNonResident');
+  return r || '';
+}
+
 function normalizeCustomFields(raw) {
   if (!raw) return [];
   const arr = Array.isArray(raw) ? raw : Object.values(raw);
@@ -626,7 +659,7 @@ function populateFilterDropdowns() {
       `<option value="all">${esc(t('tp.filterRoleAll'))}</option>`,
       `<option value="__teachers__">${esc(t('tp.filterRoleTeachers'))}</option>`,
       `<option value="__managers__">${esc(t('tp.filterRoleManagers'))}</option>`,
-      ...ALL_POSITIONS.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`)
+      ...ALL_POSITIONS.map((p) => `<option value="${esc(p)}">${esc(positionLabel(p))}</option>`)
     ].join('');
     roleSel.value = cur;
   }
@@ -754,7 +787,7 @@ function renderDirectory() {
               <th>${esc(t('tp.fieldAssignedCenters'))}</th>
               <th>${esc(t('tp.fieldPhone'))} / ${esc(t('tp.fieldEmail'))}</th>
               <th>${esc(t('tp.fieldTerms'))}</th>
-              <th>Status</th>
+              <th>${esc(t('tp.colStatus'))}</th>
             </tr>
           </thead>
           <tbody>
@@ -773,7 +806,7 @@ function renderDirectory() {
                   </td>
                   <td>
                     <div class="tp-chips">
-                      ${p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(pos)}</span>`).join('')}
+                      ${p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(positionLabel(pos))}</span>`).join('')}
                     </div>
                   </td>
                   <td>
@@ -786,7 +819,7 @@ function renderDirectory() {
                     <div style="font-size:0.83rem;">${esc(p.phone || '—')}</div>
                     <div style="font-size:0.78rem;color:var(--muted);">${esc(p.email || '—')}</div>
                   </td>
-                  <td><span class="tp-chip terms">${esc(p.terms || '—')}</span></td>
+                  <td><span class="tp-chip terms">${esc(termsLabel(p.terms) || '—')}</span></td>
                   <td>
                     <div class="tp-chips">
                       <span class="tp-chip ${p.isDisabled ? 'status-disabled' : 'status-active'}">${esc(p.isDisabled ? t('tp.statusDisabled') : t('tp.statusActive'))}</span>
@@ -819,8 +852,8 @@ function renderDirectory() {
               </div>
 
               <div class="tp-chips">
-                ${p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(pos)}</span>`).join('')}
-                ${p.terms ? `<span class="tp-chip terms">${esc(p.terms)}</span>` : ''}
+                ${p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(positionLabel(pos))}</span>`).join('')}
+                ${p.terms ? `<span class="tp-chip terms">${esc(termsLabel(p.terms))}</span>` : ''}
                 ${p.isDisabled ? `<span class="tp-chip status-disabled">${esc(t('tp.statusDisabled'))}</span>` : ''}
                 ${contractStat && contractStat.level !== 'ok' ? `<span class="tp-chip ${contractStat.level === 'expired' ? 'contract-expired' : 'contract-warn'}">⏰ ${esc(contractStat.text)}</span>` : ''}
               </div>
@@ -904,7 +937,7 @@ function renderApprovalsQueue() {
                   </div>
                   <div style="font-size:0.8rem;color:var(--muted);margin-top:0.15rem;">
                     ${esc(t('tp.submittedAt'))}: ${esc(formatDateTime(edit.submittedAt))} (${esc(timeAgo(edit.submittedAt))})
-                    ${edit.reviewedAt ? ` · ${esc(t('tp.reviewedBy'))}: ${esc(edit.reviewedByName || 'Admin')} (${esc(formatDateTime(edit.reviewedAt))})` : ''}
+                    ${edit.reviewedAt ? ` · ${esc(t('tp.reviewedBy'))}: ${esc(edit.reviewedByName || t('tp.posAdmin'))} (${esc(formatDateTime(edit.reviewedAt))})` : ''}
                   </div>
                 </div>
               </div>
@@ -1065,7 +1098,7 @@ function renderProfileDetail(empId) {
           <div class="tp-banner-body">
             <div class="tp-banner-title">${isRejected ? '❌ ' + esc(t('tp.rejectedBannerTitle')) : '✅ ' + esc(t('tp.approvedBannerTitle'))}</div>
             <div class="tp-banner-text">${esc(t(isRejected ? 'tp.rejectedBannerBody' : 'tp.approvedBannerBody', {
-              reviewer: latestResolved.reviewedByName || 'Admin',
+              reviewer: latestResolved.reviewedByName || t('tp.posAdmin'),
               date: formatDateTime(latestResolved.reviewedAt)
             }))}</div>
             ${latestResolved.reviewComment ? `<div class="tp-banner-reason"><strong>${esc(t('tp.rejectedReasonLabel'))}</strong> ${esc(latestResolved.reviewComment)}</div>` : ''}
@@ -1119,8 +1152,8 @@ function renderProfileDetail(empId) {
           </div>
           ${p.nickname ? `<div class="tp-hero-nickname">"${esc(p.nickname)}"</div>` : ''}
           <div class="tp-chips tp-hero-chips">
-            ${p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(pos)}</span>`).join('')}
-            ${p.terms ? `<span class="tp-chip terms">${esc(p.terms)}</span>` : ''}
+            ${p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(positionLabel(pos))}</span>`).join('')}
+            ${p.terms ? `<span class="tp-chip terms">${esc(termsLabel(p.terms))}</span>` : ''}
             <span class="tp-chip ${p.isDisabled ? 'status-disabled' : 'status-active'}">${esc(p.isDisabled ? t('tp.statusDisabled') : t('tp.statusActive'))}</span>
             ${tenure ? `<span class="tp-chip center">🗓️ ${esc(tenure)}</span>` : ''}
           </div>
@@ -1210,7 +1243,7 @@ function renderProfileDetail(empId) {
           </div>
           <div class="tp-info-item">
             <div class="tp-info-label">${esc(t('tp.fieldGender'))}</div>
-            ${valOrEmpty(p.gender)}
+            ${valOrEmpty(genderLabel(p.gender))}
           </div>
           <div class="tp-info-item">
             <div class="tp-info-label">${esc(t('tp.fieldNationality'))}</div>
@@ -1234,13 +1267,13 @@ function renderProfileDetail(empId) {
             <div class="tp-info-label">${esc(t('tp.fieldPositions'))}</div>
             <div class="tp-chips" style="margin-top:0.2rem;">
               ${p.positions.length
-                ? p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(pos)}</span>`).join('')
+                ? p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(positionLabel(pos))}</span>`).join('')
                 : `<span class="tp-info-value empty">${esc(t('tp.notProvided'))}</span>`}
             </div>
           </div>
           <div class="tp-info-item">
             <div class="tp-info-label">${esc(t('tp.fieldTerms'))}</div>
-            ${valOrEmpty(p.terms)}
+            ${valOrEmpty(termsLabel(p.terms))}
           </div>
           <div class="tp-info-item">
             <div class="tp-info-label">${esc(t('tp.fieldEmploymentDate'))}</div>
@@ -1292,7 +1325,7 @@ function renderProfileDetail(empId) {
         <div class="tp-info-list">
           <div class="tp-info-item">
             <div class="tp-info-label">${esc(t('tp.fieldResidency'))}</div>
-            ${valOrEmpty(p.residencyStatus)}
+            ${valOrEmpty(residencyLabel(p.residencyStatus))}
           </div>
           <div class="tp-info-item">
             <div class="tp-info-label">${esc(t('tp.fieldEmployerName'))}</div>
@@ -1390,7 +1423,7 @@ function renderProfileDetail(empId) {
                       }).join('')}
                     </div>
                     ${ed.note ? `<div class="tp-history-meta" style="margin-top:0.35rem;"><strong>${esc(t('tp.employeeNotePrefix'))}</strong> ${esc(ed.note)}</div>` : ''}
-                    ${ed.reviewedAt ? `<div class="tp-history-meta" style="margin-top:0.2rem;">${esc(t('tp.reviewedBy'))}: ${esc(ed.reviewedByName || 'Admin')} · ${esc(formatDateTime(ed.reviewedAt))}${ed.reviewComment ? ` — "${esc(ed.reviewComment)}"` : ''}</div>` : ''}
+                    ${ed.reviewedAt ? `<div class="tp-history-meta" style="margin-top:0.2rem;">${esc(t('tp.reviewedBy'))}: ${esc(ed.reviewedByName || t('tp.posAdmin'))} · ${esc(formatDateTime(ed.reviewedAt))}${ed.reviewComment ? ` — "${esc(ed.reviewComment)}"` : ''}</div>` : ''}
                   </div>
                   <div>
                     <button type="button" class="btn ghost small" data-review-emp="${esc(empId)}" data-review-id="${esc(ed.editId)}" data-review-readonly="${state.isManager && st === 'pending' ? '0' : '1'}">
@@ -1609,7 +1642,7 @@ async function handleSelectedPhotoFile(file) {
     state.editPhotoDataUrl = dataUrl;
     const kb = Math.round(((dataUrl.length * 3) / 4) / 1024);
     if (statusEl) {
-      statusEl.textContent = `✅ Ready (${kb} KB)`;
+      statusEl.textContent = t('tp.photoReady', { kb });
       statusEl.className = 'tp-photo-msg';
     }
     renderEditPhotoPreview();
@@ -1743,7 +1776,7 @@ async function handleSubmitEditModal() {
   const published = getMergedProfile(empId);
   const formVals = collectEditFormValues();
   if (published.englishName && !formVals.englishName) {
-    toast(`${t('tp.fieldEnglishName')} is required.`, 'warn');
+    toast(t('tp.fieldRequired', { field: t('tp.fieldEnglishName') }), 'warn');
     $('fEnglishName')?.focus();
     return;
   }
@@ -1953,7 +1986,7 @@ function openReviewModal(empId, editId, readOnly = false) {
       </div>
     ` : (edit.reviewedAt ? `
       <div class="tp-approval-note" style="background:#f8fbff;">
-        <strong>${esc(t('tp.reviewedBy'))}:</strong> ${esc(edit.reviewedByName || 'Admin')} · ${esc(formatDateTime(edit.reviewedAt))}
+        <strong>${esc(t('tp.reviewedBy'))}:</strong> ${esc(edit.reviewedByName || t('tp.posAdmin'))} · ${esc(formatDateTime(edit.reviewedAt))}
         ${edit.reviewComment ? `<div style="margin-top:0.3rem;"><strong>${esc(t('tp.rejectedReasonLabel'))}</strong> ${esc(edit.reviewComment)}</div>` : ''}
       </div>
     ` : '')}

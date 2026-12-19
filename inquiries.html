@@ -3,127 +3,127 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Inquiries - Kumon DB</title>
+<title data-i18n="inquiries.documentTitle">Inquiries - Kumon DB</title>
 <link rel="stylesheet" href="inquiries.css">
 <link rel="stylesheet" href="inquiries-hub.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
-<div id="page-loader" class="page-loader"><div class="spinner"></div><div>Loading Inquiries…</div></div>
+<div id="page-loader" class="page-loader"><div class="spinner"></div><div data-i18n="inquiries.loading">Loading Inquiries…</div></div>
 <noscript><div class="banner">This report needs JavaScript enabled.</div></noscript>
-<div id="bootFailBanner" class="banner hidden">📄 inquiries.js failed to load. Keep inquiries.js and auth.js in the same folder as this page, save, then refresh with Ctrl+Shift+R.</div>
+<div id="bootFailBanner" class="banner hidden" data-i18n="inquiries.bootFailBanner">📄 inquiries.js failed to load. Keep inquiries.js and auth.js in the same folder as this page, save, then refresh with Ctrl+Shift+R.</div>
 
 <header>
-  <nav><a href="dashboard.html">← Dashboard</a></nav>
-  <h1>📨 Inquiries</h1>
+  <nav><a href="dashboard.html" data-i18n="inquiries.backToDashboard">← Dashboard</a></nav>
+  <h1 data-i18n="inquiries.pageTitle">📨 Inquiries</h1>
 </header>
 
 <main id="mainContent" class="hidden">
 <div class="page">
 
-  <div id="loadErrorBanner" class="banner hidden">⚠ Could not load inquiry data. <a href="#" id="loadRetry">Tap to retry</a></div>
+  <div id="loadErrorBanner" class="banner hidden"><span data-i18n="inquiries.loadErrorPrefix">⚠ Could not load inquiry data.</span> <a href="#" id="loadRetry" data-i18n="inquiries.tapToRetry">Tap to retry</a></div>
 
-  <nav class="iqh-tabs" id="iqhTabs" aria-label="Inquiry sections">
-    <button type="button" class="iqh-tab active" data-tab="report">📄 <span>Report</span></button>
-    <button type="button" class="iqh-tab" data-tab="verify">🕵️ <span>Verify</span><span id="iqhBadge" class="iqh-badge hidden">0</span></button>
-    <button type="button" class="iqh-tab" data-tab="share">🔗 <span>Share</span></button>
-    <span class="iqh-tabs-note" id="iqhTabsNote">Public form → Verify → database</span>
+  <nav class="iqh-tabs" id="iqhTabs" aria-label="Inquiry sections" data-i18n-aria-label="inquiries.tabsAria">
+    <button type="button" class="iqh-tab active" data-tab="report">📄 <span data-i18n="inquiries.tabReport">Report</span></button>
+    <button type="button" class="iqh-tab" data-tab="verify">🕵️ <span data-i18n="inquiries.tabVerify">Verify</span><span id="iqhBadge" class="iqh-badge hidden">0</span></button>
+    <button type="button" class="iqh-tab" data-tab="share">🔗 <span data-i18n="inquiries.tabShare">Share</span></button>
+    <span class="iqh-tabs-note" id="iqhTabsNote" data-i18n="inquiries.tabsNote">Public form → Verify → database</span>
   </nav>
 
   <!-- ══════════ TAB 1 · REPORT (existing page, unchanged) ══════════ -->
   <section id="iqPanelReport" class="iqh-panel active">
 
     <div class="toolbar iq-toolbar">
-      <div class="field"><label for="centerSelect">Center</label><select id="centerSelect"><option value="all">🌐 All Centers</option></select></div>
-      <div class="field"><label for="periodSelect">Period</label>
+      <div class="field"><label for="centerSelect" data-i18n="inquiries.centerLabel">Center</label><select id="centerSelect"><option value="all" data-i18n="inquiries.allCentersOption">🌐 All Centers</option></select></div>
+      <div class="field"><label for="periodSelect" data-i18n="inquiries.periodLabel">Period</label>
         <select id="periodSelect">
-          <option value="all">All time</option><option value="thisMonth">This month</option><option value="lastMonth">Last month</option>
-          <option value="last3">Last 3 months</option><option value="last6">Last 6 months</option><option value="thisYear">This year</option>
-          <option value="custom">Custom range…</option>
+          <option value="all" data-i18n="inquiries.periodAll">All time</option><option value="thisMonth" data-i18n="inquiries.periodThisMonth">This month</option><option value="lastMonth" data-i18n="inquiries.periodLastMonth">Last month</option>
+          <option value="last3" data-i18n="inquiries.periodLast3">Last 3 months</option><option value="last6" data-i18n="inquiries.periodLast6">Last 6 months</option><option value="thisYear" data-i18n="inquiries.periodThisYear">This year</option>
+          <option value="custom" data-i18n="inquiries.periodCustom">Custom range…</option>
         </select>
       </div>
-      <div class="field hidden" id="iqFromWrap"><label for="iqFrom">From</label><input type="date" id="iqFrom"></div>
-      <div class="field hidden" id="iqToWrap"><label for="iqTo">To</label><input type="date" id="iqTo"></div>
-      <div class="iq-search"><label for="searchInput">Search</label><input type="search" id="searchInput" placeholder="Name, phone, school, notes…"></div>
+      <div class="field hidden" id="iqFromWrap"><label for="iqFrom" data-i18n="inquiries.fromLabel">From</label><input type="date" id="iqFrom"></div>
+      <div class="field hidden" id="iqToWrap"><label for="iqTo" data-i18n="inquiries.toLabel">To</label><input type="date" id="iqTo"></div>
+      <div class="iq-search"><label for="searchInput" data-i18n="inquiries.searchLabel">Search</label><input type="search" id="searchInput" placeholder="Name, phone, school, notes…" data-i18n-placeholder="inquiries.searchPlaceholder"></div>
       <div class="iq-subject-filter">
-        <label class="subj-chip math"><input type="checkbox" class="iq-subj-cb" data-subj="M">M · Math</label>
-        <label class="subj-chip erp"><input type="checkbox" class="iq-subj-cb" data-subj="R">R · ERP</label>
-        <label class="subj-chip efl"><input type="checkbox" class="iq-subj-cb" data-subj="L">L · EFL</label>
-        <label class="subj-chip chi"><input type="checkbox" class="iq-subj-cb" data-subj="C">C · Chinese</label>
+        <label class="subj-chip math"><input type="checkbox" class="iq-subj-cb" data-subj="M"><span data-i18n="inquiries.chipMath">M · Math</span></label>
+        <label class="subj-chip erp"><input type="checkbox" class="iq-subj-cb" data-subj="R"><span data-i18n="inquiries.chipErp">R · ERP</span></label>
+        <label class="subj-chip efl"><input type="checkbox" class="iq-subj-cb" data-subj="L"><span data-i18n="inquiries.chipEfl">L · EFL</span></label>
+        <label class="subj-chip chi"><input type="checkbox" class="iq-subj-cb" data-subj="C"><span data-i18n="inquiries.chipChi">C · Chinese</span></label>
       </div>
-      <div class="field"><label for="staleDays">Stale after</label>
-        <select id="staleDays"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option><option value="60">60 days</option></select>
+      <div class="field"><label for="staleDays" data-i18n="inquiries.staleAfterLabel">Stale after</label>
+        <select id="staleDays"><option value="7" data-i18n="inquiries.days7">7 days</option><option value="14" selected data-i18n="inquiries.days14">14 days</option><option value="30" data-i18n="inquiries.days30">30 days</option><option value="60" data-i18n="inquiries.days60">60 days</option></select>
       </div>
-      <button type="button" id="refreshBtn" class="btn iq-refresh-btn">↻ Refresh</button>
-      <button type="button" id="exportBtn" class="btn iq-export-btn">⬇ Export Excel</button>
-      <span id="loadStatus" class="status-chip">⏳ Loading…</span>
+      <button type="button" id="refreshBtn" class="btn iq-refresh-btn" data-i18n="inquiries.refreshBtn">↻ Refresh</button>
+      <button type="button" id="exportBtn" class="btn iq-export-btn" data-i18n="inquiries.exportExcel">⬇ Export Excel</button>
+      <span id="loadStatus" class="status-chip" data-i18n="inquiries.statusLoading">⏳ Loading…</span>
     </div>
 
     <div id="iqSummary" class="balance-grid">
       <div class="balance-card bc-blue clickable" data-filter="all" tabindex="0" role="button">
-        <div class="balance-label">Inquiries</div><div class="balance-num" id="sumTotalNum">0</div><div class="balance-sub">in current scope &amp; period</div>
+        <div class="balance-label" data-i18n="inquiries.cardInquiries">Inquiries</div><div class="balance-num" id="sumTotalNum">0</div><div class="balance-sub" data-i18n="inquiries.cardInquiriesSub">in current scope &amp; period</div>
       </div>
       <div class="balance-card bc-amber clickable" data-filter="pending" tabindex="0" role="button">
-        <div class="balance-label">Pending</div><div class="balance-num" id="sumPendingNum">0</div><div class="balance-sub" id="sumPendingSub">awaiting enrolment</div>
+        <div class="balance-label" data-i18n="inquiries.cardPending">Pending</div><div class="balance-num" id="sumPendingNum">0</div><div class="balance-sub" id="sumPendingSub" data-i18n="inquiries.cardPendingSubDefault">awaiting enrolment</div>
       </div>
       <div class="balance-card bc-green clickable" data-filter="converted" tabindex="0" role="button">
-        <div class="balance-label">Converted</div><div class="balance-num" id="sumConvertedNum">0</div>
-        <div class="balance-sub"><span id="sumConvertedPct">0%</span> conversion · <span id="sumConvertedSub">—</span></div>
+        <div class="balance-label" data-i18n="inquiries.cardConverted">Converted</div><div class="balance-num" id="sumConvertedNum">0</div>
+        <div class="balance-sub"><span id="sumConvertedPct">0%</span> <span data-i18n="inquiries.conversionWord">conversion</span> · <span id="sumConvertedSub">—</span></div>
         <div class="po-progress"><div class="po-progress-fill" id="sumConvertedBar"></div></div>
       </div>
       <div class="balance-card bc-slate clickable" data-filter="aged" tabindex="0" role="button">
-        <div class="balance-label">Aged 2m+ · never converted</div><div class="balance-num" id="sumAgedNum">0</div><div class="balance-sub">2+ months old · ignores date filter</div>
+        <div class="balance-label" data-i18n="inquiries.cardAged">Aged 2m+ · never converted</div><div class="balance-num" id="sumAgedNum">0</div><div class="balance-sub" data-i18n="inquiries.cardAgedSub">2+ months old · ignores date filter</div>
       </div>
     </div>
 
     <div class="iq-analytics">
       <div class="iq-panel">
         <div class="iq-panel-head">
-          <h3>📈 Inquiry trend · last 12 months</h3>
-          <span class="iq-legend-dots"><span><span class="dot d-green"></span>Converted</span><span><span class="dot d-amber"></span>Pending</span><span><span class="dot d-slate"></span>Lost</span></span>
+          <h3 data-i18n="inquiries.trendTitle">📈 Inquiry trend · last 12 months</h3>
+          <span class="iq-legend-dots"><span><span class="dot d-green"></span><span data-i18n="inquiries.legendConverted">Converted</span></span><span><span class="dot d-amber"></span><span data-i18n="inquiries.legendPending">Pending</span></span><span><span class="dot d-slate"></span><span data-i18n="inquiries.legendLost">Lost</span></span></span>
         </div>
         <div class="iq-chart-scroll"><div class="iq-chart" id="trendChart"></div></div>
-        <p class="hint hidden" id="trendEmpty">No dated inquiries in the last 12 months.</p>
-        <p class="hint iq-chart-hint">Click a month to filter the report to it · click again to clear.</p>
+        <p class="hint hidden" id="trendEmpty" data-i18n="inquiries.trendEmpty">No dated inquiries in the last 12 months.</p>
+        <p class="hint iq-chart-hint" data-i18n="inquiries.chartHint">Click a month to filter the report to it · click again to clear.</p>
       </div>
       <div class="iq-panel">
-        <div class="iq-panel-head"><h3>📚 By subject</h3></div>
-        <p class="hint">Includes dropped inquiries (shown as “was”) · follows the date filter.</p>
+        <div class="iq-panel-head"><h3 data-i18n="inquiries.bySubjectTitle">📚 By subject</h3></div>
+        <p class="hint" data-i18n="inquiries.bySubjectHint">Includes dropped inquiries (shown as “was”) · follows the date filter.</p>
         <div class="iq-sbars" id="subjectBars"></div>
       </div>
     </div>
 
     <div class="iq-filter-row">
       <div id="iqStatusChips" class="tab-row iq-status-chips">
-        <button type="button" class="tab-btn active" data-filter="all">All<span class="iq-chip-n" id="cntAll">0</span></button>
-        <button type="button" class="tab-btn" data-filter="pending">Pending<span class="iq-chip-n" id="cntPending">0</span></button>
-        <button type="button" class="tab-btn" data-filter="converted">Converted<span class="iq-chip-n" id="cntConverted">0</span></button>
-        <button type="button" class="tab-btn" data-filter="lost">Lost<span class="iq-chip-n" id="cntLost">0</span></button>
-        <button type="button" class="tab-btn" data-filter="stale">⚠ Stale<span class="iq-chip-n" id="cntStale">0</span></button>
+        <button type="button" class="tab-btn active" data-filter="all"><span data-i18n="inquiries.chipAll">All</span><span class="iq-chip-n" id="cntAll">0</span></button>
+        <button type="button" class="tab-btn" data-filter="pending"><span data-i18n="inquiries.chipPending">Pending</span><span class="iq-chip-n" id="cntPending">0</span></button>
+        <button type="button" class="tab-btn" data-filter="converted"><span data-i18n="inquiries.chipConverted">Converted</span><span class="iq-chip-n" id="cntConverted">0</span></button>
+        <button type="button" class="tab-btn" data-filter="lost"><span data-i18n="inquiries.chipLost">Lost</span><span class="iq-chip-n" id="cntLost">0</span></button>
+        <button type="button" class="tab-btn" data-filter="stale"><span data-i18n="inquiries.chipStale">⚠ Stale</span><span class="iq-chip-n" id="cntStale">0</span></button>
       </div>
       <div class="iq-filter-right">
         <span id="showingCount" class="iq-showing"></span>
-        <span id="monthChip" class="iq-month-chip hidden"><span id="monthChipLabel"></span><button type="button" id="monthChipClear" title="Clear month filter">×</button></span>
+        <span id="monthChip" class="iq-month-chip hidden"><span id="monthChipLabel"></span><button type="button" id="monthChipClear" title="Clear month filter" data-i18n-title="inquiries.clearMonthFilter">×</button></span>
       </div>
     </div>
 
     <div class="table-wrap iq-table-wrap">
       <table class="data-table iq-table">
         <thead id="iqTableHead"></thead>
-        <tbody id="iqTableBody"><tr><td colspan="15" class="empty-state">⏳ Loading students from all centers…</td></tr></tbody>
+        <tbody id="iqTableBody"><tr><td colspan="15" class="empty-state" data-i18n="inquiries.loadingStudentsTable">⏳ Loading students from all centers…</td></tr></tbody>
       </table>
     </div>
 
     <div id="iqSaveBar" class="iq-savebar hidden">
-      <span id="iqSaveText" class="iq-savebar-text">0 unsaved edits</span>
+      <span id="iqSaveText" class="iq-savebar-text" data-i18n="inquiries.unsavedDefault">0 unsaved edits</span>
       <div class="iq-savebar-actions">
-        <button type="button" id="iqDiscardBtn" class="btn iq-discard-btn">Discard</button>
-        <button type="button" id="iqSaveBtn" class="btn iq-save-btn">💾 Save changes</button>
+        <button type="button" id="iqDiscardBtn" class="btn iq-discard-btn" data-i18n="inquiries.discardBtn">Discard</button>
+        <button type="button" id="iqSaveBtn" class="btn iq-save-btn" data-i18n="inquiries.saveChangesBtn">💾 Save changes</button>
       </div>
     </div>
 
-    <p class="hint iq-legend">
+    <p class="hint iq-legend" data-i18n="inquiries.legend">
       Pending = inquiry received, not yet enrolled. Converted = enrolled after inquiring.
       Lost = dropped before ever enrolling. Students with no inquiry trail (no inquiry status,
       inquiry date or DT) are not included. If no inquiry date is on record, the earliest
@@ -140,38 +140,38 @@
   <section id="iqPanelVerify" class="iqh-panel">
     <div class="iqh-head">
       <div>
-        <h2>🕵️ Verify inquiries</h2>
-        <p class="hint">Submissions from the public form land here first. Nothing enters the database until you verify it — verified students appear in the Report tab automatically.</p>
+        <h2 data-i18n="inquiries.hub.verifyTitle">🕵️ Verify inquiries</h2>
+        <p class="hint" data-i18n="inquiries.hub.verifyHint">Submissions from the public form land here first. Nothing enters the database until you verify it — verified students appear in the Report tab automatically.</p>
       </div>
       <div class="iqh-head-actions">
-        <button type="button" id="iqhExportQueue" class="btn">⬇ Export CSV</button>
-        <button type="button" id="iqhGoShare" class="btn iq-refresh-btn">🔗 Get link &amp; QR</button>
+        <button type="button" id="iqhExportQueue" class="btn" data-i18n="inquiries.hub.exportCsvBtn">⬇ Export CSV</button>
+        <button type="button" id="iqhGoShare" class="btn iq-refresh-btn" data-i18n="inquiries.hub.getLinkQrBtn">🔗 Get link &amp; QR</button>
       </div>
     </div>
 
-    <div id="iqhQueueError" class="banner hidden">⚠ Could not read the public queue. Check that publicInquiryQueue is readable for signed-in staff.</div>
+    <div id="iqhQueueError" class="banner hidden" data-i18n="inquiries.hub.queueErrorBanner">⚠ Could not read the public queue. Check that publicInquiryQueue is readable for signed-in staff.</div>
 
     <div class="balance-grid iqh-queue-stats">
-      <div class="balance-card bc-amber"><div class="balance-label">Awaiting verification</div><div class="balance-num" id="iqhQPending">0</div><div class="balance-sub">from the public form</div></div>
-      <div class="balance-card bc-green"><div class="balance-label">Verified</div><div class="balance-num" id="iqhQVerified">0</div><div class="balance-sub">added to the database</div></div>
-      <div class="balance-card bc-slate"><div class="balance-label">Rejected</div><div class="balance-num" id="iqhQRejected">0</div><div class="balance-sub">kept for reference</div></div>
-      <div class="balance-card bc-blue"><div class="balance-label">Total received</div><div class="balance-num" id="iqhQTotal">0</div><div class="balance-sub">all time</div></div>
+      <div class="balance-card bc-amber"><div class="balance-label" data-i18n="inquiries.hub.statAwaiting">Awaiting verification</div><div class="balance-num" id="iqhQPending">0</div><div class="balance-sub" data-i18n="inquiries.hub.statFromPublicForm">from the public form</div></div>
+      <div class="balance-card bc-green"><div class="balance-label" data-i18n="inquiries.hub.statVerified">Verified</div><div class="balance-num" id="iqhQVerified">0</div><div class="balance-sub" data-i18n="inquiries.hub.statAddedToDb">added to the database</div></div>
+      <div class="balance-card bc-slate"><div class="balance-label" data-i18n="inquiries.hub.statRejected">Rejected</div><div class="balance-num" id="iqhQRejected">0</div><div class="balance-sub" data-i18n="inquiries.hub.statKeptForRef">kept for reference</div></div>
+      <div class="balance-card bc-blue"><div class="balance-label" data-i18n="inquiries.hub.statTotalReceived">Total received</div><div class="balance-num" id="iqhQTotal">0</div><div class="balance-sub" data-i18n="inquiries.hub.statAllTime">all time</div></div>
     </div>
 
     <div class="toolbar iq-toolbar">
-      <div class="iq-search"><label for="iqhSearch">Search</label><input type="search" id="iqhSearch" placeholder="Name, phone, school, source…"></div>
+      <div class="iq-search"><label for="iqhSearch" data-i18n="inquiries.searchLabel">Search</label><input type="search" id="iqhSearch" placeholder="Name, phone, school, source…" data-i18n-placeholder="inquiries.hub.searchVerifyPlaceholder"></div>
       <div id="iqhStatusChips" class="tab-row iq-status-chips"></div>
-      <div class="field"><label for="iqhCenter">Center</label><select id="iqhCenter"><option value="all">All</option><option value="MK">MK · Mei Keng</option><option value="PT">PT · Pac Tat</option></select></div>
-      <div class="field"><label for="iqhSort">Sort</label><select id="iqhSort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Name A→Z</option><option value="age">Youngest first</option></select></div>
+      <div class="field"><label for="iqhCenter" data-i18n="inquiries.centerLabel">Center</label><select id="iqhCenter"><option value="all" data-i18n="inquiries.hub.allOption">All</option><option value="MK">MK · Mei Keng</option><option value="PT">PT · Pac Tat</option></select></div>
+      <div class="field"><label for="iqhSort" data-i18n="inquiries.hub.sortLabel">Sort</label><select id="iqhSort"><option value="new" data-i18n="inquiries.hub.sortNew">Newest first</option><option value="old" data-i18n="inquiries.hub.sortOld">Oldest first</option><option value="name" data-i18n="inquiries.hub.sortName">Name A→Z</option><option value="age" data-i18n="inquiries.hub.sortAge">Youngest first</option></select></div>
     </div>
 
     <div id="iqhBulkBar" class="iq-savebar hidden">
-      <span id="iqhBulkCount" class="iq-savebar-text">0 selected</span>
+      <span id="iqhBulkCount" class="iq-savebar-text" data-i18n="inquiries.hub.bulkSelectedDefault">0 selected</span>
       <div class="iq-savebar-actions">
-        <button type="button" id="iqhBulkVerify" class="btn iq-save-btn">✓ Verify selected</button>
-        <button type="button" id="iqhBulkReject" class="btn iq-discard-btn">✕ Reject</button>
-        <button type="button" id="iqhBulkDelete" class="btn iqh-danger-btn">🗑 Delete</button>
-        <button type="button" id="iqhBulkClear" class="btn iq-discard-btn">Clear</button>
+        <button type="button" id="iqhBulkVerify" class="btn iq-save-btn" data-i18n="inquiries.hub.bulkVerifyBtn">✓ Verify selected</button>
+        <button type="button" id="iqhBulkReject" class="btn iq-discard-btn" data-i18n="inquiries.hub.bulkRejectBtn">✕ Reject</button>
+        <button type="button" id="iqhBulkDelete" class="btn iqh-danger-btn" data-i18n="inquiries.hub.bulkDeleteBtn">🗑 Delete</button>
+        <button type="button" id="iqhBulkClear" class="btn iq-discard-btn" data-i18n="inquiries.hub.bulkClearBtn">Clear</button>
       </div>
     </div>
 
@@ -179,8 +179,8 @@
     <div id="iqhQueueList" class="iqh-queue"></div>
     <div id="iqhQueueEmpty" class="empty-state hidden">
       <div class="empty-icon">📮</div>
-      <div class="empty-title" id="iqhEmptyTitle">No submissions yet</div>
-      <div class="empty-sub">Share the QR code from the Share tab — parents can submit without any login.</div>
+      <div class="empty-title" id="iqhEmptyTitle" data-i18n="inquiries.hub.emptyNoSubmissions">No submissions yet</div>
+      <div class="empty-sub" data-i18n="inquiries.hub.emptyShareHint">Share the QR code from the Share tab — parents can submit without any login.</div>
     </div>
   </section>
 
@@ -188,73 +188,73 @@
   <section id="iqPanelShare" class="iqh-panel">
     <div class="iqh-head">
       <div>
-        <h2>🔗 Share the public inquiry form</h2>
-        <p class="hint">One permanent link and QR for every inquiry. Parents scan, fill the form, and it arrives in the Verify tab — no account needed.</p>
+        <h2 data-i18n="inquiries.hub.shareTitle">🔗 Share the public inquiry form</h2>
+        <p class="hint" data-i18n="inquiries.hub.shareHint">One permanent link and QR for every inquiry. Parents scan, fill the form, and it arrives in the Verify tab — no account needed.</p>
       </div>
     </div>
 
     <div class="iqh-share-grid">
       <div class="iq-panel iqh-qr-panel">
-        <div class="iq-panel-head"><h3>📱 The permanent QR</h3></div>
+        <div class="iq-panel-head"><h3 data-i18n="inquiries.hub.qrPanelTitle">📱 The permanent QR</h3></div>
         <div id="iqhQrBox" class="iqh-qr-box"></div>
-        <p class="hint iqh-qr-hint">This code never changes. Print it once — every scan is counted.</p>
+        <p class="hint iqh-qr-hint" data-i18n="inquiries.hub.qrHint">This code never changes. Print it once — every scan is counted.</p>
         <div class="iqh-qr-actions">
-          <button type="button" id="iqhQrPng" class="btn">⬇ Download PNG</button>
-          <button type="button" id="iqhQrPoster" class="btn iq-refresh-btn">🖨 Print A4 poster</button>
+          <button type="button" id="iqhQrPng" class="btn" data-i18n="inquiries.hub.downloadPngBtn">⬇ Download PNG</button>
+          <button type="button" id="iqhQrPoster" class="btn iq-refresh-btn" data-i18n="inquiries.hub.printPosterBtn">🖨 Print A4 poster</button>
         </div>
       </div>
       <div class="iq-panel iqh-link-panel">
-        <div class="iq-panel-head"><h3>🔗 Links</h3></div>
-        <label class="iqh-mini-label">Public form link (encoded in the QR)</label>
-        <div class="iqh-link-row"><input type="text" id="iqhPublicLink" readonly><button type="button" id="iqhCopyLink" class="btn">📋 Copy</button><a id="iqhOpenLink" class="btn iq-refresh-btn" target="_blank" rel="noopener">↗ Open</a></div>
-        <label class="iqh-mini-label">Channel link builder — track where visits come from</label>
+        <div class="iq-panel-head"><h3 data-i18n="inquiries.hub.linksPanelTitle">🔗 Links</h3></div>
+        <label class="iqh-mini-label" data-i18n="inquiries.hub.publicLinkLabel">Public form link (encoded in the QR)</label>
+        <div class="iqh-link-row"><input type="text" id="iqhPublicLink" readonly><button type="button" id="iqhCopyLink" class="btn" data-i18n="inquiries.hub.copyBtn">📋 Copy</button><a id="iqhOpenLink" class="btn iq-refresh-btn" target="_blank" rel="noopener" data-i18n="inquiries.hub.openBtn">↗ Open</a></div>
+        <label class="iqh-mini-label" data-i18n="inquiries.hub.channelBuilderLabel">Channel link builder — track where visits come from</label>
         <div class="iqh-link-row">
-          <select id="iqhChannel"><option value="qr">QR (printed)</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="website">Website</option><option value="email">Email</option></select>
-          <input type="text" id="iqhChannelLink" readonly><button type="button" id="iqhCopyChannel" class="btn">📋 Copy</button>
+          <select id="iqhChannel"><option value="qr" data-i18n="inquiries.hub.chQr">QR (printed)</option><option value="facebook" data-i18n="inquiries.hub.chFacebook">Facebook</option><option value="instagram" data-i18n="inquiries.hub.chInstagram">Instagram</option><option value="whatsapp" data-i18n="inquiries.hub.chWhatsapp">WhatsApp</option><option value="website" data-i18n="inquiries.hub.chWebsite">Website</option><option value="email" data-i18n="inquiries.hub.chEmail">Email</option></select>
+          <input type="text" id="iqhChannelLink" readonly><button type="button" id="iqhCopyChannel" class="btn" data-i18n="inquiries.hub.copyBtn">📋 Copy</button>
         </div>
         <div class="iqh-flow">
-          <span class="iqh-flow-step"><span class="iqh-flow-n">1</span>Scan / open</span>
+          <span class="iqh-flow-step"><span class="iqh-flow-n">1</span><span data-i18n="inquiries.hub.flowStep1">Scan / open</span></span>
           <span class="iqh-flow-arrow">→</span>
-          <span class="iqh-flow-step"><span class="iqh-flow-n">2</span>Parent submits</span>
+          <span class="iqh-flow-step"><span class="iqh-flow-n">2</span><span data-i18n="inquiries.hub.flowStep2">Parent submits</span></span>
           <span class="iqh-flow-arrow">→</span>
-          <span class="iqh-flow-step"><span class="iqh-flow-n">3</span>You verify</span>
+          <span class="iqh-flow-step"><span class="iqh-flow-n">3</span><span data-i18n="inquiries.hub.flowStep3">You verify</span></span>
           <span class="iqh-flow-arrow">→</span>
-          <span class="iqh-flow-step"><span class="iqh-flow-n">4</span>In the report</span>
+          <span class="iqh-flow-step"><span class="iqh-flow-n">4</span><span data-i18n="inquiries.hub.flowStep4">In the report</span></span>
         </div>
         <p class="hint" id="iqhShareNote"></p>
       </div>
     </div>
 
     <div class="balance-grid iqh-share-stats">
-      <div class="balance-card bc-blue"><div class="balance-label">QR scans</div><div class="balance-num" id="iqhStScans">0</div><div class="balance-sub">unique sessions</div></div>
-      <div class="balance-card bc-blue"><div class="balance-label">Page visits</div><div class="balance-num" id="iqhStVisits">0</div><div class="balance-sub">all channels</div></div>
-      <div class="balance-card bc-amber"><div class="balance-label">Forms started</div><div class="balance-num" id="iqhStStarts">0</div><div class="balance-sub">first interaction</div></div>
-      <div class="balance-card bc-green"><div class="balance-label">Submissions</div><div class="balance-num" id="iqhStSubs">0</div><div class="balance-sub">all time</div></div>
-      <div class="balance-card bc-green"><div class="balance-label">Scan → submit</div><div class="balance-num" id="iqhStConv">0%</div><div class="balance-sub">conversion</div></div>
-      <div class="balance-card bc-amber clickable" id="iqhStPendingCard" tabindex="0" role="button"><div class="balance-label">Awaiting verification</div><div class="balance-num" id="iqhStPending">0</div><div class="balance-sub">click to open Verify →</div></div>
+      <div class="balance-card bc-blue"><div class="balance-label" data-i18n="inquiries.hub.statQrScans">QR scans</div><div class="balance-num" id="iqhStScans">0</div><div class="balance-sub" data-i18n="inquiries.hub.statUniqueSessions">unique sessions</div></div>
+      <div class="balance-card bc-blue"><div class="balance-label" data-i18n="inquiries.hub.statPageVisits">Page visits</div><div class="balance-num" id="iqhStVisits">0</div><div class="balance-sub" data-i18n="inquiries.hub.statAllChannels">all channels</div></div>
+      <div class="balance-card bc-amber"><div class="balance-label" data-i18n="inquiries.hub.statFormsStarted">Forms started</div><div class="balance-num" id="iqhStStarts">0</div><div class="balance-sub" data-i18n="inquiries.hub.statFirstInteraction">first interaction</div></div>
+      <div class="balance-card bc-green"><div class="balance-label" data-i18n="inquiries.hub.statSubmissions">Submissions</div><div class="balance-num" id="iqhStSubs">0</div><div class="balance-sub" data-i18n="inquiries.hub.statAllTime">all time</div></div>
+      <div class="balance-card bc-green"><div class="balance-label" data-i18n="inquiries.hub.statScanSubmit">Scan → submit</div><div class="balance-num" id="iqhStConv">0%</div><div class="balance-sub" data-i18n="inquiries.hub.statConversion">conversion</div></div>
+      <div class="balance-card bc-amber clickable" id="iqhStPendingCard" tabindex="0" role="button"><div class="balance-label" data-i18n="inquiries.hub.statAwaiting">Awaiting verification</div><div class="balance-num" id="iqhStPending">0</div><div class="balance-sub" data-i18n="inquiries.hub.statClickVerify">click to open Verify →</div></div>
     </div>
 
     <div class="iq-analytics">
       <div class="iq-panel">
         <div class="iq-panel-head">
-          <h3>📈 Last 14 days</h3>
-          <span class="iq-legend-dots"><span><span class="dot iqh-d-blue"></span>Visits</span><span><span class="dot d-green"></span>Submissions</span></span>
+          <h3 data-i18n="inquiries.hub.last14DaysTitle">📈 Last 14 days</h3>
+          <span class="iq-legend-dots"><span><span class="dot iqh-d-blue"></span><span data-i18n="inquiries.hub.legendVisits">Visits</span></span><span><span class="dot d-green"></span><span data-i18n="inquiries.hub.legendSubmissions">Submissions</span></span></span>
         </div>
         <div class="iq-chart-scroll"><div class="iq-chart" id="iqhTrend"></div></div>
-        <p class="hint hidden" id="iqhTrendEmpty">No activity recorded yet.</p>
+        <p class="hint hidden" id="iqhTrendEmpty" data-i18n="inquiries.hub.trendEmpty">No activity recorded yet.</p>
       </div>
       <div class="iq-panel">
-        <div class="iq-panel-head"><h3>🧭 Funnel</h3></div>
+        <div class="iq-panel-head"><h3 data-i18n="inquiries.hub.funnelTitle">🧭 Funnel</h3></div>
         <div class="iq-sbars" id="iqhFunnel"></div>
       </div>
     </div>
     <div class="iq-analytics">
       <div class="iq-panel">
-        <div class="iq-panel-head"><h3>📣 How they found us</h3></div>
+        <div class="iq-panel-head"><h3 data-i18n="inquiries.hub.sourcesTitle">📣 How they found us</h3></div>
         <div class="iq-sbars" id="iqhSources"></div>
       </div>
       <div class="iq-panel">
-        <div class="iq-panel-head"><h3>🏫 Center &amp; languages</h3></div>
+        <div class="iq-panel-head"><h3 data-i18n="inquiries.hub.centerLangsTitle">🏫 Center &amp; languages</h3></div>
         <div class="iq-sbars" id="iqhCenters"></div>
         <div class="iqh-lang-row" id="iqhLangs"></div>
       </div>
@@ -267,23 +267,23 @@
 <!-- existing report export modal -->
 <div id="exModal" class="iq-modal hidden">
   <div class="iq-modal-card ex-modal-card">
-    <h3>⬇ Export Excel</h3>
-    <p class="ex-note">Each selected list becomes a titled section in one sheet, like your PO paper report.</p>
+    <h3 data-i18n="inquiries.exportExcel">⬇ Export Excel</h3>
+    <p class="ex-note" data-i18n="inquiries.exSubtitle">Each selected list becomes a titled section in one sheet, like your PO paper report.</p>
     <div class="po-modal-field">
-      <div class="ex-head-row"><span class="po-modal-label">Centers</span><button type="button" id="exCentersToggle" class="ex-mini-btn">Select all</button></div>
+      <div class="ex-head-row"><span class="po-modal-label" data-i18n="inquiries.exCenters">Centers</span><button type="button" id="exCentersToggle" class="ex-mini-btn" data-i18n="inquiries.selectAll">Select all</button></div>
       <div id="exCenterList" class="ex-center-list"></div>
     </div>
     <div class="po-modal-field">
-      <span class="po-modal-label">Lists</span>
-      <label class="ex-list-opt"><input type="checkbox" id="exSecPending" checked>Pending</label>
-      <label class="ex-list-opt"><input type="checkbox" id="exSecConverted" checked>Converted</label>
-      <label class="ex-list-opt"><input type="checkbox" id="exSecLost" checked>Lost (not enrolled)</label>
+      <span class="po-modal-label" data-i18n="inquiries.exLists">Lists</span>
+      <label class="ex-list-opt"><input type="checkbox" id="exSecPending" checked><span data-i18n="inquiries.exOptPending">Pending</span></label>
+      <label class="ex-list-opt"><input type="checkbox" id="exSecConverted" checked><span data-i18n="inquiries.exOptConverted">Converted</span></label>
+      <label class="ex-list-opt"><input type="checkbox" id="exSecLost" checked><span data-i18n="inquiries.exOptLost">Lost (not enrolled)</span></label>
     </div>
     <p id="exPreview" class="ex-preview"></p>
-    <p class="ex-note">Current search, subject and period filters still apply. Unsaved edits are not included — press Save changes first if needed.</p>
+    <p class="ex-note" data-i18n="inquiries.exNote">Current search, subject and period filters still apply. Unsaved edits are not included — press Save changes first if needed.</p>
     <div class="po-modal-actions">
-      <button type="button" id="exCancel" class="btn iq-discard-btn">Cancel</button>
-      <button type="button" id="exConfirm" class="btn iq-export-btn">⬇ Export</button>
+      <button type="button" id="exCancel" class="btn iq-discard-btn" data-i18n="common.cancel">Cancel</button>
+      <button type="button" id="exConfirm" class="btn iq-export-btn" data-i18n="inquiries.exConfirmBtn">⬇ Export</button>
     </div>
   </div>
 </div>
@@ -300,8 +300,8 @@
     <h3 id="iqhConfirmTitle"></h3>
     <p id="iqhConfirmMsg" class="ex-note"></p>
     <div class="po-modal-actions">
-      <button type="button" id="iqhConfirmCancel" class="btn iq-discard-btn">Cancel</button>
-      <button type="button" id="iqhConfirmOk" class="btn">Confirm</button>
+      <button type="button" id="iqhConfirmCancel" class="btn iq-discard-btn" data-i18n="common.cancel">Cancel</button>
+      <button type="button" id="iqhConfirmOk" class="btn" data-i18n="inquiries.confirmBtn">Confirm</button>
     </div>
   </div>
 </div>
@@ -323,6 +323,7 @@
 <script>
 setTimeout(function(){ if(!window.__iqBooted){ var b=document.getElementById('bootFailBanner'); if(b) b.classList.remove('hidden'); var l=document.getElementById('page-loader'); if(l) l.classList.add('hidden'); } }, 5000);
 </script>
+<script type="module" src="inquiries-i18n.js"></script>
 <script type="module" src="inquiries.js"></script>
 <script type="module" src="inquiries-hub.js"></script>
 </body>

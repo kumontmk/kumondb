@@ -1,8 +1,12 @@
-const CACHE_NAME = 'kumon-db-cache-32.9.4';
+const CACHE_NAME = 'kumon-db-cache-32.9.5';
 const APP_SHELL = [
   'index.html',
   'style.css',
   'auth.js',
+  'i18n-core.js',
+  'index-i18n.js',
+  'locales/en/index.js',
+  'locales/zh-TW/index.js',
   'manifest.webmanifest',
   'manifest-parent.webmanifest',
   'manifest-student.webmanifest',

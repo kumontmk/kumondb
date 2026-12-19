@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Event Timetable - Kumon DB</title>
+<title data-i18n="evSched.pageTitle">Event Timetable - Kumon DB</title>
 <link rel="stylesheet" href="eventSchedule.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -12,17 +12,17 @@
 
 <header>
   <nav>
-    <a href="centers.html" id="backToCenters">← Centers</a>
+    <a href="centers.html" id="backToCenters" data-i18n="evSched.backToCenters">← Centers</a>
   </nav>
-  <h1>📊 Event Timetable</h1>
+  <h1 data-i18n="evSched.headerTitle">📊 Event Timetable</h1>
 </header>
 
 <!-- 🔐 ACCESS DENIED -->
 <div class="access-denied hidden" id="accessDenied">
   <div class="access-denied-content">
-    <h2>🔐 Access Restricted</h2>
-    <p>This page is only accessible to Managers and Master Admins.</p>
-    <p style="margin-top:1rem"><a href="centers.html" style="color:var(--primary-dark);font-weight:700">← Back to Centers</a></p>
+    <h2 data-i18n="evSched.accessRestrictedTitle">🔐 Access Restricted</h2>
+    <p data-i18n="evSched.accessRestrictedBody">This page is only accessible to Managers and Master Admins.</p>
+    <p style="margin-top:1rem"><a href="centers.html" style="color:var(--primary-dark);font-weight:700" data-i18n="evSched.backToCentersBtn">← Back to Centers</a></p>
   </div>
 </div>
 
@@ -37,49 +37,49 @@
       <select id="eventSelect"></select>
     </div>
     <div class="tb-group">
-      <button class="primary" id="newEventBtn">➕ New</button>
-      <button class="ghost" id="editEventBtn" title="Edit event">✏️</button>
+      <button class="primary" id="newEventBtn" data-i18n="evSched.newEventBtn">➕ New</button>
+      <button class="ghost" id="editEventBtn" title="Edit event" data-i18n-title="evSched.editEventTitle">✏️</button>
     </div>
     <div class="tb-group">
-      <span class="mini-lbl">Zoom</span>
+      <span class="mini-lbl" data-i18n="evSched.zoomLabel">Zoom</span>
       <div class="seg" id="zoomSeg">
-        <button data-zoom="90"  title="Small (90 px/h)">S</button>
-        <button data-zoom="140" title="Medium (140 px/h)">M</button>
-        <button data-zoom="200" title="Large (200 px/h)">L</button>
-        <button data-zoom="260" title="Extra large (260 px/h)">XL</button>
-        <button data-zoom="340" title="XXL (340 px/h) — wider bars + 3-line titles">XXL</button>
-        <button data-zoom="440" title="3XL (440 px/h) — widest bars + 3-line titles">3XL</button>
-        <button data-zoom="fit" title="Fit to screen">⤢</button>
+        <button data-zoom="90"  title="Small (90 px/h)" data-i18n-title="evSched.zoomSmallTitle">S</button>
+        <button data-zoom="140" title="Medium (140 px/h)" data-i18n-title="evSched.zoomMediumTitle">M</button>
+        <button data-zoom="200" title="Large (200 px/h)" data-i18n-title="evSched.zoomLargeTitle">L</button>
+        <button data-zoom="260" title="Extra large (260 px/h)" data-i18n-title="evSched.zoomXlTitle">XL</button>
+        <button data-zoom="340" title="XXL (340 px/h) — wider bars + 3-line titles" data-i18n-title="evSched.zoomXxlTitle">XXL</button>
+        <button data-zoom="440" title="3XL (440 px/h) — widest bars + 3-line titles" data-i18n-title="evSched.zoom3xlTitle">3XL</button>
+        <button data-zoom="fit" title="Fit to screen" data-i18n-title="evSched.zoomFitTitle">⤢</button>
       </div>
     </div>
     <div class="tb-group">
-      <span class="mini-lbl">Snap</span>
+      <span class="mini-lbl" data-i18n="evSched.snapLabel">Snap</span>
       <select id="snapSelect" class="narrow">
-        <option value="5">5m</option>
-        <option value="10">10m</option>
-        <option value="15">15m</option>
-        <option value="30">30m</option>
+        <option value="5" data-i18n="evSched.snap5m">5m</option>
+        <option value="10" data-i18n="evSched.snap10m">10m</option>
+        <option value="15" data-i18n="evSched.snap15m">15m</option>
+        <option value="30" data-i18n="evSched.snap30m">30m</option>
       </select>
     </div>
-    <label class="chk"><input type="checkbox" id="hideEmptyChk"> Hide idle staff</label>
+    <label class="chk"><input type="checkbox" id="hideEmptyChk"> <span data-i18n="evSched.hideIdleStaff">Hide idle staff</span></label>
     <div class="tb-group grow">
-      <input type="search" id="searchInput" placeholder="🔍 Search staff or task...">
+      <input type="search" id="searchInput" placeholder="🔍 Search staff or task..." data-i18n-placeholder="evSched.searchPlaceholder">
     </div>
     <div class="tb-group">
-      <button class="primary" id="addStaffBtn">👥 Add Staff</button>
-      <button class="ghost" id="managePtBtn">🧩 PTs</button>
-      <button class="ghost" id="boothBtn">🏪 Booths</button>
-      <button class="ghost" id="nowBtn" title="Scroll to current time">🎯 Now</button>
+      <button class="primary" id="addStaffBtn" data-i18n="evSched.addStaffBtn">👥 Add Staff</button>
+      <button class="ghost" id="managePtBtn" data-i18n="evSched.managePtBtn">🧩 PTs</button>
+      <button class="ghost" id="boothBtn" data-i18n="evSched.boothBtn">🏪 Booths</button>
+      <button class="ghost" id="nowBtn" title="Scroll to current time" data-i18n-title="evSched.nowBtnTitle" data-i18n="evSched.nowBtn">🎯 Now</button>
       <div class="export-menu-wrap">
-        <button class="primary" id="exportMenuBtn">⬇ Export</button>
+        <button class="primary" id="exportMenuBtn" data-i18n="evSched.exportBtn">⬇ Export</button>
         <div class="export-menu hidden" id="exportMenu">
-          <button id="exportExcelOpt">📊 Excel (.xlsx)</button>
-          <button id="exportImageOpt">🖼️ Image (.png)</button>
-          <button id="exportTextOpt">📄 Staff brief (.txt)</button>
-          <button id="exportCopyOpt">📋 Copy brief to clipboard</button>
+          <button id="exportExcelOpt" data-i18n="evSched.exportExcel">📊 Excel (.xlsx)</button>
+          <button id="exportImageOpt" data-i18n="evSched.exportImage">🖼️ Image (.png)</button>
+          <button id="exportTextOpt" data-i18n="evSched.exportText">📄 Staff brief (.txt)</button>
+          <button id="exportCopyOpt" data-i18n="evSched.exportCopy">📋 Copy brief to clipboard</button>
         </div>
       </div>
-      <button class="ghost" id="printBtn" title="Print">🖨</button>
+      <button class="ghost" id="printBtn" title="Print" data-i18n-title="evSched.printTitle">🖨</button>
     </div>
   </div>
 
@@ -87,13 +87,13 @@
   <div class="stats-row" id="statChips"></div>
   <div class="legend-bar" id="legendBar"></div>
   <div class="booth-bar hidden" id="boothBar"></div>
-  <div class="hint-bar">💡 Drag bars to move · drag edges to resize · click a bar to edit · click empty row space to add a task · double-click staff cell to edit shift · click ⚠️ chip to spotlight conflicts</div>
+  <div class="hint-bar" data-i18n="evSched.hintBar">💡 Drag bars to move · drag edges to resize · click a bar to edit · click empty row space to add a task · double-click staff cell to edit shift · click ⚠️ chip to spotlight conflicts · drag ⠿ to reorder staff</div>
 
   <!-- EMPTY STATE -->
   <div class="empty-state hidden" id="emptyState">
-    <h3>No event selected</h3>
-    <p>Create an event to start building the timetable.</p>
-    <button class="primary" id="emptyNewBtn">➕ Create event</button>
+    <h3 data-i18n="evSched.emptyTitle">No event selected</h3>
+    <p data-i18n="evSched.emptyBody">Create an event to start building the timetable.</p>
+    <button class="primary" id="emptyNewBtn" data-i18n="evSched.emptyNewBtn">➕ Create event</button>
   </div>
 
   <!-- GANTT -->
@@ -106,20 +106,20 @@
 <div class="modal hidden" id="eventModal">
   <div class="modal-content">
     <span class="close-btn" data-close="eventModal">×</span>
-    <h3 id="eventModalTitle">New Event</h3>
+    <h3 id="eventModalTitle" data-i18n="evSched.modalNewEvent">New Event</h3>
     <div class="form-grid">
-      <div class="fg full"><label>Event Name *</label><input id="evName"></div>
-      <div class="fg"><label>Date *</label><input type="date" id="evDate"></div>
-      <div class="fg"><label>Center (optional)</label><select id="evCenter"></select></div>
-      <div class="fg"><label>Window Start (blank = auto)</label><input type="time" id="evStart"></div>
-      <div class="fg"><label>Window End (blank = auto)</label><input type="time" id="evEnd"></div>
+      <div class="fg full"><label data-i18n="evSched.labelEventName">Event Name *</label><input id="evName"></div>
+      <div class="fg"><label data-i18n="evSched.labelEventDate">Date *</label><input type="date" id="evDate"></div>
+      <div class="fg"><label data-i18n="evSched.labelEventCenter">Center (optional)</label><select id="evCenter"></select></div>
+      <div class="fg"><label data-i18n="evSched.labelWindowStart">Window Start (blank = auto)</label><input type="time" id="evStart"></div>
+      <div class="fg"><label data-i18n="evSched.labelWindowEnd">Window End (blank = auto)</label><input type="time" id="evEnd"></div>
     </div>
     <div class="modal-actions">
-      <button class="danger hidden" id="deleteEventBtn">🗑 Delete</button>
-      <button class="ghost hidden" id="dupEventBtn">⧉ Duplicate</button>
+      <button class="danger hidden" id="deleteEventBtn" data-i18n="evSched.deleteBtn">🗑 Delete</button>
+      <button class="ghost hidden" id="dupEventBtn" data-i18n="evSched.duplicateBtn">⧉ Duplicate</button>
       <span class="spacer"></span>
-      <button class="ghost" data-close="eventModal">Cancel</button>
-      <button class="primary" id="saveEventBtn">💾 Save</button>
+      <button class="ghost" data-close="eventModal" data-i18n="common.cancel">Cancel</button>
+      <button class="primary" id="saveEventBtn" data-i18n="evSched.saveBtn">💾 Save</button>
     </div>
   </div>
 </div>
@@ -128,38 +128,38 @@
 <div class="modal hidden" id="staffModal">
   <div class="modal-content">
     <span class="close-btn" data-close="staffModal">×</span>
-    <h3 id="staffModalTitle">Add Staff</h3>
+    <h3 id="staffModalTitle" data-i18n="evSched.modalAddStaff">Add Staff</h3>
     <div class="tabs" id="staffTabs">
-      <button class="tab-btn active" data-stab="emp">🏢 Full-time</button>
-      <button class="tab-btn" data-stab="pt">🧩 Part-timers</button>
+      <button class="tab-btn active" data-stab="emp" data-i18n="evSched.tabFullTime">🏢 Full-time</button>
+      <button class="tab-btn" data-stab="pt" data-i18n="evSched.tabPartTimers">🧩 Part-timers</button>
     </div>
     <div class="edit-info hidden" id="staffEditInfo"></div>
-    <input type="search" id="empSearch" placeholder="🔍 Search employees..." style="margin-bottom:.5rem">
+    <input type="search" id="empSearch" placeholder="🔍 Search employees..." data-i18n-placeholder="evSched.searchEmployeesPlaceholder" style="margin-bottom:.5rem">
     <div class="stab active" id="tabEmp">
       <div class="pick-list" id="empList"></div>
     </div>
     <div class="stab" id="tabPt">
       <div class="pick-list" id="ptList"></div>
       <div class="new-pt-box">
-        <div class="new-pt-title">➕ New part-timer (not on the Employees page yet)</div>
+        <div class="new-pt-title" data-i18n="evSched.newPtTitle">➕ New part-timer (not on the Employees page yet)</div>
         <div class="form-grid">
-          <div class="fg full"><label>Name *</label><input id="ptName"></div>
-          <div class="fg"><label>Contact</label><input id="ptContact"></div>
-          <div class="fg"><label>Role / note</label><input id="ptRole"></div>
+          <div class="fg full"><label data-i18n="evSched.labelNameReq">Name *</label><input id="ptName"></div>
+          <div class="fg"><label data-i18n="evSched.labelContact">Contact</label><input id="ptContact"></div>
+          <div class="fg"><label data-i18n="evSched.labelRoleNote">Role / note</label><input id="ptRole"></div>
         </div>
       </div>
     </div>
     <div class="form-grid">
-      <div class="fg"><label>Shift From</label><input type="time" id="sfShiftStart"></div>
-      <div class="fg"><label>Shift To</label><input type="time" id="sfShiftEnd"></div>
-      <div class="fg full"><button class="chip-btn" id="windowChipBtn" type="button">↔ Use event window</button></div>
-      <div class="fg full"><label>Notes</label><textarea id="sfNotes" rows="2"></textarea></div>
+      <div class="fg"><label data-i18n="evSched.labelShiftFrom">Shift From</label><input type="time" id="sfShiftStart"></div>
+      <div class="fg"><label data-i18n="evSched.labelShiftTo">Shift To</label><input type="time" id="sfShiftEnd"></div>
+      <div class="fg full"><button class="chip-btn" id="windowChipBtn" type="button" data-i18n="evSched.useEventWindowBtn">↔ Use event window</button></div>
+      <div class="fg full"><label data-i18n="evSched.labelNotes">Notes</label><textarea id="sfNotes" rows="2"></textarea></div>
     </div>
     <div class="modal-actions">
-      <button class="danger hidden" id="removeStaffBtn">🗑 Remove</button>
+      <button class="danger hidden" id="removeStaffBtn" data-i18n="evSched.removeBtn">🗑 Remove</button>
       <span class="spacer"></span>
-      <button class="ghost" data-close="staffModal">Cancel</button>
-      <button class="primary" id="saveStaffBtn">💾 Save</button>
+      <button class="ghost" data-close="staffModal" data-i18n="common.cancel">Cancel</button>
+      <button class="primary" id="saveStaffBtn" data-i18n="evSched.saveBtn">💾 Save</button>
     </div>
   </div>
 </div>
@@ -168,41 +168,41 @@
 <div class="modal hidden" id="taskModal">
   <div class="modal-content">
     <span class="close-btn" data-close="taskModal">×</span>
-    <h3 id="taskModalTitle">Task</h3>
+    <h3 id="taskModalTitle" data-i18n="evSched.modalTask">Task</h3>
     <datalist id="titlesList"></datalist>
     <div class="form-grid">
-      <div class="fg full"><label>Staff *</label><select id="taskStaff"></select></div>
-      <div class="fg full"><label>Task *</label><input id="taskTitle" list="titlesList"></div>
-      <div class="fg"><label>Start *</label><input type="time" id="taskStart"></div>
-      <div class="fg"><label>End *</label><input type="time" id="taskEnd"></div>
+      <div class="fg full"><label data-i18n="evSched.labelStaffReq">Staff *</label><select id="taskStaff"></select></div>
+      <div class="fg full"><label data-i18n="evSched.labelTaskReq">Task *</label><input id="taskTitle" list="titlesList"></div>
+      <div class="fg"><label data-i18n="evSched.labelStartReq">Start *</label><input type="time" id="taskStart"></div>
+      <div class="fg"><label data-i18n="evSched.labelEndReq">End *</label><input type="time" id="taskEnd"></div>
       <div class="fg full">
-        <label>Booth</label>
+        <label data-i18n="evSched.labelBooth">Booth</label>
         <div class="booth-pick-row">
           <select id="taskBooth"></select>
-          <button class="chip-btn" id="boothQuickToggle" type="button">＋ Add</button>
+          <button class="chip-btn" id="boothQuickToggle" type="button" data-i18n="evSched.quickAddBtn">＋ Add</button>
         </div>
         <div id="boothQuickAdd" class="hidden">
-          <input id="boothQuickName" placeholder="New booth name">
-          <button class="primary" id="boothQuickSave" type="button">Save</button>
+          <input id="boothQuickName" placeholder="New booth name" data-i18n-placeholder="evSched.placeholderNewBooth">
+          <button class="primary" id="boothQuickSave" type="button" data-i18n="evSched.savePlainBtn">Save</button>
         </div>
       </div>
       <div class="fg full">
         <label class="lead-toggle" id="leadToggleBox">
           <input type="checkbox" id="taskLead">
           <span class="lead-star">★</span>
-          <span>LEAD — person in charge of this task
-            <span class="field-hint">Tip: typing "Lead:" at the start of the task name auto-marks it as lead.</span>
+          <span><span data-i18n="evSched.leadLabel">LEAD — person in charge of this task</span>
+            <span class="field-hint" data-i18n="evSched.leadHint">Tip: typing "Lead:" at the start of the task name auto-marks it as lead.</span>
           </span>
         </label>
       </div>
-      <div class="fg full"><label>Color</label><div class="swatches" id="colorSwatches"></div></div>
-      <div class="fg full"><label>Notes</label><textarea id="taskNotes" rows="2"></textarea></div>
+      <div class="fg full"><label data-i18n="evSched.labelColor">Color</label><div class="swatches" id="colorSwatches"></div></div>
+      <div class="fg full"><label data-i18n="evSched.labelNotes">Notes</label><textarea id="taskNotes" rows="2"></textarea></div>
     </div>
     <div class="modal-actions">
-      <button class="danger hidden" id="deleteTaskBtn">🗑 Delete</button>
+      <button class="danger hidden" id="deleteTaskBtn" data-i18n="evSched.deleteBtn">🗑 Delete</button>
       <span class="spacer"></span>
-      <button class="ghost" data-close="taskModal">Cancel</button>
-      <button class="primary" id="saveTaskBtn">💾 Save</button>
+      <button class="ghost" data-close="taskModal" data-i18n="common.cancel">Cancel</button>
+      <button class="primary" id="saveTaskBtn" data-i18n="evSched.saveBtn">💾 Save</button>
     </div>
   </div>
 </div>
@@ -211,10 +211,10 @@
 <div class="modal hidden" id="ptModal">
   <div class="modal-content">
     <span class="close-btn" data-close="ptModal">×</span>
-    <h3>🧩 Part-timers Pool</h3>
-    <p class="muted">Reusable across all events. Removing one here does not delete already-scheduled copies.</p>
+    <h3 data-i18n="evSched.ptModalTitle">🧩 Part-timers Pool</h3>
+    <p class="muted" data-i18n="evSched.ptModalDesc">Reusable across all events. Removing one here does not delete already-scheduled copies.</p>
     <div class="pick-list" id="ptListBody"></div>
-    <div class="modal-actions"><span class="spacer"></span><button class="ghost" data-close="ptModal">Close</button></div>
+    <div class="modal-actions"><span class="spacer"></span><button class="ghost" data-close="ptModal" data-i18n="common.close">Close</button></div>
   </div>
 </div>
 
@@ -222,18 +222,19 @@
 <div class="modal hidden" id="boothModal">
   <div class="modal-content">
     <span class="close-btn" data-close="boothModal">×</span>
-    <h3>🏪 Booths</h3>
-    <p class="muted">Booths for the current event. Assign them to tasks from the Task modal.</p>
+    <h3 data-i18n="evSched.boothModalTitle">🏪 Booths</h3>
+    <p class="muted" data-i18n="evSched.boothModalDesc">Booths for the current event. Assign them to tasks from the Task modal.</p>
     <div class="booth-add-row">
-      <input id="boothNewName" placeholder="Booth name">
-      <button class="primary" id="boothAddBtn">➕ Add</button>
+      <input id="boothNewName" placeholder="Booth name" data-i18n-placeholder="evSched.placeholderBoothName">
+      <button class="primary" id="boothAddBtn" data-i18n="evSched.addBtn">➕ Add</button>
     </div>
     <div class="pick-list" id="boothListBody"></div>
-    <div class="modal-actions"><span class="spacer"></span><button class="ghost" data-close="boothModal">Close</button></div>
+    <div class="modal-actions"><span class="spacer"></span><button class="ghost" data-close="boothModal" data-i18n="common.close">Close</button></div>
   </div>
 </div>
 
 <div id="toasts"></div>
+<script type="module" src="eventSchedule-i18n.js"></script>
 <script type="module" src="eventSchedule.js"></script>
 </body>
 </html>

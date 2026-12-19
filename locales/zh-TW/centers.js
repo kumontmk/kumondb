@@ -44,24 +44,30 @@ export default {
     todo: "待辦清單",
     todoDesc: "團隊與個人看板：標籤、檢查清單、到期日、留言、附件與即時報表",
   },
-  bulletin: {
-    title: "📢 佈告欄 ",
-    viewAll: "查看全部 → ",
-    readMore: "閱讀全文 → ",
-    empty: "目前沒有公告。 ",
-    loadFailed: "載入公告失敗。 ",
-    cardTitle: "公告 ",
-    cardDescription: "查看公告並加入討論 "
-  },
-  common: {
-    unknown: "未知 ",
-    logout: "登出 "
-  },
   notifications: {
+    title: "通知",
+    markAllRead: "全部標示為已讀",
+    clearAll: "全部清除",
+    empty: "目前沒有通知",
+    newApplication: "新請假申請",
+    approved: "已批准",
+    rejected: "已拒絕",
+    leave: "請假",
+    yourLeave: "您的請假",
+    yourLeaveApproved: "您的請假申請已批准",
+    yourLeaveRejected: "您的請假申請未獲批准",
+    announcement: "公告",
+    newAnnouncement: "新公告",
     profileEditPending: "個人檔案修改待審核",
     profileEditApproved: "您的個人檔案修改已批准並發佈",
     profileEditRejected: "您的個人檔案修改申請未獲批准",
-    myProfileTitle: "我的個人檔案"
+    myProfileTitle: "我的個人檔案",
+    justNow: "剛剛",
+    minutesAgo: "{{count}} 分鐘前",
+    hoursAgo: "{{count}} 小時前",
+    daysAgo: "{{count}} 天前",
+    fieldOne: "{{count}} 個欄位",
+    fieldMany: "{{count}} 個欄位"
   },
   missing: {
     title: "⚠️ 缺少下班打卡紀錄 ",

@@ -859,7 +859,26 @@ label span { font-weight: 400; font-size: 0.8rem; color: #999; margin-left: 0.25
 }
 
 /* === AUTH LOGIN STYLES (Append to end of style.css) === */
-.login-container { text-align: center; }
+.login-container { text-align: center; position: relative; }
+.login-lang-bar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.25rem;
+}
+.login-container select.login-lang-switch {
+  width: auto;
+  padding: 0.35rem 0.7rem;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--primary-dark);
+  background: var(--secondary);
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+}
 .login-container h2 { margin-bottom: 0.5rem; color: var(--text); }
 .login-container > p { color: var(--text-light); font-size: 0.95rem; margin-bottom: 1.5rem; }
 

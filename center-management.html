@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Center Management - Kumon DB</title>
+    <title data-i18n="cm.pageTitle">Center Management - Kumon DB</title>
     <link rel="stylesheet" href="center-management.css">
     <!-- Firebase SDKs -->
     <script type="module" src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"></script>
@@ -19,29 +19,29 @@
     <script type="module" src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"></script>
 </head>
 <body>
-    <div id="page-loader">Loading...</div>
+    <div id="page-loader" data-i18n="common.loading">Loading...</div>
 
     <header class="header">
         <nav>
-            <a href="centers.html">← Centers</a>
+            <a href="centers.html" data-i18n="cm.backToCenters">← Centers</a>
         </nav>
-        <h1>🏢 Center Management</h1>
+        <h1 data-i18n="cm.headerTitle">🏢 Center Management</h1>
     </header>
 
     <!-- Access Denied View -->
     <div id="accessDenied" class="access-denied hidden">
         <div class="access-denied-content">
-            <h2>🔐 Access Restricted</h2>
-            <p>This page is only accessible to Administrators and Managers.</p>
-            <button id="backToDashboard" class="primary" style="margin-top:1.5rem">← Back to Dashboard</button>
+            <h2 data-i18n="cm.accessRestrictedTitle">🔐 Access Restricted</h2>
+            <p data-i18n="cm.accessRestrictedBody">This page is only accessible to Administrators and Managers.</p>
+            <button id="backToDashboard" class="primary" style="margin-top:1.5rem" data-i18n="cm.backToDashboard">← Back to Dashboard</button>
         </div>
     </div>
 
     <!-- Main Content -->
     <main id="mainContent" class="container hidden">
         <div class="top-bar">
-            <h2>Manage Centers & NFC Tags</h2>
-            <button id="addCenterBtn" class="primary">+ Add New Center</button>
+            <h2 data-i18n="cm.sectionTitle">Manage Centers & NFC Tags</h2>
+            <button id="addCenterBtn" class="primary" data-i18n="cm.addCenterBtn">+ Add New Center</button>
         </div>
         
         <div id="centersGrid" class="centers-grid">
@@ -52,80 +52,81 @@
     <!-- Add/Edit Center Modal -->
     <div id="centerModal" class="modal-overlay hidden">
         <div class="modal-content">
-            <button class="close-modal" id="closeModalBtn">&times;</button>
-            <h2 id="modalTitle">Add Center</h2>
+            <button class="close-modal" id="closeModalBtn" data-i18n-aria-label="common.close">&times;</button>
+            <h2 id="modalTitle" data-i18n="cm.modalAddTitle">Add Center</h2>
             
             <form id="centerForm">
                 <input type="hidden" id="centerId">
                 
                 <div class="form-group">
-                    <label for="centerName">Center Name *</label>
-                    <input type="text" id="centerName" required placeholder="e.g., Kumon Taipa Mei Keng">
+                    <label for="centerName" data-i18n="cm.labelCenterName">Center Name *</label>
+                    <input type="text" id="centerName" required placeholder="e.g., Kumon Taipa Mei Keng" data-i18n-placeholder="cm.placeholderCenterName">
                 </div>
 
                 <div class="form-group">
-                    <label for="centerAddress">Address</label>
-                    <textarea id="centerAddress" rows="2" placeholder="Full address"></textarea>
+                    <label for="centerAddress" data-i18n="cm.labelAddress">Address</label>
+                    <textarea id="centerAddress" rows="2" placeholder="Full address" data-i18n-placeholder="cm.placeholderAddress"></textarea>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="centerLat">GPS Latitude</label>
-                        <input type="number" step="any" id="centerLat" placeholder="e.g., 22.1568">
+                        <label for="centerLat" data-i18n="cm.labelLat">GPS Latitude</label>
+                        <input type="number" step="any" id="centerLat" placeholder="e.g., 22.1568" data-i18n-placeholder="cm.placeholderLat">
                     </div>
                     <div class="form-group">
-                        <label for="centerLng">GPS Longitude</label>
-                        <input type="number" step="any" id="centerLng" placeholder="e.g., 113.5531">
+                        <label for="centerLng" data-i18n="cm.labelLng">GPS Longitude</label>
+                        <input type="number" step="any" id="centerLng" placeholder="e.g., 113.5531" data-i18n-placeholder="cm.placeholderLng">
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="centerPhone">Phone / Contact</label>
-                        <input type="text" id="centerPhone" placeholder="+853 ...">
+                        <label for="centerPhone" data-i18n="cm.labelPhone">Phone / Contact</label>
+                        <input type="text" id="centerPhone" placeholder="+853 ..." data-i18n-placeholder="cm.placeholderPhone">
                     </div>
                     <div class="form-group">
-                        <label for="centerHours">Operating Hours</label>
-                        <input type="text" id="centerHours" placeholder="e.g., Mon-Fri 10:00-19:00">
+                        <label for="centerHours" data-i18n="cm.labelHours">Operating Hours</label>
+                        <input type="text" id="centerHours" placeholder="e.g., Mon-Fri 10:00-19:00" data-i18n-placeholder="cm.placeholderHours">
                     </div>
                 </div>
 
                 <!-- NFC Section -->
                 <div class="nfc-section">
-                    <h4>📡 NFC Tag Registration</h4>
+                    <h4 data-i18n="cm.nfcTitle">📡 NFC Tag Registration</h4>
                     <div id="nfcWarning" class="nfc-warning hidden">
-                        ⚠️ Web NFC is not supported on this device/browser. Please use <strong>Chrome on Android</strong> over <strong>HTTPS</strong> to read/write NFC tags, or paste the UID manually below.
+                        <span data-i18n="cm.nfcWarningPrefix">⚠️ Web NFC is not supported on this device/browser. Please use </span><strong data-i18n="cm.nfcWarningBrowser">Chrome on Android</strong><span data-i18n="cm.nfcWarningMid"> over </span><strong data-i18n="cm.nfcWarningHttps">HTTPS</strong><span data-i18n="cm.nfcWarningSuffix"> to read/write NFC tags, or paste the UID manually below.</span>
                     </div>
                     
-                    <p style="font-size: 0.85rem; color: var(--text-light); margin: 0 0 0.5rem 0;">
+                    <p style="font-size: 0.85rem; color: var(--text-light); margin: 0 0 0.5rem 0;" data-i18n="cm.nfcDesc">
                         Tap an NFC sticker to read its UID, write this Center's ID to a new sticker, or paste the UID manually.
                     </p>
                     
                     <div class="nfc-status" id="nfcStatusBox">
-                        <span id="nfcStatusText">No NFC tag registered</span>
+                        <span id="nfcStatusText" data-i18n="cm.nfcNoTag">No NFC tag registered</span>
                     </div>
 
                     <div class="nfc-actions">
-                        <button type="button" id="readNfcBtn" class="secondary">📖 Read Tag UID</button>
-                        <button type="button" id="writeNfcBtn" class="success">✍️ Write to Tag</button>
-                        <button type="button" id="clearNfcBtn" class="danger" style="display:none;">Clear UID</button>
+                        <button type="button" id="readNfcBtn" class="secondary" data-i18n="cm.readNfcBtn">📖 Read Tag UID</button>
+                        <button type="button" id="writeNfcBtn" class="success" data-i18n="cm.writeNfcBtn">✍️ Write to Tag</button>
+                        <button type="button" id="clearNfcBtn" class="danger" style="display:none;" data-i18n="cm.clearNfcBtn">Clear UID</button>
                     </div>
 
                     <!-- Manual Input Field -->
                     <div class="form-group" style="margin-top: 0.75rem; margin-bottom: 0;">
-                        <label for="manualNfcUid" style="font-size: 0.85rem;">Or paste UID manually:</label>
-                        <input type="text" id="manualNfcUid" placeholder="e.g., 04:A2:3B:..." style="font-family: monospace; font-size: 0.9rem;">
+                        <label for="manualNfcUid" style="font-size: 0.85rem;" data-i18n="cm.manualNfcLabel">Or paste UID manually:</label>
+                        <input type="text" id="manualNfcUid" placeholder="e.g., 04:A2:3B:..." data-i18n-placeholder="cm.manualNfcPlaceholder" style="font-family: monospace; font-size: 0.9rem;">
                     </div>
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" id="cancelBtn" class="secondary">Cancel</button>
-                    <button type="submit" id="saveBtn" class="primary">Save Center</button>
+                    <button type="button" id="cancelBtn" class="secondary" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" id="saveBtn" class="primary" data-i18n="cm.saveCenterBtn">Save Center</button>
                 </div>
             </form>
         </div>
     </div>
 
+    <script type="module" src="center-management-i18n.js"></script>
     <script type="module" src="center-management.js"></script>
     <script type="module" src="./activity-logger-init.js"></script>
 </body>

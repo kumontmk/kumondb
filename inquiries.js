@@ -1,8 +1,10 @@
 import { auth, db } from './auth.js';
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t } from './inquiries-i18n.js';
 
 window.__iqBooted = true;
+await i18nReady.catch(() => {});
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const GRADE_ORDER = ['K0','K1','K2','K3','1','2','3','4','5','6','7','8','9','10','11','12','13','Over F6'];
@@ -15,7 +17,13 @@ const CENTER_ABBREVIATIONS = [
 const DT_DATE_KEYS = ['dtDate', 'diagnosticDate', 'diagnosticTestDate', 'testDate', 'dt', 'diagnostic'];
 const DT_ARRAY_KEYS = ['diagnosticTests', 'dtTests', 'diagnostics', 'dts', 'dt', 'diagnostic'];
 const DT_ENTRY_DATE_KEYS = ['date', 'diagnosticDate', 'dtDate', 'testDate'];
-const STATUS_LABEL = { pending: 'Pending', converted: 'Converted', lost: 'Lost' };
+const STATUS_EXPORT = { pending: 'PENDING', converted: 'CONVERTED', lost: 'LOST' };
+const STATUS_EN = { pending: 'Pending', converted: 'Converted', lost: 'Lost' };
+const statusLabel = (s) => t(`inquiries.status.${s}`);
+const subStatusLabel = (st) => {
+  const known = ['inquiry', 'current', 'pause', 'drop', 'completer'];
+  return known.includes(st) ? t(`inquiries.subStatus.${st}`) : st;
+};
 const STATUS_ORDER = { pending: 0, converted: 1, lost: 2 };
 const STALE_KEY = 'iqStaleDays';
 
@@ -85,9 +93,9 @@ function initializeInquiries() {
   const TODAY = todayIso();
   // 🕰️ Aged = 2+ calendar months old, never converted. Fixed window, ignores the date filter.
   function agedCutoffIso() {
-    const t = parseIso(TODAY) || new Date();
-    const y = t.getFullYear(), m = t.getMonth();
-    const day = Math.min(t.getDate(), new Date(y, m - 1, 0).getDate());
+    const todayDate = parseIso(TODAY) || new Date();
+    const y = todayDate.getFullYear(), m = todayDate.getMonth();
+    const day = Math.min(todayDate.getDate(), new Date(y, m - 1, 0).getDate());
     const c = new Date(y, m - 2, day);
     return `${c.getFullYear()}-${pad(c.getMonth() + 1)}-${pad(c.getDate())}`;
   }
@@ -151,7 +159,7 @@ function initializeInquiries() {
     let age = now.getFullYear() - b.getFullYear();
     const m = now.getMonth() - b.getMonth();
     if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age--;
-    return age >= 0 ? `${age} yr` : '';
+    return age >= 0 ? t('inquiries.ageYr', { age }) : '';
   }
   function showToast(message, type = '', duration = 3500) {
     const toast = $('toast');
@@ -221,7 +229,9 @@ function initializeInquiries() {
     const { fields, students } = pendingStats();
     if (!fields) { bar.classList.add('hidden'); return; }
     bar.classList.remove('hidden');
-    setText('iqSaveText', `${fields} unsaved edit${fields === 1 ? '' : 's'} · ${students} student${students === 1 ? '' : 's'}`);
+    const editsText = t(fields === 1 ? 'inquiries.editSingle' : 'inquiries.editPlural', { count: fields });
+    const studentsText = t(students === 1 ? 'inquiries.studentSingle' : 'inquiries.studentPlural', { count: students });
+    setText('iqSaveText', t('inquiries.unsavedBar', { edits: editsText, students: studentsText }));
     const sb = $('iqSaveBtn'), db2 = $('iqDiscardBtn');
     if (sb) sb.disabled = saving;
     if (db2) db2.disabled = saving;
@@ -258,7 +268,7 @@ function initializeInquiries() {
       input = document.createElement('input');
       input.type = 'text';
       input.value = cur;
-      if (field === 'notes') input.placeholder = 'Add note…';
+      if (field === 'notes') input.placeholder = t('inquiries.addNotePlaceholder');
     }
     input.className = 'iq-inline-input';
     btn.replaceWith(input);
@@ -280,7 +290,7 @@ function initializeInquiries() {
     if (!fields) return;
     saving = true;
     const sb = $('iqSaveBtn'), db2 = $('iqDiscardBtn');
-    if (sb) { sb.disabled = true; sb.textContent = 'Saving…'; }
+    if (sb) { sb.disabled = true; sb.textContent = t('common.saving'); }
     if (db2) db2.disabled = true;
     const updates = {};
     const touched = [];
@@ -314,13 +324,13 @@ function initializeInquiries() {
       pending = {};
       buildView();
       if (drawerSid) renderDrawer();
-      showToast(`💾 Saved ${fields} change${fields === 1 ? '' : 's'} to the database.`, 'ok');
+      showToast(t(fields === 1 ? 'inquiries.savedOneToast' : 'inquiries.savedManyToast', { count: fields }), 'ok');
     } catch (err) {
       console.error('Inquiry save error:', err);
-      showToast('⚠ Save failed — ' + err.message, 'err', 5000);
+      showToast(t('inquiries.saveFailedToast', { message: err.message }), 'err', 5000);
     } finally {
       saving = false;
-      if (sb) { sb.disabled = false; sb.textContent = '💾 Save changes'; }
+      if (sb) { sb.disabled = false; sb.textContent = t('inquiries.saveChangesBtn'); }
       if (db2) db2.disabled = false;
       updateSaveBar();
     }
@@ -328,7 +338,7 @@ function initializeInquiries() {
   function discardEdits() {
     pending = {};
     buildView();
-    showToast('Edits discarded.');
+    showToast(t('inquiries.editsDiscardedToast'));
   }
 
   // ---------- data derivation ----------
@@ -381,7 +391,7 @@ function initializeInquiries() {
   function buildSearchBlob(r) {
     return [
       r.nameCn, r.namePinyin, r.nickname, r.phone, r.school, r.grade,
-      r.centerName, r.abbr, STATUS_LABEL[r.status], r.notes, r.poReason, r.poNote,
+      r.centerName, r.abbr, STATUS_EN[r.status], statusLabel(r.status), r.notes, r.poReason, r.poNote,
       r.studentNumber, ...Object.values(r.subjInfo).flat()
     ].join(' ').toLowerCase();
   }
@@ -411,7 +421,7 @@ function initializeInquiries() {
       }
       if (st === 'drop' && !dropLabel && sub.dropYear && sub.dropMonth) {
         const m = parseInt(sub.dropMonth, 10);
-        if (m >= 1 && m <= 12) dropLabel = `Dropped ${MONTH_SHORT[m - 1]} ${sub.dropYear}`;
+        if (m >= 1 && m <= 12) dropLabel = t('inquiries.droppedMonthYear', { month: MONTH_SHORT[m - 1], year: sub.dropYear });
       }
       const k = letterFor(sub.name);
       if (!k) return;
@@ -468,7 +478,7 @@ function initializeInquiries() {
     isFetching = true;
     $('loadErrorBanner')?.classList.add('hidden');
     loadStatus.className = 'status-chip';
-    loadStatus.textContent = '⏳ Loading all centers…';
+    loadStatus.textContent = t('inquiries.loadingAllCenters');
     try {
       const snap = await get(ref(db, 'centers'));
       centers = [];
@@ -493,12 +503,12 @@ function initializeInquiries() {
       populateCenterSelect();
       const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       loadStatus.className = 'status-chip ok';
-      loadStatus.textContent = `✓ ${allRows.length} inquiries · ${centers.length} centers · ${time}`;
+      loadStatus.textContent = t('inquiries.loadOk', { count: allRows.length, centers: centers.length, time });
       buildView();
     } catch (err) {
       console.error('Inquiries load error:', err);
       loadStatus.className = 'status-chip err';
-      loadStatus.textContent = '⚠ Load failed — tap to retry';
+      loadStatus.textContent = t('inquiries.loadFailed');
       $('loadErrorBanner')?.classList.remove('hidden');
       tbody.innerHTML = `<tr><td colspan="15" class="empty-state">❌ ${esc(err.message)}</td></tr>`;
     } finally {
@@ -508,7 +518,7 @@ function initializeInquiries() {
   }
   function populateCenterSelect() {
     const prev = centerInitialized ? centerSelect.value : '';
-    let opts = `<option value="all">🌐 All Centers</option>`;
+    let opts = `<option value="all">${esc(t('inquiries.allCentersOption'))}</option>`;
     centers.forEach(c => { opts += `<option value="${esc(c.id)}">${esc(c.name)}</option>`; });
     centerSelect.innerHTML = opts;
     const wanted = prev || defaultCenter;
@@ -613,12 +623,12 @@ function initializeInquiries() {
     renderTable(currentView, scope);
     updateSaveBar();
     if (drawerSid) renderDrawer();
-    const scopeLabel = scope === 'all' ? 'All Centers' : (centers.find(c => c.id === scope)?.name || scope);
+    const scopeLabel = scope === 'all' ? t('inquiries.allCentersPlain') : (centers.find(c => c.id === scope)?.name || scope);
     const periodLabel = period === 'all' ? '' : ` · ${periodSelect.selectedOptions[0]?.textContent || period}`;
     if (statusFilter === 'aged') {
-      setText('showingCount', `Showing ${currentView.length} aged inquiries · received ≤ ${fmtDate(AGED_CUTOFF)} · ${scopeLabel} · date filter ignored`);
+      setText('showingCount', t('inquiries.showingAged', { shown: currentView.length, cutoff: fmtDate(AGED_CUTOFF), scope: scopeLabel }));
     } else {
-      setText('showingCount', `Showing ${currentView.length} of ${periodBase.length} inquiries · ${scopeLabel}${periodLabel}`);
+      setText('showingCount', t('inquiries.showingRegular', { shown: currentView.length, total: periodBase.length, scope: scopeLabel, period: periodLabel }));
     }
     const chip = $('monthChip');
     if (chip) {
@@ -636,8 +646,8 @@ function initializeInquiries() {
     setText('sumTotalNum', counts.all);
     setText('sumPendingNum', counts.pending);
     setText('sumPendingSub', counts.stale
-      ? `⚠ ${counts.stale} stale · waiting > ${staleDays}d`
-      : 'awaiting enrolment · none stale 👍');
+      ? t('inquiries.cardPendingStale', { count: counts.stale, days: staleDays })
+      : t('inquiries.cardPendingNoneStale'));
     setText('sumConvertedNum', counts.converted);
     const pct = counts.all ? Math.round((counts.converted / counts.all) * 100) : 0;
     setText('sumConvertedPct', `${pct}%`);
@@ -648,7 +658,7 @@ function initializeInquiries() {
       .map(effDays)
       .filter(n => n != null);
     const avg = convDays.length ? Math.round(convDays.reduce((a, b) => a + b, 0) / convDays.length) : null;
-    setText('sumConvertedSub', avg != null ? `avg ${avg}d to enrol` : 'enrolled after inquiry');
+    setText('sumConvertedSub', avg != null ? t('inquiries.avgDaysToEnrol', { days: avg }) : t('inquiries.enrolledAfterInquiry'));
     setText('sumAgedNum', counts.aged);
   }
   function renderChips(counts) {
@@ -705,7 +715,7 @@ function initializeInquiries() {
             d.converted ? `<span class="seg s-green" style="height:${segH(d.converted)}px;"></span>` : ''
           ].join('');
       const label = (i === 0 || d.month === 0) ? `${d.label} ${String(d.year).slice(2)}` : d.label;
-      const title = `${d.label} ${d.year} · ${d.total} inquiries (${d.converted} converted, ${d.pending} pending, ${d.lost} lost)`;
+      const title = t('inquiries.chartTooltip', { month: d.label, year: d.year, total: d.total, converted: d.converted, pending: d.pending, lost: d.lost });
       return `
         <button type="button" class="iq-bar-col${chartMonth === d.key ? ' active' : ''}" data-month="${d.key}" title="${esc(title)}">
           <span class="iq-bar-total">${d.total || '·'}</span>
@@ -718,16 +728,16 @@ function initializeInquiries() {
     const wrap = $('subjectBars');
     if (!wrap) return;
     const defs = [
-      { k: 'M', cls: 'math', fill: 'f-math', label: 'M · Math' },
-      { k: 'R', cls: 'erp',  fill: 'f-erp',  label: 'R · ERP' },
-      { k: 'L', cls: 'efl',  fill: 'f-efl',  label: 'L · EFL' },
-      { k: 'C', cls: 'chi',  fill: 'f-chi',  label: 'C · Chinese' }
+      { k: 'M', cls: 'math', fill: 'f-math', label: t('inquiries.chipMath') },
+      { k: 'R', cls: 'erp',  fill: 'f-erp',  label: t('inquiries.chipErp') },
+      { k: 'L', cls: 'efl',  fill: 'f-efl',  label: t('inquiries.chipEfl') },
+      { k: 'C', cls: 'chi',  fill: 'f-chi',  label: t('inquiries.chipChi') }
     ];
     const counts = defs.map(d => ({ ...d, n: base.filter(r => r.subjects[d.k]).length }));
     const max = Math.max(1, ...counts.map(c => c.n));
     wrap.innerHTML = counts.map(c => `
       <div class="iq-sbar-row">
-        <span class="subj-chip ${c.cls}">${c.label}</span>
+        <span class="subj-chip ${c.cls}">${esc(c.label)}</span>
         <span class="iq-sbar-track"><span class="iq-sbar-fill ${c.fill}" style="width:${Math.round(c.n / max * 100)}%; display:block;"></span></span>
         <span class="iq-sbar-n">${c.n}</span>
       </div>`).join('');
@@ -738,20 +748,20 @@ function initializeInquiries() {
   }
   function editBtn(r, field, inner) {
     const dirty = isDirty(r, field) ? ' dirty' : '';
-    return `<button type="button" class="iq-editcell${dirty}" data-sid="${esc(r.id)}" data-field="${field}" title="Click to edit">${inner}</button>`;
+    return `<button type="button" class="iq-editcell${dirty}" data-sid="${esc(r.id)}" data-field="${field}" title="${esc(t('inquiries.clickToEdit'))}">${inner}</button>`;
   }
   function daysLine(r) {
     const n = effDays(r);
     if (r.status === 'pending') {
-      if (n == null) return `<div class="iq-days">no date</div>`;
-      if (n < 0) return `<div class="iq-days soon">in ${-n}d</div>`;
-      if (n > staleDays) return `<div class="iq-days stale">⚠ ${n}d waiting</div>`;
-      return `<div class="iq-days">${n}d waiting</div>`;
+      if (n == null) return `<div class="iq-days">${esc(t('inquiries.daysNoDate'))}</div>`;
+      if (n < 0) return `<div class="iq-days soon">${esc(t('inquiries.daysInFuture', { days: -n }))}</div>`;
+      if (n > staleDays) return `<div class="iq-days stale">${esc(t('inquiries.daysStaleWaiting', { days: n }))}</div>`;
+      return `<div class="iq-days">${esc(t('inquiries.daysWaiting', { days: n }))}</div>`;
     }
     if (r.status === 'converted') {
-      return n != null ? `<div class="iq-days">${n}d to enrol</div>` : `<div class="iq-days">enrolled</div>`;
+      return n != null ? `<div class="iq-days">${esc(t('inquiries.daysToEnrol', { days: n }))}</div>` : `<div class="iq-days">${esc(t('inquiries.daysEnrolled'))}</div>`;
     }
-    return r.dropLabel ? `<div class="iq-days">${esc(r.dropLabel)}</div>` : `<div class="iq-days">not enrolled</div>`;
+    return r.dropLabel ? `<div class="iq-days">${esc(r.dropLabel)}</div>` : `<div class="iq-days">${esc(t('inquiries.daysNotEnrolled'))}</div>`;
   }
   function renderTable(rows, scope) {
     const showCenter = scope === 'all';
@@ -759,90 +769,92 @@ function initializeInquiries() {
     thead.innerHTML = `
       <tr>
         <th rowspan="2" class="iq-th-num">#</th>
-        ${showCenter ? `<th rowspan="2" data-sort="center" class="${sortKey === 'center' ? 'sorted' : ''}">Center${sortInd('center')}</th>` : ''}
-        <th rowspan="2" data-sort="inquiryDate" class="${sortKey === 'inquiryDate' ? 'sorted' : ''}">Inquiry Date${sortInd('inquiryDate')}</th>
-        <th rowspan="2" data-sort="name" class="${sortKey === 'name' ? 'sorted' : ''}">Name${sortInd('name')}</th>
-        <th rowspan="2">Phone Number</th>
-        <th rowspan="2" data-sort="school" class="${sortKey === 'school' ? 'sorted' : ''}">School${sortInd('school')}</th>
-        <th rowspan="2" data-sort="grade" class="${sortKey === 'grade' ? 'sorted' : ''}">Grade${sortInd('grade')}</th>
-        <th colspan="4" class="iq-group">SUBJECT</th>
-        <th rowspan="2">DT</th>
-        <th rowspan="2">PO</th>
-        <th rowspan="2" data-sort="status" class="${sortKey === 'status' ? 'sorted' : ''}">Status${sortInd('status')}</th>
-        <th rowspan="2">Notes</th>
+        ${showCenter ? `<th rowspan="2" data-sort="center" class="${sortKey === 'center' ? 'sorted' : ''}">${esc(t('inquiries.thCenter'))}${sortInd('center')}</th>` : ''}
+        <th rowspan="2" data-sort="inquiryDate" class="${sortKey === 'inquiryDate' ? 'sorted' : ''}">${esc(t('inquiries.thInquiryDate'))}${sortInd('inquiryDate')}</th>
+        <th rowspan="2" data-sort="name" class="${sortKey === 'name' ? 'sorted' : ''}">${esc(t('inquiries.thName'))}${sortInd('name')}</th>
+        <th rowspan="2">${esc(t('inquiries.thPhone'))}</th>
+        <th rowspan="2" data-sort="school" class="${sortKey === 'school' ? 'sorted' : ''}">${esc(t('inquiries.thSchool'))}${sortInd('school')}</th>
+        <th rowspan="2" data-sort="grade" class="${sortKey === 'grade' ? 'sorted' : ''}">${esc(t('inquiries.thGrade'))}${sortInd('grade')}</th>
+        <th colspan="4" class="iq-group">${esc(t('inquiries.thSubject'))}</th>
+        <th rowspan="2">${esc(t('inquiries.thDt'))}</th>
+        <th rowspan="2">${esc(t('inquiries.thPo'))}</th>
+        <th rowspan="2" data-sort="status" class="${sortKey === 'status' ? 'sorted' : ''}">${esc(t('inquiries.thStatus'))}${sortInd('status')}</th>
+        <th rowspan="2">${esc(t('inquiries.thNotes'))}</th>
       </tr>
       <tr>
-        <th title="Math">M</th>
-        <th title="English ERP">R</th>
-        <th title="English EFL">L</th>
-        <th title="Chinese">C</th>
+        <th title="${esc(t('inquiries.subjMath'))}">M</th>
+        <th title="${esc(t('inquiries.subjErp'))}">R</th>
+        <th title="${esc(t('inquiries.subjEfl'))}">L</th>
+        <th title="${esc(t('inquiries.subjChi'))}">C</th>
       </tr>`;
     if (!rows.length) {
       const msg = allRows.length === 0
-        ? 'No inquiries on record in this center scope.'
-        : 'No inquiries match the current filters.';
+        ? t('inquiries.emptyNoInquiries')
+        : t('inquiries.emptyNoMatch');
       tbody.innerHTML = `
         <tr><td colspan="${totalCols}">
           <div class="empty-state">
             <div class="empty-icon">🗂️</div>
-            <div class="empty-title">${msg}</div>
-            <div class="empty-sub">Try a different center, period, filter or search term.</div>
+            <div class="empty-title">${esc(msg)}</div>
+            <div class="empty-sub">${esc(t('inquiries.emptySub'))}</div>
           </div>
         </td></tr>`;
       return;
     }
+    const yesText = esc(t('inquiries.yesShort'));
+    const wasText = esc(t('inquiries.wasShort'));
     const subCell = (r, k) => {
       const v = r.subjects[k];
       const tip = esc(r.subjInfo[k].join('\n'));
-      if (v === 'yes') return `<span class="iq-yes" title="${tip}">Yes</span>`;
-      if (v === 'was') return `<span class="iq-was" title="${tip}">was</span>`;
+      if (v === 'yes') return `<span class="iq-yes" title="${tip}">${yesText}</span>`;
+      if (v === 'was') return `<span class="iq-was" title="${tip}">${wasText}</span>`;
       return `<span class="iq-no-sub">—</span>`;
     };
     const html = rows.map((r, i) => {
-      const displayName = r.nameCn || r.namePinyin || 'Unknown';
+      const displayName = r.nameCn || r.namePinyin || t('common.unknown');
       const subPinyin = r.nameCn && r.namePinyin ? r.namePinyin : '';
       const editLink = r.centerId === sessionCenterId
-        ? ` <a class="iq-edit" href="student-form.html?id=${encodeURIComponent(r.id)}&returnUrl=inquiries.html" title="Edit student">✏️</a>`
+        ? ` <a class="iq-edit" href="student-form.html?id=${encodeURIComponent(r.id)}&returnUrl=inquiries.html" title="${esc(t('inquiries.editStudentTitle'))}">✏️</a>`
         : '';
       const mobilePills = ['M', 'R', 'L', 'C']
         .filter(k => r.subjects[k])
-        .map(k => `<span class="subj-chip ${k === 'M' ? 'math' : k === 'R' ? 'erp' : k === 'L' ? 'efl' : 'chi'}">${k} ${r.subjects[k] === 'yes' ? 'Yes' : 'was'}</span>`)
+        .map(k => `<span class="subj-chip ${k === 'M' ? 'math' : k === 'R' ? 'erp' : k === 'L' ? 'efl' : 'chi'}">${k} ${r.subjects[k] === 'yes' ? yesText : wasText}</span>`)
         .join('') || '<span class="iq-no-sub">—</span>';
       const phoneHtml = r.phoneParts.length
         ? r.phoneParts.map(v => `<a class="iq-tel" href="tel:${esc(v.replace(/[^\d+]/g, ''))}">${esc(v)}</a>`).join(' / ')
         : '<span class="iq-no-sub">—</span>';
       const manualPending = pending[r.id] && 'inquiryDate' in pending[r.id];
       const dtTag = (!manualPending && r.inquiryIsDt && r.inquiryDate)
-        ? '<span class="iq-dt-tag" title="No inquiry date on record — showing the Diagnostic Test date">DT</span>'
+        ? `<span class="iq-dt-tag" title="${esc(t('inquiries.dtDateTooltip'))}">DT</span>`
         : '';
       const inquiryInner = (esc(fmtDate(effVal(r, 'inquiryDate'))) || '<span class="iq-no-sub">—</span>') + dtTag;
       const dtInner = r.dt.date
         ? `<span title="${esc(r.dt.list.map(d => `${fmtDate(d.date)} ${d.subject}${d.score ? ' · ' + d.score : ''}${d.time ? ' · ' + d.time : ''}`).join('\n'))}">${esc(fmtDate(r.dt.date))}</span>${r.dt.count > 1 ? `<span class="iq-dt-count">×${r.dt.count}</span>` : ''}`
         : '<span class="iq-no-sub">—</span>';
       const poInner = r.po === 'yes'
-        ? `<span class="fu-badge b-ok">YES</span>${r.poDate ? `<div class="sub">${esc(fmtDate(r.poDate))}</div>` : ''}`
-        : `<span class="fu-badge b-bad" title="${esc(r.poReason || 'PO pending')}">NOT YET</span>`;
+        ? `<span class="fu-badge b-ok">${esc(t('inquiries.poYes'))}</span>${r.poDate ? `<div class="sub">${esc(fmtDate(r.poDate))}</div>` : ''}`
+        : `<span class="fu-badge b-bad" title="${esc(r.poReason || t('inquiries.poPendingTitle'))}">${esc(t('inquiries.poNotYet'))}</span>`;
       const newInq = r.openInquiryCount > 0
-        ? `<span class="iq-new-inq" title="Also has ${r.openInquiryCount} new subject inquiry(ies)">+${r.openInquiryCount} inquiry</span>`
+        ? `<span class="iq-new-inq" title="${esc(t('inquiries.extraInquiryTitle', { count: r.openInquiryCount }))}">${esc(t('inquiries.extraInquiryBadge', { count: r.openInquiryCount }))}</span>`
         : '';
       return `
       <tr>
         <td class="iq-num" data-label="#">${i + 1}</td>
-        ${showCenter ? `<td data-label="Center"><span class="iq-center-pill" title="${esc(r.centerName)}">${esc(r.abbr)}</span></td>` : ''}
-        <td class="iq-date" data-label="Inquiry">${editBtn(r, 'inquiryDate', inquiryInner)}</td>
-        <td data-label="Name"><div class="iq-name-wrap"><div class="iq-name-cn"><button type="button" class="iq-name-btn" data-sid="${esc(r.id)}" title="View inquiry details">${esc(displayName)}</button>${editLink}</div>${subPinyin ? `<div class="sub">${esc(subPinyin)}</div>` : ''}</div></td>
-        <td class="iq-phone" data-label="Phone">${phoneHtml}</td>
-        <td data-label="School">${editBtn(r, 'school', esc(effVal(r, 'school')) || '<span class="iq-no-sub">—</span>')}</td>
-        <td class="iq-grade" data-label="Grade">${editBtn(r, 'grade', esc(effVal(r, 'grade')) || '<span class="iq-no-sub">—</span>')}</td>
+        ${showCenter ? `<td data-label="${esc(t('inquiries.thCenter'))}"><span class="iq-center-pill" title="${esc(r.centerName)}">${esc(r.abbr)}</span></td>` : ''}
+        <td class="iq-date" data-label="${esc(t('inquiries.thInquiryShort'))}">${editBtn(r, 'inquiryDate', inquiryInner)}</td>
+        <td data-label="${esc(t('inquiries.thName'))}"><div class="iq-name-wrap"><div class="iq-name-cn"><button type="button" class="iq-name-btn" data-sid="${esc(r.id)}" title="${esc(t('inquiries.viewDetailsTitle'))}">${esc(displayName)}</button>${editLink}</div>${subPinyin ? `<div class="sub">${esc(subPinyin)}</div>` : ''}</div></td>
+        <td class="iq-phone" data-label="${esc(t('inquiries.thPhoneShort'))}">${phoneHtml}</td>
+        <td data-label="${esc(t('inquiries.thSchool'))}">${editBtn(r, 'school', esc(effVal(r, 'school')) || '<span class="iq-no-sub">—</span>')}</td>
+        <td class="iq-grade" data-label="${esc(t('inquiries.thGrade'))}">${editBtn(r, 'grade', esc(effVal(r, 'grade')) || '<span class="iq-no-sub">—</span>')}</td>
         <td class="iq-sub-cell" data-label="M">${subCell(r, 'M')}</td>
         <td class="iq-sub-cell" data-label="R">${subCell(r, 'R')}</td>
         <td class="iq-sub-cell" data-label="L">${subCell(r, 'L')}</td>
         <td class="iq-sub-cell" data-label="C">${subCell(r, 'C')}</td>
-        <td class="iq-sub-mobile" data-label="Subjects"><div class="iq-mobile-pills">${mobilePills}</div></td>
-        <td class="iq-dt" data-label="DT">${dtInner}</td>
-        <td class="iq-po" data-label="PO">${poInner}</td>
-        <td class="iq-status-cell" data-label="Status"><span class="iq-status ${r.status}">${STATUS_LABEL[r.status]}</span>${newInq}${daysLine(r)}</td>
-        <td class="iq-notes" data-label="Notes">${editBtn(r, 'notes', esc(effVal(r, 'notes')) || '<span class="iq-no-sub">—</span>')}</td>
+        <td class="iq-sub-mobile" data-label="${esc(t('inquiries.thSubjectsShort'))}"><div class="iq-mobile-pills">${mobilePills}</div></td>
+        <td class="iq-dt" data-label="${esc(t('inquiries.thDt'))}">${dtInner}</td>
+        <td class="iq-po" data-label="${esc(t('inquiries.thPo'))}">${poInner}</td>
+        <td class="iq-status-cell" data-label="${esc(t('inquiries.thStatus'))}"><span class="iq-status ${r.status}">${esc(statusLabel(r.status))}</span>${newInq}${daysLine(r)}</td>
+        <td class="iq-notes" data-label="${esc(t('inquiries.thNotes'))}">${editBtn(r, 'notes', esc(effVal(r, 'notes')) || '<span class="iq-no-sub">—</span>')}</td>
       </tr>`;
     }).join('');
     tbody.innerHTML = html;
@@ -883,8 +895,8 @@ function initializeInquiries() {
       const st = sub.status || 'current';
       const lvl = sub.currentLevel || sub.startLevel || '-';
       const dates = [
-        sub.inquiryDate ? `Inq ${fmtDate(sub.inquiryDate)}` : '',
-        sub.enrolDate ? `Enr ${fmtDate(sub.enrolDate)}` : ''
+        sub.inquiryDate ? t('inquiries.drawer.inqPrefix', { date: fmtDate(sub.inquiryDate) }) : '',
+        sub.enrolDate ? t('inquiries.drawer.enrPrefix', { date: fmtDate(sub.enrolDate) }) : ''
       ].filter(Boolean).join(' · ');
       return `
         <div class="iq-dr-subject">
@@ -893,7 +905,7 @@ function initializeInquiries() {
             <span class="iq-dr-subject-name">${esc(sub.name)}</span> <span class="sub">${esc(lvl)}</span>
             ${dates ? `<div class="iq-dr-subject-meta">${esc(dates)}</div>` : ''}
           </span>
-          <span class="iq-st-pill ${stCls[st] || 'current'}">${esc(st)}</span>
+          <span class="iq-st-pill ${stCls[st] || 'current'}">${esc(subStatusLabel(st))}</span>
         </div>`;
     }).join('');
     const dtRows = r.dt.list.length
@@ -901,92 +913,92 @@ function initializeInquiries() {
           <div class="iq-dr-dt-row">
             <span class="iq-dr-dt-date">${esc(fmtDate(d.date))}</span>
             <span>${esc(d.subject || '—')}</span>
-            ${d.score ? `<span>Score ${esc(d.score)}</span>` : ''}
-            ${d.time ? `<span>Time ${esc(d.time)}</span>` : ''}
+            ${d.score ? `<span>${esc(t('inquiries.drawer.scoreLabel', { score: d.score }))}</span>` : ''}
+            ${d.time ? `<span>${esc(t('inquiries.drawer.timeLabel', { time: d.time }))}</span>` : ''}
           </div>`).join('')
-      : '<div class="sub">No Diagnostic Test on record.</div>';
+      : `<div class="sub">${esc(t('inquiries.drawer.noDtRecord'))}</div>`;
     const contactRows = [
-      r.phoneParts[0] ? `<dt>Phone 1</dt><dd><a class="iq-tel" href="tel:${esc(r.phoneParts[0].replace(/[^\d+]/g, ''))}">${esc(r.phoneParts[0])}</a></dd>` : '',
-      r.phoneParts[1] ? `<dt>Phone 2</dt><dd><a class="iq-tel" href="tel:${esc(r.phoneParts[1].replace(/[^\d+]/g, ''))}">${esc(r.phoneParts[1])}</a></dd>` : '',
-      r.phoneParts[2] ? `<dt>Phone 3</dt><dd><a class="iq-tel" href="tel:${esc(r.phoneParts[2].replace(/[^\d+]/g, ''))}">${esc(r.phoneParts[2])}</a></dd>` : '',
-      r.email ? `<dt>Email</dt><dd>${esc(r.email)}</dd>` : ''
-    ].filter(Boolean).join('') || '<dt>Phone</dt><dd>—</dd>';
+      r.phoneParts[0] ? `<dt>${esc(t('inquiries.drawer.phone1'))}</dt><dd><a class="iq-tel" href="tel:${esc(r.phoneParts[0].replace(/[^\d+]/g, ''))}">${esc(r.phoneParts[0])}</a></dd>` : '',
+      r.phoneParts[1] ? `<dt>${esc(t('inquiries.drawer.phone2'))}</dt><dd><a class="iq-tel" href="tel:${esc(r.phoneParts[1].replace(/[^\d+]/g, ''))}">${esc(r.phoneParts[1])}</a></dd>` : '',
+      r.phoneParts[2] ? `<dt>${esc(t('inquiries.drawer.phone3'))}</dt><dd><a class="iq-tel" href="tel:${esc(r.phoneParts[2].replace(/[^\d+]/g, ''))}">${esc(r.phoneParts[2])}</a></dd>` : '',
+      r.email ? `<dt>${esc(t('inquiries.drawer.email'))}</dt><dd>${esc(r.email)}</dd>` : ''
+    ].filter(Boolean).join('') || `<dt>${esc(t('inquiries.drawer.phone'))}</dt><dd>—</dd>`;
     const outcome = r.status === 'converted'
-      ? { cls: 't-green', label: 'Enrolled', date: r.enrolDate ? fmtDate(r.enrolDate) : 'enrolled' }
+      ? { cls: 't-green', label: t('inquiries.drawer.outcomeEnrolled'), date: r.enrolDate ? fmtDate(r.enrolDate) : t('inquiries.drawer.outcomeEnrolledFallback') }
       : r.status === 'lost'
-        ? { cls: 't-slate', label: 'Lost', date: r.dropLabel || 'dropped before enrolment' }
-        : { cls: 't-amber', label: 'Awaiting enrolment', date: effDays(r) != null && effDays(r) >= 0 ? `${effDays(r)} days so far` : 'pending' };
+        ? { cls: 't-slate', label: t('inquiries.drawer.outcomeLost'), date: r.dropLabel || t('inquiries.drawer.outcomeLostFallback') }
+        : { cls: 't-amber', label: t('inquiries.drawer.outcomeAwaiting'), date: effDays(r) != null && effDays(r) >= 0 ? t('inquiries.drawer.daysSoFar', { days: effDays(r) }) : t('inquiries.drawer.outcomePendingFallback') };
     const notes = effVal(r, 'notes');
     const formLink = r.centerId === sessionCenterId
-      ? `<a class="btn" href="student-form.html?id=${encodeURIComponent(r.id)}&returnUrl=inquiries.html">✏️ Student form</a>`
-      : `<span class="btn" style="opacity:0.5; cursor:not-allowed;" title="Switch to ${esc(r.centerName)} to edit">✏️ Student form</span>`;
+      ? `<a class="btn" href="student-form.html?id=${encodeURIComponent(r.id)}&returnUrl=inquiries.html">${esc(t('inquiries.drawer.studentFormBtn'))}</a>`
+      : `<span class="btn" style="opacity:0.5; cursor:not-allowed;" title="${esc(t('inquiries.drawer.switchCenterToEdit', { center: r.centerName }))}">${esc(t('inquiries.drawer.studentFormBtn'))}</span>`;
     const callBtn = r.phoneParts[0]
-      ? `<a class="btn iq-dr-call" href="tel:${esc(r.phoneParts[0].replace(/[^\d+]/g, ''))}">📞 Call</a>`
+      ? `<a class="btn iq-dr-call" href="tel:${esc(r.phoneParts[0].replace(/[^\d+]/g, ''))}">${esc(t('inquiries.drawer.callBtn'))}</a>`
       : '';
     drawer.innerHTML = `
       <div class="iq-dr-head">
         <div class="iq-dr-toprow">
           <div class="iq-dr-badges">
-            <span class="iq-status ${r.status}">${STATUS_LABEL[r.status]}</span>
+            <span class="iq-status ${r.status}">${esc(statusLabel(r.status))}</span>
             <span class="iq-center-pill" title="${esc(r.centerName)}">${esc(r.abbr)}</span>
-            ${isStale(r) ? '<span class="iq-new-inq">⚠ stale</span>' : ''}
+            ${isStale(r) ? `<span class="iq-new-inq">${esc(t('inquiries.drawer.staleTag'))}</span>` : ''}
           </div>
           <div class="iq-dr-nav">
-            <button type="button" id="drPrev" title="Previous (←)" ${idx <= 0 ? 'disabled' : ''}>‹</button>
+            <button type="button" id="drPrev" title="${esc(t('inquiries.drawer.prevTitle'))}" ${idx <= 0 ? 'disabled' : ''}>‹</button>
             <span class="iq-dr-pos">${pos}</span>
-            <button type="button" id="drNext" title="Next (→)" ${idx === -1 || idx >= currentView.length - 1 ? 'disabled' : ''}>›</button>
-            <button type="button" id="drClose" class="iq-dr-close" title="Close (Esc)">×</button>
+            <button type="button" id="drNext" title="${esc(t('inquiries.drawer.nextTitle'))}" ${idx === -1 || idx >= currentView.length - 1 ? 'disabled' : ''}>›</button>
+            <button type="button" id="drClose" class="iq-dr-close" title="${esc(t('inquiries.drawer.closeTitle'))}">×</button>
           </div>
         </div>
-        <h3>${esc(r.nameCn || r.namePinyin || 'Unknown')}</h3>
+        <h3>${esc(r.nameCn || r.namePinyin || t('common.unknown'))}</h3>
         <div class="iq-dr-sub">${esc([r.nameCn ? r.namePinyin : '', r.nickname, r.studentNumber].filter(Boolean).join(' · '))}</div>
       </div>
       <div class="iq-dr-body">
         <div class="iq-dr-sec">
-          <h4>Timeline</h4>
+          <h4>${esc(t('inquiries.drawer.secTimeline'))}</h4>
           <div class="iq-tl">
-            <div class="iq-tl-step t-blue"><div class="iq-tl-label">Inquiry received${r.inquiryIsDt ? ' (DT date)' : ''}</div><div class="iq-tl-date">${esc(fmtDate(effVal(r, 'inquiryDate')) || 'no date on record')}</div></div>
-            <div class="iq-tl-step t-violet"><div class="iq-tl-label">Diagnostic Test</div><div class="iq-tl-date">${esc(r.dt.date ? fmtDate(r.dt.date) + (r.dt.count > 1 ? ` · ${r.dt.count} tests` : '') : 'not recorded')}</div></div>
+            <div class="iq-tl-step t-blue"><div class="iq-tl-label">${esc(r.inquiryIsDt ? t('inquiries.drawer.tlInquiryReceivedDt') : t('inquiries.drawer.tlInquiryReceived'))}</div><div class="iq-tl-date">${esc(fmtDate(effVal(r, 'inquiryDate')) || t('inquiries.drawer.noDateOnRecord'))}</div></div>
+            <div class="iq-tl-step t-violet"><div class="iq-tl-label">${esc(t('inquiries.drawer.tlDt'))}</div><div class="iq-tl-date">${esc(r.dt.date ? fmtDate(r.dt.date) + (r.dt.count > 1 ? t('inquiries.drawer.dtTestsSuffix', { count: r.dt.count }) : '') : t('inquiries.drawer.notRecorded'))}</div></div>
             <div class="iq-tl-step ${outcome.cls}"><div class="iq-tl-label">${esc(outcome.label)}</div><div class="iq-tl-date">${esc(outcome.date)}</div></div>
           </div>
         </div>
         <div class="iq-dr-sec">
-          <h4>Contact</h4>
+          <h4>${esc(t('inquiries.drawer.secContact'))}</h4>
           <dl class="iq-dr-kv">${contactRows}</dl>
         </div>
         <div class="iq-dr-sec">
-          <h4>Details</h4>
+          <h4>${esc(t('inquiries.drawer.secDetails'))}</h4>
           <dl class="iq-dr-kv">
-            <dt>Grade</dt><dd>${esc(effVal(r, 'grade')) || '—'}</dd>
-            <dt>School</dt><dd>${esc(effVal(r, 'school')) || '—'}</dd>
-            <dt>Gender</dt><dd>${esc(r.gender) || '—'}</dd>
-            <dt>Birthday</dt><dd>${esc(r.birthday ? fmtDate(r.birthday) : '—')}${ageFrom(r.birthday) ? ` <span class="sub">(${ageFrom(r.birthday)})</span>` : ''}</dd>
-            <dt>Nationality</dt><dd>${esc(r.nationality) || '—'}</dd>
+            <dt>${esc(t('inquiries.drawer.grade'))}</dt><dd>${esc(effVal(r, 'grade')) || '—'}</dd>
+            <dt>${esc(t('inquiries.drawer.school'))}</dt><dd>${esc(effVal(r, 'school')) || '—'}</dd>
+            <dt>${esc(t('inquiries.drawer.gender'))}</dt><dd>${esc(r.gender) || '—'}</dd>
+            <dt>${esc(t('inquiries.drawer.birthday'))}</dt><dd>${esc(r.birthday ? fmtDate(r.birthday) : '—')}${ageFrom(r.birthday) ? ` <span class="sub">(${esc(ageFrom(r.birthday))})</span>` : ''}</dd>
+            <dt>${esc(t('inquiries.drawer.nationality'))}</dt><dd>${esc(r.nationality) || '—'}</dd>
           </dl>
         </div>
         <div class="iq-dr-sec">
-          <h4>Subjects</h4>
+          <h4>${esc(t('inquiries.drawer.secSubjects'))}</h4>
           ${subjRows}
         </div>
         <div class="iq-dr-sec">
-          <h4>Diagnostic Tests</h4>
+          <h4>${esc(t('inquiries.drawer.secDts'))}</h4>
           ${dtRows}
         </div>
         <div class="iq-dr-sec">
-          <h4>Parent Orientation</h4>
+          <h4>${esc(t('inquiries.drawer.secPo'))}</h4>
           ${r.po === 'yes'
-            ? `<span class="fu-badge b-ok">YES</span> <span class="sub">${esc(r.poDate ? fmtDate(r.poDate) : '')}</span>${r.poNote ? `<div class="sub" style="margin-top:0.3rem;">${esc(r.poNote)}</div>` : ''}`
-            : `<span class="fu-badge b-bad">NOT YET</span>${r.poReason ? `<div class="sub" style="margin-top:0.3rem;">${esc(r.poReason)}</div>` : ''}`}
+            ? `<span class="fu-badge b-ok">${esc(t('inquiries.poYes'))}</span> <span class="sub">${esc(r.poDate ? fmtDate(r.poDate) : '')}</span>${r.poNote ? `<div class="sub" style="margin-top:0.3rem;">${esc(r.poNote)}</div>` : ''}`
+            : `<span class="fu-badge b-bad">${esc(t('inquiries.poNotYet'))}</span>${r.poReason ? `<div class="sub" style="margin-top:0.3rem;">${esc(r.poReason)}</div>` : ''}`}
         </div>
         <div class="iq-dr-sec">
-          <h4>Notes</h4>
-          ${notes ? `<div class="iq-dr-notes">${esc(notes)}</div>` : '<div class="sub">No notes yet — click the Notes cell in the table to add one.</div>'}
+          <h4>${esc(t('inquiries.drawer.secNotes'))}</h4>
+          ${notes ? `<div class="iq-dr-notes">${esc(notes)}</div>` : `<div class="sub">${esc(t('inquiries.drawer.noNotesYet'))}</div>`}
         </div>
       </div>
       <div class="iq-dr-foot">
         ${formLink}
         ${callBtn}
-        <button type="button" id="drCopy" class="btn iq-dr-copy">📋 Copy</button>
+        <button type="button" id="drCopy" class="btn iq-dr-copy">${esc(t('inquiries.drawer.copyBtn'))}</button>
       </div>`;
     drawer.querySelector('#drClose')?.addEventListener('click', closeDrawer);
     drawer.querySelector('#drPrev')?.addEventListener('click', () => drawerNav(-1));
@@ -996,25 +1008,25 @@ function initializeInquiries() {
   async function copyDetails(r) {
     const text = [
       `${r.nameCn || ''} ${r.namePinyin || ''}`.trim(),
-      `Center: ${r.centerName}`,
-      `Phone: ${r.phone || '—'}`,
-      `Grade: ${effVal(r, 'grade') || '—'} · School: ${effVal(r, 'school') || '—'}`,
-      `Inquiry: ${fmtDate(effVal(r, 'inquiryDate')) || '—'}${r.inquiryIsDt ? ' (DT)' : ''}`,
-      `Status: ${STATUS_LABEL[r.status]}`,
-      `Subjects: ${Object.values(r.subjInfo).flat().join('; ') || '—'}`,
-      effVal(r, 'notes') ? `Notes: ${effVal(r, 'notes')}` : ''
+      t('inquiries.drawer.copyCenter', { value: r.centerName }),
+      t('inquiries.drawer.copyPhone', { value: r.phone || '—' }),
+      t('inquiries.drawer.copyGradeSchool', { grade: effVal(r, 'grade') || '—', school: effVal(r, 'school') || '—' }),
+      t('inquiries.drawer.copyInquiry', { value: (fmtDate(effVal(r, 'inquiryDate')) || '—') + (r.inquiryIsDt ? ' (DT)' : '') }),
+      t('inquiries.drawer.copyStatus', { value: statusLabel(r.status) }),
+      t('inquiries.drawer.copySubjects', { value: Object.values(r.subjInfo).flat().join('; ') || '—' }),
+      effVal(r, 'notes') ? t('inquiries.drawer.copyNotes', { value: effVal(r, 'notes') }) : ''
     ].filter(Boolean).join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      showToast('📋 Inquiry details copied.', 'ok');
+      showToast(t('inquiries.drawer.copiedToast'), 'ok');
     } catch {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.cssText = 'position:fixed;left:-9999px;';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); showToast('📋 Inquiry details copied.', 'ok'); }
-      catch { showToast('⚠ Copy failed.', 'err'); }
+      try { document.execCommand('copy'); showToast(t('inquiries.drawer.copiedToast'), 'ok'); }
+      catch { showToast(t('inquiries.drawer.copyFailedToast'), 'err'); }
       ta.remove();
     }
   }
@@ -1047,17 +1059,19 @@ function initializeInquiries() {
   function updateExState() {
     const secs = exCollectSections();
     const students = secs.reduce((n, s) => n + s.rows.length, 0);
+    const sectionsText = t(secs.length === 1 ? 'inquiries.sectionSingle' : 'inquiries.sectionPlural', { count: secs.length });
+    const studentsText = t(students === 1 ? 'inquiries.studentSingle' : 'inquiries.studentPlural', { count: students });
     setText('exPreview', secs.length
-      ? `${secs.length} section${secs.length === 1 ? '' : 's'} · ${students} student${students === 1 ? '' : 's'}`
-      : 'No students match these options.');
+      ? t('inquiries.exPreviewCount', { sections: sectionsText, students: studentsText })
+      : t('inquiries.exPreviewEmpty'));
     const btn = $('exConfirm');
     if (btn) btn.disabled = secs.length === 0;
-    const t = $('exCentersToggle');
+    const toggleBtn = $('exCentersToggle');
     const cbs = Array.from(document.querySelectorAll('#exCenterList .ex-center-cb'));
-    if (t) t.textContent = (cbs.length && cbs.every(cb => cb.checked)) ? 'Clear all' : 'Select all';
+    if (toggleBtn) toggleBtn.textContent = (cbs.length && cbs.every(cb => cb.checked)) ? t('inquiries.clearAll') : t('inquiries.selectAll');
   }
   function openExModal() {
-    if (!allRows.length) { showToast('No data loaded yet — nothing to export.', 'err'); return; }
+    if (!allRows.length) { showToast(t('inquiries.exNoDataToast'), 'err'); return; }
     const scope = centerSelect.value || 'all';
     const list = $('exCenterList');
     if (list) {
@@ -1075,7 +1089,7 @@ function initializeInquiries() {
   function runExport() {
     const sel = exSelectedCenters();
     const secs = exCollectSections();
-    if (!secs.length) { showToast('Nothing to export with these options.', 'err'); return; }
+    if (!secs.length) { showToast(t('inquiries.exNothingToast'), 'err'); return; }
     closeExModal();
     exportSections(secs, sel);
   }
@@ -1096,7 +1110,7 @@ function initializeInquiries() {
       r.subjects.C === 'yes' ? 'Yes' : r.subjects.C === 'was' ? 'Was' : '',
       fmtDate(r.dt.date),
       r.po === 'yes' ? 'YES' : 'NOT YET',
-      STATUS_LABEL[r.status].toUpperCase(),
+      STATUS_EXPORT[r.status],
       savedDays(r) ?? '',
       r.notes
     ];
@@ -1110,8 +1124,8 @@ function initializeInquiries() {
     const csvRows = [];
     secs.forEach((sec, i) => {
       if (i) csvRows.push(new Array(TOTAL).fill(''));
-      const t = new Array(TOTAL).fill(''); t[0] = sec.title;
-      csvRows.push(t, flatHeader.slice(), ...sec.rows.map(dataRow));
+      const titleRow = new Array(TOTAL).fill(''); titleRow[0] = sec.title;
+      csvRows.push(titleRow, flatHeader.slice(), ...sec.rows.map(dataRow));
     });
     if (typeof window.XLSX === 'undefined') {
       exportCsvFallback(csvRows, `Inquiry_Report_${safeName}_${dateStamp}.csv`, totalStudents);
@@ -1140,8 +1154,8 @@ function initializeInquiries() {
         { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 14 }, { wch: 10 },
         { wch: 12 }, { wch: 8 }, { wch: 40 }
       ];
-      ws['!rows'] = rowMeta.map(t => ({
-        hpt: t === 'title' ? 24 : t === 'header1' ? 26 : t === 'header2' ? 20 : t === 'spacer' ? 12 : 26
+      ws['!rows'] = rowMeta.map(rowType => ({
+        hpt: rowType === 'title' ? 24 : rowType === 'header1' ? 26 : rowType === 'header2' ? 20 : rowType === 'spacer' ? 12 : 26
       }));
       const border = { style: 'thin', color: { rgb: '000000' } };
       const allBorders = { top: border, bottom: border, left: border, right: border };
@@ -1198,7 +1212,9 @@ function initializeInquiries() {
       XLSX.utils.book_append_sheet(wb, ws, 'Inquiries');
       const filename = `Inquiry_Report_${safeName}_${dateStamp}.xlsx`;
       XLSX.writeFile(wb, filename, { compression: true });
-      showToast(`⬇ Exported ${totalStudents} students · ${secs.length} section${secs.length === 1 ? '' : 's'} — ${filename}`);
+      const studentsText = t(totalStudents === 1 ? 'inquiries.studentSingle' : 'inquiries.studentPlural', { count: totalStudents });
+      const sectionsText = t(secs.length === 1 ? 'inquiries.sectionSingle' : 'inquiries.sectionPlural', { count: secs.length });
+      showToast(t('inquiries.exSuccessToast', { students: studentsText, sections: sectionsText, filename }));
     } catch (err) {
       console.error('Excel export error:', err);
       exportCsvFallback(csvRows, `Inquiry_Report_${safeName}_${dateStamp}.csv`, totalStudents);
@@ -1216,7 +1232,7 @@ function initializeInquiries() {
     a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    showToast(`Excel library unavailable — exported CSV instead (${count} students).`);
+    showToast(t('inquiries.exCsvFallbackToast', { count }));
   }
 
   // ---------- events ----------

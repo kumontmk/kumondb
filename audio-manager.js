@@ -15,8 +15,21 @@ import {
   buildParentShareMessage,
   normalizeAudioLevel,
 } from './audio-portal-shared.js';
+import { i18nReady, t, currentLanguage } from './audio-manager-i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function subjectLabel(name) {
+  const map = {
+    'Math': 'audioManager.subjectMath',
+    'English EFL': 'audioManager.subjectEfl',
+    'English ERP': 'audioManager.subjectErp',
+    'Chinese (Trad)': 'audioManager.subjectCnTrad',
+    'Chinese (Simp)': 'audioManager.subjectCnSimp',
+  };
+  const key = map[name];
+  return key ? t(key) : name;
+}
 
 const urlCenter = new URLSearchParams(window.location.search).get('center') || '';
 let centerId = urlCenter || sessionStorage.getItem('selectedCenter') || sessionStorage.getItem('selectedCenterId') || localStorage.getItem('selectedCenter') || '';
@@ -76,7 +89,7 @@ async function pingSynology() {
   const box = document.getElementById('pingResultBox');
   if (badge) {
     badge.className = 'am-hdr-pill';
-    badge.textContent = '⏳ Checking Synology…';
+    badge.textContent = t('audioManager.nasChecking');
   }
   try {
     const res = await fetch(`${apiUrl}?action=ping`, { cache: 'no-store' });
@@ -88,19 +101,19 @@ async function pingSynology() {
     if (json.ok && json.audioReady) {
       if (badge) {
         badge.className = 'am-hdr-pill am-nas-ok';
-        badge.textContent = '🟢 Synology Online';
+        badge.textContent = t('audioManager.nasOnline');
       }
       return true;
     }
-    throw new Error(json.error || 'Audio folder not readable');
+    throw new Error(json.error || t('audioManager.errFolderUnreadable'));
   } catch (err) {
     if (badge) {
       badge.className = 'am-hdr-pill am-nas-err';
-      badge.textContent = '🔴 Synology Unreachable';
+      badge.textContent = t('audioManager.nasUnreachable');
     }
     if (box) {
       box.classList.remove('hidden');
-      box.textContent = `Error: ${err.message}\nEndpoint: ${apiUrl}`;
+      box.textContent = t('audioManager.pingErrorBox', { message: err.message, endpoint: apiUrl });
     }
     return false;
   }
@@ -124,13 +137,13 @@ async function loadAccessibleCenters(accessInfo) {
     centerId = accessibleCenters[0]?.id || '';
   }
   const matched = accessibleCenters.find(c => c.id === centerId);
-  centerName = centerId === '__ALL__' ? 'All Centers' : (matched?.name || centerName || centerId);
+  centerName = centerId === '__ALL__' ? t('audioManager.allCenters') : (matched?.name || centerName || centerId);
 
   const sel = document.getElementById('centerSelect');
   if (sel) {
     const opts = [];
     if (accessibleCenters.length > 1) {
-      opts.push(`<option value="__ALL__" ${centerId === '__ALL__' ? 'selected' : ''}>🏢 All Centers (${accessibleCenters.length})</option>`);
+      opts.push(`<option value="__ALL__" ${centerId === '__ALL__' ? 'selected' : ''}>${esc(t('audioManager.allCentersOpt', { count: accessibleCenters.length }))}</option>`);
     }
     accessibleCenters.forEach(c => {
       opts.push(`<option value="${esc(c.id)}" ${c.id === centerId ? 'selected' : ''}>🏫 ${esc(c.name)}</option>`);
@@ -139,13 +152,13 @@ async function loadAccessibleCenters(accessInfo) {
     sel.onchange = async () => {
       centerId = sel.value;
       const found = accessibleCenters.find(c => c.id === centerId);
-      centerName = centerId === '__ALL__' ? 'All Centers' : (found?.name || centerId);
+      centerName = centerId === '__ALL__' ? t('audioManager.allCenters') : (found?.name || centerId);
       if (centerId !== '__ALL__') {
         sessionStorage.setItem('selectedCenter', centerId);
         sessionStorage.setItem('selectedCenterName', centerName);
       }
       const tbody = document.getElementById('studentsTbody');
-      if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="am-empty">Loading ${esc(centerName)}…</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="am-empty">${esc(t('audioManager.loadingCenter', { center: centerName }))}</td></tr>`;
       await loadStudentsForSelection();
     };
   }
@@ -246,27 +259,28 @@ function statusPillHtml(r) {
   const st = r.evalRes.status;
   if (st === 'active') {
     return r.needsSync
-      ? `<span class="am-pill am-pill-amber">⏳ Ready (Unsynced)</span>`
-      : `<span class="am-pill am-pill-ok">✅ Synced</span>`;
+      ? `<span class="am-pill am-pill-amber">${esc(t('audioManager.pillUnsynced'))}</span>`
+      : `<span class="am-pill am-pill-ok">${esc(t('audioManager.pillSynced'))}</span>`;
   }
-  if (st === 'missing_email') return `<span class="am-pill am-pill-red">📧 Ask for Email</span>`;
-  if (st === 'missing_pin') return `<span class="am-pill am-pill-amber">📱 No Mom/Dad Phone</span>`;
-  if (st === 'missing_level') return `<span class="am-pill am-pill-amber">📚 Set Audio Level</span>`;
-  if (st === 'disabled') return `<span class="am-pill am-pill-muted">⏸️ Disabled</span>`;
+  if (st === 'missing_email') return `<span class="am-pill am-pill-red">${esc(t('audioManager.pillAskEmail'))}</span>`;
+  if (st === 'missing_pin') return `<span class="am-pill am-pill-amber">${esc(t('audioManager.pillNoPhone'))}</span>`;
+  if (st === 'missing_level') return `<span class="am-pill am-pill-amber">${esc(t('audioManager.pillSetLevel'))}</span>`;
+  if (st === 'disabled') return `<span class="am-pill am-pill-muted">${esc(t('audioManager.pillDisabled'))}</span>`;
   return `<span class="am-pill am-pill-muted">${esc(st)}</span>`;
 }
 
 function activityHtml(progress) {
-  if (!progress) return `<span class="am-muted">No activity yet</span>`;
+  if (!progress) return `<span class="am-muted">${esc(t('audioManager.noActivity'))}</span>`;
   const completed = Object.keys(progress.completed || {}).length;
   const mins = Math.round(Object.values(progress.dailySeconds || {}).reduce((a, b) => a + (Number(b) || 0), 0) / 60);
   const streak = Number(progress.streak?.current || 0);
+  const dateLocale = currentLanguage() === 'zh-TW' ? 'zh-TW' : 'en-US';
   const last = progress.lastPlayed?.at
-    ? new Date(progress.lastPlayed.at).toLocaleDateString()
-    : (progress.lastLoginAt ? new Date(progress.lastLoginAt).toLocaleDateString() : '—');
+    ? new Date(progress.lastPlayed.at).toLocaleDateString(dateLocale)
+    : (progress.lastLoginAt ? new Date(progress.lastLoginAt).toLocaleDateString(dateLocale) : '—');
   return `
-    <div><strong>${completed}</strong> tracks · <strong>${mins}m</strong>${streak ? ` · 🔥${streak}d` : ''}</div>
-    <div class="am-stu-meta">Last: ${esc(last)}</div>
+    <div><strong>${completed}</strong> ${esc(t('audioManager.tracksUnit'))} · <strong>${mins}${esc(t('audioManager.minutesUnit'))}</strong>${streak ? ` · 🔥${streak}${esc(t('audioManager.daysUnit'))}` : ''}</div>
+    <div class="am-stu-meta">${esc(t('audioManager.lastActivity', { date: last }))}</div>
   `;
 }
 
@@ -275,7 +289,7 @@ function renderTable() {
   if (!tbody) return;
   const list = getFilteredRows();
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="am-empty">No matching students found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="am-empty">${esc(t('audioManager.noMatchingStudents'))}</td></tr>`;
     return;
   }
 
@@ -285,14 +299,19 @@ function renderTable() {
     const formUrl = `student-form.html?center=${encodeURIComponent(r.centerId)}&id=${encodeURIComponent(r.id)}`;
     const emailCell = ev.hasEmail
       ? `<span class="am-mono" style="font-size:0.82rem;">${esc(ev.email)}</span>`
-      : `<span style="color:#dc2626;font-weight:700;">⚠️ Missing Email</span>`;
+      : `<span style="color:#dc2626;font-weight:700;">${esc(t('audioManager.missingEmailCell'))}</span>`;
+    const pinSourceLabel = ev.pinSource === 'custom'
+      ? t('audioManager.pinCustom')
+      : ev.pinSource === 'mom'
+        ? t('audioManager.pinMom')
+        : t('audioManager.pinDad');
     const pinCell = ev.pin
-      ? `<span class="am-mono">${esc(ev.pin)}</span> <span class="am-stu-meta">(${ev.pinSource === 'custom' ? 'Custom' : ev.pinSource === 'mom' ? 'Mom' : 'Dad'})</span>`
+      ? `<span class="am-mono">${esc(ev.pin)}</span> <span class="am-stu-meta">(${esc(pinSourceLabel)})</span>`
       : `<span style="color:#d97706;font-weight:600;">—</span>`;
 
     let subjHtml = '';
     if (ev.portalOnly) {
-      subjHtml = `<div class="am-subj-inline"><span class="am-subj-tag" style="background:#0d9488;">Math</span> <span class="am-stu-meta">Profile &amp; Progress only</span></div>`;
+      subjHtml = `<div class="am-subj-inline"><span class="am-subj-tag" style="background:#0d9488;">${esc(t('audioManager.subjectMath'))}</span> <span class="am-stu-meta">${esc(t('audioManager.profileProgressOnly'))}</span></div>`;
     } else {
       subjHtml = ev.eligibleSubjects.map(sub => {
         const cfg = AUDIO_SUBJECTS[sub.name];
@@ -305,32 +324,32 @@ function renderTable() {
           ).join('');
         return `
           <div class="am-subj-inline">
-            <span class="am-subj-tag" style="background:${cfg.color};">${esc(sub.name)}</span>
-            <select class="am-lvl-select" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" data-subj="${esc(sub.name)}" aria-label="${esc(sub.name)} audio level">${opts}</select>
+            <span class="am-subj-tag" style="background:${cfg.color};">${esc(subjectLabel(sub.name))}</span>
+            <select class="am-lvl-select" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" data-subj="${esc(sub.name)}" aria-label="${esc(t('audioManager.audioLevelAria', { subject: subjectLabel(sub.name) }))}">${opts}</select>
           </div>
         `;
       }).join('');
       if (ev.allCurrentSubjects.some(s => s.name === 'Math')) {
-        subjHtml += `<div class="am-stu-meta">+ Math (Progress tab)</div>`;
+        subjHtml += `<div class="am-stu-meta">${esc(t('audioManager.plusMathProgress'))}</div>`;
       }
     }
 
     return `
       <tr>
-        <td data-label="Student">
+        <td data-label="${esc(t('audioManager.thStudent'))}">
           <div class="am-stu-name">${esc(buildDisplayName(r.data))}</div>
-          <div class="am-stu-meta">${showingAllCenters ? `🏫 ${esc(r.centerName)} · ` : ''}${esc(r.data.studentNumber || 'No ID')} · Grade ${esc(r.data.grade || '—')}</div>
+          <div class="am-stu-meta">${showingAllCenters ? `🏫 ${esc(r.centerName)} · ` : ''}${esc(r.data.studentNumber || t('audioManager.noId'))} · ${esc(t('audioManager.gradeLabel', { grade: r.data.grade || '—' }))}</div>
         </td>
-        <td data-label="Status">${statusPillHtml(r)}</td>
-        <td data-label="Login Email">${emailCell}</td>
-        <td data-label="Password">${pinCell}</td>
-        <td data-label="Audio Level">${subjHtml}</td>
-        <td data-label="Activity">${activityHtml(r.progress)}</td>
-        <td data-label="Actions">
+        <td data-label="${esc(t('audioManager.thStatus'))}">${statusPillHtml(r)}</td>
+        <td data-label="${esc(t('audioManager.thLoginEmail'))}">${emailCell}</td>
+        <td data-label="${esc(t('audioManager.thPassword'))}">${pinCell}</td>
+        <td data-label="${esc(t('audioManager.mobileAudioLevel'))}">${subjHtml}</td>
+        <td data-label="${esc(t('audioManager.mobileActivity'))}">${activityHtml(r.progress)}</td>
+        <td data-label="${esc(t('audioManager.thActions'))}">
           <div class="am-actions-col">
-            <button type="button" class="am-btn am-btn-primary am-btn-sm btn-sync-one" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" ${ev.canActivate ? '' : 'disabled'}>🔄 Sync</button>
-            <button type="button" class="am-btn am-btn-secondary am-btn-sm btn-copy-one" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" ${ev.canActivate ? '' : 'disabled'}>📋 Copy</button>
-            <a href="${formUrl}" class="am-btn am-btn-secondary am-btn-sm">✏️ Edit</a>
+            <button type="button" class="am-btn am-btn-primary am-btn-sm btn-sync-one" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" ${ev.canActivate ? '' : 'disabled'}>${esc(t('audioManager.btnSync'))}</button>
+            <button type="button" class="am-btn am-btn-secondary am-btn-sm btn-copy-one" data-sid="${esc(r.id)}" data-cid="${esc(r.centerId)}" ${ev.canActivate ? '' : 'disabled'}>${esc(t('audioManager.btnCopy'))}</button>
+            <a href="${formUrl}" class="am-btn am-btn-secondary am-btn-sm">${esc(t('audioManager.btnEdit'))}</a>
           </div>
         </td>
       </tr>
@@ -367,10 +386,14 @@ function renderTable() {
           row.needsSync = row.evalRes.canActivate && !row.evalRes.lastLoginKey;
           updateKPIs();
           renderTable();
-          showToast(`🔒 Locked ${buildDisplayName(row.data)} (${subj} → ${sel.value || 'unset'}) live!`);
+          showToast(t('audioManager.toastLockedLevel', {
+            name: buildDisplayName(row.data),
+            subject: subjectLabel(subj),
+            level: sel.value || t('audioManager.unsetLevel'),
+          }));
         }
       } catch (err) {
-        showToast(`⚠️ Failed to sync: ${err.message}`);
+        showToast(t('audioManager.toastSyncFailed', { message: err.message }));
         sel.disabled = false;
       }
     });
@@ -393,10 +416,10 @@ function renderTable() {
           row.needsSync = false;
           updateKPIs();
           renderTable();
-          showToast(`✅ Synced ${buildDisplayName(row.data)}!`);
+          showToast(t('audioManager.toastSyncedOne', { name: buildDisplayName(row.data) }));
         }
       } catch (err) {
-        showToast(`⚠️ Sync error: ${err.message}`);
+        showToast(t('audioManager.toastSyncError', { message: err.message }));
         btn.disabled = false;
       }
     });
@@ -409,9 +432,9 @@ function renderTable() {
       const msg = buildParentShareMessage(row.data, row.evalRes);
       try {
         await navigator.clipboard.writeText(msg);
-        showToast(`📋 Copied My Kumon login message for ${buildDisplayName(row.data)}`);
+        showToast(t('audioManager.toastCopiedLogin', { name: buildDisplayName(row.data) }));
       } catch {
-        prompt('Copy My Kumon login details:', msg);
+        prompt(t('audioManager.promptCopyLogin'), msg);
       }
     });
   });
@@ -422,7 +445,7 @@ async function bulkSyncAll() {
   const prog = document.getElementById('bulkProgress');
   const fill = document.getElementById('bulkProgressFill');
   const text = document.getElementById('bulkProgressText');
-  if (!rows.length) return showToast('No eligible students to sync.');
+  if (!rows.length) return showToast(t('audioManager.toastNoEligibleSync'));
 
   btn.disabled = true;
   prog.classList.remove('hidden');
@@ -452,7 +475,7 @@ async function bulkSyncAll() {
     done++;
     const pct = Math.round((done / rows.length) * 100);
     fill.style.width = `${pct}%`;
-    text.textContent = `Syncing ${done} / ${rows.length}…`;
+    text.textContent = t('audioManager.syncingProgress', { done, total: rows.length });
   }
 
   updateKPIs();
@@ -460,15 +483,15 @@ async function bulkSyncAll() {
   btn.disabled = false;
   setTimeout(() => prog.classList.add('hidden'), 1800);
   if (errors) {
-    showToast(`⚠️ Synced ${activated} active, ${skipped} incomplete, ${errors} error(s) — check RTDB rules`);
+    showToast(t('audioManager.toastBulkSyncErrors', { activated, skipped, errors }));
   } else {
-    showToast(`✅ Bulk sync complete: ${activated} active accounts synced (${skipped} missing email/level)!`);
+    showToast(t('audioManager.toastBulkSyncOk', { activated, skipped }));
   }
 }
 
 function exportMissingEmailsCsv() {
   const missing = rows.filter(r => r.evalRes.status === 'missing_email');
-  if (!missing.length) return showToast('🎉 All eligible students have an email address!');
+  if (!missing.length) return showToast(t('audioManager.toastAllHaveEmail'));
   const header = ['Student Number', 'Nickname', 'Chinese Name', 'Grade', 'Mom Phone', 'Dad Phone', 'Subjects'];
   const csvRows = [header.join(',')];
   for (const r of missing) {
@@ -490,13 +513,13 @@ function exportMissingEmailsCsv() {
   a.download = `kumon-missing-emails-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast(`📥 Exported ${missing.length} student(s) missing email.`);
+  showToast(t('audioManager.toastExportedMissing', { count: missing.length }));
 }
 
 async function loadSynologyLibrary() {
   const body = document.getElementById('libraryBody');
   if (!body || !currentUser) return;
-  body.innerHTML = `<p class="am-muted">⏳ Scanning <code>/volume1/KumonAudio</code> on Synology DS418…</p>`;
+  body.innerHTML = `<p class="am-muted">${esc(t('audioManager.scanningBefore'))} <code>/volume1/KumonAudio</code> ${esc(t('audioManager.scanningAfter'))}</p>`;
   try {
     const idToken = await currentUser.getIdToken();
     const res = await fetch(`${apiUrl}?action=admin_catalog`, {
@@ -507,27 +530,27 @@ async function loadSynologyLibrary() {
     if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
     libraryLoaded = true;
     if (!json.folders?.length) {
-      body.innerHTML = `<p class="am-muted">No subject folders found inside <code>KumonAudio</code> yet.</p>`;
+      body.innerHTML = `<p class="am-muted">${esc(t('audioManager.noFoldersBefore'))} <code>KumonAudio</code> ${esc(t('audioManager.noFoldersAfter'))}</p>`;
       return;
     }
 
     body.innerHTML = json.folders.map(f => `
       <div class="am-folder-card" ${f.adminOnly ? 'style="border-color:#f59e0b;background:#fffbeb;"' : ''}>
         <div class="am-folder-title">
-          <span>${f.adminOnly ? '🔒' : '📁'} ${esc(f.folder)}${f.adminOnly ? ' <span class="am-pill am-pill-amber" style="margin-left:0.35rem;">Staff Only</span>' : ''}</span>
-          <span class="am-pill am-pill-ok">${f.levelCount} ${f.adminOnly ? 'section(s)' : 'level(s)'} · ${f.trackCount} track(s)</span>
+          <span>${f.adminOnly ? '🔒' : '📁'} ${esc(f.folder)}${f.adminOnly ? ` <span class="am-pill am-pill-amber" style="margin-left:0.35rem;">${esc(t('audioManager.staffOnlyBadge'))}</span>` : ''}</span>
+          <span class="am-pill am-pill-ok">${esc(t(f.adminOnly ? 'audioManager.folderStatsSections' : 'audioManager.folderStatsLevels', { count: f.levelCount, tracks: f.trackCount }))}</span>
         </div>
         ${f.levels.map(lv => `
           <details class="am-level-block" ${f.levels.length <= 2 ? 'open' : ''}>
             <summary class="am-level-head">
-              <span>Level ${esc(lv.level)}</span>
-              <span class="am-muted">${lv.trackCount} audio file(s)</span>
+              <span>${esc(t('audioManager.levelHeading', { level: lv.level }))}</span>
+              <span class="am-muted">${esc(t('audioManager.audioFilesCount', { count: lv.trackCount }))}</span>
             </summary>
             <div class="am-track-list">
               ${lv.groups.map(g => `
                 ${g.name ? `<div style="font-size:0.74rem;font-weight:700;color:#4682B4;margin-top:0.35rem;">💿 ${esc(g.name)}</div>` : ''}
                 ${g.tracks.map(tr => `
-                  <button type="button" class="am-track-btn" data-url="${esc(tr.url)}" data-title="${esc(tr.title)}" data-meta="${esc(`${f.folder} · Level ${lv.level}${g.name ? ' · ' + g.name : ''}`)}">
+                  <button type="button" class="am-track-btn" data-url="${esc(tr.url)}" data-title="${esc(tr.title)}" data-meta="${esc(t('audioManager.trackMeta', { folder: f.folder, level: lv.level }) + (g.name ? ' · ' + g.name : ''))}">
                     <span>▶️</span>
                     <span>${esc(tr.title)}</span>
                   </button>
@@ -551,14 +574,14 @@ async function loadSynologyLibrary() {
       });
     });
   } catch (err) {
-    body.innerHTML = `<div class="am-pill am-pill-red" style="white-space:normal;padding:0.8rem 1rem;">⚠️ Could not scan Synology library: ${esc(err.message)}</div>`;
+    body.innerHTML = `<div class="am-pill am-pill-red" style="white-space:normal;padding:0.8rem 1rem;">${esc(t('audioManager.scanError', { message: err.message }))}</div>`;
   }
 }
 
 // Wire UI
 document.querySelectorAll('.am-tab').forEach(tab => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.am-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.am-tab').forEach(tabEl => tabEl.classList.remove('active'));
     document.querySelectorAll('.am-panel').forEach(p => p.classList.remove('active'));
     tab.classList.add('active');
     document.getElementById(`panel-${tab.dataset.panel}`)?.classList.add('active');
@@ -600,14 +623,14 @@ document.getElementById('testApiBtn')?.addEventListener('click', () => {
 
 document.getElementById('saveApiUrlBtn')?.addEventListener('click', async () => {
   const val = document.getElementById('apiUrlInput')?.value?.trim();
-  if (!val || !val.startsWith('https://')) return showToast('⚠️ URL must start with https://');
+  if (!val || !val.startsWith('https://')) return showToast(t('audioManager.toastHttpsRequired'));
   try {
     await update(ref(db, 'audioPortalSettings'), { apiUrl: val, updatedAt: new Date().toISOString() });
     apiUrl = val;
-    showToast('✅ Saved Synology API URL!');
+    showToast(t('audioManager.toastUrlSaved'));
     pingSynology();
   } catch (err) {
-    showToast(`⚠️ Could not save URL: ${err.message}`);
+    showToast(t('audioManager.toastUrlSaveFailed', { message: err.message }));
   }
 });
 
@@ -615,13 +638,14 @@ document.getElementById('copyPortalUrlBtn')?.addEventListener('click', async () 
   const url = getPortalUrl();
   try {
     await navigator.clipboard.writeText(url);
-    showToast('📋 Copied My Kumon link!');
+    showToast(t('audioManager.toastCopiedPortalUrl'));
   } catch {
-    prompt('My Kumon URL:', url);
+    prompt(t('audioManager.promptPortalUrl'), url);
   }
 });
 
 onAuthStateChanged(auth, async (user) => {
+  await i18nReady.catch(() => {});
   const loader = document.getElementById('page-loader');
   if (!user) {
     window.location.href = 'index.html';

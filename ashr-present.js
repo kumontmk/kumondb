@@ -6,9 +6,13 @@ import { i18nReady, t as tCore, applyI18n } from './ashr-i18n.js';
 import { mountStage, matchScan, searchHonorees, medalFor } from './ashr-stage.js';
 import { initStageEditor } from './ashr-stage-editor.js';
 
-const t = (key, fallback) => {
-  const v = tCore(key);
-  return (v && v !== key) ? v : fallback;
+const t = (key, fallbackOrOpts, maybeOpts) => {
+  if (fallbackOrOpts && typeof fallbackOrOpts === 'object') {
+    const v = tCore(key, fallbackOrOpts);
+    return (v && v !== key) ? v : key;
+  }
+  const v = maybeOpts ? tCore(key, maybeOpts) : tCore(key);
+  return (v && v !== key) ? v : (fallbackOrOpts ?? key);
 };
 await i18nReady.catch(() => {});
 
@@ -450,7 +454,7 @@ function renderSearchDrop(q) {
     ).join('');
     const completerBadges = (r.completions || []).map(c => {
       const subject = c.subject || c.subjectCanon || c.subjectOriginal || '';
-      return `<span class="mini-award tier-completer">🎓 ${esc(subject)} Completer</span>`;
+      return `<span class="mini-award tier-completer">🎓 ${esc(subject)} ${esc(t('hon.completerWord', 'Completer'))}</span>`;
     }).join('');
     const medals = awardBadges + completerBadges;
     const arrived = checkins[r.key]
@@ -662,14 +666,14 @@ function renderQueue() {
       const parts = [];
       const awardCount = (h.awards || []).length;
       const compCount = (h.completions || []).length;
-      if (awardCount) parts.push(`${awardCount} award(s)`);
-      if (compCount) parts.push(`${compCount} completion(s)`);
+      if (awardCount) parts.push(t('pres.awardCount', `${awardCount} award(s)`, { count: awardCount }));
+      if (compCount) parts.push(t('pres.completionCount', `${compCount} completion(s)`, { count: compCount }));
       detailText = esc(`${h.centerName || ''}${parts.length ? ' · ' + parts.join(' · ') : ''}`);
     }
     const name = h ? (h.nameCn || h.nameEn) : key;
     const manualBtns = autoOrder ? '' :
-      `<button class="btn-small secondary q-up" title="Move up">↑</button><button class="btn-small secondary q-down" title="Move down">↓</button><button class="btn-small danger q-del" title="Remove">✕</button>`;
-    li.innerHTML = `<span class="q-num">${i + 1}</span><div class="q-info"><strong>${esc(name)}</strong><small>${autoOrder ? detailText : (h ? detailText : esc(t('pres.removed', 'no longer in honorees')))}</small></div><button class="btn-small primary q-show" title="Show now">▶</button>${manualBtns}`;
+      `<button class="btn-small secondary q-up" title="${esc(t('pres.moveUp', 'Move up'))}">↑</button><button class="btn-small secondary q-down" title="${esc(t('pres.moveDown', 'Move down'))}">↓</button><button class="btn-small danger q-del" title="${esc(t('pres.remove', 'Remove'))}">✕</button>`;
+    li.innerHTML = `<span class="q-num">${i + 1}</span><div class="q-info"><strong>${esc(name)}</strong><small>${autoOrder ? detailText : (h ? detailText : esc(t('pres.removed', 'no longer in honorees')))}</small></div><button class="btn-small primary q-show" title="${esc(t('pres.showNow', 'Show now'))}">▶</button>${manualBtns}`;
     li.querySelector('.q-show').onclick = () => {
       queueIndex = i + 1;
       if (autoOrder) lastShownKey = key;
@@ -910,7 +914,7 @@ function buildNameFixer() {
   btn.type = 'button';
   btn.className = $('clearBtn').className || 'btn-small secondary';
   btn.innerHTML = `✏️ ${esc(t('pres.fixNamesBtn', 'Fix Names'))}`;
-  btn.title = 'Correct student name spellings (N)';
+  btn.title = t('pres.fixNamesTitle', 'Correct student name spellings (N)');
   btn.onclick = () => openNameFixer();
   actions.appendChild(btn);
 
@@ -931,19 +935,19 @@ function buildNameFixer() {
   ov.id = 'nameFixModal';
   ov.className = 'nf-overlay hidden';
   ov.innerHTML = `
-    <div class="nf-modal" role="dialog" aria-modal="true" aria-label="Fix student names">
+    <div class="nf-modal" role="dialog" aria-modal="true" aria-label="${esc(t('pres.fixTitle', 'Fix Student Names'))}">
       <div class="nf-head">
         <div class="nf-title">✏️ ${esc(t('pres.fixTitle', 'Fix Student Names'))} <span class="nf-count" id="nfCount">0</span></div>
-        <button type="button" class="nf-close" id="nfClose" title="Close (Esc)">×</button>
+        <button type="button" class="nf-close" id="nfClose" title="${esc(t('pres.closeEsc', 'Close (Esc)'))}">×</button>
       </div>
       <div class="nf-tools">
         <input type="text" class="nf-search" id="nfSearch" autocomplete="off"
           placeholder="${esc(t('pres.fixSearch', 'Search name, student number, center…'))}">
-        <label class="nf-centers" title="Write manual fixes to the Centers student record too, so future events inherit them">
+        <label class="nf-centers" title="${esc(t('pres.fixAlsoCentersTitle', 'Write manual fixes to the Centers student record too, so future events inherit them'))}">
           <input type="checkbox" id="nfCentersChk"> ${esc(t('pres.fixAlsoCenters', 'Also update Centers DB'))}
         </label>
         <button type="button" class="btn-small secondary" id="nfSyncBtn"
-          title="Copy the current names from the Centers database into this event">🔄 ${esc(t('pres.fixSync', 'Sync all from Centers DB'))}</button>
+          title="${esc(t('pres.fixSyncTitle', 'Copy the current names from the Centers database into this event'))}">🔄 ${esc(t('pres.fixSync', 'Sync all from Centers DB'))}</button>
       </div>
       <p class="nf-hint">${esc(t('pres.fixHint', 'Changes apply only when you press Save. If the student is on screen, the audience display updates instantly without replaying the entrance.'))}</p>
       <div class="nf-list" id="nfList"></div>
@@ -1554,7 +1558,7 @@ async function setupEventSelect() {
   }
   select.onchange = e => switchEvent(e.target.value);
   $('newEventBtn').onclick = () => {
-    const year = prompt('Enter event year/ID (e.g. 2027):');
+    const year = prompt(t('page.newEventPrompt', 'Enter event year/ID (e.g. 2027):'));
     if (year && year.trim()) {
       switchEvent(year.trim(), true);
     }
@@ -1622,7 +1626,7 @@ function setupCamera() {
 
 async function startCamera() {
   if (typeof Html5Qrcode === 'undefined') {
-    showToast('Scanner library missing — check the html5-qrcode script tag', 'error');
+    showToast(t('toast.scannerMissing', 'Scanner library missing — check the html5-qrcode script tag'), 'error');
     return;
   }
   $('cameraModal').classList.remove('hidden');

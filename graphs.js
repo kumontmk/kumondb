@@ -1,11 +1,13 @@
 import { auth, db, logout } from './auth.js';
 import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t } from './graphs-i18n.js';
 
 const REQUIRED_PERMISSION = 'progressCharts'; // same key gates both tabs
 
 // 🔐 PERMISSION CHECK
 onAuthStateChanged(auth, async (user) => {
+    await i18nReady.catch(() => {});
     if (!user) { window.location.href = 'index.html'; return; }
     try {
         const userSnap = await get(ref(db, `users/${user.uid}`));
@@ -54,10 +56,10 @@ function initializeGraphs() {
     const P1_IDX = 4; // grade '1' (P1) index in GRADE_AXIS
     const GRADE_AXIS = ['K0','K1','K2','K3','1','2','3','4','5','6','7','8','9','10','11','12','13'];
     const REF_LINES = [
-        { yr: 0,   label: 'Kumon International Standard', color: '#16a34a' },
-        { yr: 0.5, label: 'ASHR - 6 months ahead',        color: '#db2777' },
-        { yr: 2,   label: 'ASHR - 2 years ahead',         color: '#dc2626' },
-        { yr: 3,   label: 'ASHR - 3 years ahead',         color: '#ca8a04' }
+        { yr: 0,   labelKey: 'graphs.refKIS',    color: '#16a34a' },
+        { yr: 0.5, labelKey: 'graphs.refAshr6m', color: '#db2777' },
+        { yr: 2,   labelKey: 'graphs.refAshr2y', color: '#dc2626' },
+        { yr: 3,   labelKey: 'graphs.refAshr3y', color: '#ca8a04' }
     ];
     const CELL_CAPACITY = 9;
     const CELL_PX = 140;
@@ -102,13 +104,37 @@ function initializeGraphs() {
         if (chartSub === 'Chinese') return n === 'Chinese (Trad)' || n === 'Chinese (Simp)' || n === 'Chinese';
         return n === chartSub;
     }
+    function subjectLabel(name) {
+        const keyMap = {
+            'Math': 'graphs.subjectMath',
+            'English EFL': 'graphs.subjectEnglishEFL',
+            'English ERP': 'graphs.subjectEnglishERP',
+            'Chinese': 'graphs.subjectChinese',
+            'Chinese (Trad)': 'graphs.subjectChineseTrad',
+            'Chinese (Simp)': 'graphs.subjectChineseSimp',
+            'Pencil Skills': 'graphs.subjectPencil'
+        };
+        const k = keyMap[name];
+        return k ? t(k) : (name || '-');
+    }
+    function statusLabel(st) {
+        const keyMap = {
+            'current': 'graphs.statusCurrent',
+            'pause': 'graphs.statusPause',
+            'drop': 'graphs.statusDrop',
+            'completer': 'graphs.statusCompleter',
+            'inquiry': 'graphs.statusInquiry'
+        };
+        const k = keyMap[st];
+        return k ? t(k) : st;
+    }
     function abbrevName(s) {
-        const base = (s.namePinyin || s.nickname || s.nameCn || 'Unknown').toString().toUpperCase().trim();
+        const base = (s.namePinyin || s.nickname || s.nameCn || t('common.unknown')).toString().toUpperCase().trim();
         const parts = base.split(/\s+/);
         if (parts.length === 1) return parts[0];
         return parts[0] + ' ' + parts.slice(1).map(p => p.charAt(0) + '.').join(' ');
     }
-    function fullName(s) { return s.namePinyin || s.nameCn || s.nickname || 'Unknown'; }
+    function fullName(s) { return s.namePinyin || s.nameCn || s.nickname || t('common.unknown'); }
     function academicIndex(monthStr) {
         const [y, m] = monthStr.split('-').map(Number);
         return y + (m >= 8 ? 1 : 0);
@@ -120,8 +146,9 @@ function initializeGraphs() {
     function formatMonthLabel(m) {
         if (!m) return '';
         const [y, mon] = m.split('-');
-        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        return `${months[parseInt(mon, 10) - 1]} '${y.slice(2)}`;
+        const padded = String(mon || '').padStart(2, '0');
+        const monthText = t(`graphs.monthsShort.${padded}`);
+        return t('graphs.monthFormat', { month: monthText, year: y });
     }
     function hexToRgba(hex, a) {
         const h = hex.replace('#', '');
@@ -151,7 +178,7 @@ function initializeGraphs() {
             const cn = (student.nameCn || '').trim();
             if (cn) return cn;
         }
-        return (student.namePinyin || student.nickname || student.nameCn || 'Unknown').toString().trim();
+        return (student.namePinyin || student.nickname || student.nameCn || t('common.unknown')).toString().trim();
     }
 
     function mapLabel(student) {
@@ -159,7 +186,7 @@ function initializeGraphs() {
             const cn = (student.nameCn || '').trim();
             if (cn) return cn;
         }
-        const base = (student.namePinyin || student.nickname || student.nameCn || 'Unknown')
+        const base = (student.namePinyin || student.nickname || student.nameCn || t('common.unknown'))
             .toString()
             .toUpperCase()
             .trim();
@@ -269,9 +296,9 @@ function initializeGraphs() {
         renderStats();
         renderCenterChart();
         const sub = document.getElementById('centerMapSubtitle');
-        if (sub) sub.textContent = `${activeSubject} • ${formatMonthLabel(selectedMonth)}`;
+        if (sub) sub.textContent = t('graphs.centerMapSubtitle', { subject: subjectLabel(activeSubject), month: formatMonthLabel(selectedMonth) });
         const title = document.getElementById('centerMapTitle');
-        if (title) title.textContent = `Center Progress Map — ${activeSubject}`;
+        if (title) title.textContent = t('graphs.centerMapTitleWithSubject', { subject: subjectLabel(activeSubject) });
     }
 
     function rebuildMonthOptions() {
@@ -284,7 +311,7 @@ function initializeGraphs() {
             selectedMonth = allMonthsSorted.length ? allMonthsSorted[allMonthsSorted.length - 1] : null;
         }
         sel.innerHTML = allMonthsSorted.map(m => `<option value="${m}" ${m === selectedMonth ? 'selected' : ''}>${formatMonthLabel(m)}</option>`).join('')
-            || '<option value="">No data</option>';
+            || `<option value="">${t('graphs.noData')}</option>`;
         const idx = allMonthsSorted.indexOf(selectedMonth);
         document.getElementById('centerPrevMonth').disabled = idx <= 0;
         document.getElementById('centerNextMonth').disabled = idx < 0 || idx >= allMonthsSorted.length - 1;
@@ -314,7 +341,7 @@ function initializeGraphs() {
         const comps = getCompleters();
         list.innerHTML = comps.length
             ? comps.map(c => `<span class="completer-chip">🎓 ${c.name}${c.month ? ` <small>(${c.month})</small>` : ''}</span>`).join('')
-            : '<span class="completers-empty">No completers for this subject yet.</span>';
+            : `<span class="completers-empty">${t('graphs.noCompleters')}</span>`;
     }
 
     function renderCenterChart() {
@@ -387,9 +414,9 @@ function initializeGraphs() {
 
         const q = centerSearchTerm.trim().toLowerCase();
         function hoverFor(p) {
-            return `<b>${mapDisplayName(p.student)}</b><br>Grade: ${gradeLabel(GRADE_AXIS[p.gradeIdx])} • Level: ${levels[p.row]} (WS ${p.ws})`
-                + (p.carried ? '<br><i>(carried from earlier report)</i>' : '')
-                + (p.status !== 'current' ? `<br><i>(${p.status})</i>` : '');
+            return `<b>${mapDisplayName(p.student)}</b><br>${t('graphs.hoverGradeLevelWs', { grade: gradeLabel(GRADE_AXIS[p.gradeIdx]), level: levels[p.row], ws: p.ws })}`
+                + (p.carried ? `<br><i>${t('graphs.hoverCarried')}</i>` : '')
+                + (p.status !== 'current' ? `<br><i>(${statusLabel(p.status)})</i>` : '');
         }
 
         const mkTextTrace = (arr, fixedColor) => ({
@@ -428,7 +455,7 @@ function initializeGraphs() {
             textposition: 'middle center',
             marker: { size: 26, color: cfg.badge, symbol: 'circle', line: { color: '#fff', width: 2 } },
             customdata: badges.map(a => [
-                `<b>${a.length} students</b><br>Grade ${gradeLabel(GRADE_AXIS[a[0].gradeIdx])} • Level ${levels[a[0].row]}<br><i>Click for full list</i>`,
+                t('graphs.badgeHover', { count: a.length, grade: gradeLabel(GRADE_AXIS[a[0].gradeIdx]), level: levels[a[0].row] }),
                 'badge', a[0].gradeIdx, a[0].row
             ]),
             hovertemplate: '%{customdata[0]}<extra></extra>'
@@ -466,7 +493,7 @@ function initializeGraphs() {
                     line: { color: rl.color, width: 2 }, hoverinfo: 'skip'
                 });
                 const xm = x0 + 0.55 * (x1 - x0);
-                annotations.push({ x: xm, y: yAt(xm) + 0.2, text: rl.label, showarrow: false, textangle: angle, font: { size: 11, color: rl.color, family: 'Arial Italic' } });
+                annotations.push({ x: xm, y: yAt(xm) + 0.2, text: t(rl.labelKey), showarrow: false, textangle: angle, font: { size: 11, color: rl.color, family: 'Arial Italic' } });
             });
         }
 
@@ -533,18 +560,23 @@ function initializeGraphs() {
             .sort((x, y) => x.label.localeCompare(y.label));
         if (!arr.length) return;
         document.getElementById('cellModalTitle').textContent =
-            `${activeSubject} • Grade ${gradeLabel(GRADE_AXIS[g])} • Level ${cfg.levels[r]} — ${arr.length} student${arr.length > 1 ? 's' : ''}`;
+            t(arr.length === 1 ? 'graphs.cellModalTitleOne' : 'graphs.cellModalTitleMany', {
+                subject: subjectLabel(activeSubject),
+                grade: gradeLabel(GRADE_AXIS[g]),
+                level: cfg.levels[r],
+                count: arr.length
+            });
         const list = document.getElementById('cellModalList');
         list.innerHTML = arr.map(p => `
             <div class="cell-row">
                 <div>
                     <div class="cr-name">${mapDisplayName(p.student)}
-                        ${p.carried ? '<span class="carried-badge">CARRIED</span>' : ''}
-                        ${p.status !== 'current' ? `<span class="inactive-badge">${p.status.toUpperCase()}</span>` : ''}
+                        ${p.carried ? `<span class="carried-badge">${t('graphs.badgeCarried')}</span>` : ''}
+                        ${p.status !== 'current' ? `<span class="inactive-badge">${statusLabel(p.status).toUpperCase()}</span>` : ''}
                     </div>
-                    <div class="cr-meta">${p.student.studentNumber || '-'} • ${cfg.levels[p.row]} (WS ${p.ws})</div>
+                    <div class="cr-meta">${p.student.studentNumber || '-'} • ${t('graphs.levelWs', { level: cfg.levels[p.row], ws: p.ws })}</div>
                 </div>
-                <button class="cell-view-btn" data-id="${p.studentId}" data-sub="${p.dbName}">📈 View chart</button>
+                <button class="cell-view-btn" data-id="${p.studentId}" data-sub="${p.dbName}">${t('graphs.viewChartBtn')}</button>
             </div>`).join('');
         list.querySelectorAll('.cell-view-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -570,23 +602,24 @@ function initializeGraphs() {
         const tbody = document.getElementById('analyticsStudentTable');
         if (!tbody) return;
         tbody.innerHTML = '';
-        const t = term.toLowerCase();
+        const q = term.toLowerCase();
         const filtered = allStudents.filter(s => {
             const n = (s.namePinyin || s.nameCn || s.nickname || '').toLowerCase();
             const id = (s.studentNumber || '').toLowerCase();
-            return n.includes(t) || id.includes(t);
+            return n.includes(q) || id.includes(q);
         });
         if (!filtered.length) {
-            tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:1rem;">No students found.</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding:1rem;">${t('graphs.noStudentsFound')}</td></tr>`;
             return;
         }
         filtered.forEach(s => {
             const tr = document.createElement('tr');
-            const name = s.namePinyin || s.nameCn || s.nickname || 'Unknown';
-            const num = s.studentNumber || 'N/A';
-            const tags = (s.subjects || []).map(sub =>
-                `<span class="subject-tag" data-id="${s.id}" data-sub="${(sub.name || '').trim()}">${sub.name || '-'}</span>`
-            ).join('') || '<span style="color:#999;">None</span>';
+            const name = s.namePinyin || s.nameCn || s.nickname || t('common.unknown');
+            const num = s.studentNumber || t('graphs.na');
+            const tags = (s.subjects || []).map(sub => {
+                const rawSub = (sub.name || '').trim();
+                return `<span class="subject-tag" data-id="${s.id}" data-sub="${rawSub}">${rawSub ? subjectLabel(rawSub) : '-'}</span>`;
+            }).join('') || `<span style="color:#999;">${t('graphs.none')}</span>`;
             tr.innerHTML = `<td>${name}</td><td>${num}</td><td><div class="subject-tags">${tags}</div></td>`;
             tbody.appendChild(tr);
         });
@@ -614,7 +647,7 @@ function initializeGraphs() {
         const chartSub = CHART_SUBJECTS.find(cs => matchesSubject(cs, dbName));
         if (!chartSub) return;
         const m = document.getElementById('progressModal');
-        document.getElementById('modalTitle').textContent = `${fullName(stu)} - ${dbName}`;
+        document.getElementById('modalTitle').textContent = `${fullName(stu)} - ${subjectLabel(dbName)}`;
         m.classList.remove('hidden'); m.style.display = 'flex';
         renderProgressChartInModal(stu, dbName, chartSub);
     }
@@ -631,9 +664,9 @@ function initializeGraphs() {
         const container = document.getElementById('progressChartModal');
         const subject = (student.subjects || []).find(s => (s.name || '').trim() === dbName);
         const config = SUBJECT_CONFIG[chartSub];
-        if (!subject || !config) { container.innerHTML = '<p style="text-align:center; padding:2rem; color:#666;">Subject configuration missing.</p>'; return; }
+        if (!subject || !config) { container.innerHTML = `<p style="text-align:center; padding:2rem; color:#666;">${t('graphs.subjectConfigMissing')}</p>`; return; }
         let progress = [...(subject.progress || [])].sort((a, b) => (a?.month || '').localeCompare(b?.month || ''));
-        if (!progress.length) { container.innerHTML = '<p style="text-align:center; padding:2rem; color:#666;">No progress data recorded.</p>'; return; }
+        if (!progress.length) { container.innerHTML = `<p style="text-align:center; padding:2rem; color:#666;">${t('graphs.noProgressData')}</p>`; return; }
 
         const baseGrade = student.grade || 'K0';
         const startGradeIdx = Math.max(0, GRADE_AXIS.indexOf(baseGrade));
@@ -658,9 +691,9 @@ function initializeGraphs() {
             const x = gIdx + (getMonthOffset(monthStr) / 12);
             const y = levelToY(p.currLevel || '', chartSub);
             xVals.push(x); yVals.push(y);
-            hoverText.push(`<b>${monthStr}</b><br>Grade: ${gradeLabel(GRADE_AXIS[gIdx])}<br>Level: ${p.currLevel || 'N/A'} (WS ${p.currWS || 0})`);
+            hoverText.push(`<b>${monthStr}</b><br>${t('graphs.modalHoverGrade', { grade: gradeLabel(GRADE_AXIS[gIdx]) })}<br>${t('graphs.modalHoverLevel', { level: p.currLevel || t('graphs.na'), ws: p.currWS || 0 })}`);
         });
-        if (!xVals.length) { container.innerHTML = '<p style="text-align:center; padding:2rem; color:#666;">No valid data points.</p>'; return; }
+        if (!xVals.length) { container.innerHTML = `<p style="text-align:center; padding:2rem; color:#666;">${t('graphs.noValidPoints')}</p>`; return; }
 
         const shapes = [], annotations = [];
         for (let g = xMin; g < xMax; g++) {
@@ -677,9 +710,9 @@ function initializeGraphs() {
             line: { color: config.color, width: 2.5 }, marker: { size: 6 },
             text: hoverText, hoverinfo: 'text'
         }], {
-            title: { text: `${fullName(student)} - ${dbName}`, font: { size: 14, color: '#334155' } },
+            title: { text: `${fullName(student)} - ${subjectLabel(dbName)}`, font: { size: 14, color: '#334155' } },
             xaxis: { range: [xMin - 0.5, xMax - 0.5], showticklabels: false, zeroline: false },
-            yaxis: { title: { text: 'Level / Worksheet', font: { size: 10, color: '#64748b' } }, range: [yMin, yMax], tickmode: 'array', tickvals: yTV, ticktext: yTT, gridcolor: '#f1f5f9', tickfont: { size: 8, color: '#64748b' } },
+            yaxis: { title: { text: t('graphs.yAxisLevelWorksheet'), font: { size: 10, color: '#64748b' } }, range: [yMin, yMax], tickmode: 'array', tickvals: yTV, ticktext: yTT, gridcolor: '#f1f5f9', tickfont: { size: 8, color: '#64748b' } },
             annotations, shapes, hovermode: 'closest', margin: { t: 45, r: 25, b: 45, l: 50 }, height: 620, showlegend: false,
             hoverlabel: { font: { size: 11, color: '#f8fafc' }, bgcolor: '#1e293b' }, dragmode: 'zoom'
         }, { responsive: true, displayModeBar: false });
@@ -759,7 +792,7 @@ function initializeGraphs() {
             if (sessionStorage.getItem('graphsTab') === 'center') { refreshCenter(); centerBuilt = true; }
         }).catch(err => {
             console.error('❌ Load error:', err);
-            alert('Failed to load analytics data.');
+            alert(t('graphs.loadError'));
         }).finally(() => loader?.classList.add('hidden'));
 
         // 🔴 Realtime: re-render whenever monthly reports / students change

@@ -42,5 +42,8 @@ export default {
   filteringBy: "Filtering by",
   clearFilter: "Clear",
   filterByTag: "Click to filter by this hashtag",
-  noResultsForTag: "No announcements with this hashtag."
+  noResultsForTag: "No announcements with this hashtag.",
+  editorLoadFailed: "Rich text editor failed to load.",
+  removeTag: "Remove tag",
+  processingImages: "Processing images..."
 };

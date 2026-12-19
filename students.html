@@ -64,11 +64,11 @@
           <label data-i18n="students.filterSubjectLabel">📚 Filter Subject:</label>
           <select id="filter-subject">
             <option value="" data-i18n="students.allSubjects" selected>All Subjects</option>
-            <option value="Math">Math</option>
-            <option value="English ERP">English ERP</option>
-            <option value="English EFL">English EFL</option>
-            <option value="Chinese (Trad)">Chinese (Trad)</option>
-            <option value="Chinese (Simp)">Chinese (Simp)</option>
+            <option value="Math" data-i18n="students.subjMath">Math</option>
+            <option value="English ERP" data-i18n="students.subjEnglishErp">English ERP</option>
+            <option value="English EFL" data-i18n="students.subjEnglishEfl">English EFL</option>
+            <option value="Chinese (Trad)" data-i18n="students.subjChineseTrad">Chinese (Trad)</option>
+            <option value="Chinese (Simp)" data-i18n="students.subjChineseSimp">Chinese (Simp)</option>
           </select>
         </div>
         <div class="sort-group">
@@ -112,16 +112,16 @@
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Chinese Name</th>
-              <th>Status</th>
-              <th>Subject</th>
-              <th>Level</th>
-              <th>Student ID</th>
-              <th>Grade</th>
-              <th>DOB</th>
-              <th>Enrol Date</th>
-              <th>Actions</th>
+              <th data-i18n="students.thName">Name</th>
+              <th data-i18n="students.thNameCn">Chinese Name</th>
+              <th data-i18n="students.thStatus">Status</th>
+              <th data-i18n="students.thSubject">Subject</th>
+              <th data-i18n="students.thLevel">Level</th>
+              <th data-i18n="students.thStudentId">Student ID</th>
+              <th data-i18n="students.thGrade">Grade</th>
+              <th data-i18n="students.thDob">DOB</th>
+              <th data-i18n="students.thEnrolDate">Enrol Date</th>
+              <th data-i18n="students.thActions">Actions</th>
             </tr>
           </thead>
           <tbody id="studentList">
@@ -136,7 +136,7 @@
             <button id="nextPage" class="pagination-btn">▶</button>
             <button id="lastPage" class="pagination-btn">⏭</button>
           </div>
-          <div id="paginationInfo" class="pagination-info">0 - 0 of 0 items</div>
+          <div id="paginationInfo" class="pagination-info" data-i18n="students.zeroItems">0 - 0 of 0 items</div>
         </div>
       </div>
     </div>
@@ -164,11 +164,11 @@
       <div class="modal-actions" style="justify-content:stretch;">
         <select id="exportSubjectSelect">
           <option value="" data-i18n="students.selectSubjectPlaceholder">Select Subject...</option>
-          <option value="Math">Math</option>
-          <option value="English EFL">English EFL</option>
-          <option value="English ERP">English ERP</option>
-          <option value="Chinese (Trad)">Chinese (Trad)</option>
-          <option value="Chinese (Simp)">Chinese (Simp)</option>
+          <option value="Math" data-i18n="students.subjMath">Math</option>
+          <option value="English EFL" data-i18n="students.subjEnglishEfl">English EFL</option>
+          <option value="English ERP" data-i18n="students.subjEnglishErp">English ERP</option>
+          <option value="Chinese (Trad)" data-i18n="students.subjChineseTrad">Chinese (Trad)</option>
+          <option value="Chinese (Simp)" data-i18n="students.subjChineseSimp">Chinese (Simp)</option>
         </select>
         <button id="exportSubjectBtn" class="secondary" data-i18n="students.exportBySubject">Export by Subject</button>
       </div>

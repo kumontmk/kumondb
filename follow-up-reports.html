@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Student Follow-Up Reports - Kumon DB</title>
+<title data-i18n="documentTitle">Student Follow-Up Reports - Kumon DB</title>
 <link rel="stylesheet" href="follow-up-reports.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -103,7 +103,7 @@
       </div>
 
       <div id="bulkBar" class="bulk-bar hidden">
-        <span id="bulkCount">0 selected</span>
+        <span id="bulkCount" data-i18n="zeroSelected">0 selected</span>
         <button id="bulkLogBtn" class="primary" data-i18n="bulkLog">➕ Log follow-up for selected</button>
         <button id="bulkClearBtn" class="secondary" data-i18n="clearSelection">Clear selection</button>
       </div>
@@ -128,7 +128,7 @@
       </div>
 
       <div class="pagination">
-        <span id="pgInfo">0 students</span>
+        <span id="pgInfo" data-i18n="zeroStudents">0 students</span>
         <div class="pg-btns">
           <button id="pgFirst" class="page-number">«</button>
           <button id="pgPrev" class="page-number">‹</button>
@@ -179,7 +179,7 @@
               <option value="Progress Message" data-i18n="tmplProgress">Progress Message</option>
               <option value="Level-Up Update" data-i18n="tmplLevelUp">Level-Up Update</option>
               <option value="Short Update" data-i18n="tmplShort">Short Update</option>
-              <option value="Message">Message</option>
+              <option value="Message" data-i18n="msgMessage">Message</option>
               <option value="Reminder" data-i18n="msgReminder">Reminder</option>
               <option value="Other" data-i18n="msgOther">Other</option>
             </select>
@@ -457,7 +457,7 @@
         <option value="Progress Message" data-i18n="tmplProgress">Progress Message</option>
         <option value="Level-Up Update" data-i18n="tmplLevelUp">Level-Up Update</option>
         <option value="Short Update" data-i18n="tmplShort">Short Update</option>
-        <option value="Message">Message</option>
+        <option value="Message" data-i18n="msgMessage">Message</option>
         <option value="Reminder" data-i18n="msgReminder">Reminder</option>
         <option value="Other" data-i18n="msgOther">Other</option>
       </select>
@@ -514,7 +514,7 @@
 <div id="shmOverlay" class="modal-overlay hidden">
   <div class="modal-box wide">
     <button id="shmCloseBtn" class="modal-close">×</button>
-    <h3 id="shmTitle">🕓 Follow-Up History</h3>
+    <h3 id="shmTitle" data-i18n="historyTitle">🕓 Follow-Up History</h3>
     <div id="shmMeta" class="shm-meta"></div>
     <div id="shmStats" class="balance-strip"></div>
     <div id="shmMonths" class="shm-months"></div>

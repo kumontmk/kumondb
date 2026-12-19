@@ -50,10 +50,10 @@
         <button id="printReport" class="print-btn" data-i18n="reports.print">🖨️ Print</button>
 
         <div class="control-group search-group">
-          <label class="control-label" for="studentSearch" id="searchLabel">🔍 Search Student</label>
+          <label class="control-label" for="studentSearch" id="searchLabel" data-i18n="reports.searchLabel">🔍 Search Student</label>
             <div class="search-wrap">
-                <input type="text" id="studentSearch" autocomplete="off">
-                <button type="button" id="clearSearchBtn" class="clear-search-btn" hidden>✕</button>
+                <input type="text" id="studentSearch" data-i18n-placeholder="reports.searchPlaceholder" autocomplete="off">
+                <button type="button" id="clearSearchBtn" class="clear-search-btn" data-i18n-title="reports.clearSearch" hidden>✕</button>
             </div>
         </div>
       </div>
@@ -74,11 +74,11 @@
 <!-- 🪟 Confirm Modal (replaces window.confirm) -->
 <div id="confirmOverlay" class="confirm-overlay hidden">
   <div class="confirm-box">
-    <h3 id="confirmTitle">Are you sure?</h3>
+    <h3 id="confirmTitle" data-i18n="reports.confirmDefaultTitle">Are you sure?</h3>
     <p id="confirmMessage"></p>
     <div class="confirm-actions">
-      <button type="button" class="confirm-cancel-btn" id="confirmCancelBtn">Cancel</button>
-      <button type="button" class="confirm-ok-btn" id="confirmOkBtn">Confirm</button>
+      <button type="button" class="confirm-cancel-btn" id="confirmCancelBtn" data-i18n="common.cancel">Cancel</button>
+      <button type="button" class="confirm-ok-btn" id="confirmOkBtn" data-i18n="reports.confirmDefaultOk">Confirm</button>
     </div>
   </div>
 </div>

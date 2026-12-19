@@ -3,6 +3,7 @@
 import { db } from './auth.js';
 import { ref, get, set, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t, currentLanguage } from './eventSchedule-i18n.js';
 
 const AUTHORIZED_EMAIL = "kumonchamps@gmail.com";
 const auth = getAuth();
@@ -55,7 +56,7 @@ function centerLabelForEmp(e) {
     .map(k => shortCenter(state.centersCache[k]?.name || k)).join(', ');
 }
 /* ★ BOOTH helpers */
-const boothsOf = (ev) => Object.entries(ev?.booths || {}).map(([id, b]) => ({ id, name: b?.name || 'Untitled booth' }));
+const boothsOf = (ev) => Object.entries(ev?.booths || {}).map(([id, b]) => ({ id, name: b?.name || t('evSched.untitledBooth') }));
 const boothName = (ev, id) => (id && ev?.booths?.[id]?.name) ? ev.booths[id].name : '';
 const staffName = (ev, id) => ev?.staff?.[id]?.name || '?';
 
@@ -88,6 +89,7 @@ async function checkAuthorization(user) {
   return false;
 }
 onAuthStateChanged(auth, async (user) => {
+  await i18nReady.catch(() => {});
   $('backToCenters')?.addEventListener('click', () => location.href = 'centers.html');
   const ok = await checkAuthorization(user);
   if (!ok) {
@@ -219,9 +221,9 @@ function initApp() {
   setInterval(() => { if (!drag && !staffDrag) renderNowLine(); }, 30000);
   setupGanttPointer();
 
-  /* ★ hint: staff reorder */
+  /* ★ hint: staff reorder (localized in evSched.hintBar) */
   const hb = document.querySelector('.hint-bar');
-  if (hb && !hb.textContent.includes('reorder')) hb.append(' · drag ⠿ to reorder staff');
+  if (hb) hb.textContent = t('evSched.hintBar');
 }
 
 /* ============ DATA ============ */
@@ -282,7 +284,7 @@ function populateEventSelect() {
   if (!sel) return;
   sel.innerHTML = Object.entries(state.events)
     .sort((a, b) => String(a[1].date || '').localeCompare(String(b[1].date || '')))
-    .map(([id, ev]) => `<option value="${id}" ${id === state.currentEventId ? 'selected' : ''}>${esc(ev.name || 'Untitled')} · ${esc(ev.date || '')}</option>`).join('');
+    .map(([id, ev]) => `<option value="${id}" ${id === state.currentEventId ? 'selected' : ''}>${esc(ev.name || t('evSched.untitledEvent'))} · ${esc(ev.date || '')}</option>`).join('');
   $('emptyState')?.classList.toggle('hidden', !!state.currentEventId);
   $('ganttScroll')?.classList.toggle('hidden', !state.currentEventId);
 }
@@ -299,7 +301,7 @@ function renderPrintHead() {
   const ev = currentEvent();
   if (!ev) { el.innerHTML = ''; return; }
   const cn = ev.centerId ? shortCenter(state.centersCache[ev.centerId]?.name || '') : '';
-  el.innerHTML = `<h2>📊 ${esc(ev.name || 'Event Timetable')}</h2><div class="ph-sub">${esc(ev.date || '')}${cn ? ' · ' + esc(cn) : ''} · Staff ${staffOf(ev).length} · Tasks ${tasksOf(ev).length}</div>`;
+  el.innerHTML = `<h2>📊 ${esc(ev.name || t('evSched.defaultTitle'))}</h2><div class="ph-sub">${esc(ev.date || '')}${cn ? ' · ' + esc(cn) : ''} · ${esc(t('evSched.printHeadMeta', { staffCount: staffOf(ev).length, taskCount: tasksOf(ev).length }))}</div>`;
 }
 function filteredStaff(ev) {
   const tasks = tasksOf(ev);
@@ -315,24 +317,28 @@ function renderStats() {
   const staff = staffOf(ev), tasks = tasksOf(ev);
   const pts = staff.filter(s => s.type === 'parttimer').length;
   let conflicts = 0;
-  staff.forEach(st => { conflicts += assignLanes(tasks.filter(t => t.staffId === st.id)).conflicts.size; });
+  staff.forEach(st => { conflicts += assignLanes(tasks.filter(task => task.staffId === st.id)).conflicts.size; });
   const w = getWindow(ev); let gaps = 0;
-  const tMin = Math.min(...tasks.map(t => t.startMin), Infinity), tMax = Math.max(...tasks.map(t => t.endMin), -Infinity);
+  const tMin = Math.min(...tasks.map(task => task.startMin), Infinity), tMax = Math.max(...tasks.map(task => task.endMin), -Infinity);
   for (let b = Math.max(w.start, tMin); b < Math.min(w.end, tMax); b += 30)
-    if (!tasks.some(t => t.startMin < b + 30 && t.endMin > b)) gaps++;
+    if (!tasks.some(task => task.startMin < b + 30 && task.endMin > b)) gaps++;
   const nBooths = boothsOf(ev).length;
-  const nBoothTasks = tasks.filter(t => t.boothId).length;
+  const nBoothTasks = tasks.filter(task => task.boothId).length;
   const confPairs = conflicts / 2 | 0;
-  box.innerHTML = `<span class="stat-chip">👥 ${staff.length} staff (${pts} PT)</span> <span class="stat-chip">🧩 ${tasks.length} tasks</span> <span class="stat-chip ${conflicts ? 'bad' : 'good'} ${state.focusConflicts ? 'active' : ''}" data-act="focus-conflicts" title="${confPairs ? 'Click to spotlight only conflicting tasks' : 'No conflicts'}" ${confPairs ? '' : 'style="cursor:default"'}>⚠️ ${confPairs} conflict${confPairs === 1 ? '' : 's'}</span> <span class="stat-chip ${gaps ? 'warn' : 'good'}">🕳 ${gaps / 2 | 0} gap slot(s)</span>${nBooths ? ` <span class="stat-chip">🏪 ${nBooths} booth${nBooths === 1 ? '' : 's'} · ${nBoothTasks} tagged</span>` : ''} <span class="stat-chip">📅 ${esc(ev.date || 'no date')}</span>`;
+  const confText = confPairs === 1 ? t('evSched.statConflictsOne', { count: confPairs }) : t('evSched.statConflictsMany', { count: confPairs });
+  const boothText = nBooths === 1
+    ? t('evSched.statBoothsOne', { count: nBooths, tagged: nBoothTasks })
+    : t('evSched.statBoothsMany', { count: nBooths, tagged: nBoothTasks });
+  box.innerHTML = `<span class="stat-chip">${esc(t('evSched.statStaff', { count: staff.length, ptCount: pts }))}</span> <span class="stat-chip">${esc(t('evSched.statTasks', { count: tasks.length }))}</span> <span class="stat-chip ${conflicts ? 'bad' : 'good'} ${state.focusConflicts ? 'active' : ''}" data-act="focus-conflicts" title="${esc(confPairs ? t('evSched.statConflictsTip') : t('evSched.statNoConflictsTip'))}" ${confPairs ? '' : 'style="cursor:default"'}>${esc(confText)}</span> <span class="stat-chip ${gaps ? 'warn' : 'good'}">${esc(t('evSched.statGapSlots', { count: gaps / 2 | 0 }))}</span>${nBooths ? ` <span class="stat-chip">${esc(boothText)}</span>` : ''} <span class="stat-chip">📅 ${esc(ev.date || t('evSched.noDate'))}</span>`;
 }
 
 /* ★ LEGEND = compact dropdown (was a crammed chip wall). Same spotlight behavior. */
 function legendRows() {
   const q = norm(state.legendQuery || '');
   const rows = (state.legendGroups || []).filter(([k]) => !q || k.includes(q));
-  if (!rows.length) return '<div class="dd-empty">No matching tasks</div>';
+  if (!rows.length) return `<div class="dd-empty">${esc(t('evSched.noMatchingTasks'))}</div>`;
   return rows.map(([k, n]) =>
-    `<button type="button" class="dd-row ${state.highlight === k ? 'active' : ''}" data-group="${esc(k)}" title="Spotlight: ${esc(k)}">` +
+    `<button type="button" class="dd-row ${state.highlight === k ? 'active' : ''}" data-group="${esc(k)}" title="${esc(t('evSched.spotlightTitle', { name: k }))}">` +
     `<span class="legend-dot" style="background:${groupColor(k)}"></span>` +
     `<span class="dd-name">${esc(k)}</span><b class="dd-count">${n}</b>` +
     `${state.highlight === k ? '<span class="dd-check">✓</span>' : ''}</button>`).join('');
@@ -340,19 +346,24 @@ function legendRows() {
 function renderLegend() {
   const ev = currentEvent(); const box = $('legendBar'); if (!box) return;
   const groups = {};
-  tasksOf(ev).forEach(t => { const k = norm(leadInfo(t).title) || '(untitled)'; groups[k] = (groups[k] || 0) + 1; });
+  tasksOf(ev).forEach(task => { const k = norm(leadInfo(task).title) || t('evSched.untitledTask'); groups[k] = (groups[k] || 0) + 1; });
   state.legendGroups = Object.entries(groups).sort((a, b) => b[1] - a[1]);
   if (!ev || !state.legendGroups.length) { box.innerHTML = ''; return; }
   const active = state.highlight;
+  const legendLabel = active
+    ? t('evSched.legendSpotlightOn', { name: active })
+    : (state.legendGroups.length === 1
+      ? t('evSched.legendGroupsOne', { count: 1 })
+      : t('evSched.legendGroupsMany', { count: state.legendGroups.length }));
   box.innerHTML =
     `<div class="dd">` +
-    `<button type="button" class="dd-btn ${active ? 'active' : ''}" id="legendBtn" title="Task groups — click to spotlight">` +
-    `🏷 <span class="dd-label">${active ? esc(active) + ' · spotlight on' : `Tasks · ${state.legendGroups.length} group${state.legendGroups.length === 1 ? '' : 's'}`}</span>` +
+    `<button type="button" class="dd-btn ${active ? 'active' : ''}" id="legendBtn" title="${esc(t('evSched.legendBtnTitle'))}">` +
+    `🏷 <span class="dd-label">${esc(legendLabel)}</span>` +
     `<span class="dd-caret">▾</span></button>` +
     `<div class="dd-panel ${state.legendOpen ? '' : 'hidden'}" id="legendPanel">` +
-    `<input type="search" id="legendSearch" placeholder="🔍 Filter task names..." value="${esc(state.legendQuery || '')}">` +
+    `<input type="search" id="legendSearch" placeholder="${esc(t('evSched.legendSearchPlaceholder'))}" value="${esc(state.legendQuery || '')}">` +
     `<div class="dd-list" id="legendList">${legendRows()}</div>` +
-    `<div class="dd-foot"><button type="button" class="ghost" id="legendClear">✖ Clear spotlight</button><span class="dd-hint">Click a task to spotlight its bars</span></div>` +
+    `<div class="dd-foot"><button type="button" class="ghost" id="legendClear">${esc(t('evSched.legendClearBtn'))}</button><span class="dd-hint">${esc(t('evSched.legendHint'))}</span></div>` +
     `</div></div>`;
 }
 
@@ -364,11 +375,11 @@ function renderBoothBar() {
   box.classList.remove('hidden');
   const tasks = tasksOf(ev);
   box.innerHTML = booths.map(b => {
-    const mine = tasks.filter(t => t.boothId === b.id);
-    const names = [...new Set(mine.map(t => staffName(ev, t.staffId)))];
+    const mine = tasks.filter(task => task.boothId === b.id);
+    const names = [...new Set(mine.map(task => staffName(ev, task.staffId)))];
     const who = names.slice(0, 3).join(', ') + (names.length > 3 ? `+${names.length - 3}` : '');
-    return `<span class="booth-item ${state.boothHighlight === b.id ? 'active' : ''}" data-booth="${b.id}" title="${esc(b.name)}${names.length ? ' · ' + esc(names.join(', ')) : ' · unassigned'}"><span class="booth-dot" style="background:${groupColor(b.name)}"></span>🏪 ${esc(b.name)} <b>(${mine.length})</b>${who ? ` <span class="booth-who">— ${esc(who)}</span>` : ''}</span>`;
-  }).join('') + `<button class="chip-btn" id="boothBarAdd" type="button">＋ booth</button>`;
+    return `<span class="booth-item ${state.boothHighlight === b.id ? 'active' : ''}" data-booth="${b.id}" title="${esc(b.name)}${names.length ? ' · ' + esc(names.join(', ')) : esc(t('evSched.boothUnassigned'))}"><span class="booth-dot" style="background:${groupColor(b.name)}"></span>🏪 ${esc(b.name)} <b>(${mine.length})</b>${who ? ` <span class="booth-who">— ${esc(who)}</span>` : ''}</span>`;
+  }).join('') + `<button class="chip-btn" id="boothBarAdd" type="button">${esc(t('evSched.boothBarAdd'))}</button>`;
   box.onclick = (e) => {
     if (e.target.closest('#boothBarAdd')) { openBoothModal(); return; }
     const item = e.target.closest('.booth-item'); if (!item) return;
@@ -392,40 +403,44 @@ function renderGantt() {
   for (let m = win.start; m < win.end; m += 60) ticks += `<div class="tick" style="left:${(m - win.start) * pxm}px">${m2t(m)}</div>`;
   let cov = '';
   for (let b = win.start; b < win.end; b += 30) {
-    const n = allTasks.filter(t => t.startMin < b + 30 && t.endMin > b).length;
-    cov += `<div class="cov cov${Math.min(3, n)}" style="flex:1" title="${m2t(b)}–${m2t(b + 30)} · ${n} task(s)"></div>`;
+    const n = allTasks.filter(task => task.startMin < b + 30 && task.endMin > b).length;
+    cov += `<div class="cov cov${Math.min(3, n)}" style="flex:1" title="${m2t(b)}–${m2t(b + 30)} · ${esc(t('evSched.covTasks', { count: n }))}"></div>`;
   }
   const nowX = nowLineX(win, pxm);
   let rows = '';
   staff.forEach(st => {
-    const mine = allTasks.filter(t => t.staffId === st.id);
+    const mine = allTasks.filter(task => task.staffId === st.id);
     const { lanes, conflicts } = assignLanes(mine);
     const rowH = lanes * laneH + 10;
     const ss = t2m(st.shiftStart), se = t2m(st.shiftEnd);
     const band = (ss != null && se != null && se > ss)
       ? `<div class="shift-band" style="left:${(ss - win.start) * pxm}px;width:${(se - ss) * pxm}px"></div>` : '';
-    const leads = mine.filter(t => leadInfo(t).lead).length;
+    const leads = mine.filter(task => leadInfo(task).lead).length;
     /* ★ NEW: workload at a glance (task count + booked hours) */
-    const loadH = Math.round(mine.reduce((a, t) => a + (t.endMin - t.startMin), 0) / 6) / 10;
-    const bars = mine.map(t => {
-      const li = leadInfo(t);
-      const bn = boothName(ev, t.boothId);
-      const left = Math.max(0, (t.startMin - win.start) * pxm);
-      const width = Math.max(26, (t.endMin - t.startMin) * pxm);
-      const color = groupColor(li.title, t.color);
+    const loadH = Math.round(mine.reduce((a, task) => a + (task.endMin - task.startMin), 0) / 6) / 10;
+    const bars = mine.map(task => {
+      const li = leadInfo(task);
+      const bn = boothName(ev, task.boothId);
+      const left = Math.max(0, (task.startMin - win.start) * pxm);
+      const width = Math.max(26, (task.endMin - task.startMin) * pxm);
+      const color = groupColor(li.title, task.color);
       const dimG = state.highlight && state.highlight !== norm(li.title);
-      const dimB = state.boothHighlight && t.boothId !== state.boothHighlight;
-      const dimC = state.focusConflicts && !conflicts.has(t.id);   // ★ conflict spotlight
+      const dimB = state.boothHighlight && task.boothId !== state.boothHighlight;
+      const dimC = state.focusConflicts && !conflicts.has(task.id);   // ★ conflict spotlight
       const dim = (dimG || dimB || dimC) ? ' dim' : '';
-      const outside = (ss != null && (t.startMin < ss || t.endMin > se)) ? ' outside' : '';
-      const conf = conflicts.has(t.id) ? ' conflict' : '';
+      const outside = (ss != null && (task.startMin < ss || task.endMin > se)) ? ' outside' : '';
+      const conf = conflicts.has(task.id) ? ' conflict' : '';
+      const boothTip = bn ? t('evSched.boothPrefix', { name: bn }) : '';
       /* ★ booth shown ONLY here on the bar: plain name pill, no emoji */
-      return `<div class="task-bar${li.lead ? ' lead' : ''}${width < 70 ? ' xs' : ''}${dim}${outside}${conf}" data-task="${t.id}" data-staff="${st.id}" style="left:${left}px;width:${width}px;top:${4 + t._lane * laneH}px;background:${color}" title="${li.lead ? '★ LEAD: ' : ''}${esc(li.title)}${bn ? ` · Booth: ${esc(bn)}` : ''} · ${t.start}–${t.end}${t.notes ? '\n' + esc(t.notes) : ''}"><i class="hdl l"></i><span class="tb-title">${li.lead ? '★ ' : ''}${esc(li.title)}</span><span class="tb-meta"><span class="tb-time">${t.start}–${t.end}</span>${bn ? `<span class="tb-booth" title="Booth: ${esc(bn)}">${esc(bn)}</span>` : ''}</span><i class="hdl r"></i></div>`;
+      return `<div class="task-bar${li.lead ? ' lead' : ''}${width < 70 ? ' xs' : ''}${dim}${outside}${conf}" data-task="${task.id}" data-staff="${st.id}" style="left:${left}px;width:${width}px;top:${4 + task._lane * laneH}px;background:${color}" title="${li.lead ? esc(t('evSched.leadPrefix')) : ''}${esc(li.title)}${bn ? ` · ${esc(boothTip)}` : ''} · ${task.start}–${task.end}${task.notes ? '\n' + esc(task.notes) : ''}"><i class="hdl l"></i><span class="tb-title">${li.lead ? '★ ' : ''}${esc(li.title)}</span><span class="tb-meta"><span class="tb-time">${task.start}–${task.end}</span>${bn ? `<span class="tb-booth" title="${esc(boothTip)}">${esc(bn)}</span>` : ''}</span><i class="hdl r"></i></div>`;
     }).join('');
+    const workloadText = mine.length
+      ? ` · ${mine.length === 1 ? t('evSched.staffTaskOne', { count: mine.length, hours: loadH }) : t('evSched.staffTaskMany', { count: mine.length, hours: loadH })}`
+      : ` · ${t('evSched.staffIdle')}`;
     /* ★ staff meta = shift + workload · ★ v5.4: ⠿ drag handle for manual reorder */
-    rows += `<div class="g-row" style="direction:ltr;grid-template-columns:var(--staff-w) 1fr"><div class="g-staff" style="grid-column:1" data-act="edit-staff" data-staff="${st.id}" title="Click to edit shift / notes"><span class="staff-drag" data-dragstaff="${st.id}" title="Drag up / down to reorder">⠿</span><div class="g-staff-name">${esc(st.name)} <span class="badge ${st.type === 'parttimer' ? 'pt' : 'emp'}">${st.type === 'parttimer' ? 'PT' : 'EMP'}</span>${leads ? ` <span class="badge leadcount">★${leads}</span>` : ''}</div><div class="g-staff-meta">${ss != null ? `${st.shiftStart}–${st.shiftEnd}` : ''}${mine.length ? ` · ${mine.length} task${mine.length === 1 ? '' : 's'} · ${loadH}h` : ' · idle'}</div></div><div class="g-lanes" data-staff="${st.id}" style="grid-column:2;width:${totalW}px;height:${rowH}px;--hourpx:${state.pxPerHour}px;--lane-h:${laneH}px">${band}${bars}</div></div>`;
+    rows += `<div class="g-row" style="direction:ltr;grid-template-columns:var(--staff-w) 1fr"><div class="g-staff" style="grid-column:1" data-act="edit-staff" data-staff="${st.id}" title="${esc(t('evSched.staffCellTitle'))}"><span class="staff-drag" data-dragstaff="${st.id}" title="${esc(t('evSched.staffDragTitle'))}">⠿</span><div class="g-staff-name">${esc(st.name)} <span class="badge ${st.type === 'parttimer' ? 'pt' : 'emp'}">${esc(st.type === 'parttimer' ? t('evSched.badgePt') : t('evSched.badgeEmp'))}</span>${leads ? ` <span class="badge leadcount">★${leads}</span>` : ''}</div><div class="g-staff-meta">${ss != null ? `${st.shiftStart}–${st.shiftEnd}` : ''}${esc(workloadText)}</div></div><div class="g-lanes" data-staff="${st.id}" style="grid-column:2;width:${totalW}px;height:${rowH}px;--hourpx:${state.pxPerHour}px;--lane-h:${laneH}px">${band}${bars}</div></div>`;
   });
-  g.innerHTML = `<div class="g-head" style="direction:ltr;grid-template-columns:var(--staff-w) 1fr"><div class="g-corner" style="grid-column:1">👥 Staff (${staff.length})</div><div class="g-head-times" style="grid-column:2;width:${totalW}px">${ticks}<div class="cov-strip">${cov}</div>${nowX != null ? `<div class="now-line" style="left:${nowX}px"></div>` : ''}</div></div><div class="g-body">${rows || `<div style="padding:2rem;color:#64748b">No staff yet — click "👥 Add Staff".</div>`}</div>`;
+  g.innerHTML = `<div class="g-head" style="direction:ltr;grid-template-columns:var(--staff-w) 1fr"><div class="g-corner" style="grid-column:1">${esc(t('evSched.ganttStaffHeader', { count: staff.length }))}</div><div class="g-head-times" style="grid-column:2;width:${totalW}px">${ticks}<div class="cov-strip">${cov}</div>${nowX != null ? `<div class="now-line" style="left:${nowX}px"></div>` : ''}</div></div><div class="g-body">${rows || `<div style="padding:2rem;color:#64748b">${esc(t('evSched.noStaffYet'))}</div>`}</div>`;
   renderNowLine();
 }
 function nowLineX(win, pxm) {
@@ -499,7 +514,7 @@ function setupGanttPointer() {
     if (!d.moved) { openTaskModal(d.id); return; }
     suppressClick = true; setTimeout(() => suppressClick = false, 0);
     await update(ref(db, `eventTimetables/${state.currentEventId}/assignments/${d.id}`), { start: m2t(d.ns), end: m2t(d.ne) });
-    toast(`⏱ Moved to ${m2t(d.ns)}–${m2t(d.ne)}`);
+    toast(t('evSched.toastMoved', { start: m2t(d.ns), end: m2t(d.ne) }));
   });
 
   /* ---- ★ v5.4: staff rows — drag ⠿ up / down to reorder (mouse + touch) ---- */
@@ -530,8 +545,8 @@ function setupGanttPointer() {
     if (!Object.keys(updates).length) return;
     try {
       await update(ref(db, `eventTimetables/${state.currentEventId}`), updates);
-      toast('↕️ Staff order saved');
-    } catch (err) { console.error('Staff reorder error:', err); toast('❌ Could not save staff order', 'err'); }
+      toast(t('evSched.toastStaffOrderSaved'));
+    } catch (err) { console.error('Staff reorder error:', err); toast(t('evSched.toastStaffOrderFailed'), 'err'); }
   };
   g.addEventListener('pointerdown', (e) => {
     const h = e.target.closest('.staff-drag'); if (!h) return;
@@ -584,7 +599,7 @@ function setupGanttPointer() {
 /* ============ EVENT MODAL ============ */
 function openEventModal(id) {
   const ev = id ? state.events[id] : null;
-  $('eventModalTitle').textContent = ev ? 'Edit Event' : 'New Event';
+  $('eventModalTitle').textContent = ev ? t('evSched.modalEditEvent') : t('evSched.modalNewEvent');
   $('evName').value = ev?.name || ''; $('evDate').value = ev?.date || new Date().toISOString().split('T')[0];
   $('evStart').value = ev?.start || ''; $('evEnd').value = ev?.end || '';
   $('evCenter').value = ev?.centerId || '';
@@ -595,44 +610,44 @@ function openEventModal(id) {
 }
 async function saveEvent() {
   const name = $('evName').value.trim(), date = $('evDate').value;
-  if (!name || !date) return toast('⚠️ Name and date are required', 'warn');
+  if (!name || !date) return toast(t('evSched.toastNameDateRequired'), 'warn');
   const data = { name, date, centerId: $('evCenter').value || '', start: $('evStart').value || '', end: $('evEnd').value || '', updatedAt: new Date().toISOString() };
   const editId = $('eventModal').dataset.editId;
-  if (editId) { await update(ref(db, `eventTimetables/${editId}`), data); toast('✅ Event updated'); }
-  else { const r = push(ref(db, 'eventTimetables')); await set(r, { ...data, createdBy: auth.currentUser?.uid, createdAt: new Date().toISOString() }); state.currentEventId = r.key; toast('✅ Event created'); }
+  if (editId) { await update(ref(db, `eventTimetables/${editId}`), data); toast(t('evSched.toastEventUpdated')); }
+  else { const r = push(ref(db, 'eventTimetables')); await set(r, { ...data, createdBy: auth.currentUser?.uid, createdAt: new Date().toISOString() }); state.currentEventId = r.key; toast(t('evSched.toastEventCreated')); }
   closeModal('eventModal');
 }
 async function deleteEvent() {
   const id = $('eventModal').dataset.editId; if (!id) return;
-  if (!confirm('Delete this event and all its assignments?')) return;
+  if (!confirm(t('evSched.confirmDeleteEvent'))) return;
   await remove(ref(db, `eventTimetables/${id}`)); state.currentEventId = null;
-  closeModal('eventModal'); toast('🗑 Event deleted', 'warn');
+  closeModal('eventModal'); toast(t('evSched.toastEventDeleted'), 'warn');
 }
 async function duplicateEvent() {
   const id = $('eventModal').dataset.editId; const ev = state.events[id]; if (!ev) return;
   const r = push(ref(db, 'eventTimetables'));
-  await set(r, { name: ev.name + ' (copy)', date: ev.date, centerId: ev.centerId || '', start: ev.start || '', end: ev.end || '', createdAt: new Date().toISOString() });
+  await set(r, { name: ev.name + t('evSched.copySuffix'), date: ev.date, centerId: ev.centerId || '', start: ev.start || '', end: ev.end || '', createdAt: new Date().toISOString() });
   const idMap = {};
   for (const [sid, s] of Object.entries(ev.staff || {})) { const nr = push(ref(db, `eventTimetables/${r.key}/staff`)); idMap[sid] = nr.key; await set(nr, s); }
-  for (const t of Object.values(ev.assignments || {})) await set(push(ref(db, `eventTimetables/${r.key}/assignments`)), { ...t, staffId: idMap[t.staffId] || t.staffId });
+  for (const task of Object.values(ev.assignments || {})) await set(push(ref(db, `eventTimetables/${r.key}/assignments`)), { ...task, staffId: idMap[task.staffId] || task.staffId });
   /* ★ copy booths with the SAME keys so task boothId links stay valid */
   for (const [bid, b] of Object.entries(ev.booths || {})) await set(ref(db, `eventTimetables/${r.key}/booths/${bid}`), b);
-  state.currentEventId = r.key; closeModal('eventModal'); toast('⧉ Event duplicated');
+  state.currentEventId = r.key; closeModal('eventModal'); toast(t('evSched.toastEventDuplicated'));
 }
 
 /* ============ STAFF MODAL ============ */
 async function openStaffModal(staffId) {
-  const ev = currentEvent(); if (!ev) return toast('⚠️ Create an event first', 'warn');
+  const ev = currentEvent(); if (!ev) return toast(t('evSched.toastCreateEventFirst'), 'warn');
   state.editingStaffId = staffId;
   const st = staffId ? ev.staff?.[staffId] : null;
-  $('staffModalTitle').textContent = st ? `Edit: ${st.name}` : 'Add Staff';
+  $('staffModalTitle').textContent = st ? t('evSched.modalEditStaff', { name: st.name }) : t('evSched.modalAddStaff');
   const editing = !!st;
   $('staffTabs')?.classList.toggle('hidden', editing);
   $('tabEmp')?.classList.toggle('hidden', editing);
   $('tabPt')?.classList.toggle('hidden', editing);
   $('empSearch')?.classList.toggle('hidden', editing);
   $('staffEditInfo')?.classList.toggle('hidden', !editing);
-  if (st && $('staffEditInfo')) $('staffEditInfo').innerHTML = `${st.type === 'parttimer' ? '🧩 Part-timer' : '🏢 Employee'}: <b>${esc(st.name)}</b>${st.center ? ' · ' + esc(st.center) : ''}`;
+  if (st && $('staffEditInfo')) $('staffEditInfo').innerHTML = `${esc(st.type === 'parttimer' ? t('evSched.typePartTimerIcon') : t('evSched.typeEmployeeIcon'))}: <b>${esc(st.name)}</b>${st.center ? ' · ' + esc(st.center) : ''}`;
   $('sfShiftStart').value = st?.shiftStart || ''; $('sfShiftEnd').value = st?.shiftEnd || ''; $('sfNotes').value = st?.notes || '';
   $('removeStaffBtn')?.classList.toggle('hidden', !editing);
   $('ptName').value = ''; $('ptContact').value = ''; $('ptRole').value = '';
@@ -654,21 +669,21 @@ function renderStaffLists() {
   const empRow = ([id, e], isPt) => {
     const pos = getEmpPositions(e).join(', ') || e.position || '';
     const ctr = centerLabelForEmp(e);
-    return `<label class="pick-row"><input type="radio" name="${isPt ? 'ptPick' : 'empPick'}" value="emp:${id}" ${usedRef.has(id) ? 'disabled title="already added"' : ''}> <span>${esc(e.englishName)}${e.chineseName ? ' ' + esc(e.chineseName) : ''}</span> <span class="sub">${isPt ? '<span class="badge pt">PT</span>' : ''}${esc(pos)}${ctr ? ' · ' + esc(ctr) : ''}</span></label>`;
+    return `<label class="pick-row"><input type="radio" name="${isPt ? 'ptPick' : 'empPick'}" value="emp:${id}" ${usedRef.has(id) ? `disabled title="${esc(t('evSched.alreadyAdded'))}"` : ''}> <span>${esc(e.englishName)}${e.chineseName ? ' ' + esc(e.chineseName) : ''}</span> <span class="sub">${isPt ? `<span class="badge pt">${esc(t('evSched.badgePt'))}</span>` : ''}${esc(pos)}${ctr ? ' · ' + esc(ctr) : ''}</span></label>`;
   };
-  const poolRow = ([id, p]) => `<label class="pick-row"><input type="radio" name="ptPick" value="pool:${id}" ${usedRef.has(id) ? 'disabled title="already added"' : ''}> <span>${esc(p.name)}</span><span class="sub"><span class="badge pt">POOL</span>${esc(p.role || '')}${p.contact ? ' · ' + esc(p.contact) : ''}</span></label>`;
-  if ($('empList')) $('empList').innerHTML = ft.map(r => empRow(r, false)).join('') || '<div style="padding:1rem;color:#64748b">No matches.</div>';
+  const poolRow = ([id, p]) => `<label class="pick-row"><input type="radio" name="ptPick" value="pool:${id}" ${usedRef.has(id) ? `disabled title="${esc(t('evSched.alreadyAdded'))}"` : ''}> <span>${esc(p.name)}</span><span class="sub"><span class="badge pt">${esc(t('evSched.badgePool'))}</span>${esc(p.role || '')}${p.contact ? ' · ' + esc(p.contact) : ''}</span></label>`;
+  if ($('empList')) $('empList').innerHTML = ft.map(r => empRow(r, false)).join('') || `<div style="padding:1rem;color:#64748b">${esc(t('evSched.noMatches'))}</div>`;
   if ($('ptList')) $('ptList').innerHTML =
-    (ptEmps.length ? '<div class="pick-group">From Employees page</div>' + ptEmps.map(r => empRow(r, true)).join('') : '') +
-    (pool.length ? '<div class="pick-group">Part-timer pool (this page)</div>' + pool.map(poolRow).join('') : '') ||
-    '<div style="padding:1rem;color:#64748b">No part-timers yet — add one below.</div>';
+    (ptEmps.length ? `<div class="pick-group">${esc(t('evSched.groupFromEmployees'))}</div>` + ptEmps.map(r => empRow(r, true)).join('') : '') +
+    (pool.length ? `<div class="pick-group">${esc(t('evSched.groupPartTimerPool'))}</div>` + pool.map(poolRow).join('') : '') ||
+    `<div style="padding:1rem;color:#64748b">${esc(t('evSched.noPartTimersYetBelow'))}</div>`;
 }
 async function saveStaff() {
   const evId = state.currentEventId;
   const shiftStart = $('sfShiftStart').value || null, shiftEnd = $('sfShiftEnd').value || null, notes = $('sfNotes').value.trim();
   if (state.editingStaffId) {
     await update(ref(db, `eventTimetables/${evId}/staff/${state.editingStaffId}`), { shiftStart, shiftEnd, notes });
-    toast('✅ Staff updated'); closeModal('staffModal'); return;
+    toast(t('evSched.toastStaffUpdated')); closeModal('staffModal'); return;
   }
   let entry = null;
   if (state.staffTab === 'pt') {
@@ -677,10 +692,10 @@ async function saveStaff() {
       const r = push(ref(db, 'eventPartTimers'));
       await set(r, { name: newName, contact: $('ptContact').value.trim(), role: $('ptRole').value.trim(), createdAt: new Date().toISOString() });
       entry = { type: 'parttimer', refId: r.key, name: newName, position: $('ptRole').value.trim() || 'Part-timer', center: '', source: 'pool' };
-      toast('🧩 New part-timer saved to pool');
+      toast(t('evSched.toastNewPtSaved'));
     } else {
       const pick = document.querySelector('input[name="ptPick"]:checked');
-      if (!pick) return toast('⚠️ Select a part-timer or fill the new name', 'warn');
+      if (!pick) return toast(t('evSched.toastSelectPtOrFill'), 'warn');
       const [src, id] = [pick.value.slice(0, pick.value.indexOf(':')), pick.value.slice(pick.value.indexOf(':') + 1)];
       if (src === 'emp') {
         const e = state.employeesCache[id];
@@ -692,7 +707,7 @@ async function saveStaff() {
     }
   } else {
     const pick = document.querySelector('input[name="empPick"]:checked');
-    if (!pick) return toast('⚠️ Select an employee', 'warn');
+    if (!pick) return toast(t('evSched.toastSelectEmployee'), 'warn');
     const id = pick.value.slice(pick.value.indexOf(':') + 1);
     const e = state.employeesCache[id];
     const isPt = (e.terms || 'Full-time') === 'Part-time';
@@ -702,78 +717,78 @@ async function saveStaff() {
   const ord = nextStaffOrder(currentEvent());
   if (ord != null) newStaff.order = ord;   // ★ new staff joins at the bottom of the manual order
   await set(push(ref(db, `eventTimetables/${evId}/staff`)), newStaff);
-  toast('✅ Staff added'); closeModal('staffModal');
+  toast(t('evSched.toastStaffAdded')); closeModal('staffModal');
 }
 async function removeStaff() {
   const sid = state.editingStaffId; if (!sid) return;
-  if (!confirm('Remove this person from the event? Their tasks will also be removed.')) return;
+  if (!confirm(t('evSched.confirmRemoveStaff'))) return;
   const ev = currentEvent(); const updates = {};
-  Object.entries(ev.assignments || {}).forEach(([tid, t]) => { if (t.staffId === sid) updates[`assignments/${tid}`] = null; });
+  Object.entries(ev.assignments || {}).forEach(([tid, task]) => { if (task.staffId === sid) updates[`assignments/${tid}`] = null; });
   updates[`staff/${sid}`] = null;
   await update(ref(db, `eventTimetables/${state.currentEventId}`), updates);
-  closeModal('staffModal'); toast('🗑 Staff removed', 'warn');
+  closeModal('staffModal'); toast(t('evSched.toastStaffRemoved'), 'warn');
 }
 
 /* ============ TASK MODAL (with ★ LEAD + 🏪 BOOTH) ============ */
 function populateBoothSelect(selectedId) {
   const ev = currentEvent(); const sel = $('taskBooth'); if (!sel) return;
-  sel.innerHTML = '<option value="">— none —</option>' +
+  sel.innerHTML = `<option value="">${esc(t('evSched.boothNoneOption'))}</option>` +
     boothsOf(ev).sort((a, b) => String(a.name).localeCompare(String(b.name)))
       .map(b => `<option value="${b.id}" ${b.id === selectedId ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
 }
 function openTaskModal(taskId, staffId = null, startMin = null) {
   const ev = currentEvent(); if (!ev) return;
   state.editingTaskId = taskId;
-  const t = taskId ? { ...ev.assignments[taskId], id: taskId } : null;
-  const li = t ? leadInfo(t) : { lead: false, title: '' };
-  $('taskModalTitle').textContent = t ? 'Edit Task' : 'New Task';
-  $('taskStaff').innerHTML = staffOf(ev).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(s => `<option value="${s.id}" ${(t?.staffId || staffId) === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  const task = taskId ? { ...ev.assignments[taskId], id: taskId } : null;
+  const li = task ? leadInfo(task) : { lead: false, title: '' };
+  $('taskModalTitle').textContent = task ? t('evSched.modalEditTask') : t('evSched.modalNewTask');
+  $('taskStaff').innerHTML = staffOf(ev).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(s => `<option value="${s.id}" ${(task?.staffId || staffId) === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   $('taskTitle').value = li.title;
   $('titlesList').innerHTML = [...new Set(tasksOf(ev).map(x => leadInfo(x).title))].map(x => `<option value="${esc(x)}">`).join('');
-  const s = t?.start ? t2m(t.start) : (startMin ?? getWindow(ev).start);
-  const e2 = t?.end ? t2m(t.end) : s + 30;
+  const s = task?.start ? t2m(task.start) : (startMin ?? getWindow(ev).start);
+  const e2 = task?.end ? t2m(task.end) : s + 30;
   $('taskStart').value = m2t(s); $('taskEnd').value = m2t(e2);
   /* ★ booth picker */
-  populateBoothSelect(t?.boothId || '');
+  populateBoothSelect(task?.boothId || '');
   $('boothQuickAdd')?.classList.add('hidden');
   if ($('boothQuickName')) $('boothQuickName').value = '';
   $('taskLead').checked = li.lead; $('leadToggleBox')?.classList.toggle('on', li.lead);
-  $('taskNotes').value = t?.notes || '';
-  state.taskColor = t?.color || '';
-  $('colorSwatches').innerHTML = `<span class="swatch auto ${!state.taskColor ? 'active' : ''}" data-color="" title="Auto by task name">A</span>` +
+  $('taskNotes').value = task?.notes || '';
+  state.taskColor = task?.color || '';
+  $('colorSwatches').innerHTML = `<span class="swatch auto ${!state.taskColor ? 'active' : ''}" data-color="" title="${esc(t('evSched.colorAutoTitle'))}">A</span>` +
     PALETTE.map(c => `<span class="swatch ${state.taskColor === c ? 'active' : ''}" data-color="${c}" style="background:${c}"></span>`).join('');
   $('colorSwatches').onclick = (e) => {
     const sw = e.target.closest('.swatch'); if (!sw) return;
     state.taskColor = sw.dataset.color;
     $('colorSwatches').querySelectorAll('.swatch').forEach(x => x.classList.toggle('active', x === sw));
   };
-  $('deleteTaskBtn')?.classList.toggle('hidden', !t);
+  $('deleteTaskBtn')?.classList.toggle('hidden', !task);
   openModal('taskModal');
 }
 async function saveTask() {
   const raw = $('taskTitle').value.trim();
   const staffId = $('taskStaff').value;
   const start = $('taskStart').value, end = $('taskEnd').value;
-  if (!raw || !staffId || !start || !end) return toast('⚠️ Fill staff, task and times', 'warn');
-  if (t2m(end) <= t2m(start)) return toast('⚠️ End must be after start', 'warn');
+  if (!raw || !staffId || !start || !end) return toast(t('evSched.toastFillTaskFields'), 'warn');
+  if (t2m(end) <= t2m(start)) return toast(t('evSched.toastEndAfterStart'), 'warn');
   const hadPrefix = LEAD_RE.test(raw);
   const title = hadPrefix ? raw.replace(LEAD_RE, '').trim() : raw;
   const lead = $('taskLead').checked || hadPrefix;
   const data = { staffId, title, start, end, lead, color: state.taskColor, notes: $('taskNotes').value.trim(), boothId: $('taskBooth').value || '' };
-  if (state.editingTaskId) { await update(ref(db, `eventTimetables/${state.currentEventId}/assignments/${state.editingTaskId}`), data); toast('✅ Task updated'); }
-  else { await set(push(ref(db, `eventTimetables/${state.currentEventId}/assignments`)), data); toast('✅ Task added'); }
+  if (state.editingTaskId) { await update(ref(db, `eventTimetables/${state.currentEventId}/assignments/${state.editingTaskId}`), data); toast(t('evSched.toastTaskUpdated')); }
+  else { await set(push(ref(db, `eventTimetables/${state.currentEventId}/assignments`)), data); toast(t('evSched.toastTaskAdded')); }
   closeModal('taskModal');
 }
 async function deleteTask() {
   if (!state.editingTaskId) return;
-  if (!confirm('Delete this task?')) return;
+  if (!confirm(t('evSched.confirmDeleteTask'))) return;
   await remove(ref(db, `eventTimetables/${state.currentEventId}/assignments/${state.editingTaskId}`));
-  closeModal('taskModal'); toast('🗑 Task deleted', 'warn');
+  closeModal('taskModal'); toast(t('evSched.toastTaskDeleted'), 'warn');
 }
 
 /* ============ ★ BOOTH MODAL (per-event booth names) ============ */
 function openBoothModal() {
-  const ev = currentEvent(); if (!ev) return toast('⚠️ Create an event first', 'warn');
+  const ev = currentEvent(); if (!ev) return toast(t('evSched.toastCreateEventFirst'), 'warn');
   renderBoothList();
   openModal('boothModal');
 }
@@ -781,37 +796,38 @@ function renderBoothList() {
   const ev = currentEvent(); const body = $('boothListBody'); if (!body) return;
   const tasks = tasksOf(ev);
   body.innerHTML = boothsOf(ev).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(b => {
-    const n = tasks.filter(t => t.boothId === b.id).length;
-    return `<div class="pick-row"><input style="flex:1" value="${esc(b.name)}" data-bf="name" data-id="${b.id}"><span class="sub">${n} task${n === 1 ? '' : 's'}</span><button class="ghost" data-bsave="${b.id}" title="Save name">💾</button><button class="danger" data-bdel="${b.id}" title="Delete booth">🗑</button></div>`;
-  }).join('') || '<div style="padding:1rem;color:#64748b">No booths yet — add one above.</div>';
+    const n = tasks.filter(task => task.boothId === b.id).length;
+    const countLabel = n === 1 ? t('evSched.boothTaskCountOne', { count: n }) : t('evSched.boothTaskCountMany', { count: n });
+    return `<div class="pick-row"><input style="flex:1" value="${esc(b.name)}" data-bf="name" data-id="${b.id}"><span class="sub">${esc(countLabel)}</span><button class="ghost" data-bsave="${b.id}" title="${esc(t('evSched.saveNameTitle'))}">💾</button><button class="danger" data-bdel="${b.id}" title="${esc(t('evSched.deleteBoothTitle'))}">🗑</button></div>`;
+  }).join('') || `<div style="padding:1rem;color:#64748b">${esc(t('evSched.noBoothsYet'))}</div>`;
   body.onclick = async (e) => {
     const save = e.target.closest('[data-bsave]'), del = e.target.closest('[data-bdel]');
     if (save) {
       const id = save.dataset.bsave;
       const name = body.querySelector(`[data-bf="name"][data-id="${id}"]`).value.trim();
-      if (!name) return toast('⚠️ Name required', 'warn');
+      if (!name) return toast(t('evSched.toastNameRequired'), 'warn');
       await update(ref(db, `eventTimetables/${state.currentEventId}/booths/${id}`), { name });
       const ev2 = currentEvent(); if (ev2?.booths?.[id]) ev2.booths[id].name = name;
-      toast('✅ Booth saved'); renderBoothList(); renderBoothBar(); renderGantt();
+      toast(t('evSched.toastBoothSaved')); renderBoothList(); renderBoothBar(); renderGantt();
     }
     if (del) {
       const id = del.dataset.bdel;
-      if (!confirm('Delete this booth? Tasks keep their other details but lose the booth tag.')) return;
+      if (!confirm(t('evSched.confirmDeleteBooth'))) return;
       const ev2 = currentEvent(); const updates = {}; updates[`booths/${id}`] = null;
-      Object.entries(ev2.assignments || {}).forEach(([tid, t]) => { if (t.boothId === id) updates[`assignments/${tid}/boothId`] = ''; });
+      Object.entries(ev2.assignments || {}).forEach(([tid, task]) => { if (task.boothId === id) updates[`assignments/${tid}/boothId`] = ''; });
       await update(ref(db, `eventTimetables/${state.currentEventId}`), updates);
       if (state.boothHighlight === id) state.boothHighlight = null;
-      renderBoothList(); renderBoothBar(); renderGantt(); toast('🗑 Booth deleted', 'warn');
+      renderBoothList(); renderBoothBar(); renderGantt(); toast(t('evSched.toastBoothDeleted'), 'warn');
     }
   };
 }
 async function addBooth(name) {
-  name = (name || '').trim(); if (!name) return toast('⚠️ Booth name required', 'warn');
-  const ev = currentEvent(); if (!ev) return toast('⚠️ Create an event first', 'warn');
+  name = (name || '').trim(); if (!name) return toast(t('evSched.toastBoothNameRequired'), 'warn');
+  const ev = currentEvent(); if (!ev) return toast(t('evSched.toastCreateEventFirst'), 'warn');
   const r = push(ref(db, `eventTimetables/${state.currentEventId}/booths`));
   await set(r, { name, createdAt: new Date().toISOString() });
   ev.booths = ev.booths || {}; ev.booths[r.key] = { name };
-  toast('✅ Booth added'); renderBoothList(); renderBoothBar();
+  toast(t('evSched.toastBoothAdded')); renderBoothList(); renderBoothBar();
   return r.key;
 }
 async function quickAddBoothFromTask() {
@@ -825,19 +841,19 @@ async function quickAddBoothFromTask() {
 function openPtModal() {
   const rows = Object.entries(state.partTimers).map(([id, p]) =>
     `<div class="pick-row"><input style="flex:1" value="${esc(p.name)}" data-ptf="name" data-id="${id}"><input style="flex:1" value="${esc(p.contact || '')}" data-ptf="contact" data-id="${id}"><button class="ghost" data-ptsave="${id}">💾</button><button class="danger" data-ptdel="${id}">🗑</button></div>`).join('');
-  if ($('ptListBody')) $('ptListBody').innerHTML = rows || '<div style="padding:1rem;color:#64748b">No part-timers yet.</div>';
+  if ($('ptListBody')) $('ptListBody').innerHTML = rows || `<div style="padding:1rem;color:#64748b">${esc(t('evSched.noPartTimersYet'))}</div>`;
   $('ptListBody').onclick = async (e) => {
     const save = e.target.closest('[data-ptsave]'), del = e.target.closest('[data-ptdel]');
     if (save) {
       const id = save.dataset.ptsave;
       const name = $('ptListBody').querySelector(`[data-ptf="name"][data-id="${id}"]`).value.trim();
       const contact = $('ptListBody').querySelector(`[data-ptf="contact"][data-id="${id}"]`).value.trim();
-      if (!name) return toast('⚠️ Name required', 'warn');
-      await update(ref(db, `eventPartTimers/${id}`), { name, contact }); toast('✅ Saved');
+      if (!name) return toast(t('evSched.toastNameRequired'), 'warn');
+      await update(ref(db, `eventPartTimers/${id}`), { name, contact }); toast(t('evSched.toastSaved'));
     }
     if (del) {
-      if (!confirm('Remove from pool? Scheduled copies stay.')) return;
-      await remove(ref(db, `eventPartTimers/${del.dataset.ptdel}`)); openPtModal(); toast('🗑 Removed', 'warn');
+      if (!confirm(t('evSched.confirmRemoveFromPool'))) return;
+      await remove(ref(db, `eventPartTimers/${del.dataset.ptdel}`)); openPtModal(); toast(t('evSched.toastRemoved'), 'warn');
     }
   };
   openModal('ptModal');
@@ -852,94 +868,94 @@ function staffBriefText() {
   const ev = currentEvent(); if (!ev) return '';
   const staff = staffOf(ev).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const blocks = staff.map(s => {
-    const mine = tasksOf(ev).filter(t => t.staffId === s.id).sort((a, b) => a.startMin - b.startMin);
+    const mine = tasksOf(ev).filter(task => task.staffId === s.id).sort((a, b) => a.startMin - b.startMin);
     const shift = s.shiftStart ? `(${s.shiftStart} - ${s.shiftEnd})` : '';
-    const lines = mine.map(t => {
-      const li = leadInfo(t);
-      const booth = boothName(ev, t.boothId);
-      return `- ${t.start} to ${t.end} - ${li.title}${li.lead ? ' (Lead)' : ''}${booth ? ` [${booth}]` : ''}`;
+    const lines = mine.map(task => {
+      const li = leadInfo(task);
+      const booth = boothName(ev, task.boothId);
+      return `- ${t('evSched.briefTimeRange', { start: task.start, end: task.end })} - ${li.title}${li.lead ? t('evSched.briefLeadSuffix') : ''}${booth ? ` [${booth}]` : ''}`;
     });
-    return `${s.name}${shift}\n${lines.length ? lines.join('\n') : '- (no tasks)'}`;
+    return `${s.name}${shift}\n${lines.length ? lines.join('\n') : t('evSched.briefNoTasks')}`;
   });
-  const head = `${ev.name || 'Event'}${ev.date ? ' · ' + ev.date : ''}\n${'='.repeat(40)}\n\n`;
+  const head = `${ev.name || t('evSched.briefDefaultEvent')}${ev.date ? ' · ' + ev.date : ''}\n${'='.repeat(40)}\n\n`;
   return head + blocks.join('\n\n') + '\n';
 }
 function exportText() {
-  const ev = currentEvent(); if (!ev) return toast('⚠️ No event selected', 'warn');
+  const ev = currentEvent(); if (!ev) return toast(t('evSched.toastNoEventSelected'), 'warn');
   const blob = new Blob([staffBriefText()], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `Staff_Brief_${(ev.name || 'event').replace(/\s+/g, '_')}_${ev.date || ''}.txt`;
   a.click();
   URL.revokeObjectURL(a.href);
-  toast('📄 Staff brief exported');
+  toast(t('evSched.toastBriefExported'));
 }
 function copyTextFallback(txt) {
   const ta = document.createElement('textarea');
   ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
   document.body.appendChild(ta); ta.select();
-  try { document.execCommand('copy'); toast('📋 Copied to clipboard'); }
-  catch { toast('❌ Copy failed in this browser', 'err'); }
+  try { document.execCommand('copy'); toast(t('evSched.toastCopied')); }
+  catch { toast(t('evSched.toastCopyFailed'), 'err'); }
   ta.remove();
 }
 async function copyBrief() {
-  const ev = currentEvent(); if (!ev) return toast('⚠️ No event selected', 'warn');
+  const ev = currentEvent(); if (!ev) return toast(t('evSched.toastNoEventSelected'), 'warn');
   const txt = staffBriefText();
   if (navigator.clipboard?.writeText) {
-    try { await navigator.clipboard.writeText(txt); toast('📋 Copied to clipboard'); return; } catch {}
+    try { await navigator.clipboard.writeText(txt); toast(t('evSched.toastCopied')); return; } catch {}
   }
   copyTextFallback(txt);
 }
 
 /* ============ EXCEL EXPORT (with booths) ============ */
 function exportExcel() {
-  if (typeof XLSX === 'undefined') return toast('❌ Excel library not loaded', 'err');
+  if (typeof XLSX === 'undefined') return toast(t('evSched.toastExcelLibMissing'), 'err');
   const ev = currentEvent(); if (!ev) return;
   const win = getWindow(ev); const staff = staffOf(ev); const tasks = tasksOf(ev);
   const wb = XLSX.utils.book_new();
   /* Sheet 1: flat assignments with Booth column */
-  const flat = [['#', 'Name', 'Type', 'Shift', 'Booth', 'Task', 'Start', 'End', 'Lead', 'Notes']];
+  const flat = [['#', t('evSched.xlsName'), t('evSched.xlsType'), t('evSched.xlsShift'), t('evSched.xlsBooth'), t('evSched.xlsTask'), t('evSched.xlsStart'), t('evSched.xlsEnd'), t('evSched.xlsLead'), t('evSched.xlsNotes')]];
   let i = 1;
-  staff.forEach(s => tasks.filter(t => t.staffId === s.id).sort((a, b) => a.startMin - b.startMin).forEach(t => {
-    const li = leadInfo(t);
-    flat.push([i++, s.name, s.type === 'parttimer' ? 'Part-timer' : 'Employee',
+  staff.forEach(s => tasks.filter(task => task.staffId === s.id).sort((a, b) => a.startMin - b.startMin).forEach(task => {
+    const li = leadInfo(task);
+    flat.push([i++, s.name, s.type === 'parttimer' ? t('evSched.typePartTimer') : t('evSched.typeEmployee'),
       s.shiftStart ? `${s.shiftStart}-${s.shiftEnd}` : 'WD',
-      boothName(ev, t.boothId), li.title, t.start, t.end, li.lead ? '★ LEAD' : '', t.notes || '']);
+      boothName(ev, task.boothId), li.title, task.start, task.end, li.lead ? t('evSched.xlsLeadMark') : '', task.notes || '']);
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(flat), 'Assignments');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(flat), t('evSched.xlsSheetAssignments'));
   /* Sheet 2: timeline grid, booth tagged inside cells (plain text, no emoji) */
   const hours = []; for (let m = win.start; m < win.end; m += 60) hours.push(m);
-  const grid = [['#', 'Name', 'Type', 'Shift', ...hours.map(m2t)]];
+  const grid = [['#', t('evSched.xlsName'), t('evSched.xlsType'), t('evSched.xlsShift'), ...hours.map(m2t)]];
   staff.forEach((s, idx) => {
-    const row = [idx + 1, s.name, s.type === 'parttimer' ? 'Part-timer' : 'Employee',
+    const row = [idx + 1, s.name, s.type === 'parttimer' ? t('evSched.typePartTimer') : t('evSched.typeEmployee'),
       s.shiftStart ? `${s.shiftStart}-${s.shiftEnd}` : 'WD'];
     hours.forEach(h => {
-      row.push(tasks.filter(t => t.staffId === s.id && t.startMin >= h && t.startMin < h + 60)
+      row.push(tasks.filter(task => task.staffId === s.id && task.startMin >= h && task.startMin < h + 60)
         .sort((a, b) => a.startMin - b.startMin)
-        .map(t => { const li = leadInfo(t); const bn = boothName(ev, t.boothId); return `${t.start}-${t.end}: ${li.lead ? 'Lead: ' : ''}${li.title}${bn ? ' @ ' + bn : ''}`; })
+        .map(task => { const li = leadInfo(task); const bn = boothName(ev, task.boothId); return `${task.start}-${task.end}: ${li.lead ? t('evSched.xlsTimelineLeadPrefix') : ''}${li.title}${bn ? ' @ ' + bn : ''}`; })
         .join('\n'));
     });
     grid.push(row);
   });
   const ws = XLSX.utils.aoa_to_sheet(grid);
   ws['!cols'] = [{ wch: 4 }, { wch: 24 }, { wch: 11 }, { wch: 14 }, ...hours.map(() => ({ wch: 26 }))];
-  XLSX.utils.book_append_sheet(wb, ws, 'Timeline Grid');
+  XLSX.utils.book_append_sheet(wb, ws, t('evSched.xlsSheetTimeline'));
   /* Sheet 3: booth overview */
   const booths = boothsOf(ev);
   if (booths.length) {
-    const bo = [['Booth', 'Staff', 'Type', 'Task', 'Start', 'End', 'Lead']];
+    const bo = [[t('evSched.xlsBooth'), t('evSched.xlsStaff'), t('evSched.xlsType'), t('evSched.xlsTask'), t('evSched.xlsStart'), t('evSched.xlsEnd'), t('evSched.xlsLead')]];
     booths.forEach(b => {
-      tasks.filter(t => t.boothId === b.id).sort((a, b2) => a.startMin - b2.startMin).forEach(t => {
-        const s = ev.staff?.[t.staffId]; const li = leadInfo(t);
-        bo.push([b.name, s?.name || '?', s?.type === 'parttimer' ? 'Part-timer' : 'Employee', li.title, t.start, t.end, li.lead ? '★' : '']);
+      tasks.filter(task => task.boothId === b.id).sort((a, b2) => a.startMin - b2.startMin).forEach(task => {
+        const s = ev.staff?.[task.staffId]; const li = leadInfo(task);
+        bo.push([b.name, s?.name || '?', s?.type === 'parttimer' ? t('evSched.typePartTimer') : t('evSched.typeEmployee'), li.title, task.start, task.end, li.lead ? '★' : '']);
       });
     });
     const ws3 = XLSX.utils.aoa_to_sheet(bo);
     ws3['!cols'] = [{ wch: 18 }, { wch: 24 }, { wch: 11 }, { wch: 26 }, { wch: 8 }, { wch: 8 }, { wch: 6 }];
-    XLSX.utils.book_append_sheet(wb, ws3, 'Booth Overview');
+    XLSX.utils.book_append_sheet(wb, ws3, t('evSched.xlsSheetBoothOverview'));
   }
   XLSX.writeFile(wb, `Event_Timetable_${(ev.name || 'event').replace(/\s+/g, '_')}_${ev.date || ''}.xlsx`);
-  toast('✅ Excel exported');
+  toast(t('evSched.toastExcelExported'));
 }
 
 /* ============ EXPORT MENU & PNG CAPTURE ============ */
@@ -961,15 +977,15 @@ function fmtExportDate(d) {
   if (!d) return '';
   const dt = new Date(d + 'T00:00:00');
   if (isNaN(dt)) return String(d);
-  return dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return dt.toLocaleDateString(currentLanguage() === 'zh-TW' ? 'zh-TW' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 async function exportTableAsPNG() {
-  if (typeof html2canvas === 'undefined') return toast('❌ Image export library not loaded. Add html2canvas to HTML.', 'err');
+  if (typeof html2canvas === 'undefined') return toast(t('evSched.toastImageLibMissing'), 'err');
   const source = document.querySelector(EXPORT_WRAP_SELECTOR) || document.querySelector(EXPORT_TABLE_SELECTOR);
-  if (!source) return toast('⚠️ No timetable found to export.', 'warn');
+  if (!source) return toast(t('evSched.toastNoTimetable'), 'warn');
   const btn = document.getElementById('exportMenuBtn');
   const oldLabel = btn?.textContent || '';
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Rendering…'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('evSched.renderingBtn'); }
   const clone = source.cloneNode(true);
   clone.style.cssText += ';position:static;overflow:visible;width:max-content;max-height:none;height:auto;background:#fff;margin:0;box-shadow:none;border-radius:0;';
   /* ★ v5.4: the ⠿ grip never appears in exported images */
@@ -992,7 +1008,7 @@ async function exportTableAsPNG() {
     'background:#4682B4;color:#fff;padding:10px 16px;font-family:inherit;';
   banner.innerHTML =
     `<div style="display:flex;align-items:baseline;gap:10px;min-width:0;">` +
-    `<span style="font-size:17px;font-weight:800;white-space:nowrap;">📊 ${esc(ev?.name || 'Event Timetable')}</span>` +
+    `<span style="font-size:17px;font-weight:800;white-space:nowrap;">📊 ${esc(ev?.name || t('evSched.defaultTitle'))}</span>` +
     `${centerName ? `<span style="font-size:12px;font-weight:600;opacity:.9;white-space:nowrap;">· ${esc(shortCenter(centerName))}</span>` : ''}` +
     `</div>` +
     `<span style="font-size:13px;font-weight:700;white-space:nowrap;">📅 ${esc(fmtExportDate(ev?.date))}</span>`;
@@ -1016,12 +1032,12 @@ async function exportTableAsPNG() {
     a.href = canvas.toDataURL('image/png');
     a.download = fname;
     a.click();
-    toast('✅ Image exported');
+    toast(t('evSched.toastImageExported'));
   } catch (err) {
     console.error('Image export error:', err);
-    toast('❌ Failed to export image: ' + err.message, 'err');
+    toast(t('evSched.toastImageFailed', { message: err.message }), 'err');
   } finally {
     wrap.remove();
-    if (btn) { btn.disabled = false; btn.textContent = oldLabel || '⬇ Export'; }
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel || t('evSched.exportBtn'); }
   }
 }

@@ -68,5 +68,14 @@ export default {
     deleteFailed: "刪除失敗：{{message}}",
     missingDataId: "⚠️ 缺少 data-id",
     search: "搜尋",
+    manualSearchPlaceholder: "輸入學生姓名／暱稱／編號...",
+    searchStudentPlaceholder: "搜尋學生...",
+    cameraError: "❌ 相機錯誤：{{message}}",
+    thisStudent: "此學生",
+    unknownStudent: "未知學生",
+    visitingFrom: "跨中心到訪：",
+    visitingFromTitle: "跨中心到訪自 {{center}}",
+    anotherCenter: "其他中心",
+    homeCenter: "原屬中心"
   }
 };

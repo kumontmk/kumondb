@@ -185,7 +185,8 @@ const LABEL_KEYS = {
   'Math Teachers': 'schedule.labelMathTeachers',
   'Chinese Teachers': 'schedule.labelChineseTeachers',
   'Tutorial Teachers': 'schedule.labelTutorialTeachers',
-  'Admins': 'schedule.labelAdmins'
+  'Admins': 'schedule.labelAdmins',
+  'Other': 'schedule.labelOther'
 };
 function trLabel(label) { return LABEL_KEYS[label] ? t(LABEL_KEYS[label]) : label; }
 
@@ -1588,7 +1589,7 @@ function renderPatternCalendar() {
 }
 
 function populateCenterDropdown(selectEl, selectedValue = '') {
-  selectEl.innerHTML = '<option value="">-- None --</option>';
+  selectEl.innerHTML = `<option value="">${t('schedule.noneOption')}</option>`;
   allCenters.forEach(c => {
     const opt = document.createElement('option');
     opt.value = c.id;
@@ -1613,7 +1614,7 @@ function addShiftRow(shiftData = null) {
   const isBreak = shiftData?.type === 'break';
   if (isBreak) shiftDiv.classList.add('break-shift');
   const typeOptions = `<option value="work" ${!isBreak ? 'selected' : ''}>${t('schedule.work')}</option> <option value="break" ${isBreak ? 'selected' : ''}>${t('schedule.break')}</option>`;
-  shiftDiv.innerHTML = `<div class="shift-field"> <label>${t('schedule.shiftType')}</label> <select class="shift-type" onchange="toggleShiftType(this)"> ${typeOptions} </select> </div> <div class="shift-field"> <label>${t('schedule.shiftStart')}</label> <input type="time" class="shift-start" value="${shiftData?.start || ''}"> </div> <div class="shift-field"> <label>${t('schedule.shiftEnd')}</label> <input type="time" class="shift-end" value="${shiftData?.end || ''}"> </div> <div class="shift-field center-field" style="${isBreak ? 'display:none' : ''}"> <label>${t('schedule.shiftCenter')}</label> <select class="shift-center"></select> </div> <div class="shift-field other-field" style="display:none"> <label>${t('schedule.otherDescLabel')}</label> <input type="text" class="shift-other-desc" maxlength="60" placeholder="${t('schedule.otherDescPlaceholder')}" value="${escapeHtml(shiftData?.otherDesc || '')}"> </div> <button type="button" class="remove-shift-btn" onclick="removeShiftRow(this)" title="Remove shift"> <i class="fas fa-times"></i> </button>`;
+  shiftDiv.innerHTML = `<div class="shift-field"> <label>${t('schedule.shiftType')}</label> <select class="shift-type" onchange="toggleShiftType(this)"> ${typeOptions} </select> </div> <div class="shift-field"> <label>${t('schedule.shiftStart')}</label> <input type="time" class="shift-start" value="${shiftData?.start || ''}"> </div> <div class="shift-field"> <label>${t('schedule.shiftEnd')}</label> <input type="time" class="shift-end" value="${shiftData?.end || ''}"> </div> <div class="shift-field center-field" style="${isBreak ? 'display:none' : ''}"> <label>${t('schedule.shiftCenter')}</label> <select class="shift-center"></select> </div> <div class="shift-field other-field" style="display:none"> <label>${t('schedule.otherDescLabel')}</label> <input type="text" class="shift-other-desc" maxlength="60" placeholder="${t('schedule.otherDescPlaceholder')}" value="${escapeHtml(shiftData?.otherDesc || '')}"> </div> <button type="button" class="remove-shift-btn" onclick="removeShiftRow(this)" title="${t('schedule.removeShift')}"> <i class="fas fa-times"></i> </button>`;
   container.appendChild(shiftDiv);
   const centerSelect = shiftDiv.querySelector('.shift-center');
   populateCenterDropdown(centerSelect, shiftData?.center || '');
@@ -1655,7 +1656,7 @@ function openEditModal(empId, dateStr) {
   const dow = dateObj.getDay();
   document.getElementById('modalTitle').textContent = t('schedule.modalTitle');
   document.getElementById('modalDateInfo').innerHTML = `
-      <strong>${emp?.englishName || 'Unknown'}</strong> — 
+      <strong>${emp?.englishName || t('common.unknown')}</strong> — 
       ${DAY_NAMES[dow]}, ${dateObj.getDate()} ${MONTH_NAMES[dateObj.getMonth()]} ${dateObj.getFullYear()}
   `;
   document.getElementById('shiftsContainer').innerHTML = '';
@@ -2849,7 +2850,7 @@ function renderAdminMobileView() {
     });
 
     if (filtered.length === 0) {
-        listView.innerHTML = `<div class="admin-mobile-empty">No employees found.</div>`;
+        listView.innerHTML = `<div class="admin-mobile-empty">${t('schedule.noEmployeesFound')}</div>`;
         return;
     }
 
@@ -2860,7 +2861,7 @@ function renderAdminMobileView() {
         const termsLabel = emp.terms === 'Full-time' ? 'FT' : 'PT';
         card.innerHTML = `
             <div class="admin-mobile-card-main">
-                <div class="admin-mobile-card-name">${emp.englishName || 'Unknown'}</div>
+                <div class="admin-mobile-card-name">${emp.englishName || t('common.unknown')}</div>
                 <div class="admin-mobile-card-role">${getEmpPositions(emp).join(', ') || ''}</div>
             </div>
             <span class="emp-terms ${termsClass}">${termsLabel}</span>
@@ -2886,7 +2887,7 @@ function openAdminMobileDetail(empId) {
     detailView.classList.remove('hidden'); 
     detailView.style.display = '';
 
-    detailView.querySelector('.admin-mobile-emp-name').textContent = emp.englishName || 'Unknown';
+    detailView.querySelector('.admin-mobile-emp-name').textContent = emp.englishName || t('common.unknown');
     detailView.querySelector('.admin-mobile-emp-role').textContent = getEmpPositions(emp).join(', ');
 
     renderAdminMobileCalendar();
@@ -3101,7 +3102,7 @@ function renderCenterMobileView() {
             : `<span class="no-shift">${t('schedule.noShiftToday')}</span>`;
         card.innerHTML = `
             <div class="admin-mobile-card-main">
-                <div class="admin-mobile-card-name">${emp.englishName || 'Unknown'}</div>
+                <div class="admin-mobile-card-name">${emp.englishName || t('common.unknown')}</div>
                 <div class="admin-mobile-card-role">${getEmpPositions(emp).join(', ') || ''}</div>
                 <div class="center-mobile-slots">🕐 ${slotsHTML}</div>
             </div>
@@ -3150,7 +3151,7 @@ function openCenterMobileDetail(empId) {
     listView.style.display = 'none';
     detailView.classList.remove('hidden');
     detailView.style.display = '';
-    detailView.querySelector('.admin-mobile-emp-name').textContent = emp.englishName || 'Unknown';
+    detailView.querySelector('.admin-mobile-emp-name').textContent = emp.englishName || t('common.unknown');
     detailView.querySelector('.admin-mobile-emp-role').textContent = getEmpPositions(emp).join(', ');
     renderCenterMobileCalendar();
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -3453,7 +3454,7 @@ function updateJpegPreview() {
 async function handleExportJpegConfirm() {
   const startStr = document.getElementById('jpegStartDate')?.value;
   if (!startStr) {
-    alert('Please choose a start date for the export.');
+    alert(t('schedule.chooseStartDate'));
     return;
   }
   const days = getSelectedJpegDuration();
@@ -3527,7 +3528,7 @@ function openExportModal() {
         label.style.cursor = 'pointer';
         label.style.display = 'flex';
         label.style.alignItems = 'center';
-        label.innerHTML = `<input type="checkbox" value="${emp.uid}" style="margin-right:6px; accent-color: var(--primary-dark);"> ${emp.englishName || 'Unknown'}`;
+        label.innerHTML = `<input type="checkbox" value="${emp.uid}" style="margin-right:6px; accent-color: var(--primary-dark);"> ${emp.englishName || t('common.unknown')}`;
         container.appendChild(label);
     });
     
@@ -3545,7 +3546,7 @@ function closeExportModal() {
 function handleExportExcel() {
     const monthPicker = document.getElementById('exportMonthPicker');
     if (!monthPicker.value) {
-        alert('Please select a month and year.');
+        alert(t('schedule.selectMonthYearAlert'));
         return;
     }
     
@@ -3562,7 +3563,7 @@ function handleExportExcel() {
             selectedEmpIds.push(cb.value);
         });
         if (selectedEmpIds.length === 0) {
-            alert('Please select at least one employee.');
+            alert(t('schedule.selectAtLeastOneEmp'));
             return;
         }
     }
@@ -3571,7 +3572,7 @@ function handleExportExcel() {
     const aoa = []; 
     
     // Header Row
-    const header = ['Employee Name', 'Role', 'Terms'];
+    const header = [t('schedule.excelColName'), t('schedule.excelColRole'), t('schedule.excelColTerms')];
     for (let d = 1; d <= daysInMonth; d++) {
         header.push(`${d}`);
     }
@@ -3583,7 +3584,7 @@ function handleExportExcel() {
         if (!emp) return;
         
         const row = [
-            emp.englishName || 'Unknown',
+            emp.englishName || t('common.unknown'),
             getEmpPositions(emp).join(', '),
             emp.terms || ''
         ];
@@ -3617,7 +3618,7 @@ function handleExportExcel() {
                             let centerAbbr = '';
                             if (s.type === 'work' && s.center) {
                                 if (s.center === 'other') {
-                                    centerAbbr = s.otherDesc ? ` (${s.otherDesc})` : ' (Other)';
+                                    centerAbbr = s.otherDesc ? ` (${s.otherDesc})` : ` (${t('schedule.centerOther')})`;
                                 } else {
                                     centerAbbr = ` (${getCenterAbbr(s.center)})`;
                                 }
@@ -3636,7 +3637,7 @@ function handleExportExcel() {
     
     // Check if SheetJS is loaded
     if (typeof XLSX === 'undefined') {
-        alert('Excel export library (SheetJS) is not loaded. Please check your internet connection or refresh the page.');
+        alert(t('schedule.excelLibNotLoaded'));
         return;
     }
     

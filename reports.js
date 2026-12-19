@@ -39,10 +39,10 @@ function showConfirm(title, message, options = {}) {
             return;
         }
 
-        titleEl.textContent = title || 'Are you sure?';
+        titleEl.textContent = title || t('reports.confirmDefaultTitle');
         msgEl.textContent = message || '';
-        okBtn.textContent = options.okText || 'Confirm';
-        cancelBtn.textContent = options.cancelText || 'Cancel';
+        okBtn.textContent = options.okText || t('reports.confirmDefaultOk');
+        cancelBtn.textContent = options.cancelText || t('common.cancel');
         okBtn.classList.toggle('danger', options.danger === true);
         overlay.classList.remove('hidden');
 
@@ -228,6 +228,19 @@ function initializeReports() {
         return String(str).replace(/[&<>"']/g, (c) => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+    }
+
+    function subjectLabel(name) {
+        const map = {
+            'Math': 'reports.subjMath',
+            'Chinese': 'reports.subjChinese',
+            'Chinese (Trad)': 'reports.subjChineseTrad',
+            'Chinese (Simp)': 'reports.subjChineseSimp',
+            'English ERP': 'reports.subjEnglishErp',
+            'English EFL': 'reports.subjEnglishEfl',
+            'Pencil': 'reports.subjPencil'
+        };
+        return map[name] ? t(map[name]) : (name || '-');
     }
 
     function studentMatchesQuery(s, query) {
@@ -449,7 +462,7 @@ function initializeReports() {
                 <input type="text" class="report-input test-score" value="${scoreVal}" placeholder="${t('reports.phScore')}" title="${t('reports.phScore')}">
                 <input type="text" class="report-input test-time" value="${timeVal ?? ''}" placeholder="${t('reports.phTime')}" title="${t('reports.phTime')}" inputmode="text">
                 <input type="text" class="report-input test-group" value="${groupVal}" placeholder="${t('reports.phGroup')}" title="${t('reports.phGroup')}">
-                <button type="button" class="remove-at-btn" title="Remove AT">✕</button>
+                <button type="button" class="remove-at-btn" title="${t('reports.removeATTitle')}">✕</button>
             </div>
         `;
     }
@@ -757,7 +770,7 @@ function initializeReports() {
                         <td>${s.nameCn || '-'}</td>
                         <td>${s.namePinyin || s.nickname || '-'}</td>
                         <td>${s.grade || '-'}</td>
-                        <td>${sub.name || '-'}</td>
+                        <td>${sub.name ? subjectLabel(sub.name) : '-'}</td>
                         <td>${createInput(prevLevel, 'pencil-prev-level', true)}</td>
                         <td>${createInput(prevWS, 'pencil-prev-ws', true, 'number')}</td>
                         <td>${createInput(pencilLevel, 'pencil-level')}</td>
@@ -801,7 +814,7 @@ function initializeReports() {
         table.dataset.subject = isPencil ? 'Pencil' : subName;
         const captionText = isPencil
             ? t('reports.pencilReportCaption', { month })
-            : t('reports.progressReportCaption', { subject: subName, month });
+            : t('reports.progressReportCaption', { subject: subjectLabel(subName), month });
         table.innerHTML = `
             <caption>${captionText}</caption>
             ${getTheadHTML(isPencil)}
@@ -866,17 +879,17 @@ function initializeReports() {
             card.dataset.nameCn = s.nameCn || '-';
             card.dataset.namePinyin = s.namePinyin || s.nickname || '-';
             card.dataset.grade = s.grade || '-';
-            card.dataset.subjectLabel = sub.name || subName;
+            card.dataset.subjectLabel = subjectLabel(sub.name || subName);
             const nameCn = s.nameCn || '-';
             const namePinyin = s.namePinyin || s.nickname || '-';
             const studentNumber = s.studentNumber || '-';
             const grade = s.grade || '-';
-            const subjectLabel = sub.name || subName;
+            const displaySubject = subjectLabel(sub.name || subName);
             const headerHTML = `
                 <div class="report-card-header">
                     <div class="report-card-title">
                         <span class="report-card-name">${nameCn}</span>
-                        <span class="report-card-subject">${subjectLabel}</span>
+                        <span class="report-card-subject">${displaySubject}</span>
                     </div>
                     <div class="report-card-meta">
                         <span>${t('reports.thStudentNo')}: ${studentNumber}</span>
@@ -957,7 +970,7 @@ function initializeReports() {
         const isPencilSection = subName === 'Pencil';
         const captionText = isPencilSection
             ? t('reports.pencilReportCaption', { month })
-            : t('reports.progressReportCaption', { subject: subName, month });
+            : t('reports.progressReportCaption', { subject: subjectLabel(subName), month });
         const heading = document.createElement('h2');
         heading.className = 'mobile-report-caption';
         heading.textContent = captionText;
@@ -1001,7 +1014,7 @@ function initializeReports() {
 
             const captionText = group.isPencil
                 ? t('reports.pencilReportCaption', { month })
-                : t('reports.progressReportCaption', { subject: group.subjectKey, month });
+                : t('reports.progressReportCaption', { subject: subjectLabel(group.subjectKey), month });
 
             table.innerHTML = `
                 <caption>${captionText}</caption>
@@ -1024,7 +1037,7 @@ function initializeReports() {
                             <td>${card.dataset.nameCn || '-'}</td>
                             <td>${card.dataset.namePinyin || '-'}</td>
                             <td>${card.dataset.grade || '-'}</td>
-                            <td>${card.dataset.subjectLabel || 'Pencil'}</td>
+                            <td>${card.dataset.subjectLabel || subjectLabel('Pencil')}</td>
                             <td>${createPrintInput(pencilPrevLevel, 'pencil-prev-level')}</td>
                             <td>${createPrintInput(pencilPrevWS, 'pencil-prev-ws', 'number')}</td>
                             <td>${createPrintInput(pencilLevel, 'pencil-level')}</td>

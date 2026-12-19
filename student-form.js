@@ -135,10 +135,10 @@ function showConfirm(title, message, options = {}) {
             return;
         }
 
-        titleEl.textContent = title || 'Are you sure?';
+        titleEl.textContent = title || t('studentForm.confirmDefaultTitle');
         msgEl.textContent = message || '';
-        okBtn.textContent = options.okText || 'Confirm';
-        cancelBtn.textContent = options.cancelText || 'Cancel';
+        okBtn.textContent = options.okText || t('studentForm.confirmDefaultOk');
+        cancelBtn.textContent = options.cancelText || t('common.cancel');
 
         // Style the OK button
         okBtn.classList.toggle('danger', options.danger === true);
@@ -190,6 +190,41 @@ function showConfirm(title, message, options = {}) {
 function initApp() {
     const SUBJECTS = ['Math', 'Chinese (Trad)', 'Chinese (Simp)', 'English ERP', 'English EFL'];
     const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const SUBJECT_KEY_MAP = {
+        'Math': 'studentForm.subjects.math',
+        'Chinese (Trad)': 'studentForm.subjects.chineseTrad',
+        'Chinese (Simp)': 'studentForm.subjects.chineseSimp',
+        'English ERP': 'studentForm.subjects.englishErp',
+        'English EFL': 'studentForm.subjects.englishEfl'
+    };
+    const DAY_FULL_KEY_MAP = {
+        'Monday': 'studentForm.daysFull.mon',
+        'Tuesday': 'studentForm.daysFull.tue',
+        'Wednesday': 'studentForm.daysFull.wed',
+        'Thursday': 'studentForm.daysFull.thu',
+        'Friday': 'studentForm.daysFull.fri',
+        'Saturday': 'studentForm.daysFull.sat',
+        'Sunday': 'studentForm.daysFull.sun'
+    };
+    const STATUS_KEY_MAP = {
+        'current': 'studentForm.current',
+        'inquiry': 'studentForm.inquiry',
+        'pause': 'studentForm.pause',
+        'drop': 'studentForm.drop',
+        'completer': 'studentForm.completer'
+    };
+    function subjectLabel(name) {
+        const key = SUBJECT_KEY_MAP[name];
+        return key ? t(key) : (name || '');
+    }
+    function dayLabel(day) {
+        const key = DAY_FULL_KEY_MAP[day];
+        return key ? t(key) : (day || '');
+    }
+    function statusLabel(st) {
+        const key = STATUS_KEY_MAP[String(st || '').toLowerCase()];
+        return key ? t(key) : (st || '');
+    }
     const SUBJECT_COLORS = {
         'Math': 'subj-Math', 'Chinese (Trad)': 'subj-Chinese', 'Chinese (Simp)': 'subj-Chinese',
         'English ERP': 'subj-ERP', 'English EFL': 'subj-EFL'
@@ -526,7 +561,7 @@ function initApp() {
                 </div>
                 <div class="sibling-tags">
                     <span class="sibling-relationship">${relationshipLabel(info.relationship)}</span>
-                    ${status ? `<span class="sibling-status">${status}</span>` : ''}
+                    ${status ? `<span class="sibling-status">${statusLabel(status)}</span>` : ''}
                     ${centerAbbr ? `<span class="sibling-status" title="${(s?.centerName || '').replace(/"/g, '&quot;')}">🏫 ${centerAbbr}</span>` : ''}
                 </div>
             </div>
@@ -589,7 +624,7 @@ function initApp() {
 
             const cn = document.createElement('span');
             cn.className = 'student-name-cn';
-            cn.textContent = s.nameCn || 'N/A';
+            cn.textContent = s.nameCn || t('studentForm.na');
 
             const py = document.createElement('span');
             py.className = 'student-name-pinyin';
@@ -601,7 +636,7 @@ function initApp() {
             const right = document.createElement('span');
             right.className = 'student-grade';
             const centerAbbr = s.centerId !== centerId ? getCenterAbbr(s.centerName) : '';
-            right.textContent = [s.grade, centerAbbr, s.status].filter(Boolean).join(' • ');
+            right.textContent = [s.grade, centerAbbr, statusLabel(s.status)].filter(Boolean).join(' • ');
 
             li.appendChild(nameContainer);
             li.appendChild(right);
@@ -859,7 +894,7 @@ function initApp() {
     const studentId = urlParams.get('id');
     const isEdit = !!studentId;
     const formTitleEl = document.getElementById('formTitle');
-    if (formTitleEl) formTitleEl.textContent = isEdit ? '✏️ Edit Student' : t('studentForm.addStudent');
+    if (formTitleEl) formTitleEl.textContent = isEdit ? t('studentForm.editStudent') : t('studentForm.addStudent');
 
     const returnUrl = urlParams.get('returnUrl') || 'students.html';
 
@@ -977,7 +1012,7 @@ function initApp() {
                 nameContainer.className = 'student-name-container';
                 const cnSpan = document.createElement('span');
                 cnSpan.className = 'student-name-cn';
-                cnSpan.textContent = s.nameCn || 'N/A';
+                cnSpan.textContent = s.nameCn || t('studentForm.na');
                 const pySpan = document.createElement('span');
                 pySpan.className = 'student-name-pinyin';
                 pySpan.textContent = s.namePinyin || '';
@@ -1212,17 +1247,17 @@ function initApp() {
         const statuses = Array.from(document.querySelectorAll('.subject-entry')).map(e => e.querySelector('.status')?.value || 'drop');
         const overall = document.getElementById('overallStatus');
         if (!overall) return;
-        if (statuses.length === 0) { overall.value = 'Drop'; return; }
+        if (statuses.length === 0) { overall.value = statusLabel('drop'); return; }
         const hasCurrent = statuses.some(s => s === 'current');
         const hasInquiry = statuses.some(s => s === 'inquiry');
         const allDrop = statuses.every(s => s === 'drop');
         const allFinished = statuses.every(s => s === 'drop' || s === 'completer');
         const hasCompleter = statuses.some(s => s === 'completer');
-        if (hasCurrent) overall.value = 'Current';
-        else if (hasInquiry) overall.value = 'Inquiry';
-        else if (allDrop) overall.value = 'Drop';
-        else if (allFinished && hasCompleter) overall.value = 'Completer';
-        else overall.value = 'Pause';
+        if (hasCurrent) overall.value = statusLabel('current');
+        else if (hasInquiry) overall.value = statusLabel('inquiry');
+        else if (allDrop) overall.value = statusLabel('drop');
+        else if (allFinished && hasCompleter) overall.value = statusLabel('completer');
+        else overall.value = statusLabel('pause');
     }
 
     function updateCurrentLevelsSummary() {
@@ -1249,8 +1284,8 @@ function initApp() {
                 else if (subjectName.includes('EFL')) colorClass = 'subj-EFL';
             }
             html += `<div style="background:#f8f9fa; padding:0.75rem; border-radius:8px; border-left:4px solid var(--primary);">
-                <div style="font-size:0.85rem; color:var(--text-light); margin-bottom:0.25rem; text-transform:capitalize;">
-                    ${subjectName} <span style="font-size:0.75rem; color:#888;">(${status})</span>
+                <div style="font-size:0.85rem; color:var(--text-light); margin-bottom:0.25rem;">
+                    ${subjectLabel(subjectName)} <span style="font-size:0.75rem; color:#888;">(${statusLabel(status)})</span>
                 </div>
                 <div class="slot-pill ${colorClass}" style="margin:0; min-width:auto; padding:0.4rem 0.8rem; font-size:0.9rem; display:inline-block; ${pillStyle}">
                     ${currentLevel}
@@ -1361,8 +1396,8 @@ function initApp() {
         }
         if (meta) {
             meta.textContent = audioPortalSyncedAt
-                ? `Synced: ${new Date(audioPortalSyncedAt).toLocaleString()}`
-                : 'Not yet synced — click Save Student';
+                ? t('studentForm.audioSyncedAt', { time: new Date(audioPortalSyncedAt).toLocaleString() })
+                : t('studentForm.audioNotSynced');
         }
         if (audioActivityLoadedForId === sid) return;
         audioActivityLoadedForId = sid;
@@ -1370,7 +1405,7 @@ function initApp() {
             const snap = await get(ref(db, `publicAudioProgress/${sid}`));
             card.classList.remove('hidden');
             if (!snap.exists()) {
-                body.innerHTML = `<p class="hint" style="grid-column:1/-1;margin:0;">No listening activity recorded yet.</p>`;
+                body.innerHTML = `<p class="hint" style="grid-column:1/-1;margin:0;">${t('studentForm.audioNoActivity')}</p>`;
                 return;
             }
             const p = snap.val() || {};
@@ -1380,14 +1415,14 @@ function initApp() {
             const streak = Number(p.streak?.current || 0);
             const lastLogin = p.lastLoginAt ? new Date(p.lastLoginAt).toLocaleDateString() : '—';
             const lastTrack = p.lastPlayed?.title
-                ? `${p.lastPlayed.subject || ''} ${p.lastPlayed.level || ''} · ${p.lastPlayed.title}`
+                ? `${subjectLabel(p.lastPlayed.subject || '')} ${p.lastPlayed.level || ''} · ${p.lastPlayed.title}`
                 : '—';
             body.innerHTML = `
-                <div class="ap-stat-tile"><div class="ap-stat-num">${completedCount}</div><div class="ap-stat-lbl">Tracks Completed</div></div>
-                <div class="ap-stat-tile"><div class="ap-stat-num">${totalMins} min</div><div class="ap-stat-lbl">Total Listening</div></div>
-                <div class="ap-stat-tile"><div class="ap-stat-num">🔥 ${streak}d</div><div class="ap-stat-lbl">Practice Streak</div></div>
-                <div class="ap-stat-tile"><div class="ap-stat-num" style="font-size:0.95rem;">${lastLogin}</div><div class="ap-stat-lbl">Last Active</div></div>
-                <div class="ap-stat-tile" style="grid-column:1/-1;text-align:left;"><div class="ap-stat-lbl">Last Played Track</div><div style="font-weight:600;color:#0f172a;margin-top:0.2rem;font-size:0.88rem;">${apEscapeHtml(lastTrack)}</div></div>
+                <div class="ap-stat-tile"><div class="ap-stat-num">${completedCount}</div><div class="ap-stat-lbl">${t('studentForm.audioTracksCompleted')}</div></div>
+                <div class="ap-stat-tile"><div class="ap-stat-num">${t('studentForm.audioMinutes', { count: totalMins })}</div><div class="ap-stat-lbl">${t('studentForm.audioTotalListening')}</div></div>
+                <div class="ap-stat-tile"><div class="ap-stat-num">🔥 ${t('studentForm.audioStreakDays', { count: streak })}</div><div class="ap-stat-lbl">${t('studentForm.audioPracticeStreak')}</div></div>
+                <div class="ap-stat-tile"><div class="ap-stat-num" style="font-size:0.95rem;">${lastLogin}</div><div class="ap-stat-lbl">${t('studentForm.audioLastActive')}</div></div>
+                <div class="ap-stat-tile" style="grid-column:1/-1;text-align:left;"><div class="ap-stat-lbl">${t('studentForm.audioLastPlayedTrack')}</div><div style="font-weight:600;color:#0f172a;margin-top:0.2rem;font-size:0.88rem;">${apEscapeHtml(lastTrack)}</div></div>
             `;
         } catch (err) {
             console.warn('Audio progress load skipped:', err);
@@ -1411,22 +1446,22 @@ function initApp() {
         if (ev.status === 'active') {
             banner.classList.add('ap-banner-ok');
             if (ev.portalOnly) {
-                banner.innerHTML = `✅ <span><strong>Student Portal Ready (Profile &amp; Progress):</strong> This student can sign in to view their details &amp; Math progress. Audio exercises apply to English (EFL/ERP) &amp; Chinese.</span>`;
+                banner.innerHTML = `✅ <span><strong>${t('studentForm.audioBannerPortalOnlyTitle')}</strong> ${t('studentForm.audioBannerPortalOnlyBody')}</span>`;
             } else {
-                banner.innerHTML = `✅ <span><strong>Ready &amp; Active:</strong> Portal profile, progress &amp; locked audio levels will sync in real time when you click <strong>Save Student</strong>. Changing Current Level in Reports will never overwrite Audio Levels.</span>`;
+                banner.innerHTML = `✅ <span><strong>${t('studentForm.audioBannerActiveTitle')}</strong> ${t('studentForm.audioBannerActiveBody')}</span>`;
             }
         } else if (ev.status === 'missing_email') {
             banner.classList.add('ap-banner-warn');
-            banner.innerHTML = `⚠️ <span><strong>No Email in System:</strong> Please ask the parent for their email and enter it in the <strong>Contact Info</strong> tab — no other way to log in.</span>`;
+            banner.innerHTML = `⚠️ <span><strong>${t('studentForm.audioBannerMissingEmailTitle')}</strong> ${t('studentForm.audioBannerMissingEmailBody')}</span>`;
         } else if (ev.status === 'missing_pin') {
             banner.classList.add('ap-banner-warn');
-            banner.innerHTML = `⚠️ <span><strong>Missing Password Digits:</strong> Add Mom's (or Dad's) phone number in <strong>Contact Info</strong>, or set a Custom Password Override below.</span>`;
+            banner.innerHTML = `⚠️ <span><strong>${t('studentForm.audioBannerMissingPinTitle')}</strong> ${t('studentForm.audioBannerMissingPinBody')}</span>`;
         } else if (ev.status === 'disabled') {
             banner.classList.add('ap-banner-muted');
-            banner.innerHTML = `⏸️ <span><strong>Portal Disabled:</strong> Toggle <strong>Portal Active</strong> on and click Save to re-enable access.</span>`;
+            banner.innerHTML = `⏸️ <span><strong>${t('studentForm.audioBannerDisabledTitle')}</strong> ${t('studentForm.audioBannerDisabledBody')}</span>`;
         } else {
             banner.classList.add('ap-banner-muted');
-            banner.innerHTML = `ℹ️ <span><strong>Not Eligible:</strong> Student Portal is for Current enrolled students.</span>`;
+            banner.innerHTML = `ℹ️ <span><strong>${t('studentForm.audioBannerNotEligibleTitle')}</strong> ${t('studentForm.audioBannerNotEligibleBody')}</span>`;
         }
 
         // Credentials preview
@@ -1435,19 +1470,19 @@ function initApp() {
                 userEl.textContent = ev.email;
                 userEl.classList.remove('ap-cred-missing');
             } else {
-                userEl.textContent = 'Missing — Ask parent for email';
+                userEl.textContent = t('studentForm.audioMissingEmail');
                 userEl.classList.add('ap-cred-missing');
             }
         }
         if (pinEl) {
             if (ev.pin) {
                 const srcLabel = ev.pinSource === 'custom'
-                    ? 'Custom Override'
-                    : (ev.pinSource === 'mom' ? 'Mom Phone' : 'Dad Phone');
+                    ? t('studentForm.audioPinSourceCustom')
+                    : (ev.pinSource === 'mom' ? t('studentForm.audioPinSourceMom') : t('studentForm.audioPinSourceDad'));
                 pinEl.innerHTML = `${apEscapeHtml(ev.pin)} <span class="ap-pin-source">${srcLabel}</span>`;
                 pinEl.classList.remove('ap-cred-missing');
             } else {
-                pinEl.textContent = 'No 4-digit phone found';
+                pinEl.textContent = t('studentForm.audioMissingPin');
                 pinEl.classList.add('ap-cred-missing');
             }
         }
@@ -1458,7 +1493,7 @@ function initApp() {
 
         // Subject audio level pickers (strictly locked to audioPortal.levels once initialized)
         if (!ev.eligibleSubjects.length) {
-            levelsBox.innerHTML = `<p class="hint" style="margin:0;">Audio exercises apply to Current English (EFL/ERP) and Chinese (Trad/Simp) subjects. Math-only students still get full Profile &amp; Progress access on the Student Portal.</p>`;
+            levelsBox.innerHTML = `<p class="hint" style="margin:0;">${t('studentForm.audioNoEligibleSubjects')}</p>`;
         } else {
             levelsBox.innerHTML = ev.eligibleSubjects.map(sub => {
                 const cfg = AUDIO_SUBJECTS[sub.name];
@@ -1468,22 +1503,22 @@ function initApp() {
                 const chosen = normalizeAudioLevel(sub.name, rawChosen);
                 const unlocked = chosen ? getUnlockedLevels(sub.name, chosen) : [];
                 const hasCustomChosen = chosen && !cfg.levels.includes(chosen);
-                const opts = `<option value="">-- Select Level --</option>`
+                const opts = `<option value="">${t('studentForm.audioSelectLevel')}</option>`
                     + (hasCustomChosen ? `<option value="${apEscapeHtml(chosen)}" selected>${apEscapeHtml(chosen)}</option>` : '')
                     + cfg.levels.map(lv =>
                         `<option value="${lv}" ${lv === chosen ? 'selected' : ''}>${lv}</option>`
                     ).join('');
                 const unlockText = unlocked.length
-                    ? `🔒 Locked Audio Access (${unlocked.length} level${unlocked.length > 1 ? 's' : ''}): <strong>${unlocked[0]} → ${unlocked[unlocked.length - 1]}</strong>`
-                    : '⚠️ Select an audio level to unlock tracks (not auto-overwritten by Reports)';
+                    ? `${t('studentForm.audioLockedAccess', { count: unlocked.length })} <strong>${unlocked[0]} → ${unlocked[unlocked.length - 1]}</strong>`
+                    : t('studentForm.audioSelectLevelWarn');
                 return `
                   <div class="ap-subj-card" style="border-left-color:${cfg.color};">
                     <div class="ap-subj-top">
-                      <span class="ap-subj-name">${apEscapeHtml(sub.name)}</span>
-                      <span class="ap-subj-cur">Academic Current Level: <strong>${apEscapeHtml(sub.currentLevel || sub.startLevel || 'Not set')}</strong></span>
+                      <span class="ap-subj-name">${apEscapeHtml(subjectLabel(sub.name))}</span>
+                      <span class="ap-subj-cur">${t('studentForm.audioAcademicLevel')} <strong>${apEscapeHtml(sub.currentLevel || sub.startLevel || t('studentForm.notSet'))}</strong></span>
                     </div>
                     <div class="ap-subj-controls">
-                      <label>Audio Level:</label>
+                      <label>${t('studentForm.audioLevelLabel')}</label>
                       <select class="ap-level-select" data-subject="${apEscapeHtml(sub.name)}">${opts}</select>
                     </div>
                     <div class="ap-unlock-preview">${unlockText}</div>
@@ -1537,7 +1572,7 @@ function initApp() {
         });
         if (updatedCount) audioPortalState.levelsInitialized = true;
         renderAudioPortalTab();
-        showToast(updatedCount ? 'Matched Audio Levels to Current Level(s)' : 'No Current Level set in Subjects tab yet', updatedCount ? 'success' : 'info');
+        showToast(updatedCount ? t('studentForm.audioMatchedLevels') : t('studentForm.audioNoCurrentLevel'), updatedCount ? 'success' : 'info');
     });
 
     document.getElementById('audioCopyCredsBtn')?.addEventListener('click', async () => {
@@ -1547,9 +1582,9 @@ function initApp() {
         const msg = buildParentShareMessage(draft, ev);
         try {
             await navigator.clipboard.writeText(msg);
-            showToast('📋 Copied parent login instructions!', 'success');
+            showToast(t('studentForm.audioCopied'), 'success');
         } catch {
-            prompt('Copy login details:', msg);
+            prompt(t('studentForm.audioCopyPrompt'), msg);
         }
     });
 
@@ -1958,7 +1993,12 @@ function renderSchedule() {
             if (btn && status !== 'drop' && status !== 'pause' && status !== 'completer') btn.style.display = 'inline-block';
             return;
         }
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const months = [
+            t('studentForm.months.jan'), t('studentForm.months.feb'), t('studentForm.months.mar'),
+            t('studentForm.months.apr'), t('studentForm.months.may'), t('studentForm.months.jun'),
+            t('studentForm.months.jul'), t('studentForm.months.aug'), t('studentForm.months.sep'),
+            t('studentForm.months.oct'), t('studentForm.months.nov'), t('studentForm.months.dec')
+        ];
         let text = '';
         if (prType === 'drop') {
             const val = entry.querySelector('.pr-drop-month-year')?.value;
@@ -1967,7 +2007,11 @@ function renderSchedule() {
                 const parts = val.split('-');
                 const m = parts[1];
                 const y = parts[0];
-                text = `⚠️ Drop requested for ${m ? months[parseInt(m, 10) - 1] : ''} ${y}. Reason: ${reason}`;
+                text = t('studentForm.prDropBanner', {
+                    month: m ? (months[parseInt(m, 10) - 1] || '') : '',
+                    year: y,
+                    reason: reason || ''
+                });
             }
         } else {
             const fmVal = entry.querySelector('.pr-pause-from-month-year')?.value;
@@ -1976,7 +2020,13 @@ function renderSchedule() {
             let fm = '', fy = '', tm = '', ty = '';
             if (fmVal) { const p = fmVal.split('-'); fy = p[0]; fm = months[parseInt(p[1], 10) - 1] || ''; }
             if (tmVal) { const p = tmVal.split('-'); ty = p[0]; tm = months[parseInt(p[1], 10) - 1] || ''; }
-            text = `⚠️ Pause requested from ${fm} ${fy} to ${tm} ${ty}. Reason: ${reason}`;
+            text = t('studentForm.prPauseBanner', {
+                fromMonth: fm,
+                fromYear: fy,
+                toMonth: tm,
+                toYear: ty,
+                reason: reason || ''
+            });
         }
         if (banner) {
             banner.querySelector('.banner-text').textContent = text;
@@ -2366,7 +2416,7 @@ function renderSchedule() {
             const isUsed = usedSubjects.has(s) && !isSelected;
             const disabled = isUsed ? 'disabled' : '';
             const hint = isUsed ? t('studentForm.addedHint') : '';
-            optionsHTML += `<option value="${s}" ${isSelected ? 'selected' : ''} ${disabled}>${s}${hint}</option>`;
+            optionsHTML += `<option value="${s}" ${isSelected ? 'selected' : ''} ${disabled}>${subjectLabel(s)}${hint}</option>`;
         });
         subjectSelect.innerHTML = optionsHTML;
     }
@@ -2445,7 +2495,7 @@ function renderSchedule() {
                     ${SUBJECTS.map(s => {
                         const isSelected = data.name === s;
                         const isUsed = usedSubjects.has(s) && !isSelected;
-                        return `<option value="${s}" ${isSelected ? 'selected' : ''} ${isUsed ? 'disabled' : ''}>${s}${isUsed ? t('studentForm.addedHint') : ''}</option>`;
+                        return `<option value="${s}" ${isSelected ? 'selected' : ''} ${isUsed ? 'disabled' : ''}>${subjectLabel(s)}${isUsed ? t('studentForm.addedHint') : ''}</option>`;
                     }).join('')}
                  </select>
              </div>
@@ -2636,7 +2686,7 @@ function renderSchedule() {
             const otherStatusEl = otherEntry?.querySelector('.status');
             const otherStatus = otherStatusEl?.value;
             if (s.value === selected && !isInactive(otherStatus) && !isInactive(currentStatus)) {
-                showError(`${selected}${t('studentForm.subjectAlreadyAdded')}`);
+                showError(`${subjectLabel(selected)} ${t('studentForm.subjectAlreadyAdded')}`);
                 currentSelect.value = ''; return;
             }
             if (['English ERP', 'English EFL'].includes(selected) && ['English ERP', 'English EFL'].includes(s.value)) {
@@ -2680,7 +2730,7 @@ function renderSchedule() {
             const st = subjectEntry?.querySelector('.status')?.value;
             if (st === 'drop' || st === 'completer') continue;
             if (row.querySelector('.ts-day')?.value === day && row.querySelector('.ts-hour')?.value === hour && row.querySelector('.ts-min')?.value === min) {
-                return subjectEntry?.querySelector('.subject-name')?.value || 'another subject';
+                return subjectEntry?.querySelector('.subject-name')?.value || t('studentForm.anotherSubject');
             }
         }
         return false;
@@ -2708,7 +2758,7 @@ function renderSchedule() {
                     ${centerOptions}
                 </select> 
             </div>
-            <div> <label>${t('studentForm.day')}</label> <select class="ts-day" required>${DAYS.map(d => `<option value="${d}" ${data.day === d ? 'selected' : ''}>${d}</option>`).join('')}</select> </div>
+            <div> <label>${t('studentForm.day')}</label> <select class="ts-day" required>${DAYS.map(d => `<option value="${d}" ${data.day === d ? 'selected' : ''}>${dayLabel(d)}</option>`).join('')}</select> </div>
             <div> <label>${t('studentForm.time24h')}</label> <div class="time-input-group"> <select class="ts-hour" required>${getHourOptions(h, day)}</select> <span class="time-separator">:</span> <select class="ts-min" required>${getMinuteOptions(m)}</select> </div> </div>
             <div class="remove-timeslot-wrapper"> <button type="button" class="remove-ts-btn" title="${t('studentForm.remove')}">×</button> </div>`;
         const daySel = row.querySelector('.ts-day');
@@ -2717,7 +2767,7 @@ function renderSchedule() {
         const checkConflict = () => {
             if (!daySel?.value || !hourSel?.value || !minSel?.value) return;
             const conflict = isTimeslotGloballyUsed(daySel.value, hourSel.value, minSel.value, row);
-            if (conflict) showError(`${t('studentForm.timeslotConflict')}${daySel.value} ${hourSel.value}:${minSel.value} booked for ${conflict}.`);
+            if (conflict) showError(t('studentForm.timeslotConflict', { day: dayLabel(daySel.value), time: `${hourSel.value}:${minSel.value}`, subject: subjectLabel(conflict) }));
         };
         if (daySel) daySel.addEventListener('change', e => {
             if (hourSel) hourSel.innerHTML = getHourOptions(hourSel.value, e.target.value);
@@ -2741,14 +2791,14 @@ function renderSchedule() {
         if (!tbody) return;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-        <td data-label="Subject"> <select class="dt-subject" required style="width:100%; padding:0.5rem;"> <option value="">${t('studentForm.selectSubject')}</option>${SUBJECTS.map(s => `<option value="${s}" ${data.subject === s ? 'selected' : ''}>${s}</option>`).join('')}</select> </td>
-        <td data-label="Date"> <input type="date" class="dt-date" value="${data.date || ''}" required style="width:100%; padding:0.5rem;"> </td>
-        <td data-label="Timeslot"> <input type="time" class="dt-timeslot" value="${data.DTtimeslot || ''}" style="width:100%; padding:0.5rem;"> </td>
-        <td data-label="Test"> <input type="text" class="dt-test" placeholder="${t('studentForm.dtTestPlaceholder')}" value="${data.test || ''}" required style="width:100%; padding:0.5rem;"> </td>
-        <td data-label="Score"> <input type="text" class="dt-score" placeholder="${t('studentForm.dtScorePlaceholder')}" value="${data.score || ''}" required style="width:100%; padding:0.5rem;"> </td>
-        <td data-label="Time"> <input type="text" class="dt-time" placeholder="e.g. 20/30" value="${data.time || ''}" required style="width:100%; padding:0.5rem;" title="Format: minutes taken / time limit (e.g. 20/30)"> </td>
-        <td data-label="Suggested"> <input type="text" class="dt-suggested" placeholder="${t('studentForm.dtLevelPlaceholder')}" value="${data.suggestedStart || ''}" style="width:100%; padding:0.5rem;"> </td>
-        <td data-label="Actual"> <input type="text" class="dt-actual" placeholder="${t('studentForm.dtLevelPlaceholder')}" value="${data.actualStart || ''}" style="width:100%; padding:0.5rem;"> </td>
+        <td data-label="${t('studentForm.dtColSubject')}"> <select class="dt-subject" required style="width:100%; padding:0.5rem;"> <option value="">${t('studentForm.selectSubject')}</option>${SUBJECTS.map(s => `<option value="${s}" ${data.subject === s ? 'selected' : ''}>${subjectLabel(s)}</option>`).join('')}</select> </td>
+        <td data-label="${t('studentForm.dtColDate')}"> <input type="date" class="dt-date" value="${data.date || ''}" required style="width:100%; padding:0.5rem;"> </td>
+        <td data-label="${t('studentForm.dtColTimeslot')}"> <input type="time" class="dt-timeslot" value="${data.DTtimeslot || ''}" style="width:100%; padding:0.5rem;"> </td>
+        <td data-label="${t('studentForm.dtColTest')}"> <input type="text" class="dt-test" placeholder="${t('studentForm.dtTestPlaceholder')}" value="${data.test || ''}" required style="width:100%; padding:0.5rem;"> </td>
+        <td data-label="${t('studentForm.dtColScore')}"> <input type="text" class="dt-score" placeholder="${t('studentForm.dtScorePlaceholder')}" value="${data.score || ''}" required style="width:100%; padding:0.5rem;"> </td>
+        <td data-label="${t('studentForm.dtColTime')}"> <input type="text" class="dt-time" placeholder="${t('studentForm.timeRatioPlaceholder')}" value="${data.time || ''}" required style="width:100%; padding:0.5rem;" title="${t('studentForm.timeRatioTitle')}"> </td>
+        <td data-label="${t('studentForm.dtColSuggested')}"> <input type="text" class="dt-suggested" placeholder="${t('studentForm.dtLevelPlaceholder')}" value="${data.suggestedStart || ''}" style="width:100%; padding:0.5rem;"> </td>
+        <td data-label="${t('studentForm.dtColActual')}"> <input type="text" class="dt-actual" placeholder="${t('studentForm.dtLevelPlaceholder')}" value="${data.actualStart || ''}" style="width:100%; padding:0.5rem;"> </td>
         <td class="row-action" style="text-align:center;"> <button type="button" class="remove-dt-btn danger" style="padding:0.4rem 0.8rem;">🗑️</button> </td>`;
         tbody.appendChild(tr);
         tr.querySelector('.remove-dt-btn').onclick = () => tr.remove();
@@ -2763,29 +2813,29 @@ function renderSchedule() {
         }
         const tr = document.createElement('tr');
         if (isManual) tr.classList.add('manual-at-row');
-        const subjectOptions = SUBJECTS.map(s => `<option value="${s}" ${data.subject === s ? 'selected' : ''}>${s}</option>`).join('');
+        const subjectOptions = SUBJECTS.map(s => `<option value="${s}" ${data.subject === s ? 'selected' : ''}>${subjectLabel(s)}</option>`).join('');
         tr.innerHTML = `
-            <td data-label="Subject">
+            <td data-label="${t('studentForm.dtColSubject')}">
                 ${isManual ? `<select class="at-subject" required style="width:100%; padding:0.5rem;">
                     <option value="">${t('studentForm.selectSubject')}</option>${subjectOptions}
-                </select>` : `<span>${data.subject || t('studentForm.unknown')}</span>`}
+                </select>` : `<span>${data.subject ? subjectLabel(data.subject) : t('studentForm.unknown')}</span>`}
             </td>
-            <td data-label="Level">
+            <td data-label="${t('studentForm.atColLevel')}">
                 ${isManual ? `<input type="text" class="at-level" placeholder="${t('studentForm.dtLevelPlaceholder')}" value="${data.level || ''}" required style="width:100%; padding:0.5rem;">` : `<span>${data.level || '-'}</span>`}
             </td>
-            <td data-label="Date">
+            <td data-label="${t('studentForm.dtColDate')}">
                 ${isManual ? `<input type="date" class="at-date" value="${data.date || ''}" required style="width:100%; padding:0.5rem;">` : `<span>${data.date || '-'}</span>`}
             </td>
-            <td data-label="Score">
+            <td data-label="${t('studentForm.dtColScore')}">
                 ${isManual ? `<input type="text" class="at-score" placeholder="${t('studentForm.dtScorePlaceholder')}" value="${data.score || ''}" required style="width:100%; padding:0.5rem;">` : `<span>${data.score || '-'}</span>`}
             </td>
-            <td data-label="Time">
-                ${isManual ? `<input type="text" class="at-time" placeholder="e.g. 20/30" value="${data.time || ''}" required style="width:100%; padding:0.5rem;" title="Format: minutes taken / time limit (e.g. 20/30)">` : `<span>${data.time || '-'}</span>`}
+            <td data-label="${t('studentForm.dtColTime')}">
+                ${isManual ? `<input type="text" class="at-time" placeholder="${t('studentForm.timeRatioPlaceholder')}" value="${data.time || ''}" required style="width:100%; padding:0.5rem;" title="${t('studentForm.timeRatioTitle')}">` : `<span>${data.time || '-'}</span>`}
             </td>
-            <td data-label="Group">
+            <td data-label="${t('studentForm.group')}">
                 ${isManual ? `<input type="text" class="at-group" placeholder="${t('studentForm.atGroupPlaceholder')}" value="${data.group || ''}" style="width:100%; padding:0.5rem;">` : `<span>${data.group || '-'}</span>`}
             </td>
-            <td data-label="Source"><span style="font-size:0.8rem; color:${isManual ? '#FF8C00' : '#008B8B'}; font-weight:600;">${isManual ? t('studentForm.manual') : t('studentForm.auto')}</span></td>
+            <td data-label="${t('studentForm.source')}"><span style="font-size:0.8rem; color:${isManual ? '#FF8C00' : '#008B8B'}; font-weight:600;">${isManual ? t('studentForm.manual') : t('studentForm.auto')}</span></td>
             <td class="row-action" style="text-align:center;">
                 ${isManual ? `<button type="button" class="remove-at-btn danger" style="padding:0.4rem 0.8rem;">🗑️</button>` : `-`}
             </td>`;
@@ -3104,9 +3154,9 @@ async function loadStudentData() {
         deleteBtn.style.display = '';
         deleteBtn.onclick = async () => {
             const confirmed = await showConfirm(
-                t('studentForm.confirmDeleteTitle') || '🗑️ Delete Student',
+                t('studentForm.confirmDeleteTitle'),
                 t('studentForm.confirmDelete'),
-                { danger: true, okText: t('studentForm.delete') || 'Delete' }
+                { danger: true, okText: t('studentForm.deleteConfirmOk') }
             );
             if(confirmed) {
                 try {
@@ -3155,10 +3205,11 @@ async function loadStudentData() {
     document.getElementById('confirmTransferBtn')?.addEventListener('click', async () => {
         const targetId = targetCenterSelect?.value;
         if (!targetId || targetId === centerId) return showError(t('studentForm.noCenter'));
+        const targetName = targetCenterSelect?.options?.[targetCenterSelect.selectedIndex]?.textContent || targetId.replace(/kumon-/g,'').replace(/-/g,' ').toUpperCase();
         const transferConfirmed = await showConfirm(
-            t('studentForm.transferTitle') || '🔄 Transfer Student',
-            `${t('studentForm.confirmTransferMsg')}${targetId.replace(/kumon-/g,'').replace(/-/g,' ').toUpperCase()}?`,
-            { okText: t('studentForm.confirmTransfer') || 'Transfer' }
+            t('studentForm.transferTitle'),
+            t('studentForm.confirmTransferMsg', { center: targetName }),
+            { okText: t('studentForm.transferConfirmOk') }
         );
         if (!transferConfirmed) return;
         transferModal.classList.add('hidden');
@@ -3166,7 +3217,7 @@ async function loadStudentData() {
         try {
             const sourceRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(sourceRef);
-            if(!snap.exists()) throw new Error('Student not found.');
+            if(!snap.exists()) throw new Error(t('studentForm.studentNotFound'));
             const data = snap.val();
             data.transferredFrom = centerId;
             data.transferredAt = new Date().toISOString();
@@ -3356,7 +3407,12 @@ async function loadStudentData() {
                 if (day && hour && min) {
                     const key = `${day}-${hour}:${min}`;
                     if (globalTimeslots.has(key)) {
-                        showError(`${t('studentForm.globalTimeslotConflict')}${subjectName} & ${globalTimeslots.get(key)} on ${day} at ${hour}:${min}`);
+                        showError(t('studentForm.globalTimeslotConflictMsg', {
+                            subject1: subjectLabel(subjectName),
+                            subject2: subjectLabel(globalTimeslots.get(key)),
+                            day: dayLabel(day),
+                            time: `${hour}:${min}`
+                        }));
                         hasConflict = true;
                     } else {
                         globalTimeslots.set(key, subjectName);
@@ -3368,7 +3424,7 @@ async function loadStudentData() {
         const currentFormData = collectFormData();
         const customPinLen = (currentFormData.audioPortal?.customPin || '').length;
         if (customPinLen > 0 && customPinLen < 4) {
-            return showError('Audio Portal custom password must be at least 4 characters (or leave blank to use phone last 4 digits).');
+            return showError(t('studentForm.audioCustomPinMinLen'));
         }
         for (const sub of currentFormData.subjects) {
             if (sub.pencilSkill && !sub.pencilSkill.ws) return showError(t('studentForm.pencilWSRequired'));
@@ -3661,7 +3717,7 @@ async function loadStudentData() {
         row.innerHTML = `
             <select class="schedule-dt-subject" required style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: var(--radius);">
                 <option value="">${t('studentForm.selectSubject')}</option>
-                ${SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('')}
+                ${SUBJECTS.map(s => `<option value="${s}">${subjectLabel(s)}</option>`).join('')}
             </select>
             <button type="button" class="remove-schedule-dt-btn danger" style="padding: 0.5rem 0.8rem; font-size: 1.2rem; line-height: 1; border-radius: var(--radius);">×</button>
         `;
@@ -3677,8 +3733,8 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
     const globalDate = document.getElementById('scheduleDTDateGlobal')?.value || '';
     const globalTimeslot = document.getElementById('scheduleDTTimeslotGlobal')?.value || '';
 
-    if (!globalDate) return showError(t('studentForm.dtDateRequired') || '⚠️ Please select a DT date.');
-    if (!globalTimeslot) return showError(t('studentForm.dtTimeslotRequired') || '⚠️ Please select a DT timeslot.');
+    if (!globalDate) return showError(t('studentForm.scheduleDTDateRequired'));
+    if (!globalTimeslot) return showError(t('studentForm.dtTimeslotRequired'));
 
     const rows = document.querySelectorAll('#scheduleDTList > div');
     let hasData = false;
@@ -3691,7 +3747,7 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
 
         if (subject) {
             if (seenSubjects.has(subject)) {
-                errorMsg = `${subject} has already been selected in this form.`;
+                errorMsg = t('studentForm.dtSubjectAlreadySelected', { subject: subjectLabel(subject) });
                 break;
             }
             seenSubjects.add(subject);
@@ -3820,14 +3876,14 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
             const activeSubjects = subjects.filter(s => s.status && s.status !== 'drop' && s.status !== 'completer');
             const subjectsHtml = activeSubjects.length > 0
                 ? activeSubjects.map(s =>
-                    `<span class="subj-pill ${getSubjectColorClass(s.name)}">${s.name} <small>(${s.status})</small></span>`
+                    `<span class="subj-pill ${getSubjectColorClass(s.name)}">${subjectLabel(s.name)} <small>(${statusLabel(s.status)})</small></span>`
                 ).join('')
                 : `<span style="color:#999; font-size:0.8rem;">${t('studentForm.noActiveSubjects')}</span>`;
             card.innerHTML = `
                 <div class="duplicate-student-info">
-                    <div class="duplicate-name-cn">${student.nameCn || 'N/A'}</div>
+                    <div class="duplicate-name-cn">${student.nameCn || t('studentForm.na')}</div>
                     <div class="duplicate-name-pinyin">${student.namePinyin || ''}</div>
-                    <div class="duplicate-grade"><strong>${t('studentForm.grade')}:</strong> ${student.grade || 'N/A'}</div>
+                    <div class="duplicate-grade"><strong>${t('studentForm.grade')}:</strong> ${student.grade || t('studentForm.na')}</div>
                     <div class="duplicate-subjects">${subjectsHtml}</div>
                 </div>
                 <button type="button" class="edit-existing-btn primary" data-id="${student.id}">✏️ ${t('studentForm.editExisting')}</button>
@@ -3949,7 +4005,7 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
             if (!reqPosition) return;
             const teachersForSubj = allTeachersCache.filter(t => t.positions.includes(reqPosition));
             const section = document.createElement('div');
-            section.innerHTML = `<h4>${subj}</h4>`;
+            section.innerHTML = `<h4>${subjectLabel(subj)}</h4>`;
             if (teachersForSubj.length === 0) {
                 section.innerHTML += `<p class="hint" style="margin:0;">${t('studentForm.noTeachers')}</p>`;
             } else {
@@ -4025,7 +4081,7 @@ document.getElementById('saveScheduleDTBtn')?.addEventListener('click', () => {
         else addSubjectField({ status:'inquiry', inquiryDate:today });
         dts.forEach(d => addDTRow(d));
         document.querySelector('.tab-btn[data-tab="dt-at"]')?.click();
-        showToast('📥 Booth DT loaded — complete nationality & save 已載入攤位 DT — 請補國籍並儲存', 'success', 6000);
+        showToast(t('studentForm.boothDtLoaded'), 'success', 6000);
         return true;
     }
     // 🚀 FAST BOOT — load the clicked student immediately; everything else fills in behind it.

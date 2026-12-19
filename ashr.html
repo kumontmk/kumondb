@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ASHR - Kumon DB</title>
+<title data-i18n="page.docTitle">ASHR - Kumon DB</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏅</text></svg>">
 <link rel="stylesheet" href="ashr.css">
 </head>
@@ -25,7 +25,7 @@
       <select id="eventSelect"></select>
     </label>
     <button id="newEventBtn" data-i18n="page.newEvent">+ New Event</button>
-    <span id="eventStatusBadge" class="event-status active">● Active</span>
+    <span id="eventStatusBadge" class="event-status active" data-i18n="st.activeDot">● Active</span>
   </nav>
 </header>
 
@@ -131,10 +131,10 @@
     <div class="card">
       <div class="card-head">
         <h3 data-i18n="hon.addManual">Add Honoree Manually</h3>
-        <button class="btn-small secondary" id="openExternalModalBtn">🌐 Add External Student</button>
+        <button class="btn-small secondary" id="openExternalModalBtn" data-i18n="hon.extAdd">🌐 Add External Student</button>
       </div>
       <div class="manual-add-row">
-        <input type="text" id="manualSearchInput" placeholder="Search students by name or ID...">
+        <input type="text" id="manualSearchInput" placeholder="Search students by name or ID..." data-i18n-placeholder="hon.searchPh">
         <div id="manualSearchDropdown" class="search-dropdown hidden"></div>
       </div>
       <div id="manualAwardForm" class="hidden">
@@ -151,11 +151,11 @@
           <div class="field">
             <label for="manualStars" data-i18n="hon.stars">Stars</label>
             <select id="manualStars">
-              <option value="1">★ (Bronze)</option>
-              <option value="2">★★ (Silver)</option>
-              <option value="3" selected>★★★ (Gold)</option>
-              <option value="4">★★★★ (Gold)</option>
-              <option value="5">★★★★★ (Gold)</option>
+              <option value="1" data-i18n="hon.star1">★ (Bronze)</option>
+              <option value="2" data-i18n="hon.star2">★★ (Silver)</option>
+              <option value="3" selected data-i18n="hon.star3">★★★ (Gold)</option>
+              <option value="4" data-i18n="hon.star4">★★★★ (Gold)</option>
+              <option value="5" data-i18n="hon.star5">★★★★★ (Gold)</option>
             </select>
           </div>
         </div>
@@ -178,7 +178,7 @@
           <option value="completer" data-i18n="hon.typeCompleter">Completer</option>
           <option value="both" data-i18n="hon.typeBoth">Both</option>
         </select>
-        <input type="text" id="honoreeSearch" placeholder="Filter by name or ID...">
+        <input type="text" id="honoreeSearch" placeholder="Filter by name or ID..." data-i18n-placeholder="hon.filterPh">
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -202,7 +202,7 @@
       <h3 data-i18n="links.title">Family Invitation Links</h3>
       <p class="hint" data-i18n="links.hint">Families are grouped using the student-form Family tab (sibling links). Only Gold (3★+) honorees receive a medal and an invitation.</p>
       <div class="filter-row">
-        <input type="text" id="linkSearch" placeholder="Search families...">
+        <input type="text" id="linkSearch" placeholder="Search families..." data-i18n-placeholder="links.searchPh">
         <select id="linkFilter">
           <option value="all" data-i18n="links.all">All</option>
           <option value="hasLink" data-i18n="links.hasLink">Has Link</option>
@@ -211,12 +211,12 @@
         </select>
         <button class="primary" id="generateAllLinksBtn" data-i18n="links.genAll">✨ Generate All Missing Links</button>
         <button class="secondary" id="exportMessagesBtn" data-i18n="links.exportMsg">📤 Export Messages (Excel)</button>
-        <button class="secondary" id="mergeLinksBtn">🔗 Merge Links</button>
+        <button class="secondary" id="mergeLinksBtn" data-i18n="links.mergeBtn">🔗 Merge Links</button>
       </div>
       <div id="mergeBar" class="filter-row hidden">
-        <span id="mergeCount">0 selected</span>
-        <button class="primary" id="mergeConfirmBtn" disabled>🔗 Merge Selected</button>
-        <button class="secondary" id="mergeCancelBtn">✖ Cancel</button>
+        <span id="mergeCount" data-i18n="links.mergeCountInit">0 selected</span>
+        <button class="primary" id="mergeConfirmBtn" disabled data-i18n="links.mergeConfirmBtn">🔗 Merge Selected</button>
+        <button class="secondary" id="mergeCancelBtn" data-i18n="links.mergeCancelBtn">✖ Cancel</button>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -264,11 +264,11 @@
       <div class="card-head">
         <h3 data-i18n="rsvp.confirmed">All Families</h3>
         <div class="export-menu-wrap">
-          <button class="btn-small primary" id="exportMenuBtn">📤 Export ▾</button>
+          <button class="btn-small primary" id="exportMenuBtn">📤 <span data-i18n="exp.menu">Export</span> ▾</button>
           <div id="exportMenu" class="export-menu hidden">
-            <button class="export-menu-item" id="exportExcelBtn">📊 Export Excel<small>RSVP list — all families</small></button>
-            <button class="export-menu-item" id="exportCardsBtn">🎟️ Export Cards<small>Invitation cards — attending students only</small></button>
-            <button class="export-menu-item" id="exportBothBtn">📦 Export Both<small>Excel + attending cards</small></button>
+            <button class="export-menu-item" id="exportExcelBtn">📊 <span data-i18n="exp.excel">Export Excel</span><small data-i18n="exp.excelHint">RSVP list — all families</small></button>
+            <button class="export-menu-item" id="exportCardsBtn">🎟️ <span data-i18n="exp.cards">Export Cards</span><small data-i18n="exp.cardsHint">Invitation cards — attending students only</small></button>
+            <button class="export-menu-item" id="exportBothBtn">📦 <span data-i18n="exp.both">Export Both</span><small data-i18n="exp.bothHint">Excel + attending cards</small></button>
           </div>
         </div>
       </div>
@@ -307,7 +307,7 @@
     <div class="card">
       <h3 data-i18n="ci.title">Scan to Check In</h3>
       <div class="scan-row">
-        <input type="text" id="scanInput" placeholder="Scan barcode or type number...">
+        <input type="text" id="scanInput" placeholder="Scan barcode or type number..." data-i18n-placeholder="ci.scanPh">
       </div>
       <div id="scanResult"></div>
       <div class="filter-row">
@@ -319,12 +319,12 @@
     <div class="card">
       <h3 data-i18n="ci.bySlot">Check-in by Timeslot</h3>
       <div class="filter-row checkin-search-row">
-        <input type="text" id="checkinSearch" placeholder="Search student name or ID...">
+        <input type="text" id="checkinSearch" placeholder="Search student name or ID..." data-i18n-placeholder="ci.searchPh">
         <button class="btn-small secondary" id="checkinSearchClear" data-i18n="ci.searchClear">✖ Clear</button>
       </div>
       <div id="checkinSlotList"></div>
       <div class="checkin-save-bar">
-        <span class="hint" id="checkinDirtyHint">No changes to save</span>
+        <span class="hint" id="checkinDirtyHint" data-i18n="ci.noUnsaved">No changes to save</span>
         <button class="primary" id="saveCheckinNumbersBtn" disabled data-i18n="ci.saveNumbers">💾 Save Numbers</button>
       </div>
     </div>
@@ -336,21 +336,21 @@
 
 <div id="editHonoreeModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeEditHonoree">×</button>
+    <button class="close-btn" id="closeEditHonoree" data-i18n-aria-label="common.close">×</button>
     <h3 data-i18n="hon.editTitle">✏️ Edit Honoree</h3>
     <p><strong id="editHonoreeName"></strong></p>
 
     <div id="extEditFields" class="ext-section hidden">
-      <h4 class="ext-subhead" id="eeSectionTitle">🌐 External student info</h4>
+      <h4 class="ext-subhead" id="eeSectionTitle" data-i18n="hon.extEditInfo">🌐 External student info</h4>
       <div class="form-grid settings-grid">
-        <div class="field"><label id="eeLblNameEn" for="eeNameEn">English Name</label><input type="text" id="eeNameEn"></div>
-        <div class="field"><label id="eeLblNameCn" for="eeNameCn">Chinese Name</label><input type="text" id="eeNameCn"></div>
-        <div class="field"><label id="eeLblGrade" for="eeGrade">School Grade</label><input type="text" id="eeGrade"></div>
-        <div class="field"><label id="eeLblCenter" for="eeCenterName">Center Name *</label><input type="text" id="eeCenterName"></div>
-        <div class="field"><label id="eeLblSid" for="eeStudentId">Student ID (optional)</label><input type="text" id="eeStudentId"></div>
-        <div class="field"><label id="eeLblLevel" for="eeLevel">Current Level (optional)</label><input type="text" id="eeLevel"></div>
-        <div class="field"><label id="eeLblContact" for="eeContact">Parent Contact (optional)</label><input type="text" id="eeContact"></div>
-        <div class="field ext-full"><label id="eeLblNotes" for="eeNotes">Notes (optional)</label><textarea id="eeNotes" rows="2"></textarea></div>
+        <div class="field"><label id="eeLblNameEn" for="eeNameEn" data-i18n="hon.extNameEn">English Name</label><input type="text" id="eeNameEn"></div>
+        <div class="field"><label id="eeLblNameCn" for="eeNameCn" data-i18n="hon.extNameCn">Chinese Name</label><input type="text" id="eeNameCn"></div>
+        <div class="field"><label id="eeLblGrade" for="eeGrade" data-i18n="hon.extGrade">School Grade</label><input type="text" id="eeGrade" data-i18n-placeholder="hon.extGradePh"></div>
+        <div class="field"><label id="eeLblCenter" for="eeCenterName" data-i18n="hon.extCenter">Center Name *</label><input type="text" id="eeCenterName" data-i18n-placeholder="hon.extCenterPh"></div>
+        <div class="field"><label id="eeLblSid" for="eeStudentId" data-i18n="hon.extSid">Student ID (optional)</label><input type="text" id="eeStudentId" data-i18n-placeholder="hon.extSidPh"></div>
+        <div class="field"><label id="eeLblLevel" for="eeLevel" data-i18n="hon.extLevel">Current Level (optional)</label><input type="text" id="eeLevel" data-i18n-placeholder="hon.extLevelPh"></div>
+        <div class="field"><label id="eeLblContact" for="eeContact" data-i18n="hon.extContact">Parent Contact (optional)</label><input type="text" id="eeContact" data-i18n-placeholder="hon.extContactPh"></div>
+        <div class="field ext-full"><label id="eeLblNotes" for="eeNotes" data-i18n="hon.extNotes">Notes (optional)</label><textarea id="eeNotes" rows="2" data-i18n-placeholder="hon.extNotesPh"></textarea></div>
       </div>
     </div>
 
@@ -366,32 +366,32 @@
 
 <div id="externalStudentModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeExternalModal">×</button>
-    <h3 id="extTitle">🌐 Add External Student</h3>
-    <p class="hint" id="extHint">For students who are not in any center database. They receive invitation links, RSVP and check-in like other honorees.</p>
+    <button class="close-btn" id="closeExternalModal" data-i18n-aria-label="common.close">×</button>
+    <h3 id="extTitle" data-i18n="hon.extTitle">🌐 Add External Student</h3>
+    <p class="hint" id="extHint" data-i18n="hon.extHint">For students who are not in any center database. They receive invitation links, RSVP and check-in like other honorees.</p>
     <div class="form-grid settings-grid">
-      <div class="field"><label id="extLblNameEn" for="extNameEn">English Name</label><input type="text" id="extNameEn"></div>
-      <div class="field"><label id="extLblNameCn" for="extNameCn">Chinese Name</label><input type="text" id="extNameCn"></div>
-      <div class="field"><label id="extLblGrade" for="extGrade">School Grade</label><input type="text" id="extGrade"></div>
-      <div class="field"><label id="extLblCenter" for="extCenterName">Center Name *</label><input type="text" id="extCenterName"></div>
-      <div class="field"><label id="extLblSid" for="extStudentId">Student ID (optional)</label><input type="text" id="extStudentId"></div>
-      <div class="field"><label id="extLblLevel" for="extLevel">Current Level (optional)</label><input type="text" id="extLevel"></div>
-      <div class="field"><label id="extLblContact" for="extContact">Parent Contact (optional)</label><input type="text" id="extContact"></div>
-      <div class="field ext-full"><label id="extLblNotes" for="extNotes">Notes (optional)</label><textarea id="extNotes" rows="2"></textarea></div>
+      <div class="field"><label id="extLblNameEn" for="extNameEn" data-i18n="hon.extNameEn">English Name</label><input type="text" id="extNameEn"></div>
+      <div class="field"><label id="extLblNameCn" for="extNameCn" data-i18n="hon.extNameCn">Chinese Name</label><input type="text" id="extNameCn"></div>
+      <div class="field"><label id="extLblGrade" for="extGrade" data-i18n="hon.extGrade">School Grade</label><input type="text" id="extGrade" data-i18n-placeholder="hon.extGradePh"></div>
+      <div class="field"><label id="extLblCenter" for="extCenterName" data-i18n="hon.extCenter">Center Name *</label><input type="text" id="extCenterName" data-i18n-placeholder="hon.extCenterPh"></div>
+      <div class="field"><label id="extLblSid" for="extStudentId" data-i18n="hon.extSid">Student ID (optional)</label><input type="text" id="extStudentId" data-i18n-placeholder="hon.extSidPh"></div>
+      <div class="field"><label id="extLblLevel" for="extLevel" data-i18n="hon.extLevel">Current Level (optional)</label><input type="text" id="extLevel" data-i18n-placeholder="hon.extLevelPh"></div>
+      <div class="field"><label id="extLblContact" for="extContact" data-i18n="hon.extContact">Parent Contact (optional)</label><input type="text" id="extContact" data-i18n-placeholder="hon.extContactPh"></div>
+      <div class="field ext-full"><label id="extLblNotes" for="extNotes" data-i18n="hon.extNotes">Notes (optional)</label><textarea id="extNotes" rows="2" data-i18n-placeholder="hon.extNotesPh"></textarea></div>
     </div>
-    <label class="awards-label" id="extLblAwards">Awards (subject &amp; stars)</label>
+    <label class="awards-label" id="extLblAwards" data-i18n="hon.extAwards">Awards (subject &amp; stars)</label>
     <div id="extAwardsList"></div>
-    <button class="btn-small secondary" id="extAddAwardBtn">+ Add Award</button>
+    <button class="btn-small secondary" id="extAddAwardBtn" data-i18n="hon.addAwardRow">+ Add Award</button>
     <div class="modal-actions">
-      <button class="secondary" id="extCancelBtn">Cancel</button>
-      <button class="primary" id="extSaveBtn">💾 Save Honoree</button>
+      <button class="secondary" id="extCancelBtn" data-i18n="common.cancel">Cancel</button>
+      <button class="primary" id="extSaveBtn" data-i18n="hon.extSave">💾 Save Honoree</button>
     </div>
   </div>
 </div>
 
 <div id="unmatchedEditModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeUnmatchedEdit">×</button>
+    <button class="close-btn" id="closeUnmatchedEdit" data-i18n-aria-label="common.close">×</button>
     <h3 data-i18n="um.title">✏️ Resolve Unmatched Record</h3>
     <div class="field">
       <label for="umCenter" data-i18n="um.center">Center</label>
@@ -399,7 +399,7 @@
     </div>
     <div class="field um-search-wrap" style="position:relative;">
       <label for="umSearch" data-i18n="um.studentLabel">Student (search database)</label>
-      <input type="text" id="umSearch" placeholder="Type name or student ID...">
+      <input type="text" id="umSearch" placeholder="Type name or student ID..." data-i18n-placeholder="um.searchPh">
       <div id="umDropdown" class="search-dropdown hidden"></div>
     </div>
     <p id="umSelectedInfo" class="hint hidden"></p>
@@ -415,11 +415,11 @@
 
 <div id="linkCardModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeLinkCard">×</button>
+    <button class="close-btn" id="closeLinkCard" data-i18n-aria-label="common.close">×</button>
     <div class="card-toolbar">
-      <button class="btn-small primary" id="lcDownloadPng">🖼️ Download PNG</button>
-      <button class="btn-small secondary" id="lcWa">💬 WhatsApp</button>
-      <button class="btn-small secondary" id="lcCopy">📋 Copy Invite Link</button>
+      <button class="btn-small primary" id="lcDownloadPng" data-i18n="inv.downloadPng">🖼️ Download PNG</button>
+      <button class="btn-small secondary" id="lcWa" data-i18n="links.whatsapp">💬 WhatsApp</button>
+      <button class="btn-small secondary" id="lcCopy" data-i18n="inv.copyLink">📋 Copy Invite Link</button>
     </div>
     <div class="invitation-card">
       <div class="inv-header">
@@ -467,7 +467,7 @@
 
 <div id="barcodeModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeBarcodeModal">×</button>
+    <button class="close-btn" id="closeBarcodeModal" data-i18n-aria-label="common.close">×</button>
     <div class="card-head">
       <h3 data-i18n="ci.printTitle">🏷️ Honoree Barcodes</h3>
       <button class="primary" id="printBarcodesBtn" data-i18n="ci.print">🖨️ Print</button>
@@ -480,7 +480,7 @@
 
 <div id="cameraModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeCameraModal">×</button>
+    <button class="close-btn" id="closeCameraModal" data-i18n-aria-label="common.close">×</button>
     <h3 data-i18n="ci.scanTitle">Scan Barcode</h3>
     <div id="cameraReader"></div>
   </div>
@@ -488,7 +488,7 @@
 
 <div id="checkinConfirmModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeCheckinConfirm">×</button>
+    <button class="close-btn" id="closeCheckinConfirm" data-i18n-aria-label="common.close">×</button>
     <h3 data-i18n="ci.confirmTitle">✅ Confirm Check-in</h3>
     <div class="cc-number-wrap">
       <div class="cc-number-chip empty" id="ccNumber">—</div>
@@ -521,6 +521,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script type="module" src="ashr-i18n.js"></script>
 <script type="module" src="ashr.js"></script>
 </body>
 </html>

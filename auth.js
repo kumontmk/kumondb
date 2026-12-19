@@ -5,6 +5,15 @@ import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, 
   updatePassword, EmailAuthProvider, reauthenticateWithCredential
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { t as i18nT, i18nReady } from "./i18n-core.js";
+
+function tr(key, fallback, options) {
+  try {
+    const val = i18nT(key, options);
+    if (val && val !== key) return val;
+  } catch (_) {}
+  return fallback;
+}
 
 export const firebaseConfig = {
   apiKey: "AIzaSyB1VhQwGotEI8BHt8wp8FvtPpUY5FsI0qA",
@@ -61,18 +70,18 @@ function showForcePasswordChangeModal(user) {
   modal.style.zIndex = '9999';
   modal.innerHTML = `
     <div class="modal-content" style="max-width: 400px; text-align: left;">
-      <h3 style="text-align: center; color: #dc3545; margin-bottom: 1rem;">🔒 Security Requirement</h3>
-      <p style="margin-bottom: 1rem; color: #666;">For your security, you must change your default password before accessing the system.</p>
+      <h3 style="text-align: center; color: #dc3545; margin-bottom: 1rem;">${tr('common.forcePw.title', '🔒 Security Requirement')}</h3>
+      <p style="margin-bottom: 1rem; color: #666;">${tr('common.forcePw.body', 'For your security, you must change your default password before accessing the system.')}</p>
       <div style="margin-bottom: 1rem;">
-        <label style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem;">New Password</label>
-        <input type="password" id="newPwInput" placeholder="Min 6 characters" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
+        <label style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem;">${tr('common.forcePw.newLabel', 'New Password')}</label>
+        <input type="password" id="newPwInput" placeholder="${tr('common.forcePw.newPlaceholder', 'Min 6 characters')}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
       </div>
       <div style="margin-bottom: 1.5rem;">
-        <label style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem;">Confirm New Password</label>
-        <input type="password" id="confirmPwInput" placeholder="Re-enter password" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
+        <label style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem;">${tr('common.forcePw.confirmLabel', 'Confirm New Password')}</label>
+        <input type="password" id="confirmPwInput" placeholder="${tr('common.forcePw.confirmPlaceholder', 'Re-enter password')}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
       </div>
       <p id="forcePwError" style="color: #dc3545; font-size: 0.85rem; min-height: 1.2em; margin-bottom: 0.5rem;"></p>
-      <button id="submitForcePwBtn" class="primary" style="width: 100%; padding: 0.75rem; font-weight: 600;">Update Password</button>
+      <button id="submitForcePwBtn" class="primary" style="width: 100%; padding: 0.75rem; font-weight: 600;">${tr('common.forcePw.updateBtn', 'Update Password')}</button>
     </div>
   `;
   document.body.appendChild(modal);
@@ -83,12 +92,12 @@ function showForcePasswordChangeModal(user) {
     const errEl = document.getElementById('forcePwError');
     errEl.textContent = '';
 
-    if (newPw.length < 6) return errEl.textContent = 'Password must be at least 6 characters.';
-    if (newPw !== confirmPw) return errEl.textContent = 'Passwords do not match.';
+    if (newPw.length < 6) return errEl.textContent = tr('common.forcePw.errShort', 'Password must be at least 6 characters.');
+    if (newPw !== confirmPw) return errEl.textContent = tr('common.forcePw.errMismatch', 'Passwords do not match.');
 
     try {
       document.getElementById('submitForcePwBtn').disabled = true;
-      document.getElementById('submitForcePwBtn').textContent = 'Updating...';
+      document.getElementById('submitForcePwBtn').textContent = tr('common.forcePw.updating', 'Updating...');
       
       // Reauthenticate if needed
       const credential = EmailAuthProvider.credential(user.email, 'Kumon123');
@@ -104,9 +113,9 @@ function showForcePasswordChangeModal(user) {
       modal.remove();
       window.location.reload(); 
     } catch (error) {
-      errEl.textContent = 'Failed to update password. Please contact admin.';
+      errEl.textContent = tr('common.forcePw.errFailed', 'Failed to update password. Please contact admin.');
       document.getElementById('submitForcePwBtn').disabled = false;
-      document.getElementById('submitForcePwBtn').textContent = 'Update Password';
+      document.getElementById('submitForcePwBtn').textContent = tr('common.forcePw.updateBtn', 'Update Password');
     }
   });
 }
@@ -120,12 +129,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('reason') === 'inactive') {
-    const errorMsg = document.getElementById('errorMsg');
-    if (errorMsg) {
-      errorMsg.textContent = 'You have been logged out due to inactivity.';
-      errorMsg.style.color = '#dc3545';
-      errorMsg.style.fontWeight = '500';
-    }
+    i18nReady.catch(() => {}).then(() => {
+      const errorMsg = document.getElementById('errorMsg');
+      if (errorMsg) {
+        errorMsg.textContent = tr('login.errInactive', 'You have been logged out due to inactivity.');
+        errorMsg.style.color = '#dc3545';
+        errorMsg.style.fontWeight = '500';
+      }
+    });
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 
@@ -171,27 +182,27 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!email) return;
     try {
       submitForgotPwBtn.disabled = true;
-      submitForgotPwBtn.textContent = 'Sending...';
+      submitForgotPwBtn.textContent = tr('login.sending', 'Sending...');
       await sendPasswordResetEmail(auth, email);
-      alert('✅ Password reset link sent to ' + email);
+      alert(tr('login.resetSent', '✅ Password reset link sent to ' + email, { email }));
       forgotPwForm.classList.add('hidden');
       document.getElementById('authFormContainer').classList.remove('hidden');
       forgotPwEmail.value = '';
     } catch (err) {
-      alert('❌ Error: ' + err.message);
+      alert(tr('login.resetError', '❌ Error: ' + err.message, { message: err.message }));
     } finally {
       submitForgotPwBtn.disabled = false;
-      submitForgotPwBtn.textContent = 'Send Reset Link';
+      submitForgotPwBtn.textContent = tr('login.sendResetLink', 'Send Reset Link');
     }
   });
 
   googleBtn?.addEventListener('click', async () => {
     try {
-      setLoading(googleBtn, true, 'Connecting...');
+      setLoading(googleBtn, true, tr('login.connecting', 'Connecting...'));
       await signInWithPopup(auth, provider);
     } catch (error) {
       showError(error.message);
-      setLoading(googleBtn, false, 'Continue with Google', true);
+      setLoading(googleBtn, false, tr('login.continueGoogle', 'Continue with Google'), true);
     }
   });
 
@@ -201,7 +212,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const email = emailInput.value.trim();
     const password = passInput.value;
     try {
-      setLoading(submitBtn, true, isLoginMode ? 'Signing in...' : 'Creating account...');
+      setLoading(submitBtn, true, isLoginMode ? tr('login.signingIn', 'Signing in...') : tr('login.creatingAccount', 'Creating account...'));
       if (isLoginMode) {
         await signInWithEmailAndPassword(auth, email, password);
       } else {
@@ -211,17 +222,17 @@ window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('profileFormContainer').classList.remove('hidden');
         const pageLoader = document.getElementById('page-loader');
         if (pageLoader) pageLoader.classList.add('hidden');
-        setLoading(submitBtn, false, 'Sign Up', true);
+        setLoading(submitBtn, false, tr('login.signUp', 'Sign Up'), true);
         return; 
       }
     } catch (error) {
       let msg = error.message;
-      if (msg.includes('auth/user-not-found') || msg.includes('auth/wrong-password') || msg.includes('auth/invalid-credential')) msg = 'Invalid email or password.';
-      else if (msg.includes('auth/email-already-in-use')) msg = 'Email already registered.';
-      else if (msg.includes('auth/invalid-email')) msg = 'Please enter a valid email.';
-      else if (msg.includes('auth/weak-password')) msg = 'Password must be at least 6 characters.';
+      if (msg.includes('auth/user-not-found') || msg.includes('auth/wrong-password') || msg.includes('auth/invalid-credential')) msg = tr('login.errInvalidCreds', 'Invalid email or password.');
+      else if (msg.includes('auth/email-already-in-use')) msg = tr('login.errEmailInUse', 'Email already registered.');
+      else if (msg.includes('auth/invalid-email')) msg = tr('login.errInvalidEmail', 'Please enter a valid email.');
+      else if (msg.includes('auth/weak-password')) msg = tr('login.errWeakPassword', 'Password must be at least 6 characters.');
       showError(msg);
-      setLoading(submitBtn, false, isLoginMode ? 'Sign In' : 'Sign Up', true); 
+      setLoading(submitBtn, false, isLoginMode ? tr('login.signIn', 'Sign In') : tr('login.signUp', 'Sign Up'), true); 
     }
   });
 
@@ -229,15 +240,15 @@ window.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     if (!pendingUser) return;
     const submitProfileBtn = document.getElementById('submitProfileBtn');
-    setLoading(submitProfileBtn, true, 'Submitting...');
+    setLoading(submitProfileBtn, true, tr('login.submitting', 'Submitting...'));
     const nationality = profNatSelect.value === 'Others' ? profNatOther.value.trim() : profNatSelect.value;
     
     // 🆕 Read checked positions from the new checkbox group
     const positions = [];
     document.querySelectorAll('#profPositionsGroup input:checked').forEach(cb => positions.push(cb.value));
     if (positions.length === 0) {
-      alert('Please select at least one position.');
-      setLoading(submitProfileBtn, false, 'Submit for Verification', true);
+      alert(tr('login.errSelectPosition', 'Please select at least one position.'));
+      setLoading(submitProfileBtn, false, tr('login.submitProfile', 'Submit for Verification'), true);
       return;
     }
 
@@ -258,14 +269,14 @@ window.addEventListener('DOMContentLoaded', () => {
       await set(ref(db, `users/${pendingUser.uid}`), userData);
       await signOut(auth);
       pendingUser = null;
-      showError('Account created successfully! Please wait for admin verification.');
+      showError(tr('login.accountCreated', 'Account created successfully! Please wait for admin verification.'));
       document.getElementById('profileFormContainer').classList.add('hidden');
       document.getElementById('authFormContainer').classList.remove('hidden');
       profileForm.reset();
-      setLoading(submitProfileBtn, false, 'Submit for Verification', true);
+      setLoading(submitProfileBtn, false, tr('login.submitProfile', 'Submit for Verification'), true);
     } catch (error) {
-      showError('Failed to save profile: ' + error.message);
-      setLoading(submitProfileBtn, false, 'Submit for Verification', true);
+      showError(tr('login.errSaveProfile', 'Failed to save profile: ' + error.message, { message: error.message }));
+      setLoading(submitProfileBtn, false, tr('login.submitProfile', 'Submit for Verification'), true);
     }
   });
 
@@ -282,8 +293,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
   toggleBtn?.addEventListener('click', () => {
     isLoginMode = !isLoginMode;
-    submitBtn.textContent = isLoginMode ? 'Sign In' : 'Sign Up';
-    toggleBtn.textContent = isLoginMode ? "Don't have an account? Sign Up" : "Already have an account? Sign In";
+    submitBtn.textContent = isLoginMode ? tr('login.signIn', 'Sign In') : tr('login.signUp', 'Sign Up');
+    toggleBtn.textContent = isLoginMode ? tr('login.toggleToSignUp', "Don't have an account? Sign Up") : tr('login.toggleToSignIn', "Already have an account? Sign In");
     errorMsg.textContent = '';
     emailForm?.reset();
   });
@@ -343,14 +354,16 @@ if (user) {
     const userData = snapshot.val();
 
     if (userData.isDisabled === true) {
-      showError('❌ Your account has been disabled by the administrator. Please contact management.');
+      await i18nReady.catch(() => {});
+      showError(tr('login.errAccountDisabled', '❌ Your account has been disabled by the administrator. Please contact management.'));
       await signOut(auth);
       if (pageLoader) pageLoader.classList.add('hidden');
       return;
     }
 
     if (!userData.isVerified) {
-      showError('Your account is pending admin verification. Please contact kumonchamps@gmail.com.');
+      await i18nReady.catch(() => {});
+      showError(tr('login.errPendingVerification', 'Your account is pending admin verification. Please contact kumonchamps@gmail.com.'));
       await signOut(auth);
       if (pageLoader) pageLoader.classList.add('hidden');
       return;
@@ -358,6 +371,7 @@ if (user) {
 
     // 🆕 CHECK FOR FORCED PASSWORD CHANGE
     if (userData.mustChangePassword === true) {
+      await i18nReady.catch(() => {});
       if (pageLoader) pageLoader.classList.add('hidden');
       showForcePasswordChangeModal(user);
       return; 

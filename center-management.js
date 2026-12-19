@@ -1,6 +1,7 @@
 import { db, requireAuth } from './auth.js';
 import { ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t } from './center-management-i18n.js';
 
 if (!requireAuth()) throw new Error("Auth required");
 const auth = getAuth();
@@ -28,7 +29,7 @@ function getEmpPositions(emp) {
 
 async function checkAuthorization(user) {
     if (!user) {
-        showAccessDenied('🔐 Please log in first', 'No user session found.');
+        showAccessDenied(t('cm.pleaseLoginTitle'), `<p>${t('cm.noUserSession')}</p>`);
         return false;
     }
     
@@ -71,7 +72,10 @@ async function checkAuthorization(user) {
     }
 
     // If all checks fail
-    showAccessDenied('🔐 Access Restricted', `<p><strong>${user.email} is not authorized.</strong></p><p>Only Administrators and Managers can access Center Management.</p>`);
+    showAccessDenied(
+        t('cm.accessRestrictedTitle'),
+        `<p><strong>${t('cm.notAuthorizedEmail', { email: user.email })}</strong></p><p>${t('cm.accessRestrictedBodyDetail')}</p>`
+    );
     return false;
 }
 
@@ -95,7 +99,7 @@ function showAccessDenied(title, messageHtml) {
             content.innerHTML = `
                 <h2>${title}</h2>
                 ${messageHtml}
-                <button id="backToCenters" class="primary" style="margin-top:1rem">← Back to Centers</button>
+                <button id="backToCenters" class="primary" style="margin-top:1rem">${t('cm.backToCentersBtn')}</button>
             `;
         }
     }
@@ -110,6 +114,7 @@ function showAccessDenied(title, messageHtml) {
 // 2. APP INITIALIZATION & DATA LOADING
 // ==========================================
 onAuthStateChanged(auth, async (user) => {
+    await i18nReady.catch(() => {});
     const isAuthorized = await checkAuthorization(user);
     if (isAuthorized) {
         initApp();
@@ -168,7 +173,7 @@ function renderCenters() {
     centersGrid.innerHTML = '';
     
     if (Object.keys(centers).length === 0) {
-        centersGrid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; color: var(--text-light);">No centers found. Click "Add New Center" to create one.</p>';
+        centersGrid.innerHTML = `<p style="grid-column: 1/-1; text-align:center; color: var(--text-light);">${t('cm.emptyCenters')}</p>`;
         return;
     }
 
@@ -178,24 +183,24 @@ function renderCenters() {
         card.className = `center-card-item ${isDisabled ? 'disabled' : ''}`;
         
         const statusBadge = isDisabled 
-            ? `<span class="status-badge disabled">Disabled</span>` 
-            : `<span class="status-badge active">Active</span>`;
+            ? `<span class="status-badge disabled">${t('cm.statusDisabled')}</span>` 
+            : `<span class="status-badge active">${t('cm.statusActive')}</span>`;
 
         const nfcStatus = data.nfcUid 
-            ? `<div class="nfc-status registered"><span>📡 UID:</span> <code>${data.nfcUid}</code></div>`
-            : `<div class="nfc-status"><span>📡 No NFC Tag Registered</span></div>`;
+            ? `<div class="nfc-status registered"><span>${t('cm.nfcUidLabel')}</span> <code>${data.nfcUid}</code></div>`
+            : `<div class="nfc-status"><span>${t('cm.nfcNoTagCard')}</span></div>`;
 
         card.innerHTML = `
             <h3>${data.name || id} ${statusBadge}</h3>
-            <p><strong>Address:</strong> ${data.address || '-'}</p>
-            <p><strong>GPS:</strong> ${data.lat && data.lng ? `${data.lat}, ${data.lng}` : 'Not set'}</p>
-            <p><strong>Phone:</strong> ${data.phone || '-'}</p>
-            <p><strong>Hours:</strong> ${data.hours || '-'}</p>
+            <p><strong>${t('cm.cardAddress')}</strong> ${data.address || '-'}</p>
+            <p><strong>${t('cm.cardGps')}</strong> ${data.lat && data.lng ? `${data.lat}, ${data.lng}` : t('cm.notSet')}</p>
+            <p><strong>${t('cm.cardPhone')}</strong> ${data.phone || '-'}</p>
+            <p><strong>${t('cm.cardHours')}</strong> ${data.hours || '-'}</p>
             ${nfcStatus}
             <div class="actions">
-                <button class="secondary edit-btn" data-id="${id}">Edit</button>
+                <button class="secondary edit-btn" data-id="${id}">${t('cm.editBtn')}</button>
                 <button class="${isDisabled ? 'success' : 'danger'} toggle-btn" data-id="${id}" data-disable="${!isDisabled}">
-                    ${isDisabled ? 'Enable' : 'Disable'}
+                    ${isDisabled ? t('cm.enableBtn') : t('cm.disableBtn')}
                 </button>
             </div>
         `;
@@ -219,7 +224,7 @@ function openModal(id) {
     currentNfcUid = '';
     
     if (id && centers[id]) {
-        document.getElementById('modalTitle').textContent = 'Edit Center';
+        document.getElementById('modalTitle').textContent = t('cm.modalEditTitle');
         document.getElementById('centerId').value = id;
         const c = centers[id];
         document.getElementById('centerName').value = c.name || '';
@@ -231,7 +236,7 @@ function openModal(id) {
         
         currentNfcUid = c.nfcUid || '';
     } else {
-        document.getElementById('modalTitle').textContent = 'Add Center';
+        document.getElementById('modalTitle').textContent = t('cm.modalAddTitle');
         document.getElementById('centerId').value = '';
     }
     
@@ -252,7 +257,7 @@ async function saveCenter(e) {
     const id = document.getElementById('centerId').value;
     const name = document.getElementById('centerName').value.trim();
     
-    if (!name) return alert('Center Name is required.');
+    if (!name) return alert(t('cm.alertNameRequired'));
 
     const centerData = {
         name: name,
@@ -268,30 +273,29 @@ async function saveCenter(e) {
     try {
         if (id) {
             await update(ref(db, `centers/${id}`), centerData);
-            alert('✅ Center updated successfully!');
+            alert(t('cm.alertUpdated'));
         } else {
             const newId = name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
             centerData.createdAt = new Date().toISOString();
             centerData.isDisabled = false;
             await set(ref(db, `centers/${newId}`), centerData);
-            alert('✅ Center added successfully!');
+            alert(t('cm.alertAdded'));
         }
         closeModal();
     } catch (err) {
         console.error('Save error:', err);
-        alert('❌ Failed to save center: ' + err.message);
+        alert(t('cm.alertSaveFailed', { message: err.message }));
     }
 }
 
 async function toggleCenterStatus(id, disable) {
-    const action = disable ? 'disable' : 'enable';
-    if (!confirm(`Are you sure you want to ${action} this center?`)) return;
+    if (!confirm(disable ? t('cm.confirmDisable') : t('cm.confirmEnable'))) return;
 
     try {
         await update(ref(db, `centers/${id}`), { isDisabled: disable, updatedAt: new Date().toISOString() });
-        alert(`✅ Center ${action}d.`);
+        alert(disable ? t('cm.alertDisabled') : t('cm.alertEnabled'));
     } catch (err) {
-        alert('❌ Failed to update status.');
+        alert(t('cm.alertStatusFailed'));
     }
 }
 
@@ -319,11 +323,11 @@ function updateNfcUi() {
     const manualInput = document.getElementById('manualNfcUid');
 
     if (currentNfcUid) {
-        statusText.innerHTML = `📡 Registered UID: <code>${currentNfcUid}</code>`;
+        statusText.innerHTML = `${t('cm.nfcRegisteredUid')} <code>${currentNfcUid}</code>`;
         statusBox.classList.add('registered');
         clearBtn.style.display = 'inline-flex';
     } else {
-        statusText.textContent = 'No NFC tag registered';
+        statusText.textContent = t('cm.nfcNoTag');
         statusBox.classList.remove('registered');
         clearBtn.style.display = 'none';
     }
@@ -339,7 +343,7 @@ function clearNfcUid() {
 }
 
 async function readNfcTag() {
-    if (!('NDEFReader' in window)) return alert('Web NFC not supported.');
+    if (!('NDEFReader' in window)) return alert(t('cm.nfcNotSupported'));
     
     if (nfcAbortController) {
         nfcAbortController.abort();
@@ -358,33 +362,33 @@ async function readNfcTag() {
             
             currentNfcUid = uid;
             updateNfcUi();
-            alert(`✅ Successfully read NFC Tag!\nUID: ${uid}`);
+            alert(t('cm.nfcReadSuccess', { uid }));
         };
         
         reader.onreadingerror = () => {
-            alert('❌ Cannot read data from this NFC tag.');
+            alert(t('cm.nfcReadError'));
         };
 
         await reader.scan({ signal: nfcAbortController.signal });
     } catch (err) {
         if (err.name === 'AbortError') return;
         if (err.name === 'NotAllowedError') {
-            alert('⚠️ NFC permission denied. Please allow NFC access in your browser settings.');
+            alert(t('cm.nfcPermissionDeniedRead'));
         } else {
-            alert('❌ NFC Scan failed: ' + err.message);
+            alert(t('cm.nfcScanFailed', { message: err.message }));
         }
     }
 }
 
 async function writeNfcTag() {
     // FIX: Check for NDEFReader, not NDEFWriter
-    if (!('NDEFReader' in window)) return alert('Web NFC not supported. Please use Chrome on Android.');
+    if (!('NDEFReader' in window)) return alert(t('cm.nfcNotSupportedWrite'));
     
     const centerId = document.getElementById('centerId').value;
     const centerName = document.getElementById('centerName').value.trim();
     
     if (!centerId && !centerName) {
-        return alert('⚠️ Please save the center details first before writing to an NFC tag.');
+        return alert(t('cm.nfcSaveCenterFirst'));
     }
 
     const baseUrl = window.location.origin + window.location.pathname.replace('center-management.html', 'timecard.html');
@@ -399,12 +403,12 @@ async function writeNfcTag() {
             records: [{ recordType: "url", data: nfcUrl }]
         });
         
-        alert(`✅ Successfully wrote URL to NFC Tag!\nAny phone tapped to this sticker will open:\n${nfcUrl}`);
+        alert(t('cm.nfcWriteSuccess', { url: nfcUrl }));
     } catch (err) {
         if (err.name === 'NotAllowedError') {
-            alert('⚠️ NFC permission denied.');
+            alert(t('cm.nfcPermissionDeniedWrite'));
         } else {
-            alert('❌ NFC Write failed: ' + err.message);
+            alert(t('cm.nfcWriteFailed', { message: err.message }));
         }
     }
 }

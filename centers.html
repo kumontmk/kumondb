@@ -30,11 +30,11 @@
   <header>
     <h1 data-i18n="centers.headerTitle">Centers Management</h1>
       <nav>
-        <span id="userEmail">Loading...</span>
+        <span id="userEmail" data-i18n="common.loading">Loading...</span>
 
         <!-- 🔔 NEW: Flex container for bell + language switch -->
         <div class="notif-and-lang">
-          <button id="leaveNotifBtn" class="notif-btn" title="Leave Notifications">
+          <button id="leaveNotifBtn" class="notif-btn" title="Notifications" data-i18n-title="notifications.title">
             🔔
             <span id="leaveNotifBadge" class="notif-badge" style="display:none;">0</span>
           </button>
@@ -45,13 +45,13 @@
           </select>
         </div>
 
-        <button id="logoutBtn">Logout</button>
+        <button id="logoutBtn" data-i18n="common.logout">Logout</button>
 
         <!--  Notification Dropdown -->
         <div id="leaveNotifDropdown" class="notif-dropdown hidden">
           <div class="notif-header">
-            <h4>Leave Notifications</h4>
-            <button id="markAllReadBtn" class="mark-read-btn">Mark all read</button>
+            <h4 data-i18n="notifications.title">Notifications</h4>
+            <button id="markAllReadBtn" class="mark-read-btn" data-i18n="notifications.markAllRead">Mark all read</button>
           </div>
           <div id="leaveNotifList" class="notif-list"></div>
         </div>

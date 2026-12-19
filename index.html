@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Kumon Center DB - Login</title>
+  <title data-i18n="login.documentTitle">Kumon Center DB - Login</title>
 
   <!-- ===== PWA ===== -->
   <link rel="manifest" href="./manifest.webmanifest">
@@ -24,9 +24,16 @@
   <div id="page-loader"><div class="spinner"></div></div>
 
   <div class="login-container">
+    <div class="login-lang-bar">
+      <select id="languageSwitch" class="language-switch login-lang-switch" data-i18n-aria-label="common.language" aria-label="Language">
+        <option value="en">English</option>
+        <option value="zh-TW">繁體中文</option>
+      </select>
+    </div>
+
     <img src="logo.png" alt="Kumon DB Logo" class="login-logo">
-    <h2>Kumon Center DB</h2>
-    <p>Sign in to manage students &amp; reports</p>
+    <h2 data-i18n="login.title">Kumon Center DB</h2>
+    <p data-i18n="login.subtitle">Sign in to manage students &amp; reports</p>
 
     <!-- Login -->
     <div id="authFormContainer">
@@ -37,83 +44,84 @@
           <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
           <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.3-.4-3.5z"/>
         </svg>
-        Continue with Google
+        <span data-i18n="login.continueGoogle">Continue with Google</span>
       </button>
 
-      <div class="divider">or</div>
+      <div class="divider" data-i18n="login.or">or</div>
 
       <form id="emailAuthForm" class="auth-form">
-        <input type="email" id="email" placeholder="Email" required>
-        <input type="password" id="password" placeholder="Password" required>
-        <button type="submit" id="submitBtn" class="primary">Sign In</button>
+        <input type="email" id="email" data-i18n-placeholder="login.emailPlaceholder" placeholder="Email" required>
+        <input type="password" id="password" data-i18n-placeholder="login.passwordPlaceholder" placeholder="Password" required>
+        <button type="submit" id="submitBtn" class="primary" data-i18n="login.signIn">Sign In</button>
       </form>
 
-      <a href="#" id="forgotPasswordLink">Forgot Password?</a>
-      <button id="authToggleBtn" class="auth-toggle" type="button">Don't have an account? Sign Up</button>
+      <a href="#" id="forgotPasswordLink" data-i18n="login.forgotPassword">Forgot Password?</a>
+      <button id="authToggleBtn" class="auth-toggle" type="button" data-i18n="login.toggleToSignUp">Don't have an account? Sign Up</button>
     </div>
 
     <!-- Forgot password -->
     <form id="forgotPasswordForm" class="auth-form hidden">
-      <h3>Reset Password</h3>
-      <p class="hint">Enter your email address and we'll send you a link to reset your password.</p>
-      <input type="email" id="forgotPwEmail" placeholder="Email" required>
-      <button type="submit" id="submitForgotPwBtn" class="primary">Send Reset Link</button>
-      <button type="button" id="backToLoginBtn" class="auth-toggle">← Back to Login</button>
+      <h3 data-i18n="login.resetTitle">Reset Password</h3>
+      <p class="hint" data-i18n="login.resetHint">Enter your email address and we'll send you a link to reset your password.</p>
+      <input type="email" id="forgotPwEmail" data-i18n-placeholder="login.emailPlaceholder" placeholder="Email" required>
+      <button type="submit" id="submitForgotPwBtn" class="primary" data-i18n="login.sendResetLink">Send Reset Link</button>
+      <button type="button" id="backToLoginBtn" class="auth-toggle" data-i18n="login.backToLogin">← Back to Login</button>
     </form>
 
     <!-- New user profile -->
     <div id="profileFormContainer" class="hidden">
-      <h3>Complete Your Profile</h3>
-      <p class="hint">Please provide your details for admin verification.</p>
+      <h3 data-i18n="login.profileTitle">Complete Your Profile</h3>
+      <p class="hint" data-i18n="login.profileHint">Please provide your details for admin verification.</p>
 
       <form id="profileForm" class="auth-form">
-        <input type="text" id="profEnglishName" placeholder="English Name *" required>
-        <input type="text" id="profChineseName" placeholder="Chinese Name">
+        <input type="text" id="profEnglishName" data-i18n-placeholder="login.englishNamePlaceholder" placeholder="English Name *" required>
+        <input type="text" id="profChineseName" data-i18n-placeholder="login.chineseNamePlaceholder" placeholder="Chinese Name">
 
-        <label>Nationality *</label>
+        <label data-i18n="login.nationalityLabel">Nationality *</label>
         <div class="select-wrapper">
           <select id="profNationality" required>
-            <option value="Filipino">Filipino</option>
-            <option value="Chinese">Chinese</option>
-            <option value="Portuguese">Portuguese</option>
-            <option value="Others">Others</option>
+            <option value="Filipino" data-i18n="login.natFilipino">Filipino</option>
+            <option value="Chinese" data-i18n="login.natChinese">Chinese</option>
+            <option value="Portuguese" data-i18n="login.natPortuguese">Portuguese</option>
+            <option value="Others" data-i18n="login.natOthers">Others</option>
           </select>
         </div>
-        <input type="text" id="profNationalityOther" class="other-input" placeholder="Specify Nationality">
+        <input type="text" id="profNationalityOther" class="other-input" data-i18n-placeholder="login.specifyNationalityPlaceholder" placeholder="Specify Nationality">
 
-        <label>Positions *</label>
+        <label data-i18n="login.positionsLabel">Positions *</label>
         <div id="profPositionsGroup" class="checkbox-group">
-          <label><input type="checkbox" value="English Teacher"> English Teacher</label>
-          <label><input type="checkbox" value="Math Teacher"> Math Teacher</label>
-          <label><input type="checkbox" value="Chinese Teacher"> Chinese Teacher</label>
-          <label><input type="checkbox" value="Tutorial Teacher"> Tutorial Teacher</label>
-          <label><input type="checkbox" value="Admin"> Admin</label>
-          <label><input type="checkbox" value="Custodian"> Custodian</label>
+          <label><input type="checkbox" value="English Teacher"> <span data-i18n="login.posEnglishTeacher">English Teacher</span></label>
+          <label><input type="checkbox" value="Math Teacher"> <span data-i18n="login.posMathTeacher">Math Teacher</span></label>
+          <label><input type="checkbox" value="Chinese Teacher"> <span data-i18n="login.posChineseTeacher">Chinese Teacher</span></label>
+          <label><input type="checkbox" value="Tutorial Teacher"> <span data-i18n="login.posTutorialTeacher">Tutorial Teacher</span></label>
+          <label><input type="checkbox" value="Admin"> <span data-i18n="login.posAdmin">Admin</span></label>
+          <label><input type="checkbox" value="Custodian"> <span data-i18n="login.posCustodian">Custodian</span></label>
         </div>
 
-        <label>Employment Date *</label>
+        <label data-i18n="login.employmentDateLabel">Employment Date *</label>
         <input type="date" id="profEmploymentDate" required>
 
-        <label>Terms *</label>
+        <label data-i18n="login.termsLabel">Terms *</label>
         <div class="select-wrapper">
           <select id="profTerms" required>
-            <option value="Full-time">Full-time</option>
-            <option value="Part-time">Part-time</option>
+            <option value="Full-time" data-i18n="login.termFullTime">Full-time</option>
+            <option value="Part-time" data-i18n="login.termPartTime">Part-time</option>
           </select>
         </div>
 
-        <button type="submit" id="submitProfileBtn" class="primary">Submit for Verification</button>
-        <button type="button" id="cancelProfileBtn" class="secondary">Cancel</button>
+        <button type="submit" id="submitProfileBtn" class="primary" data-i18n="login.submitProfile">Submit for Verification</button>
+        <button type="button" id="cancelProfileBtn" class="secondary" data-i18n="login.cancel">Cancel</button>
       </form>
     </div>
 
     <p id="errorMsg" class="error"></p>
 
     <!-- PWA install button (appears automatically on Android/desktop) -->
-    <button id="installAppBtn" class="primary hidden" type="button" style="width:100%; margin-top:1rem;">📲 Install App</button>
-    <p id="iosInstallHint" class="hint hidden">iPhone: open this page in Safari, tap Share, then tap “Add to Home Screen”.</p>
+    <button id="installAppBtn" class="primary hidden" type="button" style="width:100%; margin-top:1rem;" data-i18n="login.installApp">📲 Install App</button>
+    <p id="iosInstallHint" class="hint hidden" data-i18n="login.iosInstallHint">iPhone: open this page in Safari, tap Share, then tap “Add to Home Screen”.</p>
   </div>
 
+  <script type="module" src="index-i18n.js"></script>
   <script type="module" src="auth.js"></script>
 
   <script>

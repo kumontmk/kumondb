@@ -15,7 +15,7 @@ import {
   getAuth,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { i18nReady, t, currentLanguage } from './centers-i18n.js';
+import { i18nReady, t, currentLanguage, applyI18n } from './centers-i18n.js';
 
 const auth = getAuth();
 const centerGrid = document.getElementById('centerGrid');
@@ -1131,13 +1131,13 @@ function safeNotificationKey(key) {
 
 function getTimeAgo(timestamp) {
   const seconds = Math.floor((Date.now() - timestamp) / 1000);
-  if (seconds < 60) return 'just now';
+  if (seconds < 60) return t('notifications.justNow');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t('notifications.minutesAgo', { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('notifications.hoursAgo', { count: hours });
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return t('notifications.daysAgo', { count: days });
 }
 
 function getNotificationReadAllAt(category) {
@@ -1316,7 +1316,11 @@ function buildProfileEditNotificationItems() {
     }
 
     const metaParts = [];
-    if (changeCount > 0) metaParts.push(`${changeCount} ${changeCount === 1 ? 'field' : 'fields'}`);
+    if (changeCount > 0) {
+      metaParts.push(
+        t(changeCount === 1 ? 'notifications.fieldOne' : 'notifications.fieldMany', { count: changeCount })
+      );
+    }
     if (status === 'rejected' && edit.reviewComment) metaParts.push(edit.reviewComment.slice(0, 60));
     metaParts.push(getTimeAgo(eventTime));
 
@@ -1465,6 +1469,7 @@ function setupUnifiedNotifUI() {
       clearAllBtn.id = 'clearAllNotifsBtn';
       clearAllBtn.type = 'button';
       clearAllBtn.className = 'mark-read-btn';
+      clearAllBtn.setAttribute('data-i18n', 'notifications.clearAll');
       actionsWrap.appendChild(clearAllBtn);
     }
     markAllBtn.textContent = notifText('notifications.markAllRead', 'Mark all read');
@@ -1683,6 +1688,7 @@ function startCentersPage() {
   renderBulletinSkeleton();
 
   i18nSettled.then(() => {
+    applyI18n();
     renderBulletinPreview();
     updateTeacherProfileCardBadge();
     renderUnifiedNotifications();

@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Timetable - Kumon DB</title>
+    <title data-i18n="timetable.documentTitle">Timetable - Kumon DB</title>
     <link rel="stylesheet" href="timetable.css">
 </head>
 <body>
@@ -23,27 +23,27 @@
     <!-- Access Denied -->
     <div id="accessDenied" class="access-denied hidden">
         <div class="access-denied-content">
-            <h2>🔐 Access Restricted</h2>
-            <p>You do not have permission to view the Timetable.</p>
-            <button id="backToDashboardBtn" class="primary">← Back to Dashboard</button>
+            <h2 data-i18n="timetable.accessDeniedTitle">🔐 Access Restricted</h2>
+            <p data-i18n="timetable.accessDeniedMsg">You do not have permission to view the Timetable.</p>
+            <button id="backToDashboardBtn" class="primary" data-i18n="timetable.backToDashboardFull">← Back to Dashboard</button>
         </div>
     </div>
 
     <!-- Header -->
     <header>
         <nav>
-            <a href="dashboard.html">← Dashboard</a>
+            <a href="dashboard.html" data-i18n="timetable.backToDashboard">← Dashboard</a>
         </nav>
-        <h1>📅 Class Timetable</h1>
+        <h1 data-i18n="timetable.pageTitle">📅 Class Timetable</h1>
     </header>
 
     <!-- Main Content -->
     <div id="mainContent" class="main-content hidden">
         <!-- Tab Navigation -->
         <div class="tab-navigation">
-            <button class="tab-btn active" data-tab="dayView">📅 Day View</button>
-            <button class="tab-btn" data-tab="weekView">🗓️ Whole Week View</button>
-            <button class="tab-btn" data-tab="champView">📅 Champs Format</button>
+            <button class="tab-btn active" data-tab="dayView" data-i18n="timetable.tabDay">📅 Day View</button>
+            <button class="tab-btn" data-tab="weekView" data-i18n="timetable.tabWeek">🗓️ Whole Week View</button>
+            <button class="tab-btn" data-tab="champView" data-i18n="timetable.tabChamp">📅 Champs Format</button>
         </div>
 
         <!-- Day View Container -->
@@ -51,15 +51,15 @@
             <!-- ✅ Day Selection moved here so it only shows in Day View -->
             <div class="day-view-controls">
                 <div class="control-group">
-                    <label class="control-label" for="timetableDay">Select Day</label>
+                    <label class="control-label" for="timetableDay" data-i18n="timetable.selectDay">Select Day</label>
                     <select id="timetableDay" class="day-select">
-                        <option value="Monday">Monday</option>
-                        <option value="Tuesday">Tuesday</option>
-                        <option value="Wednesday">Wednesday</option>
-                        <option value="Thursday">Thursday</option>
-                        <option value="Friday">Friday</option>
-                        <option value="Saturday">Saturday</option>
-                        <option value="Sunday">Sunday</option>
+                        <option value="Monday" data-i18n="timetable.days.Monday">Monday</option>
+                        <option value="Tuesday" data-i18n="timetable.days.Tuesday">Tuesday</option>
+                        <option value="Wednesday" data-i18n="timetable.days.Wednesday">Wednesday</option>
+                        <option value="Thursday" data-i18n="timetable.days.Thursday">Thursday</option>
+                        <option value="Friday" data-i18n="timetable.days.Friday">Friday</option>
+                        <option value="Saturday" data-i18n="timetable.days.Saturday">Saturday</option>
+                        <option value="Sunday" data-i18n="timetable.days.Sunday">Sunday</option>
                     </select>
                 </div>
                 <div id="dayViewMobile" class="mobile-schedule"></div>
@@ -85,22 +85,22 @@
                             </th>
                         </tr>
                         <tr>
-                            <th rowspan="2">Time</th>
-                            <th colspan="3" class="th-math">Math (6A–E)</th>
-                            <th colspan="3" class="th-math">Math (F+)</th>
-                            <th colspan="3" class="th-english">English</th>
-                            <th colspan="3" class="th-chinese">Chinese</th>
+                            <th rowspan="2" data-i18n="timetable.thTime">Time</th>
+                            <th colspan="3" class="th-math" data-i18n="timetable.mathLow">Math (6A–E)</th>
+                            <th colspan="3" class="th-math" data-i18n="timetable.mathHigh">Math (F+)</th>
+                            <th colspan="3" class="th-english" data-i18n="timetable.english">English</th>
+                            <th colspan="3" class="th-chinese" data-i18n="timetable.chinese">Chinese</th>
                         </tr>
                         <tr>
-                            <th>Gr</th><th>Name</th><th>Lvl</th>
-                            <th>Gr</th><th>Name</th><th>Lvl</th>
-                            <th>Gr</th><th>Name</th><th>Lvl</th>
-                            <th>Gr</th><th>Name</th><th>Lvl</th>
+                            <th data-i18n="timetable.thGr">Gr</th><th data-i18n="timetable.thName">Name</th><th data-i18n="timetable.thLvl">Lvl</th>
+                            <th data-i18n="timetable.thGr">Gr</th><th data-i18n="timetable.thName">Name</th><th data-i18n="timetable.thLvl">Lvl</th>
+                            <th data-i18n="timetable.thGr">Gr</th><th data-i18n="timetable.thName">Name</th><th data-i18n="timetable.thLvl">Lvl</th>
+                            <th data-i18n="timetable.thGr">Gr</th><th data-i18n="timetable.thName">Name</th><th data-i18n="timetable.thLvl">Lvl</th>
                         </tr>
                     </thead>
                     <tbody id="timetableBody">
                         <tr>
-                            <td colspan="13" style="text-align:center; padding:2rem;">Loading timetable...</td>
+                            <td colspan="13" style="text-align:center; padding:2rem;" data-i18n="timetable.loadingDay">Loading timetable...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -124,14 +124,14 @@
                     </colgroup>
                     <thead>
                         <tr id="weekDateRow">
-                            <th rowspan="2" class="th-time">Time</th>
+                            <th rowspan="2" class="th-time" data-i18n="timetable.thTime">Time</th>
                         </tr>
                         <tr id="weekDayRow">
                         </tr>
                     </thead>
                     <tbody id="weekTimetableBody">
                         <tr>
-                            <td colspan="8" style="text-align:center; padding:2rem;">Select "Whole Week View" tab to load.</td>
+                            <td colspan="8" style="text-align:center; padding:2rem;" data-i18n="timetable.selectWeekPrompt">Select "Whole Week View" tab to load.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -145,15 +145,15 @@
             <div id="champViewMobile" class="mobile-schedule"></div>
             <div class="champ-view-controls">
                 <div class="control-group">
-                    <label class="control-label" for="champDay">Select Day</label>
+                    <label class="control-label" for="champDay" data-i18n="timetable.selectDay">Select Day</label>
                     <select id="champDay" class="day-select">
-                        <option value="Monday">Monday</option>
-                        <option value="Tuesday">Tuesday</option>
-                        <option value="Wednesday">Wednesday</option>
-                        <option value="Thursday">Thursday</option>
-                        <option value="Friday">Friday</option>
-                        <option value="Saturday">Saturday</option>
-                        <option value="Sunday">Sunday</option>
+                        <option value="Monday" data-i18n="timetable.days.Monday">Monday</option>
+                        <option value="Tuesday" data-i18n="timetable.days.Tuesday">Tuesday</option>
+                        <option value="Wednesday" data-i18n="timetable.days.Wednesday">Wednesday</option>
+                        <option value="Thursday" data-i18n="timetable.days.Thursday">Thursday</option>
+                        <option value="Friday" data-i18n="timetable.days.Friday">Friday</option>
+                        <option value="Saturday" data-i18n="timetable.days.Saturday">Saturday</option>
+                        <option value="Sunday" data-i18n="timetable.days.Sunday">Sunday</option>
                     </select>
                 </div>
             </div>
@@ -162,34 +162,34 @@
                 <table id="champTimetableTable">
                     <thead>
                         <tr>
-                            <th rowspan="2" class="col-time">Time</th>
-                            <th colspan="3" class="th-math">Math (6A–2A)</th>
-                            <th colspan="3" class="th-math">Math (A–F)</th>
-                            <th colspan="3" class="th-math">Math (G–I)</th>
-                            <th colspan="3" class="th-math">Math (J–O)</th>
-                            <th colspan="3" class="th-english">English (K0–K3)</th>
-                            <th colspan="3" class="th-english">English (P1+)</th>
-                            <th colspan="3" class="th-chinese">Chinese</th>
+                            <th rowspan="2" class="col-time" data-i18n="timetable.thTime">Time</th>
+                            <th colspan="3" class="th-math" data-i18n="timetable.math6A2A">Math (6A–2A)</th>
+                            <th colspan="3" class="th-math" data-i18n="timetable.mathAF">Math (A–F)</th>
+                            <th colspan="3" class="th-math" data-i18n="timetable.mathGI">Math (G–I)</th>
+                            <th colspan="3" class="th-math" data-i18n="timetable.mathJO">Math (J–O)</th>
+                            <th colspan="3" class="th-english" data-i18n="timetable.engK">English (K0–K3)</th>
+                            <th colspan="3" class="th-english" data-i18n="timetable.engP1">English (P1+)</th>
+                            <th colspan="3" class="th-chinese" data-i18n="timetable.chinese">Chinese</th>
                         </tr>
                         <tr>
                             <!-- Math 6A-2A -->
-                            <th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>
+                            <th class="col-grade" data-i18n="timetable.thGr">Gr</th><th class="col-name" data-i18n="timetable.thName">Name</th><th class="col-level" data-i18n="timetable.thLvl">Lvl</th>
                             <!-- Math A-F -->
-                            <th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>
+                            <th class="col-grade" data-i18n="timetable.thGr">Gr</th><th class="col-name" data-i18n="timetable.thName">Name</th><th class="col-level" data-i18n="timetable.thLvl">Lvl</th>
                             <!-- Math G-I -->
-                            <th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>
+                            <th class="col-grade" data-i18n="timetable.thGr">Gr</th><th class="col-name" data-i18n="timetable.thName">Name</th><th class="col-level" data-i18n="timetable.thLvl">Lvl</th>
                             <!-- Math J-O -->
-                            <th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>
+                            <th class="col-grade" data-i18n="timetable.thGr">Gr</th><th class="col-name" data-i18n="timetable.thName">Name</th><th class="col-level" data-i18n="timetable.thLvl">Lvl</th>
                             <!-- English K -->
-                            <th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>
+                            <th class="col-grade" data-i18n="timetable.thGr">Gr</th><th class="col-name" data-i18n="timetable.thName">Name</th><th class="col-level" data-i18n="timetable.thLvl">Lvl</th>
                             <!-- English P1+ -->
-                            <th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>
+                            <th class="col-grade" data-i18n="timetable.thGr">Gr</th><th class="col-name" data-i18n="timetable.thName">Name</th><th class="col-level" data-i18n="timetable.thLvl">Lvl</th>
                             <!-- Chinese -->
-                            <th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>
+                            <th class="col-grade" data-i18n="timetable.thGr">Gr</th><th class="col-name" data-i18n="timetable.thName">Name</th><th class="col-level" data-i18n="timetable.thLvl">Lvl</th>
                         </tr>
                     </thead>
                     <tbody id="champTimetableBody">
-                        <tr><td colspan="22" class="loading-msg">Select a day to load Champ Format timetable...</td></tr>
+                        <tr><td colspan="22" class="loading-msg" data-i18n="timetable.selectChampPrompt">Select a day to load Champ Format timetable...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -197,32 +197,32 @@
     </div>
 
   <!-- 📄 Floating Print / Export button -->
-    <button id="timetableFab" class="tt-fab" title="Print or export this timetable">
+    <button id="timetableFab" class="tt-fab" title="Print or export this timetable" data-i18n-title="timetable.fabTitle">
         <span class="tt-fab-icon">🖨️</span>
-        <span class="tt-fab-label">Print / Export</span>
+        <span class="tt-fab-label" data-i18n="timetable.fabLabel">Print / Export</span>
     </button>
 
     <!-- 📄 Print / Export modal -->
     <div id="timetableExportModal" class="tt-modal" aria-hidden="true">
         <div class="tt-modal-content">
         <span class="tt-modal-close" id="closeTimetableExportModal">&times;</span>
-        <h3>📄 Print / Export Timetable</h3>
-        <p class="tt-modal-sub" id="ttModalCenterLabel">Centre: —</p>
+        <h3 data-i18n="timetable.exportModalTitle">📄 Print / Export Timetable</h3>
+        <p class="tt-modal-sub" id="ttModalCenterLabel" data-i18n="timetable.centerLabelEmpty">Centre: —</p>
 
         <div class="tt-section">
-            <div class="tt-section-title">Output</div>
+            <div class="tt-section-title" data-i18n="timetable.outputSection">Output</div>
             <div class="tt-output-switch">
-            <button type="button" class="tt-output-btn active" data-output="print">🖨️ Print — A4</button>
-            <button type="button" class="tt-output-btn" data-output="excel">📊 Excel file</button>
+            <button type="button" class="tt-output-btn active" data-output="print" data-i18n="timetable.outputPrint">🖨️ Print — A4</button>
+            <button type="button" class="tt-output-btn" data-output="excel" data-i18n="timetable.outputExcel">📊 Excel file</button>
             </div>
         </div>
 
         <div class="tt-section" id="ttDaysSection">
             <div class="tt-section-head">
-            <div class="tt-section-title">Days to include</div>
+            <div class="tt-section-title" data-i18n="timetable.daysSection">Days to include</div>
             <div class="tt-mini-actions">
-                <button type="button" id="ttDaysAll">All</button>
-                <button type="button" id="ttDaysNone">None</button>
+                <button type="button" id="ttDaysAll" data-i18n="timetable.daysAll">All</button>
+                <button type="button" id="ttDaysNone" data-i18n="timetable.daysNone">None</button>
             </div>
             </div>
             <div class="tt-chips" id="ttDayChips"></div>
@@ -230,16 +230,16 @@
         </div>
 
         <div class="tt-section hidden" id="ttSubjectSection">
-            <div class="tt-section-title">Subject</div>
+            <div class="tt-section-title" data-i18n="timetable.subjectSection">Subject</div>
             <select id="ttSubjectFilter" class="tt-select"></select>
-            <small class="tt-hint">Pick one subject, then add more days above to fill the A4 page (e.g. Chinese Tue + Wed + Thu).</small>
+            <small class="tt-hint" data-i18n="timetable.subjectHint">Pick one subject, then add more days above to fill the A4 page (e.g. Chinese Tue + Wed + Thu).</small>
         </div>
 
         <div class="tt-preview" id="ttPreviewText">—</div>
 
         <div class="tt-modal-actions">
-            <button class="tt-btn secondary" id="ttCancelBtn" type="button">Cancel</button>
-            <button class="tt-btn primary" id="ttConfirmBtn" type="button">🖨️ Print Now</button>
+            <button class="tt-btn secondary" id="ttCancelBtn" type="button" data-i18n="common.cancel">Cancel</button>
+            <button class="tt-btn primary" id="ttConfirmBtn" type="button" data-i18n="timetable.printNow">🖨️ Print Now</button>
         </div>
         </div>
     </div>
@@ -247,6 +247,7 @@
     <!-- Toast + print target -->
     <div id="ttToast" class="tt-toast"></div>
     <div id="printArea" aria-hidden="true"></div>
+    <script type="module" src="timetable-i18n.js"></script>
     <script type="module" src="timetable.js"></script>
     <script type="module" src="./activity-logger-init.js"></script>
 </body>

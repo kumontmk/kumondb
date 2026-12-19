@@ -2,16 +2,24 @@ export default {
   common: {
     loading: "載入中...", logout: "登出", backToDashboard: "← 主頁",
     accessDenied: "拒絕存取", noPermission: "您沒有權限查看此頁面。",
-    cancel: "取消", confirm: "確認", close: "關閉", saving: "儲存中...", yes: "是", no: "否"
+    cancel: "取消", confirm: "確認", close: "關閉", saving: "儲存中...", yes: "是", no: "否", unknown: "未知"
   },
   cc: {
+    pageTitle: "調堂管理 - KUMON 資料庫",
     tabClasses: "調堂",
     parentBadgeTitle: "家長透過連結提交",
     filterActive: "待跟進",                                    // 🆕 預設分頁（已安排＋缺席）
     filterAll: "全部", filterScheduled: "已安排", filterCompleted: "已完成",
     filterMissed: "缺席", filterCancelled: "已取消",
     searchPlaceholder: "搜尋學生、科目...", from: "由", to: "至",
-    typeAll: "所有類型", subjectAll: "所有科目", export: "匯出", addNew: "+ 新增調堂",
+    typeAll: "所有類型",
+    typeCcPuShort: "CC PU（調堂＋取作業）", typeCcNoPuShort: "CC No PU（調堂）", typeMcShort: "MC（缺席）", typeMcPuShort: "MC PU（缺席＋取作業）",
+    typeCcPuFull: "CC PU（調堂＋取作業）", typeCcNoPuFull: "CC No PU（調堂・不取作業）", typeMcFull: "MC（缺席）", typeMcPuFull: "MC PU（缺席＋取作業）",
+    subjectAll: "所有科目",
+    subjMath: "數學", subjEnglish: "英文", subjChinese: "中文",
+    subjEnglishErp: "英文 ERP", subjEnglishEfl: "英文 EFL",
+    subjChineseTrad: "中文（繁體）", subjChineseSimp: "中文（簡體）",
+    export: "匯出", addNew: "+ 新增調堂",
     colStudent: "學生", colSubject: "科目", colType: "類型", colAbsence: "缺席日期",
     colReplacement: "補堂", colStatus: "狀態", colPU: "取書", colActions: "操作",
     statusScheduled: "已安排", statusCompleted: "已完成", statusMissed: "缺席", statusCancelled: "已取消",
@@ -66,7 +74,15 @@ export default {
     classCount: "堂數", totalCount: "總數",
     replacementCenter: "補堂中心", replacementCenterTip: "補堂將在該中心進行。",
     incomingBadge: "轉入", incomingBadgeTip: "該學生從其他中心轉入。",
-    centerRoute: "中心路線", centerRouteTip: "學生所屬中心的路線。"
+    centerRoute: "中心路線", centerRouteTip: "學生所屬中心的路線。",
+    incomingFrom: "來自 {{center}} 的轉入記錄",
+    visiting: "跨中心到訪",
+    incomingEditOnlyHome: "📥 轉入記錄只能在其所屬中心編輯",
+    incomingDeleteOnlyHome: "📥 轉入記錄只能在其所屬中心刪除",
+    thisCenterSuffix: "（本中心）",
+    historyCreated: "已建立",
+    historyEdited: "已編輯",
+    historyFromParent: "由家長申請建立"
   },
   links: {
     tabTitle: "連結",
@@ -88,6 +104,7 @@ export default {
     noFamilies: "找不到家庭。",
     choosePhone: "選擇要傳送的號碼",
     noPhone: "⚠️ 此家庭沒有電話號碼。",
+    noPhoneRandomCode: "⚠️ 沒有聯絡電話記錄 — 已改用隨機密碼",
     noEmail: "⚠️ 此家庭沒有電郵地址。",
     shareMsgTitle: "Kumon 調堂連結",
     printNote: "請妥善保管此連結及密碼，請勿外傳。"

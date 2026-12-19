@@ -19,7 +19,20 @@ const common = {
     saveNote: "💾 Save Note",
     saveChanges: "💾 Save Changes",
     cancel: "Cancel",
-    close: "Close"
+    close: "Close",
+    forcePw: {
+      title: "🔒 Security Requirement",
+      body: "For your security, you must change your default password before accessing the system.",
+      newLabel: "New Password",
+      newPlaceholder: "Min 6 characters",
+      confirmLabel: "Confirm New Password",
+      confirmPlaceholder: "Re-enter password",
+      updateBtn: "Update Password",
+      updating: "Updating...",
+      errShort: "Password must be at least 6 characters.",
+      errMismatch: "Passwords do not match.",
+      errFailed: "Failed to update password. Please contact admin."
+    }
   },
   "zh-TW": {
     language: "語言",
@@ -32,7 +45,20 @@ const common = {
     saveNote: "💾 儲存備註",
     saveChanges: "💾 儲存變更",
     cancel: "取消",
-    close: "關閉"
+    close: "關閉",
+    forcePw: {
+      title: "🔒 安全要求",
+      body: "為了保障帳號安全，進入系統前您必須先更改預設密碼。",
+      newLabel: "新密碼",
+      newPlaceholder: "至少 6 個字元",
+      confirmLabel: "確認新密碼",
+      confirmPlaceholder: "再次輸入密碼",
+      updateBtn: "更新密碼",
+      updating: "更新中...",
+      errShort: "密碼至少需為 6 個字元。",
+      errMismatch: "兩次輸入的密碼不一致。",
+      errFailed: "更新密碼失敗，請聯絡管理員。"
+    }
   }
 };
 
@@ -79,6 +105,16 @@ export function bootI18n(pageResources = {}) {
 
 export const t = (key, options) => i18next.t(key, options);
 export const currentLanguage = () => i18next.language || "en";
+
+export async function setLanguage(lng) {
+  const normalized = String(lng || "").toLowerCase().startsWith("zh") ? "zh-TW" : "en";
+  localStorage.setItem(LANGUAGE_STORAGE_KEY, normalized);
+  if (i18next.isInitialized) {
+    await i18next.changeLanguage(normalized);
+  }
+  document.documentElement.lang = normalized;
+  return normalized;
+}
 
 export function applyI18n(root = document) {
   if (!root) return;

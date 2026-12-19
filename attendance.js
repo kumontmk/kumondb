@@ -9,6 +9,9 @@ import {
 import {
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t } from './attendance-i18n.js';
+
+await i18nReady.catch(() => {});
 
 const REQUIRED_PERMISSION = 'attendance';
 
@@ -435,7 +438,7 @@ function initializeAttendance() {
         }
 
         if (typeof Html5Qrcode === 'undefined') {
-            status.innerHTML = `<span style="color:#dc3545">❌ html5-qrcode library not loaded</span>`;
+            status.innerHTML = `<span style="color:#dc3545">${escapeHtml(t('attendance.qrLibNotLoaded'))}</span>`;
             modal.classList.remove('hidden');
             modal.style.display = 'flex';
             return;
@@ -445,7 +448,7 @@ function initializeAttendance() {
 
         modal.classList.remove('hidden');
         modal.style.display = 'flex';
-        status.textContent = '📷 Starting camera...';
+        status.textContent = t('attendance.startingCamera');
 
         try {
             html5QrCode = new Html5Qrcode("qr-reader");
@@ -474,11 +477,11 @@ function initializeAttendance() {
                 () => {}
             );
 
-            status.textContent = '✅ Camera ready. Point at QR...';
+            status.textContent = t('attendance.cameraReady');
             scannerActive = true;
         } catch (err) {
             console.error('❌ Scanner init failed:', err);
-            status.innerHTML = `<span style="color:#dc3545">❌ Camera: ${escapeHtml(err.message)}</span>`;
+            status.innerHTML = `<span style="color:#dc3545">${escapeHtml(t('attendance.cameraError', { message: err.message }))}</span>`;
         }
     }
 
@@ -516,7 +519,7 @@ function initializeAttendance() {
         }
         
         if (!student) {
-            throw new Error('Student not found in any center');
+            throw new Error(t('attendance.studentNotFound'));
         }
         
         return student;
@@ -572,18 +575,18 @@ function initializeAttendance() {
     }
 
     function formatExistingRecordLabel(record = {}) {
-        const subject = record.subject || 'Subject';
+        const subject = record.subject || t('attendance.subject');
         const time = formatTime(record.checkInTime);
-        const status = record.status || '-';
+        const status = record.status ? getStatusDisplay(record.status) : '-';
 
         return `${subject} • ${time} • ${status}`;
     }
 
     function showWarningModal({
-        title = '⚠️ Warning',
+        title = t('attendance.warning'),
         message = '',
         items = [],
-        proceedText = 'Proceed Anyway'
+        proceedText = t('attendance.proceedAnyway')
     }) {
         return new Promise((resolve) => {
             const modal = document.getElementById('duplicateWarningModal');
@@ -687,24 +690,24 @@ function initializeAttendance() {
             student.name ||
             getStudentPinyin(student) ||
             student.nickname ||
-            'This student';
+            t('attendance.thisStudent');
 
         const items = existingRecords.map((record) => formatExistingRecordLabel(record));
 
         return showWarningModal({
-            title: '⚠️ Student Already Came Today',
-            message: `${studentDisplayName} already has attendance recorded today. Do you want to continue?`,
+            title: t('attendance.alreadyCameTitle'),
+            message: t('attendance.alreadyCameMsg', { name: studentDisplayName }),
             items,
-            proceedText: 'Proceed Anyway'
+            proceedText: t('attendance.proceedAnyway')
         });
     }
 
     async function confirmDuplicateSubjectsWarning(subjectNames = []) {
         return showWarningModal({
-            title: '⚠️ Duplicate Subject Attendance',
-            message: 'The following subject(s) have already been recorded today for this student:',
+            title: t('attendance.duplicateSubjectTitle'),
+            message: t('attendance.duplicateSubjectMsg'),
             items: subjectNames,
-            proceedText: 'Proceed Anyway'
+            proceedText: t('attendance.proceedAnyway')
         });
     }
 
@@ -731,7 +734,7 @@ function initializeAttendance() {
             const subDiv = document.getElementById('subjectCheckboxes');
             const btn = document.getElementById('confirmAttendanceBtn');
 
-            if (infoDiv) infoDiv.textContent = '🔍 Loading student...';
+            if (infoDiv) infoDiv.textContent = t('attendance.loadingStudent');
             if (subDiv) subDiv.innerHTML = '';
             if (btn) {
                 btn.style.display = 'none';
@@ -755,7 +758,7 @@ function initializeAttendance() {
         const student = scannedStudentData;
 
         if (!student) {
-            throw new Error('No student selected.');
+            throw new Error(t('attendance.noStudentSelected'));
         }
 
         const activeSubjects = (student.subjects || []).filter((subject) => {
@@ -763,7 +766,7 @@ function initializeAttendance() {
         });
 
         if (activeSubjects.length === 0) {
-            throw new Error('No active subjects for this student.');
+            throw new Error(t('attendance.noActiveSubjects'));
         }
 
         const now = new Date();
@@ -790,7 +793,7 @@ function initializeAttendance() {
         const existingWarningHtml = existingRecords.length > 0
             ? `
                 <div style="margin-top:0.5rem; color:#b45309; font-size:0.8rem; font-weight:600;">
-                    ⚠️ Already recorded today: ${escapeHtml(existingSubjectsText)}
+                    ⚠️ ${escapeHtml(t('attendance.alreadyRecorded'))}: ${escapeHtml(existingSubjectsText)}
                 </div>
             `
             : '';
@@ -798,7 +801,7 @@ function initializeAttendance() {
         const visiting = isVisitingStudent(student);
         const visitingBanner = visiting
             ? `<div style="background:#fef3c7; color:#92400e; padding:0.55rem 0.75rem; border-radius:6px; margin-bottom:0.75rem; font-size:0.85rem; font-weight:600; border:1px solid #fcd34d;">
-                🏫 Visiting from: <strong>${escapeHtml(student.homeCenterName)}</strong>
+                🏫 ${escapeHtml(t('attendance.visitingFrom'))} <strong>${escapeHtml(student.homeCenterName)}</strong>
                </div>`
             : '';
 
@@ -810,11 +813,11 @@ function initializeAttendance() {
                         ${escapeHtml(student.nameCn || student.name || pinyin || 'N/A')}
                     </h3>
                     <div style="display:flex; flex-wrap:wrap; gap:0.25rem 0.75rem; font-size:0.85rem; color:#475569;">
-                        <span><strong>Pinyin:</strong> ${escapeHtml(pinyin || '-')}</span>
-                        <span><strong>Nickname:</strong> ${escapeHtml(student.nickname || '-')}</span>
-                        <span><strong>Grade:</strong> ${escapeHtml(student.grade || '-')}</span>
-                        <span><strong>School:</strong> ${escapeHtml(student.school || '-')}</span>
-                        ${visiting ? `<span><strong>Home Center:</strong> ${escapeHtml(student.homeCenterName)}</span>` : ''}
+                        <span><strong>${escapeHtml(t('attendance.pinyin'))}:</strong> ${escapeHtml(pinyin || '-')}</span>
+                        <span><strong>${escapeHtml(t('attendance.nickname'))}:</strong> ${escapeHtml(student.nickname || '-')}</span>
+                        <span><strong>${escapeHtml(t('attendance.grade'))}:</strong> ${escapeHtml(student.grade || '-')}</span>
+                        <span><strong>${escapeHtml(t('attendance.school'))}:</strong> ${escapeHtml(student.school || '-')}</span>
+                        ${visiting ? `<span><strong>${escapeHtml(t('attendance.homeCenter'))}:</strong> ${escapeHtml(student.homeCenterName)}</span>` : ''}
                     </div>
                     ${existingWarningHtml}
                 </div>
@@ -822,25 +825,6 @@ function initializeAttendance() {
         }
 
         let html = `<div style="border:1px solid #e2e8f0; border-radius:8px; max-height:260px; overflow-y:auto; background:#fff;">`;
-
-        if (infoDiv) {
-            infoDiv.innerHTML = `
-                ${visitingBanner}
-                <div style="background:#f8fafc; padding:0.75rem; border-radius:8px; border:1px solid #e2e8f0;">
-                    <h3 style="margin:0 0 0.3rem; font-size:1.1rem; font-weight:700;">
-                        ${escapeHtml(student.nameCn || student.name || pinyin || 'N/A')}
-                    </h3>
-                    <div style="display:flex; flex-wrap:wrap; gap:0.25rem 0.75rem; font-size:0.85rem; color:#475569;">
-                        <span><strong>Pinyin:</strong> ${escapeHtml(pinyin || '-')}</span>
-                        <span><strong>Nickname:</strong> ${escapeHtml(student.nickname || '-')}</span>
-                        <span><strong>Grade:</strong> ${escapeHtml(student.grade || '-')}</span>
-                        <span><strong>School:</strong> ${escapeHtml(student.school || '-')}</span>
-                        ${visiting ? `<span><strong>Home Center:</strong> ${escapeHtml(student.homeCenterName)}</span>` : ''}
-                    </div>
-                    ${existingWarningHtml}
-                </div>
-            `;
-        }
 
         activeSubjects.forEach((subject, index) => {
             try {
@@ -850,7 +834,7 @@ function initializeAttendance() {
                     ? slots.map((slot) => {
                         return `${slot.day?.substring(0, 3) || '???'} ${slot.time || '--:--'}`;
                     }).join(', ')
-                    : 'No schedule set';
+                    : t('attendance.noScheduleSet');
 
                 const todaySlot = slots.find((slot) => {
                     return slot.day?.toLowerCase() === todayDay.toLowerCase();
@@ -866,7 +850,7 @@ function initializeAttendance() {
                 const alreadyRecorded = existingSubjects.has(subjectKey);
 
                 const alreadyBadge = alreadyRecorded
-                    ? `<span style="color:#b45309; font-size:0.7rem; font-weight:700; margin-left:0.35rem;">Already recorded today</span>`
+                    ? `<span style="color:#b45309; font-size:0.7rem; font-weight:700; margin-left:0.35rem;">${escapeHtml(t('attendance.alreadyRecorded'))}</span>`
                     : '';
 
                 html += `
@@ -893,8 +877,8 @@ function initializeAttendance() {
 
                             <div style="font-size:0.75rem; color:#64748b; margin-top:1px;">
                                 🕒 ${escapeHtml(fullSchedule)} <br>
-                                Today: ${escapeHtml(todayDay)} ${escapeHtml(todayTime)} |
-                                Status: <span style="color:${color}; font-weight:600;">${escapeHtml(status)}</span>
+                                ${escapeHtml(t('attendance.todayLabel'))}: ${escapeHtml(todayDay)} ${escapeHtml(todayTime)} |
+                                ${escapeHtml(t('attendance.statusLabel'))}: <span style="color:${color}; font-weight:600;">${escapeHtml(getStatusDisplay(status))}</span>
                             </div>
                         </div>
                     </label>
@@ -957,6 +941,16 @@ function initializeAttendance() {
         }[status] || '#666';
     }
 
+    function getStatusDisplay(status) {
+        switch (status) {
+            case 'On Time': return t('attendance.onTime');
+            case 'Early': return t('attendance.early');
+            case 'Late': return t('attendance.late');
+            case 'Not Today': return t('attendance.notToday');
+            default: return status || '';
+        }
+    }
+
     // ===============================
     // Record Attendance
     // ===============================
@@ -964,12 +958,12 @@ function initializeAttendance() {
         const checks = document.querySelectorAll('.att-subject-check:checked');
 
         if (!scannedStudentData) {
-            alert('⚠️ No student selected.');
+            alert('⚠️ ' + t('attendance.noStudentSelected'));
             return;
         }
 
         if (checks.length === 0) {
-            alert('⚠️ Select at least one subject.');
+            alert(t('attendance.selectOneSubject'));
             return;
         }
 
@@ -992,7 +986,7 @@ function initializeAttendance() {
 
         if (btn) {
             btn.disabled = true;
-            btn.textContent = '⏳ Saving...';
+            btn.textContent = t('attendance.saving');
         }
 
         const now = new Date();
@@ -1032,7 +1026,7 @@ function initializeAttendance() {
             await loadAttendanceData();
         } catch (err) {
             console.error('❌ Save failed:', err);
-            alert('❌ Failed: ' + err.message);
+            alert(t('attendance.failed', { message: err.message }));
         } finally {
             if (btn) {
                 btn.disabled = false;
@@ -1095,7 +1089,7 @@ function initializeAttendance() {
             .forEach((subject) => {
                 const option = document.createElement('option');
                 option.value = subject;
-                option.textContent = subject;
+                option.textContent = subject === 'All' ? t('attendance.allSubjects') : subject;
 
                 if (subject === currentValue) {
                     option.selected = true;
@@ -1147,7 +1141,7 @@ function initializeAttendance() {
             tbody.innerHTML = `
                 <tr>
                     <td colspan="9" style="text-align:center; padding:1rem; color:#666;">
-                        No records found for this date.
+                        ${escapeHtml(t('attendance.noRecords'))}
                     </td>
                 </tr>
             `;
@@ -1169,7 +1163,7 @@ function initializeAttendance() {
             const [bg, txt] = (colors[record.status] || ['#eee', '#333']).split(',');
             const scheduledDisplay = record.scheduledTime && record.scheduledTime !== 'N/A'
                 ? escapeHtml(record.scheduledTime)
-                : '<span style="color:#999;font-style:italic">No schedule set</span>';
+                : `<span style="color:#999;font-style:italic">${escapeHtml(t('attendance.noScheduleSet'))}</span>`;
 
             const linkedStudent = getLinkedStudent(record);
             const pinyin = record.pinyin || getStudentPinyin(linkedStudent || {}) || '';
@@ -1180,7 +1174,7 @@ function initializeAttendance() {
                 (record.homeCenterId && record.homeCenterId !== centerId);
 
             const visitingBadge = isVisiting
-                ? `<span class="visiting-badge" title="Visiting from ${escapeHtml(record.homeCenterName || 'another center')}">🏫</span>`
+                ? `<span class="visiting-badge" title="${escapeHtml(t('attendance.visitingFromTitle', { center: record.homeCenterName || t('attendance.anotherCenter') }))}">🏫</span>`
                 : '';
 
             const tr = document.createElement('tr');
@@ -1188,7 +1182,7 @@ function initializeAttendance() {
 
             tr.innerHTML = `
                 <td>${escapeHtml(record.subject || '-')}</td>
-                <td title="${escapeHtml(pinyin)}${isVisiting ? ` • Home: ${escapeHtml(record.homeCenterName || '')}` : ''}">
+                <td title="${escapeHtml(pinyin)}${isVisiting ? ` • ${escapeHtml(t('attendance.homeCenter'))}: ${escapeHtml(record.homeCenterName || '')}` : ''}">
                     ${escapeHtml(record.nameCn || '-')} ${visitingBadge}
                 </td>
                 <td>${escapeHtml(record.nickname || '-')}</td>
@@ -1198,7 +1192,7 @@ function initializeAttendance() {
                 <td>${formatTime(record.checkInTime)}</td>
                 <td>
                     <span style="background:${bg};color:${txt};padding:0.25rem 0.5rem;border-radius:4px;font-weight:600;font-size:0.85rem;">
-                        ${escapeHtml(record.status || '-')}
+                        ${escapeHtml(record.status ? getStatusDisplay(record.status) : '-')}
                     </span>
                 </td>
                 <td>
@@ -1252,7 +1246,7 @@ function initializeAttendance() {
         if (!matches.length) {
             const empty = document.createElement('div');
             empty.className = 'manual-result-empty';
-            empty.textContent = 'No matching students found.';
+            empty.textContent = t('attendance.noMatchingStudents');
             manualResults.appendChild(empty);
             showManualResults();
             return;
@@ -1268,7 +1262,7 @@ function initializeAttendance() {
 
             const pinyin = getStudentPinyin(student);
             const displayName =
-                student.nameCn || student.name || pinyin || student.nickname || 'Unknown Student';
+                student.nameCn || student.name || pinyin || student.nickname || t('attendance.unknownStudent');
 
             const name = document.createElement('span');
             name.className = 'manual-result-name';
@@ -1276,9 +1270,9 @@ function initializeAttendance() {
 
             const metaParts = [];
             if (pinyin) metaParts.push(pinyin);
-            if (student.nickname) metaParts.push(`Nickname: ${student.nickname}`);
-            if (student.studentNumber) metaParts.push(`No: ${student.studentNumber}`);
-            if (student.grade) metaParts.push(`Grade: ${student.grade}`);
+            if (student.nickname) metaParts.push(`${t('attendance.nickname')}: ${student.nickname}`);
+            if (student.studentNumber) metaParts.push(`${t('attendance.no')}: ${student.studentNumber}`);
+            if (student.grade) metaParts.push(`${t('attendance.grade')}: ${student.grade}`);
             if (student.school) metaParts.push(student.school);
 
             // 🏫 Center indicator for visiting students
@@ -1382,7 +1376,7 @@ function initializeAttendance() {
             return;
         }
 
-        if (!confirm('Delete this record?')) return;
+        if (!confirm(t('attendance.deleteRecord'))) return;
 
         btn.disabled = true;
         btn.innerHTML = '';
@@ -1391,7 +1385,7 @@ function initializeAttendance() {
             await remove(ref(db, `centers/${centerId}/attendance/${id}`));
             await loadAttendanceData();
         } catch (err) {
-            alert('Delete failed: ' + err.message);
+            alert(t('attendance.deleteFailed', { message: err.message }));
             btn.disabled = false;
             btn.innerHTML = '🗑️';
         }

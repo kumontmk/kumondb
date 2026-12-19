@@ -2,6 +2,7 @@
 import { auth, db, logout } from './auth.js';
 import { ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t } from './label-editor-i18n.js';
 
 const centerId = sessionStorage.getItem('selectedCenter');
 const GRADE_9_PLUS_VALUE = '9+';
@@ -57,20 +58,20 @@ function compareGrades(aGrade, bGrade) {
 }
 
 function buildGradeFilterOptions(students, gradeSelect) {
-    gradeSelect.innerHTML = '<option value="all">All Grades</option>';
+    gradeSelect.innerHTML = `<option value="all">${escapeHtml(t('labelEditor.allGrades'))}</option>`;
     const optionsByKey = new Map();
     students.filter(isActiveStudent).forEach(student => {
         const rawGrade = String(student.grade ?? '').trim();
         if (!rawGrade) return;
         if (isGrade9OrAbove(rawGrade)) {
             if (!optionsByKey.has(GRADE_9_PLUS_VALUE)) {
-                optionsByKey.set(GRADE_9_PLUS_VALUE, { value: GRADE_9_PLUS_VALUE, label: 'Grade 9 & Above', sort: 9 });
+                optionsByKey.set(GRADE_9_PLUS_VALUE, { value: GRADE_9_PLUS_VALUE, label: t('labelEditor.grade9Plus'), sort: 9 });
             }
             return;
         }
         if (!optionsByKey.has(rawGrade)) {
             const gradeNumber = getGradeNumber(rawGrade);
-            optionsByKey.set(rawGrade, { value: rawGrade, label: `Grade ${rawGrade}`, sort: gradeNumber === null ? 999 : gradeNumber });
+            optionsByKey.set(rawGrade, { value: rawGrade, label: t('labelEditor.gradeItem', { grade: rawGrade }), sort: gradeNumber === null ? 999 : gradeNumber });
         }
     });
     [...optionsByKey.values()]
@@ -112,6 +113,7 @@ function escapeHtml(value) {
 }
 
 onAuthStateChanged(auth, async (user) => {
+    await i18nReady.catch(() => {});
     if (!user) {
         window.location.href = 'index.html';
         return;
@@ -140,8 +142,9 @@ onAuthStateChanged(auth, async (user) => {
 document.getElementById('logoutBtn')?.addEventListener('click', logout);
 
 async function initApp() {
+    await i18nReady.catch(() => {});
     if (!centerId) {
-        alert('No center selected. Please go back to the dashboard and select a center first.');
+        alert(t('labelEditor.noCenterSelected'));
         window.location.href = 'dashboard.html';
         return;
     }
@@ -153,7 +156,7 @@ async function initApp() {
     const studentCountEl = document.getElementById('studentCount');
     const loadingEl = document.getElementById('studentsLoadingIndicator');
     
-    function setLoading(isLoading, message = 'Loading students…') {
+    function setLoading(isLoading, message = t('labelEditor.loadingStudents')) {
         if (loadingEl) {
             loadingEl.style.display = isLoading ? 'inline-flex' : 'none';
             const textEl = loadingEl.querySelector('.loading-text');
@@ -166,7 +169,7 @@ async function initApp() {
         exportDocxBtn.disabled = true;
         
         if (isLoading) {
-            gradeSelect.innerHTML = '<option value="">Loading students…</option>';
+            gradeSelect.innerHTML = `<option value="">${escapeHtml(t('labelEditor.loadingStudents'))}</option>`;
             if (studentCountEl) {
                 studentCountEl.textContent = message;
             }
@@ -194,7 +197,7 @@ async function initApp() {
         generateBtn.disabled = true;
         exportDocxBtn.disabled = true;
         if (studentCountEl) {
-            studentCountEl.textContent = '❌ Unable to load students. Please refresh the page and try again.';
+            studentCountEl.textContent = t('labelEditor.loadError');
         }
         return;
     }
@@ -206,8 +209,8 @@ async function initApp() {
     
     if (studentCountEl) {
         studentCountEl.textContent = allStudents.length
-            ? `Loaded ${allStudents.length} active students (${totalLabelCount} name cards). Select a grade and generate preview.`
-            : 'No active students found for this center.';
+            ? t('labelEditor.loadedSummary', { students: allStudents.length, cards: totalLabelCount })
+            : t('labelEditor.noActiveStudents');
     }
     
     generateBtn.addEventListener('click', () => {
@@ -216,7 +219,7 @@ async function initApp() {
         // ✅ Apply Duplication for Preview
         const labelEntries = duplicateStudentsBySubjectCount(filtered);
         
-        studentCountEl.textContent = `Found ${filtered.length} active students (${labelEntries.length} name cards).`;
+        studentCountEl.textContent = t('labelEditor.foundSummary', { students: filtered.length, cards: labelEntries.length });
         
         printArea.innerHTML = '';
         const chunkSize = 24;
@@ -254,11 +257,11 @@ async function initApp() {
 
 function exportToDOCX(students) {
     if (typeof window.docx === 'undefined') {
-        alert('❌ DOCX library not loaded. Please check your internet connection.');
+        alert(t('labelEditor.docxMissing'));
         return;
     }
     if (typeof window.saveAs === 'undefined') {
-        alert('❌ FileSaver library not loaded.');
+        alert(t('labelEditor.fileSaverMissing'));
         return;
     }
     
@@ -416,10 +419,10 @@ function exportToDOCX(students) {
     Packer.toBlob(doc).then(blob => {
         const fileName = `Student_Labels_${new Date().toISOString().split('T')[0]}.docx`;
         window.saveAs(blob, fileName);
-        alert('✅ DOCX file downloaded successfully!');
+        alert(t('labelEditor.docxSuccess'));
     }).catch(err => {
         console.error('Error generating DOCX:', err);
-        alert('❌ Error generating DOCX file: ' + err.message);
+        alert(t('labelEditor.docxError', { message: err.message }));
     });
 }
 

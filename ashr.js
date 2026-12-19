@@ -3,7 +3,14 @@ import { ref, get, set, update, remove, onValue } from "https://www.gstatic.com/
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t as tCore, applyI18n } from './ashr-i18n.js';
 
-const t = (key, fallback) => { const v = tCore(key); return (v && v !== key) ? v : fallback; };
+const t = (key, fallbackOrOpts, maybeOpts) => {
+  if (fallbackOrOpts && typeof fallbackOrOpts === 'object') {
+    const v = tCore(key, fallbackOrOpts);
+    return (v && v !== key) ? v : key;
+  }
+  const v = maybeOpts ? tCore(key, maybeOpts) : tCore(key);
+  return (v && v !== key) ? v : (fallbackOrOpts ?? key);
+};
 await i18nReady.catch(() => {});
 
 // ============================================
@@ -440,7 +447,7 @@ async function loadEventList() {
     subscribeToEvent(currentEventId);
   };
   $('newEventBtn').onclick = () => {
-    const year = prompt('Enter event year/ID (e.g. 2027):');
+    const year = prompt(t('page.newEventPrompt', 'Enter event year/ID (e.g. 2027):'));
     if (year && year.trim()) {
       currentEventId = year.trim();
       localStorage.setItem('ashr_eventId', currentEventId);
@@ -643,7 +650,7 @@ function renderTimeslots() {
       div.innerHTML = `<input type="time" class="edit-start" value="${escapeHtml(slot.start || '')}"> <span>–</span> <input type="time" class="edit-end" value="${escapeHtml(slot.end || '')}"> <input type="number" class="edit-cap" min="1" value="${slot.capacity || 30}" style="width:80px;"> <div class="slot-actions"> <button class="btn-small primary" data-slot-action="save-edit" data-slot-id="${slotId}">${t('common.save', '💾 Save')}</button> <button class="btn-small secondary" data-slot-action="cancel-edit" data-slot-id="${slotId}">${t('common.cancel', '✖')}</button> </div>`;
     } else {
       div.className = `timeslot-item ${slot.isEnabled === false ? 'disabled' : ''}`;
-      div.innerHTML = `<span class="slot-time">${escapeHtml(slot.start || '--:--')} – ${escapeHtml(slot.end || '--:--')}</span> <span class="slot-cap">Cap: ${slot.capacity || 30}</span> <div class="slot-actions"> <button class="btn-small primary" data-slot-action="edit" data-slot-id="${slotId}">${t('common.edit', '✏️ Edit')}</button> <button class="btn-small ${slot.isEnabled === false ? 'primary' : 'secondary'}" data-slot-action="toggle" data-slot-id="${slotId}"> ${slot.isEnabled === false ? t('links.enable', '▶ Enable') : t('links.disable', '⏸ Disable')} </button> <button class="btn-small danger" data-slot-action="delete" data-slot-id="${slotId}">${t('common.delete', '🗑')}</button> </div>`;
+      div.innerHTML = `<span class="slot-time">${escapeHtml(slot.start || '--:--')} – ${escapeHtml(slot.end || '--:--')}</span> <span class="slot-cap">${escapeHtml(t('cp.capShort', 'Cap'))}: ${slot.capacity || 30}</span> <div class="slot-actions"> <button class="btn-small primary" data-slot-action="edit" data-slot-id="${slotId}">${t('common.edit', '✏️ Edit')}</button> <button class="btn-small ${slot.isEnabled === false ? 'primary' : 'secondary'}" data-slot-action="toggle" data-slot-id="${slotId}"> ${slot.isEnabled === false ? t('links.enable', '▶ Enable') : t('links.disable', '⏸ Disable')} </button> <button class="btn-small danger" data-slot-action="delete" data-slot-id="${slotId}">${t('common.delete', '🗑')}</button> </div>`;
     }
     list.appendChild(div);
   });
@@ -662,7 +669,7 @@ function renderTimeslots() {
           if (!start || !end) return showToast(t('toast.slotTimes', 'Set start and end times'), 'error');
           if (start >= end) return showToast(t('toast.slotOrder', 'End time must be after start time'), 'error');
           const booked = (computeSlotCounts()[slotId] || {}).students || 0;
-          if (cap < booked && !confirm(`⚠️ ${booked} students are already booked in this slot but the new capacity is ${cap}. Continue?`)) return;
+          if (cap < booked && !confirm(t('cp.capReduceConfirm', `⚠️ ${booked} students are already booked in this slot but the new capacity is ${cap}. Continue?`, { booked, cap }))) return;
           await update(ref(db, `ashrEvents/${currentEventId}/timeslots/${slotId}`), { start, end, capacity: cap });
           editingSlotId = null;
           renderTimeslots();
@@ -675,7 +682,7 @@ function renderTimeslots() {
           await update(ref(db, `ashrEvents/${currentEventId}/timeslots/${slotId}`), { isEnabled: !current });
         }
         else if (action === 'delete') {
-          if (confirm('Delete this timeslot? Students booked in it will lose their slot.')) {
+          if (confirm(t('cp.deleteSlotConfirm', 'Delete this timeslot? Students booked in it will lose their slot.'))) {
             await remove(ref(db, `ashrEvents/${currentEventId}/timeslots/${slotId}`));
           }
         }
@@ -769,7 +776,7 @@ async function handleExcelImport(e) {
     let idx = 0;
     for (const sheetName of wb.SheetNames) {
       idx++;
-      $('importStatusText').textContent = `Processing sheet: ${sheetName} (${idx}/${totalSheets})`;
+      $('importStatusText').textContent = t('imp.processingSheet', `Processing sheet: ${sheetName} (${idx}/${totalSheets})`, { sheet: sheetName, current: idx, total: totalSheets });
       $('importProgressFill').style.width = `${(idx / totalSheets) * 100}%`;
       const centerKey = TAB_TO_CENTER[String(sheetName).toLowerCase().trim()];
       if (!centerKey) continue;
@@ -875,7 +882,7 @@ async function handleCompletersExcelImport(e) {
       sheetIdx++;
       const statusEl = $('completersImportStatusText');
       const fillEl = $('completersImportProgressFill');
-      if (statusEl) statusEl.textContent = `Processing sheet: ${sheetName} (${sheetIdx}/${totalSheets})`;
+      if (statusEl) statusEl.textContent = t('imp.processingSheet', `Processing sheet: ${sheetName} (${sheetIdx}/${totalSheets})`, { sheet: sheetName, current: sheetIdx, total: totalSheets });
       if (fillEl) fillEl.style.width = `${(sheetIdx / totalSheets) * 100}%`;
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
       for (let rIdx = 0; rIdx < rows.length; rIdx++) {
@@ -964,10 +971,11 @@ async function clearCompleters() {
   const unmatchedEntries = Object.entries(unmatchedDb || {}).filter(([_, r]) => r.sourceType === 'completer');
   const total = honoreeEntries.length + unmatchedEntries.length;
   if (!total) return showToast(t('toast.noCompleters', 'No completer records'), 'error');
-  if (!confirm(
-    `Clear ${honoreeEntries.length} completer honoree record(s) and ${unmatchedEntries.length} unmatched completer row(s)?\n\n` +
-    `Honorees with ASHR awards will remain; completer-only honorees will be removed.`
-  )) return;
+  if (!confirm(t(
+    'hon.clearCompletersConfirm',
+    `Clear ${honoreeEntries.length} completer honoree record(s) and ${unmatchedEntries.length} unmatched completer row(s)?\n\nHonorees with ASHR awards will remain; completer-only honorees will be removed.`,
+    { honorees: honoreeEntries.length, unmatched: unmatchedEntries.length }
+  ))) return;
   const updates = {};
   honoreeEntries.forEach(([key, h]) => {
     if ((h.awards || []).length > 0) updates[`ashrEvents/${currentEventId}/honorees/${key}/completions`] = null;
@@ -1047,7 +1055,7 @@ function renderUnmatched() {
 
 async function clearUnmatched() {
   const keys = Object.keys(unmatchedDb || {});
-  if (!keys.length) return showToast('Nothing to clear', 'error');
+  if (!keys.length) return showToast(t('toast.nothingToClear', 'Nothing to clear'), 'error');
   if (!confirm(t('um.clearConfirm', `Clear all ${keys.length} unmatched record(s)?`))) return;
   const updates = {};
   keys.forEach(k => { updates[`ashrEvents/${currentEventId}/unmatched/${k}`] = null; });
@@ -1062,9 +1070,9 @@ async function deleteAllHonorees() {
   const fCount = Object.keys(families).length;
   const lCount = Object.keys(portalsCache).length;
   const uCount = Object.keys(unmatchedDb).length;
-  if (!hCount && !fCount && !lCount && !uCount) return showToast('Nothing to delete', 'error');
-  if (!confirm(`⚠️ Delete ALL ${hCount} honoree(s), ${fCount} family RSVP(s), ${uCount} unmatched record(s), all check-ins and ${lCount} invitation link(s) for event "${currentEventId}"?`)) return;
-  if (!confirm('FINAL CONFIRM — this permanently erases all ASHR data for this event. Continue?')) return;
+  if (!hCount && !fCount && !lCount && !uCount) return showToast(t('toast.nothingToDelete', 'Nothing to delete'), 'error');
+  if (!confirm(t('hon.deleteAllConfirm1', `⚠️ Delete ALL ${hCount} honoree(s), ${fCount} family RSVP(s), ${uCount} unmatched record(s), all check-ins and ${lCount} invitation link(s) for event "${currentEventId}"?`, { honorees: hCount, families: fCount, unmatched: uCount, links: lCount, eventId: currentEventId }))) return;
+  if (!confirm(t('hon.deleteAllConfirm2', 'FINAL CONFIRM — this permanently erases all ASHR data for this event. Continue?'))) return;
   try {
     const updates = {};
     updates[`ashrEvents/${currentEventId}/honorees`] = null;
@@ -1086,7 +1094,7 @@ function handleManualSearch(e) {
     return hay.includes(q);
   }).slice(0, 20);
   dropdown.innerHTML = '';
-  if (!matches.length) dropdown.innerHTML = '<div class="result-item" style="color:#999;cursor:default;">No students found</div>';
+  if (!matches.length) dropdown.innerHTML = `<div class="result-item" style="color:#999;cursor:default;">${escapeHtml(t('hon.noStudentsFound', 'No students found'))}</div>`;
   else matches.forEach(s => {
     const div = document.createElement('div');
     div.className = 'result-item';
@@ -1274,7 +1282,7 @@ function renderHonorees() {
   });
   tbody.querySelectorAll('[data-del-honoree]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if (confirm('Remove this honoree? Their family invitation link will be updated automatically — or disabled if no honoured students remain in that family.')) {
+      if (confirm(t('hon.deleteOneConfirm', 'Remove this honoree? Their family invitation link will be updated automatically — or disabled if no honoured students remain in that family.'))) {
         await remove(ref(db, `ashrEvents/${currentEventId}/honorees/${btn.dataset.delHonoree}`));
       }
     });
@@ -1425,7 +1433,7 @@ function umRunSearch() {
   }).sort((a, b) => (a.centerId === preferredCenter ? 0 : 1) - (b.centerId === preferredCenter ? 0 : 1)).slice(0, 20);
   dd.innerHTML = '';
   if (!matches.length) {
-    dd.innerHTML = '<div class="result-item" style="color:#999;cursor:default;">No students found</div>';
+    dd.innerHTML = `<div class="result-item" style="color:#999;cursor:default;">${escapeHtml(t('hon.noStudentsFound', 'No students found'))}</div>`;
     dd.classList.remove('hidden');
     return;
   }
@@ -1612,7 +1620,7 @@ function setMergeMode(on) {
   renderLinks();
 }
 function updateMergeBar() {
-  $('mergeCount').textContent = `${mergeSelection.size} selected`;
+  $('mergeCount').textContent = t('links.mergeCount', `${mergeSelection.size} selected`, { count: mergeSelection.size });
   $('mergeConfirmBtn').disabled = mergeSelection.size < 2;
 }
 function renderLinks() {
@@ -1687,11 +1695,11 @@ function mergeGuests(a, b) {
 }
 async function mergeSelectedFamilies() {
   const groups = buildAshrFamilies().filter(g => mergeSelection.has(g.key));
-  if (groups.length < 2) return showToast('Select at least 2 families to merge', 'error');
+  if (groups.length < 2) return showToast(t('links.mergeMinErr', 'Select at least 2 families to merge'), 'error');
   const memberKeys = [...new Set(groups.flatMap(g => g.members.map(m => m.honoreeKey)))].sort();
   const newKey = memberKeys.join('|');
   const names = groups.map(g => g.members.map(m => m.nameCn || m.nameEn).join(', ')).join('  +  ');
-  if (!confirm(`Merge into ONE family link?\n${names}\n\n${memberKeys.length} students → 1 new link. Old links will be DISABLED.`)) return;
+  if (!confirm(t('links.mergeConfirm', `Merge into ONE family link?\n${names}\n\n${memberKeys.length} students → 1 new link. Old links will be DISABLED.`, { names, count: memberKeys.length }))) return;
   const now = new Date().toISOString();
   const updates = {};
   updates[`ashrEvents/${currentEventId}/manualMerges/mg_${randomToken(8)}`] =
@@ -1847,7 +1855,7 @@ async function generateFamilyLink(fam) {
   const now = new Date().toISOString();
   try {
     if (existing) {
-      if (!confirm('Regenerate link? The old link will be invalidated.')) return;
+      if (!confirm(t('links.regenConfirm', 'Regenerate link? The old link will be invalidated.'))) return;
       const [oldToken, oldPortal] = existing;
       const updates = {};
       updates[`publicAshrLinks/${currentEventId}/${token}`] = {
@@ -1931,7 +1939,7 @@ async function openLinkCard(fam) {
   };
   $('lcWa').onclick = () => {
     const names = groupMembersForDisplay(fam.members).map(m => m.nameCn || m.nameEn).join(', ');
-    window.open(`https://wa.me/?text=${encodeURIComponent(`🏅 ${eventDisplayName()} Invitation for ${names}`)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(t('links.waShareText', `🏅 ${eventDisplayName()} Invitation for ${names}`, { event: eventDisplayName(), names }))}`, '_blank');
   };
   $('lcDownloadPng').onclick = () => downloadCardAsPng(fam);
 }
@@ -2081,7 +2089,7 @@ async function downloadCardAsPng(fam) {
     a.download = out.filename;
     a.href = out.canvas.toDataURL('image/png');
     a.click();
-    showToast('Card downloaded as PNG!', 'success');
+    showToast(t('toast.cardDownloaded', 'Card downloaded as PNG!'), 'success');
   } catch (err) { showToast(`${t('toast.err', 'Error')}: ${err.message}`, 'error'); }
 }
 
@@ -2204,7 +2212,7 @@ function centerExcelTab(centerId, centerName) {
   return String(centerName || centerId || 'Other').replace(/[\[\]:*?\/\\]/g, ' ').trim().slice(0, 31) || 'Other';
 }
 function exportInvitationMessages() {
-  if (typeof XLSX === 'undefined') return showToast(`${t('toast.err', 'Error')}: SheetJS (XLSX) not loaded`, 'error');
+  if (typeof XLSX === 'undefined') return showToast(`${t('toast.err', 'Error')}: ${t('toast.xlsxMissing', 'SheetJS (XLSX) not loaded')}`, 'error');
   const familyGroups = buildAshrFamilies();
   const rows = [];
   familyGroups.forEach(fam => {
@@ -2213,7 +2221,7 @@ function exportInvitationMessages() {
     const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}ashr-invite.html?e=${encodeURIComponent(currentEventId)}&t=${encodeURIComponent(entry[0])}`;
     groupMembersForDisplay(fam.members).forEach(m => rows.push({ ...m, inviteUrl: url }));
   });
-  if (!rows.length) return showToast('No students with active invitation links yet — generate links first', 'error');
+  if (!rows.length) return showToast(t('toast.noActiveLinks', 'No students with active invitation links yet — generate links first'), 'error');
   const tabMap = {};
   rows.forEach(r => {
     const tab = centerExcelTab(r.centerId, r.centerName);
@@ -2241,7 +2249,7 @@ function exportInvitationMessages() {
     XLSX.utils.book_append_sheet(wb, ws, tab);
   });
   XLSX.writeFile(wb, `ASHR_Invitation_Messages_${currentEventId}.xlsx`);
-  showToast(`✅ Exported ${rows.length} message(s) — tabs: ${tabNames.join(', ')}`, 'success');
+  showToast(t('toast.messagesExported', `✅ Exported ${rows.length} message(s) — tabs: ${tabNames.join(', ')}`, { count: rows.length, tabs: tabNames.join(', ') }), 'success');
 }
 
 // ============================================
@@ -3021,7 +3029,7 @@ function openBarcodeModal() {
 
 async function startCameraScan() {
   if (typeof Html5Qrcode === 'undefined') {
-    showToast('Scanner library missing — check the html5-qrcode script tag', 'error');
+    showToast(t('toast.scannerMissing', 'Scanner library missing — check the html5-qrcode script tag'), 'error');
     return;
   }
   $('cameraModal').classList.remove('hidden');

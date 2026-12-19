@@ -2,6 +2,10 @@ import { auth, db } from './auth.js';
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { ensurePoLangStyles, ensurePoLangField, applyPoLangs, readPoLangs, updatePoLangHint, normalizePoLanguages, poLangsEqual, poLangTagsHtml, poLangRequiredMsg } from './po-language.js';
+import { i18nReady, t, currentLanguage } from './follow-ups-i18n.js';
+
+await i18nReady.catch(() => {});
+document.documentElement.lang = currentLanguage();
 
 const REQUIRED_PERMISSION = 'followUps';
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -131,7 +135,9 @@ function initializePOReport() {
         const { fields, students } = pendingStats();
         if (!fields) { bar.classList.add('hidden'); return; }
         bar.classList.remove('hidden');
-        setText('poSaveText', `${fields} unsaved edit${fields === 1 ? '' : 's'} · ${students} student${students === 1 ? '' : 's'}`);
+        const editsText = t(fields === 1 ? 'followUps.editSingle' : 'followUps.editPlural', { count: fields });
+        const studentsText = t(students === 1 ? 'followUps.studentSingle' : 'followUps.studentPlural', { count: students });
+        setText('poSaveText', t('followUps.unsavedBar', { edits: editsText, students: studentsText }));
         const sb = $('poSaveBtn'), db2 = $('poDiscardBtn');
         if (sb) sb.disabled = saving;
         if (db2) db2.disabled = saving;
@@ -168,7 +174,7 @@ function initializePOReport() {
     function openPoModal(r) {
         modalSid = r.id;
         modalPo = effVal(r, 'po');
-        setText('poModalName', r.nameCn || r.namePinyin || 'Unknown');
+        setText('poModalName', r.nameCn || r.namePinyin || t('common.unknown'));
         const d = $('poModalDate');
         if (d) d.value = effVal(r, 'poDate') || (modalPo === 'yes' ? todayIso() : '');
         applyPoLangs('poLangField', effVal(r, 'poLanguages'));
@@ -243,7 +249,7 @@ function initializePOReport() {
         if (!fields) return;
         saving = true;
         const sb = $('poSaveBtn'), db2 = $('poDiscardBtn');
-        if (sb) { sb.disabled = true; sb.textContent = 'Saving…'; }
+        if (sb) { sb.disabled = true; sb.textContent = t('common.saving'); }
         if (db2) db2.disabled = true;
         const updates = {};
         const touched = [];
@@ -278,13 +284,13 @@ function initializePOReport() {
             });
             pending = {};
             buildView();
-            showToast(`💾 Saved ${fields} change${fields === 1 ? '' : 's'} to the database.`, 'ok');
+            showToast(t(fields === 1 ? 'followUps.savedOneToast' : 'followUps.savedManyToast', { count: fields }), 'ok');
         } catch (err) {
             console.error('PO save error:', err);
-            showToast('⚠ Save failed — ' + err.message, 'err', 5000);
+            showToast(t('followUps.saveFailedToast', { message: err.message }), 'err', 5000);
         } finally {
             saving = false;
-            if (sb) { sb.disabled = false; sb.textContent = '💾 Save changes'; }
+            if (sb) { sb.disabled = false; sb.textContent = t('followUps.saveChangesBtn'); }
             if (db2) db2.disabled = false;
             updateSaveBar();
         }
@@ -293,7 +299,7 @@ function initializePOReport() {
         pending = {};
         renderTable(currentView, currentScope);
         updateSaveBar();
-        showToast('Edits discarded.');
+        showToast(t('followUps.editsDiscardedToast'));
     }
 
     // ---------- helpers ----------
@@ -436,9 +442,14 @@ function initializePOReport() {
         const grade = s.grade || '';
         const abbr = getCenterAbbr(centerName);
 
+        const stateLabel = studyState === 'Paused'
+            ? t('followUps.statePaused')
+            : studyState === 'Dropped'
+                ? t('followUps.stateDropped')
+                : '';
         const searchBlob = [
             nameCn, namePinyin, s.nickname || '', phone, school, grade,
-            centerName, abbr, studyState, s.poReason || '', s.poNote || '', poLanguages.join(' '),
+            centerName, abbr, studyState, stateLabel, s.poReason || '', s.poNote || '', poLanguages.join(' '),
             ...Object.values(subjInfo).flat()
         ].join(' ').toLowerCase();
 
@@ -454,7 +465,7 @@ function initializePOReport() {
         if (isFetching) return;
         isFetching = true;
         loadStatus.className = 'status-chip';
-        loadStatus.textContent = '⏳ Loading all centers…';
+        loadStatus.textContent = t('followUps.loadingAllCenters');
         try {
             const snap = await get(ref(db, 'centers'));
             centers = [];
@@ -477,12 +488,12 @@ function initializePOReport() {
             populateCenterSelect();
             const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             loadStatus.className = 'status-chip ok';
-            loadStatus.textContent = `✓ ${allRows.length} students · ${centers.length} centers · ${time}`;
+            loadStatus.textContent = t('followUps.loadOk', { students: allRows.length, centers: centers.length, time });
             buildView();
         } catch (err) {
             console.error('PO report load error:', err);
             loadStatus.className = 'status-chip err';
-            loadStatus.textContent = '⚠ Load failed — tap to retry';
+            loadStatus.textContent = t('followUps.loadFailed');
             tbody.innerHTML = `<tr><td colspan="15" class="empty-state">❌ ${esc(err.message)}</td></tr>`;
         } finally {
             isFetching = false;
@@ -492,7 +503,7 @@ function initializePOReport() {
 
     function populateCenterSelect() {
         const prev = centerInitialized ? centerSelect.value : '';
-        let opts = `<option value="all">🌐 All Centers</option>`;
+        let opts = `<option value="all">${esc(t('followUps.allCentersOption'))}</option>`;
         centers.forEach(c => {
             opts += `<option value="${esc(c.id)}">${esc(c.name)}</option>`;
         });
@@ -555,9 +566,9 @@ function initializePOReport() {
         renderTable(currentView, scope);
         updateSaveBar();
         const scopeLabel = scope === 'all'
-            ? 'All Centers'
+            ? t('followUps.allCentersPlain')
             : (centers.find(c => c.id === scope)?.name || scope);
-        setText('showingCount', `Showing ${currentView.length} of ${base.length} students · ${scopeLabel}`);
+        setText('showingCount', t('followUps.showingCount', { shown: currentView.length, total: base.length, scope: scopeLabel }));
         exportBtn.disabled = allRows.length === 0;
     }
 
@@ -589,7 +600,7 @@ function initializePOReport() {
     }
     function editBtn(r, field, inner) {
         const dirty = isDirty(r, field) ? ' dirty' : '';
-        return `<button type="button" class="po-editcell${dirty}" data-sid="${esc(r.id)}" data-field="${field}" title="Click to edit">${inner}</button>`;
+        return `<button type="button" class="po-editcell${dirty}" data-sid="${esc(r.id)}" data-field="${field}" title="${esc(t('followUps.clickToEdit'))}">${inner}</button>`;
     }
     function renderTable(rows, scope) {
         const showCenter = scope === 'all';
@@ -597,62 +608,63 @@ function initializePOReport() {
         thead.innerHTML = `
             <tr>
                 <th rowspan="2" class="po-th-num">#</th>
-                ${showCenter ? `<th rowspan="2" data-sort="center" class="${sortKey === 'center' ? 'sorted' : ''}">Center${sortInd('center')}</th>` : ''}
-                <th rowspan="2" data-sort="inquiryDate" class="${sortKey === 'inquiryDate' ? 'sorted' : ''}">Inquiry Date${sortInd('inquiryDate')}</th>
-                <th rowspan="2" data-sort="name" class="${sortKey === 'name' ? 'sorted' : ''}">Name${sortInd('name')}</th>
-                <th rowspan="2">Phone Number</th>
-                <th rowspan="2" data-sort="school" class="${sortKey === 'school' ? 'sorted' : ''}">School${sortInd('school')}</th>
-                <th rowspan="2" data-sort="grade" class="${sortKey === 'grade' ? 'sorted' : ''}">Grade${sortInd('grade')}</th>
-                <th colspan="4" class="po-group">SUBJECT</th>
-                <th colspan="3" class="po-group">PO</th>
+                ${showCenter ? `<th rowspan="2" data-sort="center" class="${sortKey === 'center' ? 'sorted' : ''}">${esc(t('followUps.thCenter'))}${sortInd('center')}</th>` : ''}
+                <th rowspan="2" data-sort="inquiryDate" class="${sortKey === 'inquiryDate' ? 'sorted' : ''}">${esc(t('followUps.thInquiryDate'))}${sortInd('inquiryDate')}</th>
+                <th rowspan="2" data-sort="name" class="${sortKey === 'name' ? 'sorted' : ''}">${esc(t('followUps.thName'))}${sortInd('name')}</th>
+                <th rowspan="2">${esc(t('followUps.thPhone'))}</th>
+                <th rowspan="2" data-sort="school" class="${sortKey === 'school' ? 'sorted' : ''}">${esc(t('followUps.thSchool'))}${sortInd('school')}</th>
+                <th rowspan="2" data-sort="grade" class="${sortKey === 'grade' ? 'sorted' : ''}">${esc(t('followUps.thGrade'))}${sortInd('grade')}</th>
+                <th colspan="4" class="po-group">${esc(t('followUps.thSubject'))}</th>
+                <th colspan="3" class="po-group">${esc(t('followUps.thPo'))}</th>
             </tr>
             <tr>
-                <th title="Math">M</th>
-                <th title="English ERP">R</th>
-                <th title="English EFL">L</th>
-                <th title="Chinese">C</th>
-                <th data-sort="po" class="${sortKey === 'po' ? 'sorted' : ''}">Y/N${sortInd('po')}</th>
-                <th>Language</th>
-                <th>Comments</th>
+                <th title="${esc(t('followUps.subjMath'))}">M</th>
+                <th title="${esc(t('followUps.subjErp'))}">R</th>
+                <th title="${esc(t('followUps.subjEfl'))}">L</th>
+                <th title="${esc(t('followUps.subjChi'))}">C</th>
+                <th data-sort="po" class="${sortKey === 'po' ? 'sorted' : ''}">${esc(t('followUps.thYn'))}${sortInd('po')}</th>
+                <th>${esc(t('followUps.thLanguage'))}</th>
+                <th>${esc(t('followUps.thComments'))}</th>
             </tr>`;
 
         if (!rows.length) {
             const msg = allRows.length === 0
-                ? 'No students with subjects listed in this center scope.'
-                : 'No students match the current filters.';
+                ? t('followUps.emptyNoStudents')
+                : t('followUps.emptyNoMatch');
             tbody.innerHTML = `
                 <tr><td colspan="${totalCols}">
                     <div class="empty-state">
                         <div class="empty-icon">🗂️</div>
-                        <div class="empty-title">${msg}</div>
-                        <div class="empty-sub">Try a different center, filter or search term.</div>
+                        <div class="empty-title">${esc(msg)}</div>
+                        <div class="empty-sub">${esc(t('followUps.emptySub'))}</div>
                     </div>
                 </td></tr>`;
             return;
         }
 
+        const yesText = esc(t('followUps.yesShort'));
         const subCell = (r, k) => r.subjects[k]
-            ? `<span class="po-yes" title="${esc(r.subjInfo[k].join('\n'))}">Yes</span>`
+            ? `<span class="po-yes" title="${esc(r.subjInfo[k].join('\n'))}">${yesText}</span>`
             : `<span class="po-no-sub">—</span>`;
 
         const html = rows.map((r, i) => {
-            const displayName = r.nameCn || r.namePinyin || 'Unknown';
+            const displayName = r.nameCn || r.namePinyin || t('common.unknown');
             const subPinyin = r.nameCn && r.namePinyin ? r.namePinyin : '';
             const editLink = r.centerId === sessionCenterId
-                ? ` <a class="po-edit" href="student-form.html?id=${encodeURIComponent(r.id)}" title="Edit student">✏️</a>`
+                ? ` <a class="po-edit" href="student-form.html?id=${encodeURIComponent(r.id)}" title="${esc(t('followUps.editStudentTitle'))}">✏️</a>`
                 : '';
             const mobilePills = ['M', 'R', 'L', 'C']
                 .filter(k => r.subjects[k])
-                .map(k => `<span class="subj-chip ${k === 'M' ? 'math' : k === 'R' ? 'erp' : k === 'L' ? 'efl' : 'chi'}">${k} Yes</span>`)
+                .map(k => `<span class="subj-chip ${k === 'M' ? 'math' : k === 'R' ? 'erp' : k === 'L' ? 'efl' : 'chi'}">${k} ${yesText}</span>`)
                 .join('') || '<span class="po-no-sub">—</span>';
 
             const effPo = effVal(r, 'po');
             const effPoDate = effVal(r, 'poDate');
             const poBadgeInner = effPo === 'yes'
-                ? `<span class="fu-badge b-ok">YES</span>`
-                : `<span class="fu-badge b-bad">NOT YET</span>`;
+                ? `<span class="fu-badge b-ok">${esc(t('followUps.poYes'))}</span>`
+                : `<span class="fu-badge b-bad">${esc(t('followUps.poNotYet'))}</span>`;
             const poDirty = (isDirty(r, 'po') || isDirty(r, 'poDate') || isDirty(r, 'poLanguages')) ? ' dirty' : '';
-            const poBtn = `<button type="button" class="po-editcell${poDirty}" data-sid="${esc(r.id)}" data-field="po" title="Click to set status, confirm date and language">${poBadgeInner}</button>`;
+            const poBtn = `<button type="button" class="po-editcell${poDirty}" data-sid="${esc(r.id)}" data-field="po" title="${esc(t('followUps.clickToSetPo'))}">${poBadgeInner}</button>`;
             const poDateLine = (effPo === 'yes' && effPoDate)
                 ? `<div class="sub">${esc(fmtDate(effPoDate))}</div>`
                 : '';
@@ -661,36 +673,36 @@ function initializePOReport() {
                 ? poLangTagsHtml(effVal(r, 'poLanguages'))
                 : '<span class="po-no-sub">—</span>';
             const langDirty = isDirty(r, 'poLanguages') ? ' dirty' : '';
-            const langBtn = `<button type="button" class="po-editcell${langDirty}" data-sid="${esc(r.id)}" data-field="po" title="Click to set the PO language">${langInner}</button>`;
+            const langBtn = `<button type="button" class="po-editcell${langDirty}" data-sid="${esc(r.id)}" data-field="po" title="${esc(t('followUps.clickToSetPoLang'))}">${langInner}</button>`;
 
             const manualPending = pending[r.id] && 'inquiryDate' in pending[r.id];
             const dtTag = (!manualPending && r.inquiryIsDt && r.inquiryDate)
-                ? '<span class="po-dt-tag" title="No inquiry date on record — showing the Diagnostic Test date">DT</span>'
+                ? `<span class="po-dt-tag" title="${esc(t('followUps.dtDateTooltip'))}">DT</span>`
                 : '';
             const inquiryInner = (esc(fmtDate(effVal(r, 'inquiryDate'))) || '<span class="po-no-sub">—</span>') + dtTag;
 
             const stateBadge = r.studyState
-                ? `<span class="po-state ${r.studyState === 'Paused' ? 'paused' : 'dropped'}">${r.studyState}</span>`
+                ? `<span class="po-state ${r.studyState === 'Paused' ? 'paused' : 'dropped'}">${esc(r.studyState === 'Paused' ? t('followUps.statePaused') : t('followUps.stateDropped'))}</span>`
                 : '';
             const commentsInner = editBtn(r, 'comments', esc(effVal(r, 'comments')) || '<span class="po-no-sub">—</span>');
 
             return `
             <tr>
                 <td class="po-num" data-label="#">${i + 1}</td>
-                ${showCenter ? `<td data-label="Center"><span class="po-center-pill" title="${esc(r.centerName)}">${esc(r.abbr)}</span></td>` : ''}
-                <td class="po-date" data-label="Inquiry">${editBtn(r, 'inquiryDate', inquiryInner)}</td>
-                <td data-label="Name"><div class="po-name-wrap"><div class="po-name-cn">${esc(displayName)}${editLink}</div>${subPinyin ? `<div class="sub">${esc(subPinyin)}</div>` : ''}</div></td>
-                <td class="po-phone" data-label="Phone">${esc(r.phone) || '<span class="po-no-sub">—</span>'}</td>
-                <td data-label="School">${editBtn(r, 'school', esc(effVal(r, 'school')) || '<span class="po-no-sub">—</span>')}</td>
-                <td class="po-grade" data-label="Grade">${editBtn(r, 'grade', esc(effVal(r, 'grade')) || '<span class="po-no-sub">—</span>')}</td>
+                ${showCenter ? `<td data-label="${esc(t('followUps.thCenter'))}"><span class="po-center-pill" title="${esc(r.centerName)}">${esc(r.abbr)}</span></td>` : ''}
+                <td class="po-date" data-label="${esc(t('followUps.thInquiryShort'))}">${editBtn(r, 'inquiryDate', inquiryInner)}</td>
+                <td data-label="${esc(t('followUps.thName'))}"><div class="po-name-wrap"><div class="po-name-cn">${esc(displayName)}${editLink}</div>${subPinyin ? `<div class="sub">${esc(subPinyin)}</div>` : ''}</div></td>
+                <td class="po-phone" data-label="${esc(t('followUps.thPhoneShort'))}">${esc(r.phone) || '<span class="po-no-sub">—</span>'}</td>
+                <td data-label="${esc(t('followUps.thSchool'))}">${editBtn(r, 'school', esc(effVal(r, 'school')) || '<span class="po-no-sub">—</span>')}</td>
+                <td class="po-grade" data-label="${esc(t('followUps.thGrade'))}">${editBtn(r, 'grade', esc(effVal(r, 'grade')) || '<span class="po-no-sub">—</span>')}</td>
                 <td class="po-sub-cell" data-label="M">${subCell(r, 'M')}</td>
                 <td class="po-sub-cell" data-label="R">${subCell(r, 'R')}</td>
                 <td class="po-sub-cell" data-label="L">${subCell(r, 'L')}</td>
                 <td class="po-sub-cell" data-label="C">${subCell(r, 'C')}</td>
-                <td class="po-sub-mobile" data-label="Subjects"><div class="po-mobile-pills">${mobilePills}</div></td>
-                <td class="po-po" data-label="PO"><div class="po-po-inner">${poBtn}${poDateLine}</div></td>
-                <td class="po-lang-cell" data-label="Language">${langBtn}</td>
-                <td class="po-comments" data-label="Comments">${stateBadge}${commentsInner}</td>
+                <td class="po-sub-mobile" data-label="${esc(t('followUps.thSubjectsShort'))}"><div class="po-mobile-pills">${mobilePills}</div></td>
+                <td class="po-po" data-label="${esc(t('followUps.thPo'))}"><div class="po-po-inner">${poBtn}${poDateLine}</div></td>
+                <td class="po-lang-cell" data-label="${esc(t('followUps.thLanguage'))}">${langBtn}</td>
+                <td class="po-comments" data-label="${esc(t('followUps.thComments'))}">${stateBadge}${commentsInner}</td>
             </tr>`;
         }).join('');
         tbody.innerHTML = html;
@@ -733,17 +745,19 @@ function exCollectSections() {
 function updateExState() {
     const secs = exCollectSections();
     const students = secs.reduce((n, s) => n + s.rows.length, 0);
+    const sectionsText = t(secs.length === 1 ? 'followUps.sectionSingle' : 'followUps.sectionPlural', { count: secs.length });
+    const studentsText = t(students === 1 ? 'followUps.studentSingle' : 'followUps.studentPlural', { count: students });
     setText('exPreview', secs.length
-        ? `${secs.length} section${secs.length === 1 ? '' : 's'} · ${students} student${students === 1 ? '' : 's'}`
-        : 'No students match these options.');
+        ? t('followUps.exPreviewCount', { sections: sectionsText, students: studentsText })
+        : t('followUps.exPreviewEmpty'));
     const btn = $('exConfirm');
     if (btn) btn.disabled = secs.length === 0;
-    const t = $('exCentersToggle');
+    const toggleBtn = $('exCentersToggle');
     const cbs = Array.from(document.querySelectorAll('#exCenterList .ex-center-cb'));
-    if (t) t.textContent = (cbs.length && cbs.every(cb => cb.checked)) ? 'Clear all' : 'Select all';
+    if (toggleBtn) toggleBtn.textContent = (cbs.length && cbs.every(cb => cb.checked)) ? t('followUps.clearAll') : t('followUps.selectAll');
 }
 function openExModal() {
-    if (!allRows.length) { showToast('No data loaded yet — nothing to export.', 'err'); return; }
+    if (!allRows.length) { showToast(t('followUps.exNoDataToast'), 'err'); return; }
     const scope = centerSelect.value || 'all';
     const list = $('exCenterList');
     if (list) {
@@ -765,7 +779,7 @@ function closeExModal() { $('exModal')?.classList.add('hidden'); }
 function runExport() {
     const sel = exSelectedCenters();
     const secs = exCollectSections();
-    if (!secs.length) { showToast('Nothing to export with these options.', 'err'); return; }
+    if (!secs.length) { showToast(t('followUps.exNothingToast'), 'err'); return; }
     closeExModal();
     exportSections(secs, sel);
 }
@@ -801,8 +815,8 @@ function exportSections(secs, selCenterIds) {
     const csvRows = [];
     secs.forEach((sec, i) => {
         if (i) csvRows.push(new Array(TOTAL).fill(''));
-        const t = new Array(TOTAL).fill(''); t[0] = sec.title;
-        csvRows.push(t, flatHeader.slice(), ...sec.rows.map(dataRow));
+        const titleRow = new Array(TOTAL).fill(''); titleRow[0] = sec.title;
+        csvRows.push(titleRow, flatHeader.slice(), ...sec.rows.map(dataRow));
     });
 
     if (typeof window.XLSX === 'undefined') {
@@ -831,8 +845,8 @@ function exportSections(secs, selCenterIds) {
             { wch: 5 }, { wch: 14 }, { wch: 20 }, { wch: 18 }, { wch: 14 }, { wch: 8 },
             { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 12 }, { wch: 18 }, { wch: 44 }
         ];
-        ws['!rows'] = rowMeta.map(t => ({
-            hpt: t === 'title' ? 24 : t === 'header1' ? 26 : t === 'header2' ? 20 : t === 'spacer' ? 12 : 26
+        ws['!rows'] = rowMeta.map(rowType => ({
+            hpt: rowType === 'title' ? 24 : rowType === 'header1' ? 26 : rowType === 'header2' ? 20 : rowType === 'spacer' ? 12 : 26
         }));
         const border = { style: 'thin', color: { rgb: '000000' } };
         const allBorders = { top: border, bottom: border, left: border, right: border };
@@ -881,7 +895,9 @@ function exportSections(secs, selCenterIds) {
         XLSX.utils.book_append_sheet(wb, ws, 'PO Report');
         const filename = `PO_Report_${safeName}_${dateStamp}.xlsx`;
         XLSX.writeFile(wb, filename, { compression: true });
-        showToast(`⬇ Exported ${totalStudents} students · ${secs.length} section${secs.length === 1 ? '' : 's'} — ${filename}`);
+        const studentsText = t(totalStudents === 1 ? 'followUps.studentSingle' : 'followUps.studentPlural', { count: totalStudents });
+        const sectionsText = t(secs.length === 1 ? 'followUps.sectionSingle' : 'followUps.sectionPlural', { count: secs.length });
+        showToast(t('followUps.exSuccessToast', { students: studentsText, sections: sectionsText, filename }));
     } catch (err) {
         console.error('Excel export error:', err);
         exportCsvFallback(csvRows, `PO_Report_${safeName}_${dateStamp}.csv`, totalStudents);
@@ -900,7 +916,7 @@ function exportCsvFallback(rows, filename, count) {
     a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    showToast(`Excel library unavailable — exported CSV instead (${count} students).`);
+    showToast(t('followUps.exCsvFallbackToast', { count }));
 }
 
 // export modal events

@@ -2,16 +2,24 @@ export default {
   common: {
     loading: "Loading...", logout: "Logout", backToDashboard: "← Dashboard",
     accessDenied: "Access Denied", noPermission: "You do not have permission to view this page.",
-    cancel: "Cancel", confirm: "Confirm", close: "Close", saving: "Saving...", yes: "Yes", no: "No"
+    cancel: "Cancel", confirm: "Confirm", close: "Close", saving: "Saving...", yes: "Yes", no: "No", unknown: "Unknown"
   },
   cc: {
+    pageTitle: "Change Classes - Kumon DB",
     tabClasses: "Change Classes",
     parentBadgeTitle: "Submitted by parent via link",
     filterActive: "Active",                                    // 🆕 default tab (Scheduled + Missed)
     filterAll: "All", filterScheduled: "Scheduled", filterCompleted: "Completed",
     filterMissed: "Missed", filterCancelled: "Cancelled",
     searchPlaceholder: "Search student, subject...", from: "From", to: "To",
-    typeAll: "All Types", subjectAll: "All Subjects", export: "Export", addNew: "+ Add Change Class",
+    typeAll: "All Types",
+    typeCcPuShort: "CC PU", typeCcNoPuShort: "CC No PU", typeMcShort: "MC", typeMcPuShort: "MC PU",
+    typeCcPuFull: "CC PU (Class Change + Pick Up)", typeCcNoPuFull: "CC No PU", typeMcFull: "MC (Missed Class)", typeMcPuFull: "MC PU",
+    subjectAll: "All Subjects",
+    subjMath: "Math", subjEnglish: "English", subjChinese: "Chinese",
+    subjEnglishErp: "English ERP", subjEnglishEfl: "English EFL",
+    subjChineseTrad: "Chinese (Trad)", subjChineseSimp: "Chinese (Simp)",
+    export: "Export", addNew: "+ Add Change Class",
     colStudent: "Student", colSubject: "Subject", colType: "Type", colAbsence: "Absence Date",
     colReplacement: "Replacement", colStatus: "Status", colPU: "PU", colActions: "Actions",
     statusScheduled: "Scheduled", statusCompleted: "Completed", statusMissed: "Missed", statusCancelled: "Cancelled",
@@ -64,7 +72,15 @@ export default {
     classCount: "Class count", totalCount: "Total count",
     replacementCenter: "Replacement center", replacementCenterTip: "The center where the replacement class will be held.",
     incomingBadge: "Incoming", incomingBadgeTip: "This student is incoming from another center.",
-    centerRoute: "Center route", centerRouteTip: "The route of the student's home center."
+    centerRoute: "Center route", centerRouteTip: "The route of the student's home center.",
+    incomingFrom: "Incoming from {{center}}",
+    visiting: "Visiting",
+    incomingEditOnlyHome: "📥 Incoming records can only be edited at their home center",
+    incomingDeleteOnlyHome: "📥 Incoming records can only be deleted at their home center",
+    thisCenterSuffix: " (this center)",
+    historyCreated: "Created",
+    historyEdited: "Edited",
+    historyFromParent: "Created from parent request"
   },
   links: {
     tabTitle: "Links",
@@ -86,6 +102,7 @@ export default {
     noFamilies: "No families found.",
     choosePhone: "Choose a number to send to",
     noPhone: "⚠️ No phone number found for this family.",
+    noPhoneRandomCode: "⚠️ No phone number on record — a random code was used instead",
     noEmail: "⚠️ No email found for this family.",
     shareMsgTitle: "Kumon Class Change Link",
     printNote: "Please keep this link and code private."

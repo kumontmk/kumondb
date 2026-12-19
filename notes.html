@@ -11,50 +11,50 @@
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Notes - Kumon DB</title>
+    <title data-i18n="notes.docTitle">My Notes - Kumon DB</title>
     <link rel="stylesheet" href="notes.css">
 </head>
 <body class="notes-page">
     <header class="app-header">
-        <a href="dashboard.html" class="back-link">← Dashboard</a>
-        <h1>📝 My Notes</h1>
+        <a href="dashboard.html" class="back-link" data-i18n="notes.backToDashboard">← Dashboard</a>
+        <h1 data-i18n="notes.pageTitle">📝 My Notes</h1>
         <div id="userInfo"></div>
     </header>
 
     <main class="container">
         <div class="notes-header">
-            <h2>Personal Notes & Memos</h2>
-            <button id="addNoteBtn" class="primary">+ Add New Note</button>
+            <h2 data-i18n="notes.sectionTitle">Personal Notes & Memos</h2>
+            <button id="addNoteBtn" class="primary" data-i18n="notes.addNoteBtn">+ Add New Note</button>
         </div>
 
         <div id="notesGrid" class="notes-grid">
-            <div class="empty-state">Loading your notes...</div>
+            <div class="empty-state" data-i18n="notes.loadingNotes">Loading your notes...</div>
         </div>
     </main>
 
     <!-- Add/Edit Note Modal -->
     <div id="noteModal" class="modal hidden">
         <div class="modal-content">
-            <h2 id="modalTitle">Add New Note</h2>
+            <h2 id="modalTitle" data-i18n="notes.modalAddTitle">Add New Note</h2>
             <form id="noteForm">
                 <input type="hidden" id="noteId">
                 <div class="form-group">
-                    <label for="noteTitleInput">Title *</label>
-                    <input type="text" id="noteTitleInput" required placeholder="e.g., Meeting Minutes, To-Do List">
+                    <label for="noteTitleInput" data-i18n="notes.labelTitle">Title *</label>
+                    <input type="text" id="noteTitleInput" required placeholder="e.g., Meeting Minutes, To-Do List" data-i18n-placeholder="notes.titlePlaceholder">
                 </div>
                 <div class="form-group">
-                    <label>Body *</label>
+                    <label data-i18n="notes.labelBody">Body *</label>
                     <!-- Rich Text Toolbar -->
                     <div class="editor-toolbar">
-                        <button type="button" id="boldBtn" title="Bold (Ctrl+B)"><b>B</b></button>
-                        <button type="button" id="italicBtn" title="Italic (Ctrl+I)"><i>I</i></button>
+                        <button type="button" id="boldBtn" title="Bold (Ctrl+B)" data-i18n-title="notes.boldTooltip"><b>B</b></button>
+                        <button type="button" id="italicBtn" title="Italic (Ctrl+I)" data-i18n-title="notes.italicTooltip"><i>I</i></button>
                     </div>
                     <!-- Content Editable Editor -->
                     <div id="noteBodyInput" contenteditable="true" class="rich-text-editor" data-placeholder="Write your note details here..."></div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" id="cancelModal" class="secondary">Cancel</button>
-                    <button type="submit" id="saveNoteBtn" class="primary">Save Note</button>
+                    <button type="button" id="cancelModal" class="secondary" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" id="saveNoteBtn" class="primary" data-i18n="notes.saveNoteBtn">Save Note</button>
                 </div>
             </form>
         </div>
@@ -63,17 +63,18 @@
     <!-- View Note Modal (Wider & Bigger) -->
     <div id="viewNoteModal" class="modal hidden">
         <div class="modal-content view-modal-content">
-            <button class="close-view-btn" id="closeViewModal">&times;</button>
+            <button class="close-view-btn" id="closeViewModal" data-i18n-aria-label="common.close">&times;</button>
             <h2 id="viewNoteTitle"></h2>
             <div id="viewNoteMeta" class="note-meta"></div>
             <div id="viewNoteBody" class="view-note-body"></div>
             <div class="modal-footer">
-                <button class="secondary" id="viewEditBtn">✏️ Edit</button>
-                <button class="danger" id="viewDeleteBtn">🗑️ Delete</button>
+                <button class="secondary" id="viewEditBtn" data-i18n="notes.editBtn">✏️ Edit</button>
+                <button class="danger" id="viewDeleteBtn" data-i18n="notes.deleteBtn">🗑️ Delete</button>
             </div>
         </div>
     </div>
 
+    <script type="module" src="notes-i18n.js"></script>
     <script type="module" src="notes.js"></script>
     <script type="module" src="./activity-logger-init.js"></script>
 </body>

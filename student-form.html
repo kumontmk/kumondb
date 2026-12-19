@@ -37,7 +37,7 @@
 
     <!-- Search and Navigation -->
     <div id="student-nav-bar" class="nav-bar-container">
-      <button id="prevStudentBtn" class="nav-btn" title="Previous Student (←)" data-i18n="studentForm.prev">◀ Prev</button>
+      <button id="prevStudentBtn" class="nav-btn" data-i18n-title="studentForm.prevTitle" title="Previous Student (←)" data-i18n="studentForm.prev">◀ Prev</button>
       <div class="search-container">
         <div class="search-input-wrapper">
           <input type="text" id="studentSearchInput" data-i18n-placeholder="studentForm.searchPlaceholder" placeholder="Search name, ID..." autocomplete="off" />
@@ -45,7 +45,7 @@
         </div>
         <span id="studentPositionIndicator" class="position-indicator">0 / 0</span>
       </div>
-      <button id="nextStudentBtn" class="nav-btn" title="Next Student (→)" data-i18n="studentForm.next">Next ▶</button>
+      <button id="nextStudentBtn" class="nav-btn" data-i18n-title="studentForm.nextTitle" title="Next Student (→)" data-i18n="studentForm.next">Next ▶</button>
     </div>
 
     <main class="form-container">
@@ -424,7 +424,7 @@
                   Manage My Kumon student login credentials and locked audio levels (English EFL/ERP &amp; Chinese). Updates apply in real time when you click Save Student.
                 </p>
               </div>
-              <label class="ap-toggle-pill" title="Enable or disable My Kumon login for this student">
+              <label class="ap-toggle-pill" data-i18n-title="studentForm.audioToggleTitle" title="Enable or disable My Kumon login for this student">
                 <input type="checkbox" id="audioPortalEnabled" checked>
                 <span data-i18n="studentForm.audioEnabled">Portal Active</span>
               </label>
@@ -455,7 +455,7 @@
                     <input type="text" id="audioCustomPin" maxlength="20" autocomplete="off"
                       data-i18n-placeholder="studentForm.audioCustomPinPlaceholder"
                       placeholder="Leave blank to use phone last 4 digits (Mom → Dad)">
-                    <button type="button" id="audioClearPinBtn" class="secondary ap-sm-btn" title="Reset to phone last 4 digits">↺</button>
+                    <button type="button" id="audioClearPinBtn" class="secondary ap-sm-btn" data-i18n-title="studentForm.audioClearPinTitle" title="Reset to phone last 4 digits">↺</button>
                   </div>
                   <p class="hint" style="margin:0.35rem 0 0; font-size:0.8rem;" data-i18n="studentForm.audioCustomPinHint">
                     Min 4 characters. Leave empty to auto-use Mom's phone last 4 digits (or Dad's if Mom has none).
@@ -613,11 +613,11 @@
     <!-- 🪟 Confirm Modal (replaces window.confirm) -->
     <div id="confirmOverlay" class="confirm-overlay hidden">
       <div class="confirm-box">
-        <h3 id="confirmTitle">Are you sure?</h3>
+        <h3 id="confirmTitle" data-i18n="studentForm.confirmDefaultTitle">Are you sure?</h3>
         <p id="confirmMessage"></p>
         <div class="confirm-actions">
-          <button type="button" class="confirm-cancel-btn" id="confirmCancelBtn">Cancel</button>
-          <button type="button" class="confirm-ok-btn" id="confirmOkBtn">Confirm</button>
+          <button type="button" class="confirm-cancel-btn" id="confirmCancelBtn" data-i18n="common.cancel">Cancel</button>
+          <button type="button" class="confirm-ok-btn" id="confirmOkBtn" data-i18n="studentForm.confirmDefaultOk">Confirm</button>
         </div>
       </div>
     </div>

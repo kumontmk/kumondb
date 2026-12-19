@@ -2,6 +2,18 @@
 import { auth, db, logout, syncPendingRequests } from './auth.js';
 import { ref, get, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t, currentLanguage } from './timetable-i18n.js';
+
+await i18nReady.catch(() => {});
+
+function getDayAbbrs() {
+    const arr = t('timetable.dayAbbr', { returnObjects: true });
+    return Array.isArray(arr) && arr.length === 7 ? arr : ['MON', 'TUES', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+}
+
+function getDayLabel(day) {
+    return t(`timetable.days.${day}`);
+}
 
 const REQUIRED_PERMISSION = 'timetable';
 
@@ -116,14 +128,14 @@ function initializeTimetable() {
     const DAY_MAP = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
     const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const DAY_TO_NUM = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
-    const DAY_ABBR = ['MON', 'TUES', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    const DAY_ABBR = getDayAbbrs();
 
     function toISODate(dateObj) {
         return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
     }
 
     function buildClassChangeStudentObj(cc) {
-        const baseName = cc.nameCn || cc.nameEn || 'Unknown';
+        const baseName = cc.nameCn || cc.nameEn || t('common.unknown');
         const nick = cc.nickname ? ` (${cc.nickname})` : '';
         const count = parseInt(cc.classCount, 10) || 1;
         const tag = count > 1 ? `[CC ×${count}]` : '[CC]';
@@ -257,7 +269,7 @@ function initializeTimetable() {
         const mm = targetDate.getMonth() + 1;
         const dateStr = `${dd}/${mm}`;
         const dayOfWeekNum = targetDayNum === 0 ? 7 : targetDayNum;
-        const dayStr = `${dayOfWeekNum} - ${selectedDay}`;
+        const dayStr = `${dayOfWeekNum} - ${getDayLabel(selectedDay)}`;
         return { dateStr, dayStr, targetDate };
     }
 
@@ -292,10 +304,11 @@ function initializeTimetable() {
         monday.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
         monday.setHours(0, 0, 0, 0);
         const dates = [];
+        const locale = currentLanguage() === 'zh-TW' ? 'zh-TW' : 'en';
         for (let i = 0; i < 7; i++) {
             const d = new Date(monday);
             d.setDate(monday.getDate() + i);
-            dates.push({ date: d.getDate(), month: d.toLocaleString('en', { month: 'short' }), fullDate: d, isToday: d.toDateString() === today.toDateString() });
+            dates.push({ date: d.getDate(), month: d.toLocaleString(locale, { month: 'short' }), fullDate: d, isToday: d.toDateString() === today.toDateString() });
         }
         return dates;
     }
@@ -421,8 +434,8 @@ function initializeTimetable() {
         const container = document.getElementById(containerId);
         if (!container) return;
         container.innerHTML = '';
-        const active = timeSlots.filter(t => groupsFn(schedule[t]).some(g => g.students.length > 0));
-        if (!active.length) { container.innerHTML = '<p class="mobile-empty">No students scheduled for this day.</p>'; return; }
+        const active = timeSlots.filter(slot => groupsFn(schedule[slot]).some(g => g.students.length > 0));
+        if (!active.length) { container.innerHTML = `<p class="mobile-empty">${ttEsc(t('timetable.emptyDay'))}</p>`; return; }
         active.forEach(time => {
             const card = document.createElement('article'); card.className = 'slot-card';
             const head = document.createElement('div'); head.className = 'slot-time'; head.textContent = time;
@@ -445,7 +458,7 @@ function initializeTimetable() {
         function renderList() {
             list.innerHTML = '';
             const entries = dayEntries[selected];
-            if (!entries.length) { list.innerHTML = '<p class="mobile-empty">No students scheduled for this day.</p>'; return; }
+            if (!entries.length) { list.innerHTML = `<p class="mobile-empty">${ttEsc(t('timetable.emptyDay'))}</p>`; return; }
             entries.forEach(e => {
                 const card = document.createElement('article'); card.className = 'slot-card';
                 const head = document.createElement('div'); head.className = 'slot-time'; head.textContent = e.time;
@@ -472,19 +485,19 @@ function initializeTimetable() {
     }
 
     const dayGroupsFn = (s) => [
-        { label: 'Math (6A–E)', cls: 'g-math', students: s.mathLow },
-        { label: 'Math (F+)', cls: 'g-math', students: s.mathHigh },
-        { label: 'English', cls: 'g-english', students: s.english },
-        { label: 'Chinese', cls: 'g-chinese', students: s.chinese }
+        { label: t('timetable.mathLow'), cls: 'g-math', students: s.mathLow },
+        { label: t('timetable.mathHigh'), cls: 'g-math', students: s.mathHigh },
+        { label: t('timetable.english'), cls: 'g-english', students: s.english },
+        { label: t('timetable.chinese'), cls: 'g-chinese', students: s.chinese }
     ];
     const champGroupsFn = (s) => [
-        { label: 'Math (6A–2A)', cls: 'g-math', students: s.math6A2A },
-        { label: 'Math (A–F)', cls: 'g-math', students: s.mathAF },
-        { label: 'Math (G–I)', cls: 'g-math', students: s.mathGI },
-        { label: 'Math (J–O)', cls: 'g-math', students: s.mathJO },
-        { label: 'English (K0–K3)', cls: 'g-english', students: s.engK },
-        { label: 'English (P1+)', cls: 'g-english', students: s.engP1 },
-        { label: 'Chinese', cls: 'g-chinese', students: s.chinese }
+        { label: t('timetable.math6A2A'), cls: 'g-math', students: s.math6A2A },
+        { label: t('timetable.mathAF'), cls: 'g-math', students: s.mathAF },
+        { label: t('timetable.mathGI'), cls: 'g-math', students: s.mathGI },
+        { label: t('timetable.mathJO'), cls: 'g-math', students: s.mathJO },
+        { label: t('timetable.engK'), cls: 'g-english', students: s.engK },
+        { label: t('timetable.engP1'), cls: 'g-english', students: s.engP1 },
+        { label: t('timetable.chinese'), cls: 'g-chinese', students: s.chinese }
     ];
 
     // ============================================
@@ -592,7 +605,7 @@ function initializeTimetable() {
                 });
             } catch (err) {
                 console.error('[Day View] Rendering failed:', err);
-                if (timetableBody) timetableBody.innerHTML = `<tr><td colspan="13" class="week-empty-msg">Failed to load day timetable.</td></tr>`;
+                if (timetableBody) timetableBody.innerHTML = `<tr><td colspan="13" class="week-empty-msg">${ttEsc(t('timetable.errLoadDay'))}</td></tr>`;
             } finally { hideLoader(); }
         };
 
@@ -622,7 +635,7 @@ function initializeTimetable() {
         function renderWeekViewSafely(snap) {
             try { renderWeekView(snap); } catch (err) {
                 console.error('[Week View] Rendering failed:', err);
-                if (weekBody) weekBody.innerHTML = `<tr><td colspan="8" class="week-empty-msg">Failed to load week timetable.</td></tr>`;
+                if (weekBody) weekBody.innerHTML = `<tr><td colspan="8" class="week-empty-msg">${ttEsc(t('timetable.errLoadWeek'))}</td></tr>`;
             } finally { hideLoader(); }
         }
 
@@ -637,9 +650,9 @@ function initializeTimetable() {
         function renderWeekView(snap) {
             const weekDates = getWeekDates();
             const days = DAY_ORDER;
-            weekDateRow.innerHTML = '<th rowspan="2" class="th-time">Time</th>';
+            weekDateRow.innerHTML = `<th rowspan="2" class="th-time">${ttEsc(t('timetable.thTime'))}</th>`;
             weekDates.forEach((wd, i) => {
-                const th = document.createElement('th'); th.textContent = `${wd.date}`; th.title = `${wd.month} ${wd.date}`;
+                const th = document.createElement('th'); th.textContent = `${wd.date}`; th.title = t('timetable.monthDay', { month: wd.month, date: wd.date });
                 if (wd.isToday) th.classList.add('week-today-header');
                 weekDateRow.appendChild(th);
             });
@@ -650,7 +663,13 @@ function initializeTimetable() {
                 weekDayRow.appendChild(th);
             });
             const first = weekDates[0], last = weekDates[6];
-            weekRangeLabel.textContent = `Week of ${first.month} ${first.date} – ${last.month} ${last.date}, ${last.fullDate.getFullYear()}`;
+            weekRangeLabel.textContent = t('timetable.weekRange', {
+                firstMonth: first.month,
+                firstDate: first.date,
+                lastMonth: last.month,
+                lastDate: last.date,
+                year: last.fullDate.getFullYear()
+            });
 
             const allTimeSlots = getWeekTimeSlots();
             const schedule = {};
@@ -708,7 +727,7 @@ function initializeTimetable() {
             weekBody.innerHTML = '';
             if (activeTimeSlots.length === 0) {
                 const row = document.createElement('tr');
-                const td = document.createElement('td'); td.colSpan = 8; td.className = 'week-empty-msg'; td.textContent = 'No students scheduled for this week.';
+                const td = document.createElement('td'); td.colSpan = 8; td.className = 'week-empty-msg'; td.textContent = t('timetable.emptyWeek');
                 row.appendChild(td); weekBody.appendChild(row); return;
             }
 
@@ -833,7 +852,7 @@ function initializeTimetable() {
                 });
             } catch (err) {
                 console.error('[Champ View] Rendering failed:', err);
-                if (champBody) champBody.innerHTML = `<tr><td colspan="22" class="week-empty-msg">Failed to load Champ Format timetable.</td></tr>`;
+                if (champBody) champBody.innerHTML = `<tr><td colspan="22" class="week-empty-msg">${ttEsc(t('timetable.errLoadChamp'))}</td></tr>`;
             } finally { hideLoader(); }
         };
 
@@ -880,7 +899,7 @@ function initializeTimetable() {
         if (document.getElementById('dayViewContainer').classList.contains('active')) { activeTable = document.getElementById('timetableTable'); viewName = 'Day_View'; }
         else if (document.getElementById('weekViewContainer').classList.contains('active')) { activeTable = document.getElementById('weekTimetableTable'); viewName = 'Week_View'; }
         else if (document.getElementById('champViewContainer').classList.contains('active')) { activeTable = document.getElementById('champTimetableTable'); viewName = 'Champ_Format'; }
-        if (!activeTable) { alert('Please select a view to export.'); return; }
+        if (!activeTable) { alert(t('timetable.alertSelectView')); return; }
         const tableClone = activeTable.cloneNode(true);
 
         if (viewName === 'Day_View') {
@@ -974,35 +993,35 @@ function initializeTimetable() {
     let ttCenterName = '';
 
     const TT_DAY_SUBJECTS = [
-        { key: 'all', label: 'All subjects' },
-        { key: 'math', label: 'Math (6A–E + F+)' },
-        { key: 'english', label: 'English' },
-        { key: 'chinese', label: 'Chinese' }
+        { key: 'all', label: t('timetable.allSubjects') },
+        { key: 'math', label: t('timetable.mathAll') },
+        { key: 'english', label: t('timetable.english') },
+        { key: 'chinese', label: t('timetable.chinese') }
     ];
     const TT_CHAMP_SUBJECTS = [
-        { key: 'all', label: 'All subjects' },
-        { key: 'math6A2A', label: 'Math (6A–2A)' },
-        { key: 'mathAF', label: 'Math (A–F)' },
-        { key: 'mathGI', label: 'Math (G–I)' },
-        { key: 'mathJO', label: 'Math (J–O)' },
-        { key: 'engK', label: 'English (K0–K3)' },
-        { key: 'engP1', label: 'English (P1+)' },
-        { key: 'chinese', label: 'Chinese' }
+        { key: 'all', label: t('timetable.allSubjects') },
+        { key: 'math6A2A', label: t('timetable.math6A2A') },
+        { key: 'mathAF', label: t('timetable.mathAF') },
+        { key: 'mathGI', label: t('timetable.mathGI') },
+        { key: 'mathJO', label: t('timetable.mathJO') },
+        { key: 'engK', label: t('timetable.engK') },
+        { key: 'engP1', label: t('timetable.engP1') },
+        { key: 'chinese', label: t('timetable.chinese') }
     ];
     const TT_DAY_GROUP_META = [
-        { key: 'mathLow', label: 'Math (6A–E)', cls: 'th-math' },
-        { key: 'mathHigh', label: 'Math (F+)', cls: 'th-math' },
-        { key: 'english', label: 'English', cls: 'th-english' },
-        { key: 'chinese', label: 'Chinese', cls: 'th-chinese' }
+        { key: 'mathLow', label: t('timetable.mathLow'), cls: 'th-math' },
+        { key: 'mathHigh', label: t('timetable.mathHigh'), cls: 'th-math' },
+        { key: 'english', label: t('timetable.english'), cls: 'th-english' },
+        { key: 'chinese', label: t('timetable.chinese'), cls: 'th-chinese' }
     ];
     const TT_CHAMP_GROUP_META = [
-        { key: 'math6A2A', label: 'Math (6A–2A)', cls: 'th-math' },
-        { key: 'mathAF', label: 'Math (A–F)', cls: 'th-math' },
-        { key: 'mathGI', label: 'Math (G–I)', cls: 'th-math' },
-        { key: 'mathJO', label: 'Math (J–O)', cls: 'th-math' },
-        { key: 'engK', label: 'English (K0–K3)', cls: 'th-english' },
-        { key: 'engP1', label: 'English (P1+)', cls: 'th-english' },
-        { key: 'chinese', label: 'Chinese', cls: 'th-chinese' }
+        { key: 'math6A2A', label: t('timetable.math6A2A'), cls: 'th-math' },
+        { key: 'mathAF', label: t('timetable.mathAF'), cls: 'th-math' },
+        { key: 'mathGI', label: t('timetable.mathGI'), cls: 'th-math' },
+        { key: 'mathJO', label: t('timetable.mathJO'), cls: 'th-math' },
+        { key: 'engK', label: t('timetable.engK'), cls: 'th-english' },
+        { key: 'engP1', label: t('timetable.engP1'), cls: 'th-english' },
+        { key: 'chinese', label: t('timetable.chinese'), cls: 'th-chinese' }
     ];
 
     function ttEsc(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -1011,16 +1030,16 @@ function initializeTimetable() {
     function ttSaveSettings(s) { try { localStorage.setItem(TT_SETTINGS_KEY, JSON.stringify(s)); } catch { /* ignore */ } }
     function ttSubjectLabel(view, subjectKey) {
         const list = view === 'champView' ? TT_CHAMP_SUBJECTS : TT_DAY_SUBJECTS;
-        return (list.find(s => s.key === subjectKey) || {}).label || 'All subjects';
+        return (list.find(s => s.key === subjectKey) || {}).label || t('timetable.allSubjects');
     }
 
     function ttToast(msg) {
-        const t = document.getElementById('ttToast');
-        if (!t) return;
-        t.textContent = msg;
-        t.classList.add('show');
-        clearTimeout(t._timer);
-        t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+        const toastEl = document.getElementById('ttToast');
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastEl._timer);
+        toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 2600);
     }
 
     function ttBuildChips(container, selectedDays) {
@@ -1041,19 +1060,19 @@ function initializeTimetable() {
     function ttSetOutput(mode) {
         ttOutput = mode;
         ttOutputBtns.forEach(b => b.classList.toggle('active', b.dataset.output === mode));
-        ttConfirm.innerHTML = mode === 'print' ? '🖨️ Print Now' : '📊 Download Excel';
+        ttConfirm.textContent = mode === 'print' ? t('timetable.printNow') : t('timetable.downloadExcel');
         const s = ttLoadSettings(); s.output = mode; ttSaveSettings(s);
     }
 
     function ttUpdatePreview() {
         const days = ttSelectedDays(ttDayChipsWrap);
-        const viewLabel = ttCurrentView === 'weekView' ? 'Whole Week View' : ttCurrentView === 'champView' ? 'Champs Format' : 'Day View';
+        const viewLabel = ttCurrentView === 'weekView' ? t('timetable.tabWeekPlain') : ttCurrentView === 'champView' ? t('timetable.tabChampPlain') : t('timetable.tabDayPlain');
         const isWeek = ttCurrentView === 'weekView';
         const subjectKey = isWeek ? 'all' : ttSubjectFilter.value;
         const isFiltered = isWeek ? days.length !== DAY_ORDER.length : (subjectKey !== 'all' || days.length > 1);
-        const bits = [viewLabel, `${days.length} day(s)`];
-        if (!isWeek) bits.push(subjectKey === 'all' ? 'All subjects' : (ttSubjectFilter.selectedOptions[0]?.textContent || ''));
-        bits.push(isFiltered ? '• custom selection (same print format)' : '• standard layout');
+        const bits = [viewLabel, t('timetable.daysCount', { count: days.length })];
+        if (!isWeek) bits.push(subjectKey === 'all' ? t('timetable.allSubjects') : (ttSubjectFilter.selectedOptions[0]?.textContent || ''));
+        bits.push(isFiltered ? t('timetable.previewCustom') : t('timetable.previewStandard'));
         ttPreview.textContent = bits.join(' • ');
     }
 
@@ -1064,16 +1083,16 @@ function initializeTimetable() {
         if (!ttCenterName) {
             try {
                 if (!cachedStudentsSnap) cachedStudentsSnap = await get(centersRef);
-                ttCenterName = cachedStudentsSnap.child(`${centerId}/name`).val() || 'Timetable';
-            } catch { ttCenterName = 'Timetable'; }
+                ttCenterName = cachedStudentsSnap.child(`${centerId}/name`).val() || t('timetable.defaultCenterFallback');
+            } catch { ttCenterName = t('timetable.defaultCenterFallback'); }
         }
-        ttCenterLabel.textContent = `Centre: ${ttCenterName}`;
+        ttCenterLabel.textContent = t('timetable.centerLabel', { name: ttCenterName });
         ttSetOutput(settings.output || 'print');
 
         if (ttCurrentView === 'weekView') {
             ttDaysSection.classList.remove('hidden');
             ttSubjectSection.classList.add('hidden');
-            ttDaysHint.textContent = 'Uncheck days this centre doesn’t operate — they will be removed from the printed page.';
+            ttDaysHint.textContent = t('timetable.daysHintWeek');
             const savedWeekDays = Array.isArray(settings.weekDays) && settings.weekDays.length ? settings.weekDays : [...DAY_ORDER];
             ttBuildChips(ttDayChipsWrap, savedWeekDays);
         } else {
@@ -1081,7 +1100,7 @@ function initializeTimetable() {
             const daySelectEl = document.getElementById(isChamp ? 'champDay' : 'timetableDay');
             const currentDay = daySelectEl?.value || 'Monday';
             ttDaysSection.classList.remove('hidden');
-            ttDaysHint.textContent = 'Add extra days to print together on one page — e.g. Chinese Tue + Wed + Thu.';
+            ttDaysHint.textContent = t('timetable.daysHintDay');
             const savedExtra = Array.isArray(settings.extraDays) ? settings.extraDays : [];
             ttBuildChips(ttDayChipsWrap, [...new Set([currentDay, ...savedExtra.filter(d => d !== currentDay)])]);
 
@@ -1300,16 +1319,19 @@ function initializeTimetable() {
             rowsHtml = ttCloneSubjectRows(timeSlots, schedule, subjectKey);
         } else {
             headerGroups = subjectKey === 'math'
-                ? [{ key: 'math', label: 'Math (6A–E + F+)', cls: 'th-math' }]
+                ? [{ key: 'math', label: t('timetable.mathAll'), cls: 'th-math' }]
                 : TT_DAY_GROUP_META.filter(g => g.key === subjectKey);
             rowsHtml = ttCloneSubjectRows(timeSlots, schedule, subjectKey);
         }
 
         const colCount = 1 + headerGroups.length * 3;
+        const thGr = ttEsc(t('timetable.thGr'));
+        const thName = ttEsc(t('timetable.thName'));
+        const thLvl = ttEsc(t('timetable.thLvl'));
         const thead = `
             <tr class="day-view-header-row"><th colspan="${colCount}"><div class="day-view-date-header"><span class="header-date">${ttEsc(info.dateStr)}</span><span class="header-day">${ttEsc(info.dayStr)}</span></div></th></tr>
-            <tr><th rowspan="2" class="col-time">Time</th>${headerGroups.map(g => `<th colspan="3" class="${g.cls}">${g.label}</th>`).join('')}</tr>
-            <tr>${headerGroups.map(() => `<th class="col-grade">Gr</th><th class="col-name">Name</th><th class="col-level">Lvl</th>`).join('')}</tr>`;
+            <tr><th rowspan="2" class="col-time">${ttEsc(t('timetable.thTime'))}</th>${headerGroups.map(g => `<th colspan="3" class="${g.cls}">${ttEsc(g.label)}</th>`).join('')}</tr>
+            <tr>${headerGroups.map(() => `<th class="col-grade">${thGr}</th><th class="col-name">${thName}</th><th class="col-level">${thLvl}</th>`).join('')}</tr>`;
         const tableId = isChamp ? 'champTimetableTable' : 'timetableTable';
         return `<table id="${tableId}"><thead>${thead}</thead><tbody>${rowsHtml}</tbody></table>`;
     }
@@ -1347,11 +1369,11 @@ function initializeTimetable() {
             row += '</tr>';
             rows += row;
         });
-        if (!rows) rows = `<tr><td colspan="${perDay.length + 1}" class="week-empty-msg">No students found for the selected options.</td></tr>`;
+        if (!rows) rows = `<tr><td colspan="${perDay.length + 1}" class="week-empty-msg">${ttEsc(t('timetable.emptySelectedOptions'))}</td></tr>`;
 
         const thead = `
             <tr class="day-view-header-row"><th colspan="${perDay.length + 1}"><div class="day-view-date-header"><span class="header-date">${ttEsc(label)}</span><span class="header-day">${ttEsc(perDay[0].info.dateStr)} – ${ttEsc(perDay[perDay.length - 1].info.dateStr)}</span></div></th></tr>
-            <tr><th class="col-time">Time</th>${perDay.map(d => `<th class="p-day-th"><span class="p-day-date">${ttEsc(d.info.dateStr)}</span><br><span class="p-day-name">${ttEsc(d.info.dayStr)}</span></th>`).join('')}</tr>`;
+            <tr><th class="col-time">${ttEsc(t('timetable.thTime'))}</th>${perDay.map(d => `<th class="p-day-th"><span class="p-day-date">${ttEsc(d.info.dateStr)}</span><br><span class="p-day-name">${ttEsc(d.info.dayStr)}</span></th>`).join('')}</tr>`;
         const tableId = isChamp ? 'champTimetableTable' : 'timetableTable';
         return `<table id="${tableId}"><thead>${thead}</thead><tbody>${rows}</tbody></table>`;
     }
@@ -1360,12 +1382,12 @@ function initializeTimetable() {
         const { weekDates, allTimeSlots, schedule } = ttBuildWeekSchedule(snap);
         const days = DAY_ORDER.filter(d => includedDays.includes(d));
         const activeTimes = allTimeSlots.filter(t => days.some(d => schedule[t][d].length));
-        let thead = `<tr id="weekDateRow"><th rowspan="2" class="th-time col-time">Time</th>` +
+        let thead = `<tr id="weekDateRow"><th rowspan="2" class="th-time col-time">${ttEsc(t('timetable.thTime'))}</th>` +
             days.map(d => { const i = DAY_ORDER.indexOf(d); return `<th class="${weekDates[i].isToday ? 'week-today-header' : ''}">${weekDates[i].date}</th>`; }).join('') + `</tr>
-            <tr id="weekDayRow">` + days.map(d => { const i = DAY_ORDER.indexOf(d); return `<th class="${weekDates[i].isToday ? 'week-today-header' : ''}">${DAY_ABBR[i]}</th>`; }).join('') + `</tr>`;
+            <tr id="weekDayRow">` + days.map(d => { const i = DAY_ORDER.indexOf(d); return `<th class="${weekDates[i].isToday ? 'week-today-header' : ''}">${ttEsc(DAY_ABBR[i])}</th>`; }).join('') + `</tr>`;
         let tbody = '';
         if (!activeTimes.length) {
-            tbody = `<tr><td colspan="${days.length + 1}" class="week-empty-msg">No students scheduled for this week.</td></tr>`;
+            tbody = `<tr><td colspan="${days.length + 1}" class="week-empty-msg">${ttEsc(t('timetable.emptyWeek'))}</td></tr>`;
         } else {
             activeTimes.forEach(time => {
                 let row = `<tr><td class="week-time-cell">${time}</td>`;
@@ -1507,7 +1529,7 @@ function initializeTimetable() {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        ttToast('✅ Excel file downloaded');
+        ttToast(t('timetable.excelDownloadedToast'));
     }
 
     // ---------- Wiring ----------
@@ -1525,7 +1547,7 @@ function initializeTimetable() {
 
         ttConfirm?.addEventListener('click', async () => {
             const days = ttSelectedDays(ttDayChipsWrap);
-            if (!days.length) { alert('⚠️ Please select at least one day.'); return; }
+            if (!days.length) { alert(t('timetable.alertSelectDay')); return; }
             ttPersistLight();
 
             const isWeek = ttCurrentView === 'weekView';
@@ -1535,7 +1557,7 @@ function initializeTimetable() {
 
             try {
                 ttConfirm.disabled = true;
-                ttConfirm.textContent = '⏳ Preparing…';
+                ttConfirm.textContent = t('timetable.preparing');
 
                 if (ttOutput === 'print') {
                     if (!isFiltered) {
@@ -1559,10 +1581,10 @@ function initializeTimetable() {
                 }
             } catch (err) {
                 console.error('Print/Export error:', err);
-                alert('❌ Failed to prepare the timetable: ' + err.message);
+                alert(t('timetable.alertPrepareFailed', { message: err.message }));
             } finally {
                 ttConfirm.disabled = false;
-                ttConfirm.innerHTML = ttOutput === 'print' ? '🖨️ Print Now' : '📊 Download Excel';
+                ttConfirm.textContent = ttOutput === 'print' ? t('timetable.printNow') : t('timetable.downloadExcel');
             }
         });
     }
@@ -1574,9 +1596,9 @@ function initializeTimetable() {
 }
 
 (function initMobileTimetable() {
-    const DAY_LABELS = ['Math (6A–E)', 'Math (F+)', 'English', 'Chinese'];
+    const DAY_LABELS = [t('timetable.mathLow'), t('timetable.mathHigh'), t('timetable.english'), t('timetable.chinese')];
     const DAY_CLASSES = ['g-math', 'g-math', 'g-english', 'g-chinese'];
-    const CHAMP_LABELS = ['Math (6A–2A)', 'Math (A–F)', 'Math (G–I)', 'Math (J–O)', 'English (K0–K3)', 'English (P1+)', 'Chinese'];
+    const CHAMP_LABELS = [t('timetable.math6A2A'), t('timetable.mathAF'), t('timetable.mathGI'), t('timetable.mathJO'), t('timetable.engK'), t('timetable.engP1'), t('timetable.chinese')];
     const CHAMP_CLASSES = ['g-math', 'g-math', 'g-math', 'g-math', 'g-english', 'g-english', 'g-chinese'];
 
     function ensureContainers() {
@@ -1624,7 +1646,13 @@ function initializeTimetable() {
         const el = document.getElementById(containerId);
         if (!el) return;
         el.innerHTML = '';
-        if (!slots.length) { el.innerHTML = '<p class="mobile-empty">No students scheduled for this day.</p>'; return; }
+        if (!slots.length) {
+            const p = document.createElement('p');
+            p.className = 'mobile-empty';
+            p.textContent = t('timetable.emptyDay');
+            el.appendChild(p);
+            return;
+        }
         slots.forEach(slot => {
             const card = document.createElement('article'); card.className = 'slot-card';
             const head = document.createElement('div'); head.className = 'slot-time'; head.textContent = slot.time;
@@ -1663,13 +1691,19 @@ function initializeTimetable() {
             });
         });
         const headers = Array.from(document.querySelectorAll('#weekDayRow th'));
-        const labels = headers.length ? headers.map(th => th.textContent.trim()) : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+        const labels = headers.length ? headers.map(th => th.textContent.trim()) : getDayAbbrs();
         let selected = Math.max(0, headers.findIndex(th => th.classList.contains('week-today-header')));
         chips.innerHTML = '';
         const renderList = () => {
             list.innerHTML = '';
             const entries = days[selected] || [];
-            if (!entries.length) { list.innerHTML = '<p class="mobile-empty">No students scheduled for this day.</p>'; return; }
+            if (!entries.length) {
+                const p = document.createElement('p');
+                p.className = 'mobile-empty';
+                p.textContent = t('timetable.emptyDay');
+                list.appendChild(p);
+                return;
+            }
             entries.forEach(e => {
                 const card = document.createElement('article'); card.className = 'slot-card';
                 const head = document.createElement('div'); head.className = 'slot-time'; head.textContent = e.time;

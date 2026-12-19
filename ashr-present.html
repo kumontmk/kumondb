@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ASHR Stage Presenter — Kumon DB</title>
+<title data-i18n="pres.docTitle">ASHR Stage Presenter — Kumon DB</title>
 <link rel="stylesheet" href="ashr.css">
 <link rel="stylesheet" href="ashr-stage.css">
 <link rel="stylesheet" href="ashr-present.css">
@@ -13,22 +13,22 @@
 
 <div id="page-loader">
   <div class="spinner"></div>
-  <p>Loading Stage Presenter…</p>
+  <p data-i18n="pres.pageLoading">Loading Stage Presenter…</p>
 </div>
 
 <header>
   <div>
-    <a href="centers.html">← Centers</a>
-    <span class="page-title">🎬 ASHR Stage Presenter</span>
+    <a href="centers.html" data-i18n="page.back">← Centers</a>
+    <span class="page-title" data-i18n="pres.pageTitle">🎬 ASHR Stage Presenter</span>
   </div>
   <nav>
     <label>
-      <span>Event:</span>
+      <span data-i18n="page.event">Event:</span>
       <select id="eventSelect"></select>
     </label>
-    <button id="newEventBtn">+ New Event</button>
-    <button id="openDisplayBtn">🖥 Open Audience Display</button>
-    <span class="conn-dot" id="connDot" title="Realtime connection"></span>
+    <button id="newEventBtn" data-i18n="page.newEvent">+ New Event</button>
+    <button id="openDisplayBtn" data-i18n="pres.openDisplay">🖥 Open Audience Display</button>
+    <span class="conn-dot" id="connDot" title="Realtime connection" data-i18n-title="pres.connTitle"></span>
   </nav>
 </header>
 
@@ -38,30 +38,30 @@
     <div class="pres-left">
 
       <div class="card">
-        <h3>🎛 Live Control</h3>
+        <h3 data-i18n="pres.liveControl">🎛 Live Control</h3>
         <div class="now-bar">
-          <span class="now-label">ON SCREEN</span>
-          <span class="now-name m-backdrop" id="nowName">🖼 Backdrop only</span>
+          <span class="now-label" data-i18n="pres.onScreenLabel">ON SCREEN</span>
+          <span class="now-name m-backdrop" id="nowName" data-i18n="pres.backdropOnlyLabel">🖼 Backdrop only</span>
           <span class="now-time" id="nowTime"></span>
         </div>
         <div class="scan-row" style="position:relative;">
-          <input type="text" id="presScan" placeholder="Scan barcode or type student name / ID...">
-          <button id="camBtn" class="primary">📷</button>
+          <input type="text" id="presScan" placeholder="Scan barcode or type student name / ID..." data-i18n-placeholder="pres.scanPh">
+          <button id="camBtn" class="primary" title="Scan with camera" data-i18n-title="pres.scanCamTitle">📷</button>
           <div id="searchDrop" class="search-dropdown hidden"></div>
         </div>
         <div id="presFeedback" class="scan-feedback"></div>
         <div class="ctrl-actions">
-          <button id="nextBtn" class="primary">▶ Show Next in Queue</button>
-          <button id="prevBtn" class="secondary">◀ Back</button>
-          <button id="clearBtn" class="secondary">🧹 Clear to Backdrop <kbd>C</kbd></button>
-          <button id="blankBtn" class="secondary">⬛ Blank Screen <kbd>B</kbd></button>
+          <button id="nextBtn" class="primary" data-i18n="pres.showNext">▶ Show Next in Queue</button>
+          <button id="prevBtn" class="secondary" data-i18n="pres.backBtn">◀ Back</button>
+          <button id="clearBtn" class="secondary"><span data-i18n="pres.clearBackdrop">🧹 Clear to Backdrop</span> <kbd>C</kbd></button>
+          <button id="blankBtn" class="secondary"><span data-i18n="pres.blankBtn">⬛ Blank Screen</span> <kbd>B</kbd></button>
         </div>
         <div class="toggles">
-          <label class="switch"><input type="checkbox" id="fxToggle"><span>🎉 Confetti</span></label>
-          <label class="switch"><input type="checkbox" id="soundToggle"><span>🔊 Fanfare sound</span></label>
+          <label class="switch"><input type="checkbox" id="fxToggle"><span data-i18n="pres.confetti">🎉 Confetti</span></label>
+          <label class="switch"><input type="checkbox" id="soundToggle"><span data-i18n="pres.fanfare">🔊 Fanfare sound</span></label>
         </div>
         <div class="aspect-row">
-          <label for="aspectSelect">📐 Aspect</label>
+          <label for="aspectSelect" data-i18n="pres.aspect">📐 Aspect</label>
           <select id="aspectSelect" class="aspect-select">
             <option value="4:3">4:3</option>
             <option value="16:9">16:9</option>
@@ -70,22 +70,22 @@
             <option value="32:9">32:9</option>
           </select>
         </div>
-        <p class="hint" style="margin-top:0.75rem;margin-bottom:0;">Shortcuts: Enter show · ←→ queue · C clear · B blank</p>
+        <p class="hint" style="margin-top:0.75rem;margin-bottom:0;" data-i18n="pres.shortcuts">Shortcuts: Enter show · ←→ queue · C clear · B blank</p>
       </div>
 
       <div class="card">
-        <h3>📋 Ceremony Queue</h3>
+        <h3 data-i18n="pres.queueTitle">📋 Ceremony Queue</h3>
         <div class="card-toolbar">
-          <button id="qAddShownBtn" class="btn-small secondary">＋ On-screen</button>
-          <button id="qResetBtn" class="btn-small secondary">↺ Reset</button>
-          <button id="qClearBtn" class="btn-small danger">🗑 Clear</button>
+          <button id="qAddShownBtn" class="btn-small secondary" data-i18n="pres.qAddShown">＋ On-screen</button>
+          <button id="qResetBtn" class="btn-small secondary" data-i18n="pres.qReset">↺ Reset</button>
+          <button id="qClearBtn" class="btn-small danger" data-i18n="pres.qClear">🗑 Clear</button>
         </div>
         <span class="hint" id="queueProgress"></span>
         <!-- 🔢 NEW: auto order from check-in numbers -->
         <div class="toggles" style="margin-top:0.2rem;">
           <label class="switch">
             <input type="checkbox" id="autoQueueToggle">
-            <span>🔢 Auto order (check-in number)</span>
+            <span data-i18n="pres.autoOrder">🔢 Auto order (check-in number)</span>
           </label>
         </div>
         <p class="hint hidden" id="queueModeHint"></p>
@@ -94,8 +94,8 @@
 
       <div class="card">
         <div class="card-head">
-          <h3>🕘 Recently Shown</h3>
-          <button id="recentClearBtn" class="btn-small danger">🗑 Clear</button>
+          <h3 data-i18n="pres.recentTitle">🕘 Recently Shown</h3>
+          <button id="recentClearBtn" class="btn-small danger" data-i18n="pres.qClear">🗑 Clear</button>
         </div>
         <div id="recentChips" class="recent-wrap"></div>
       </div>
@@ -105,8 +105,8 @@
     <div class="pres-right">
       <div class="card">
         <div class="card-head">
-          <h3>🖼 Live Preview</h3>
-          <span class="hint" style="margin-bottom:0;">Mirror of the audience screen</span>
+          <h3 data-i18n="pres.livePreview">🖼 Live Preview</h3>
+          <span class="hint" style="margin-bottom:0;" data-i18n="pres.livePreviewHint">Mirror of the audience screen</span>
         </div>
         <div id="previewHost"></div>
       </div>
@@ -117,14 +117,15 @@
 
 <div id="cameraModal" class="modal hidden">
   <div class="modal-content">
-    <button class="close-btn" id="closeCameraModal">×</button>
-    <h3>📷 Scan Student Barcode</h3>
+    <button class="close-btn" id="closeCameraModal" data-i18n-aria-label="common.close">×</button>
+    <h3 data-i18n="pres.scanCamModalTitle">📷 Scan Student Barcode</h3>
     <div id="cameraReader"></div>
   </div>
 </div>
 
 <div id="toast" class="toast hidden"></div>
 
+<script type="module" src="ashr-i18n.js"></script>
 <script type="module" src="ashr-present.js"></script>
 </body>
 </html>

@@ -8,25 +8,41 @@ await i18nReady.catch(() => {});
 const REQUIRED_PERMISSION = 'dropBook';
 const centerId = sessionStorage.getItem('selectedCenter');
 
-// ✅ Translated month names (refreshed once i18n is ready)
+// ✅ Translated month names (loaded right after i18n is ready)
 let MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function refreshMonthNames() {
-    MONTH_NAMES = t('dropbook.months', { returnObjects: true });
+    const localized = t('dropbook.months', { returnObjects: true });
+    if (Array.isArray(localized) && localized.length === 12) MONTH_NAMES = localized;
 }
-i18nReady.then(refreshMonthNames).catch(() => {});
+refreshMonthNames();
 
 const SUBJECT_FILTERS = ['All Subjects', 'Math', 'English EFL', 'English ERP', 'Chinese'];
 
-// ✅ Translate subject filter labels (internal values stay English for filtering)
+// ✅ Translate subject filter & display labels (internal values stay English for filtering)
 function subjectFilterLabel(subject) {
     const map = {
         'All Subjects': 'dropbook.allSubjects',
         'Math': 'dropbook.subjectMath',
         'English EFL': 'dropbook.subjectEFL',
         'English ERP': 'dropbook.subjectERP',
-        'Chinese': 'dropbook.subjectChinese'
+        'Chinese': 'dropbook.subjectChinese',
+        'Chinese (Trad)': 'dropbook.subjectChineseTrad',
+        'Chinese (Simp)': 'dropbook.subjectChineseSimp'
     };
-    return map[subject] ? t(map[subject]) : subject;
+    return map[subject] ? t(map[subject]) : (subject || '-');
+}
+
+function dayShortLabel(day) {
+    const map = {
+        'Monday': 'dropbook.days.mon',
+        'Tuesday': 'dropbook.days.tue',
+        'Wednesday': 'dropbook.days.wed',
+        'Thursday': 'dropbook.days.thu',
+        'Friday': 'dropbook.days.fri',
+        'Saturday': 'dropbook.days.sat',
+        'Sunday': 'dropbook.days.sun'
+    };
+    return map[day] ? t(map[day]) : String(day || '').substring(0, 3);
 }
 
 let allStudentsData = [];
@@ -287,7 +303,7 @@ function initApp() {
                 else if (hasActiveResume) {
                     isResume = true;
                     type = sub.status;
-                    reason = sub.status === 'drop' ? (sub.dropReason || 'Resume requested') : (sub.pauseReason || 'Resume requested');
+                    reason = sub.status === 'drop' ? (sub.dropReason || t('dropbook.reasonResumeRequested')) : (sub.pauseReason || t('dropbook.reasonResumeRequested'));
                     targetMonth = sub.status === 'drop' ? sub.dropMonth : sub.pauseFromMonth;
                     targetYear = sub.status === 'drop' ? sub.dropYear : sub.pauseFromYear;
                 }
@@ -300,14 +316,14 @@ function initApp() {
                 else if (isHistoricallyResumed) {
                     isResumed = true;
                     type = sub.dropMonth ? 'drop' : 'pause';
-                    reason = type === 'drop' ? (sub.dropReason || 'Resumed') : (sub.pauseReason || 'Resumed');
+                    reason = type === 'drop' ? (sub.dropReason || t('dropbook.reasonResumed')) : (sub.pauseReason || t('dropbook.reasonResumed'));
                     targetMonth = type === 'drop' ? sub.dropMonth : sub.pauseFromMonth;
                     targetYear = type === 'drop' ? sub.dropYear : sub.pauseFromYear;
                 }
                 else if (sub.pendingRequest && sub.pendingRequest.cancelled) {
                     isPending = true;
                     type = sub.pendingRequest.type || 'drop';
-                    reason = sub.pendingRequest.reason || 'Cancelled';
+                    reason = sub.pendingRequest.reason || t('dropbook.reasonCancelled');
                     targetMonth = sub.pendingRequest.dropMonth || sub.pendingRequest.pauseFromMonth;
                     targetYear = sub.pendingRequest.dropYear || sub.pendingRequest.pauseFromYear;
                 }
@@ -348,7 +364,7 @@ function initApp() {
 
     function formatSchedule(timeslots) {
         if (!timeslots || timeslots.length === 0) return '-';
-        return timeslots.map(ts => `${ts.day.substring(0, 3)} ${ts.time}`).join(', ');
+        return timeslots.map(ts => `${dayShortLabel(ts.day)} ${ts.time}`).join(', ');
     }
 
     function getPhone(student) {
@@ -443,7 +459,7 @@ function initApp() {
                 <td>${student.nickname || '-'}</td>
                 <td>${dateStr} <span class="${statusClass}">${statusText}</span>${pendingBadge}</td>
                 <td>${student.grade || '-'}</td>
-                <td>${sub.name || '-'}</td>
+                <td>${sub.name ? subjectFilterLabel(sub.name) : '-'}</td>
                 <td>${formatSchedule(sub.timeslots)}</td>
                 <td>${sub.currentLevel || sub.startLevel || '-'}</td>
                 <td>${getPhone(student)}</td>
@@ -475,7 +491,7 @@ function initApp() {
                         ${pendingBadge}
                     </div>
                     <div class="db-card-meta">
-                        <span>📚 ${sub.name || '-'}</span>
+                        <span>📚 ${sub.name ? subjectFilterLabel(sub.name) : '-'}</span>
                         <span>🎓 ${student.grade || '-'}</span>
                         <span>📈 ${sub.currentLevel || sub.startLevel || '-'}</span>
                     </div>
@@ -509,7 +525,7 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjectsData = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
 
@@ -551,7 +567,7 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjectsData = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
             if (subjectsData[subjectIndex]) delete subjectsData[subjectIndex].resumeRequest;
@@ -574,7 +590,7 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjects = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
             if (subjects[subjectIndex] && subjects[subjectIndex].pendingRequest) {
@@ -601,7 +617,7 @@ function initApp() {
         document.getElementById('mNameCn').value = student.nameCn || '-';
         document.getElementById('mNickname').value = student.nickname || '-';
         document.getElementById('mGrade').value = student.grade || '-';
-        document.getElementById('mSubject').value = subject.name || '-';
+        document.getElementById('mSubject').value = subject.name ? subjectFilterLabel(subject.name) : '-';
         document.getElementById('mSchedule').value = formatSchedule(subject.timeslots);
         document.getElementById('mCurrentLevel').value = subject.currentLevel || subject.startLevel || '-';
         document.getElementById('mPhone').value = getPhone(student);
@@ -741,10 +757,10 @@ function initApp() {
 
         try {
             const studentSnap = await get(ref(db, `centers/${centerId}/students/${studentId}`));
-            if (!studentSnap.exists()) throw new Error("Student not found");
+            if (!studentSnap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = studentSnap.val();
             let subjects = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
-            if (!subjects[subjectIndex]) throw new Error("Subject not found");
+            if (!subjects[subjectIndex]) throw new Error(t('dropbook.subjectNotFound'));
             const sub = subjects[subjectIndex];
 
             const newReason = document.getElementById('mReason').value.trim();
@@ -820,7 +836,7 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjectsData = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
 
@@ -872,7 +888,7 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjects = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
             if (subjects[subjectIndex] && subjects[subjectIndex].pendingRequest) {
@@ -923,7 +939,7 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjects = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
             if (subjects[subjectIndex]) delete subjects[subjectIndex].resumeRequest;
@@ -999,11 +1015,11 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${studentId}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjects = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
             const sub = subjects[subjectIndex];
-            if (!sub) throw new Error("Subject not found");
+            if (!sub) throw new Error(t('dropbook.subjectNotFound'));
 
             let isCalled, calledBy, notes, exitFormAutopay, accounts;
             if (currentEditContext && currentEditContext.studentId === studentId && currentEditContext.subjectIndex === subjectIndex) {
@@ -1157,7 +1173,7 @@ function initApp() {
             subjectSelect.disabled = true;
         } else {
             subjectSelect.innerHTML = availableSubjects.map(sub =>
-                `<option value="${sub.originalIndex}">${sub.name || 'Unknown'}</option>`
+                `<option value="${sub.originalIndex}">${sub.name ? subjectFilterLabel(sub.name) : t('common.unknown')}</option>`
             ).join('');
             subjectSelect.disabled = false;
         }
@@ -1209,10 +1225,10 @@ function initApp() {
         try {
             const studentRef = ref(db, `centers/${centerId}/students/${selectedStudent.id}`);
             const snap = await get(studentRef);
-            if (!snap.exists()) throw new Error("Student not found");
+            if (!snap.exists()) throw new Error(t('dropbook.studentNotFound'));
             const studentData = snap.val();
             let subjects = Array.isArray(studentData.subjects) ? studentData.subjects : Object.values(studentData.subjects || {});
-            if (!subjects[subjectIndex]) throw new Error("Subject not found");
+            if (!subjects[subjectIndex]) throw new Error(t('dropbook.subjectNotFound'));
             if (subjects[subjectIndex].pendingRequest) throw new Error(t('dropbook.pendingRequestExists'));
 
             subjects[subjectIndex].pendingRequest = pendingRequest;

@@ -9,6 +9,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { i18nReady, t } from './inquiries-i18n.js';
+
+await i18nReady.catch(() => {});
 
 /* ============================================================
    📧 EMAIL — managers only
@@ -377,7 +380,7 @@ const pad = n => String(n).padStart(2,'0');
 const dkey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const todayIso = () => dkey(new Date());
 const digits = s => String(s || '').replace(/\D/g,'');
-const debounce = (fn,ms) => { let t; return (...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);}; };
+const debounce = (fn,ms) => { let timer; return (...a)=>{clearTimeout(timer);timer=setTimeout(()=>fn(...a),ms);}; };
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtDate = iso => { const p=String(iso||'').slice(0,10).split('-'); return p.length===3?`${+p[2]}-${MONTHS[+p[1]-1]||p[1]}-${p[0]}`:String(iso||''); };
 const fmtDateTime = iso => { if(!iso)return''; const d=new Date(iso); return isNaN(d)?String(iso):`${fmtDate(dkey(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -387,14 +390,22 @@ const isCorsError = e => /cors|preflight|ERR_FAILED|Failed to fetch|retry-limit|
 const GRADE_ORDER = ['K0','K1','K2','K3','1','2','3','4','5','6','7','8','9','10','11','12','13','Over F6'];
 const SCHOOLS = ['聯國 SON','培華 PUI WA','培道幼稚園 POOI TO','婦聯小白兔托兒所 Creche','氹仔坊衆學校 FONG CHONG','澳大附小 ASUM','澳門培正 Pui Ching Macau','培正路環校部 Pui Ching Middle School-Coloane','濠江英才幼稚園 HKP','澳門三育 SAMYUK-英','澳門三育 SAMYUK-中','聖公會中學 MAC','澳門國際學校 TIS','澳門葡文學校 EPM','庇道學校 BRITO','氹仔中葡學校 LUSO-TAIPA','聖保祿學校 Escola São Paulo','澳門粵華-英文 YUET WA','澳門粵華-中文 YUET WA','鮑思高 DON BOSCO','二龍喉公立學校 Escola Oficial','聖羅撒女子-英文 Santa Rosa','聖羅撒女子-中文 Santa Rosa','嘉諾撒聖心 Sacred Heart','澳門浸信中學 MBC','濠江中學 Hou Kong','教業中學 KAO YIP','鏡平學校 Keang Peng','澳門嶺南中學 Ling Nam','化地瑪聖母女子學校 Fatima','東南學校 Tong Nam',"勞工子弟學校 The Workers'",'澳門慈幼中學 IS','聖公會蔡高中學 Sheng Kung Hui'];
 const SUBJ = [
-  { k:'math', cls:'math', label:'Math', db:'Math' },
-  { k:'english', cls:'erp', label:'English', db:'English ERP' },
-  { k:'chinese', cls:'chi', label:'Chinese', db:'Chinese (Trad)' }
+  { k:'math', cls:'math', label:'Math', db:'Math', i18n:'inquiries.hub.subjMath' },
+  { k:'english', cls:'erp', label:'English', db:'English ERP', i18n:'inquiries.hub.subjEnglish' },
+  { k:'chinese', cls:'chi', label:'Chinese', db:'Chinese (Trad)', i18n:'inquiries.hub.subjChinese' }
 ];
-const LANGS = [{k:'mandarin',l:'Mandarin 普通話'},{k:'english',l:'English 英語'},{k:'cantonese',l:'Cantonese 粵語'}];
+const subjLabel = k => { const d = SUBJ.find(x => x.k === k); return d ? t(d.i18n) : k; };
+const LANGS = [
+  { k:'mandarin', l:'Mandarin 普通話', i18n:'inquiries.hub.langMandarin' },
+  { k:'english', l:'English 英語', i18n:'inquiries.hub.langEnglish' },
+  { k:'cantonese', l:'Cantonese 粵語', i18n:'inquiries.hub.langCantonese' }
+];
+const langLabel = k => { const d = LANGS.find(x => x.k === k); return d ? t(d.i18n) : k; };
 const SRC = { facebook:['📘','Facebook'], instagram:['📸','Instagram'], tv:['📺','TV'], youtube:['▶️','YouTube'], newspaper:['📰','Newspaper'], magazine:['📖','Magazine'], friend:['🧑‍🤝‍🧑','Friend referral'], whatsapp:['💬','WhatsApp'], booth:['🏫','School / Booth'], other:['✨','Other'] };
+const srcLabel = k => (SRC[k] ? t(`inquiries.hub.src.${k}`) : t('inquiries.hub.src.other'));
 const SRC_COLORS = ['#457b9d','#059669','#d97706','#8b5cf6','#ec4899','#0284c7','#14b8a6','#64748b','#f59e0b','#ef4444'];
 const ST = { pending:['Awaiting','pending'], verified:['Verified','verified'], rejected:['Rejected','rejected'] };
+const qStatusLabel = k => t(`inquiries.hub.qStatus.${k}`);
 
 const H = {
   queue:{}, stats:{ totals:{}, daily:{}, channels:{} }, centers:[], centerMap:{}, employees:{},
@@ -425,7 +436,7 @@ function toast(msg,type='',action=null,dur=3400){
     b.onclick=()=>{el.classList.add('hidden');action.fn();};el.appendChild(b);}
   el.classList.remove('hidden'); toastT=setTimeout(()=>el.classList.add('hidden'),dur);
 }
-function confirmBox(title,msg,{ok='Confirm',danger=false}={}){
+function confirmBox(title,msg,{ok=t('inquiries.confirmBtn'),danger=false}={}){
   return new Promise(res=>{
     const ov=$('iqhConfirm'),okB=$('iqhConfirmOk'),caB=$('iqhConfirmCancel');
     $('iqhConfirmTitle').textContent=title;$('iqhConfirmMsg').textContent=msg;
@@ -439,7 +450,7 @@ function confirmBox(title,msg,{ok='Confirm',danger=false}={}){
 }
 async function copyText(text,msg){
   try{await navigator.clipboard.writeText(text);}catch{const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;left:-9999px';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch{}ta.remove();}
-  toast(msg||'📋 Copied to clipboard.','ok');
+  toast(msg||t('inquiries.hub.copiedToast'),'ok');
 }
 
 /* ============================================================
@@ -499,10 +510,10 @@ async function useSiteLogo(){
         const sig = await logoSignature(url);
         await saveEmailLogo(url, 'this site', sig);
         H.corsHelp = false;
-        toast('🖼️ Logo link refreshed — emails will load the current kumonlogo.png.','ok',6000);
+        toast(t('inquiries.hub.logoRefreshedToast'),'ok',6000);
         return;
       }
-      toast(`⚠ ${url} did not load. Commit and push kumonlogo.png to your GitHub Pages repo, wait a minute, then press this again.`,'err',11000);
+      toast(t('inquiries.hub.logoNotLoadedToast', { url }),'err',11000);
       return;
     }
     await uploadSiteLogoToStorage();
@@ -546,33 +557,33 @@ async function uploadSiteLogoToStorage(){
   const res = await fetch(rel, { cache:'no-store' });
   if (!res.ok) throw new Error(`${rel} not found (${res.status})`);
   await uploadBlobToStorage(await res.blob(), rel);
-  toast('🖼️ Logo uploaded to Firebase Storage.','ok',5000);
+  toast(t('inquiries.hub.logoUploadedStorageToast'),'ok',5000);
 }
 async function onLogoFile(e){
   const file = e.target.files?.[0];
   e.target.value = '';
   if (!file || H.logoBusy) return;
-  if (!file.type.startsWith('image/')) return toast('⚠ Choose an image file.','err');
+  if (!file.type.startsWith('image/')) return toast(t('inquiries.hub.logoChooseImgToast'),'err');
   H.logoBusy = true; renderLogoPanel();
   try {
     await uploadBlobToStorage(file, file.name);
     H.corsHelp = false;
-    toast('🖼️ Logo uploaded — emails will now use it.','ok',5000);
+    toast(t('inquiries.hub.logoUploadedToast'),'ok',5000);
   } catch (err){
     if (isCorsError(err)) {
       H.corsHelp = true;
-      toast('⚠ Firebase Storage blocked the upload (CORS). Your deployed site can serve the logo instead — press "Use this site\'s logo".','err',11000);
+      toast(t('inquiries.hub.logoCorsToast'),'err',11000);
     } else {
-      toast('⚠ Upload failed — ' + String(err?.message || err), 'err', 9000);
+      toast(t('inquiries.hub.logoUploadFailToast', { message: String(err?.message || err) }), 'err', 9000);
     }
   } finally { H.logoBusy = false; renderLogoPanel(); }
 }
 async function saveLogoUrlFromField(){
   const v = String($('iqhLogoUrl')?.value || '').trim();
-  if (!v) return toast('⚠ Paste a public https image URL.','err');
-  if (!isPublicHttps(v)) return toast('⚠ That is not a public https address — Gmail cannot load it.','err',7000);
-  try { await saveEmailLogo(v, 'manual URL'); H.corsHelp = false; toast('🖼️ Logo URL saved.','ok'); }
-  catch (err){ toast('⚠ Could not save — ' + String(err?.message||err),'err',8000); }
+  if (!v) return toast(t('inquiries.hub.logoPasteUrlToast'),'err');
+  if (!isPublicHttps(v)) return toast(t('inquiries.hub.logoNotPublicToast'),'err',7000);
+  try { await saveEmailLogo(v, 'manual URL'); H.corsHelp = false; toast(t('inquiries.hub.logoUrlSavedToast'),'ok'); }
+  catch (err){ toast(t('inquiries.hub.logoSaveFailToast', { message: String(err?.message||err) }),'err',8000); }
 }
 function ensureLogoPanel(){
   const host = $('iqPanelShare');
@@ -584,7 +595,7 @@ function ensureLogoPanel(){
   el.innerHTML = `
     <div class="iqh-logo-head">
       <span class="iqh-notify-ic">🖼️</span>
-      <span class="iqh-notify-t">Email header logo</span>
+      <span class="iqh-notify-t">${esc(t('inquiries.hub.logoTitle'))}</span>
       <span class="iqh-logo-status" id="iqhLogoStatus"></span>
     </div>
     <div class="iqh-logo-body">
@@ -592,22 +603,22 @@ function ensureLogoPanel(){
       <div class="iqh-logo-tools">
         <p class="iqh-logo-note" id="iqhLogoNote"></p>
         <div class="iqh-logo-actions">
-          <button type="button" class="btn iq-save-btn" id="iqhLogoUse">✓ Use this site's logo</button>
-          <button type="button" class="btn iq-refresh-btn" id="iqhLogoTpl">📋 Copy email template</button>
-          <label class="btn iq-discard-btn iqh-logo-pick" title="Only needed on localhost — requires Storage CORS">📁 Upload<input type="file" id="iqhLogoFile" accept="image/*"></label>
+          <button type="button" class="btn iq-save-btn" id="iqhLogoUse">${esc(t('inquiries.hub.logoUseSiteBtn'))}</button>
+          <button type="button" class="btn iq-refresh-btn" id="iqhLogoTpl">${esc(t('inquiries.hub.logoCopyTplBtn'))}</button>
+          <label class="btn iq-discard-btn iqh-logo-pick" title="${esc(t('inquiries.hub.logoUploadTitle'))}">${esc(t('inquiries.hub.logoUploadBtn'))}<input type="file" id="iqhLogoFile" accept="image/*"></label>
         </div>
         <div class="iqh-logo-urlrow">
-          <input type="text" id="iqhLogoUrl" spellcheck="false" placeholder="https://… public image URL">
-          <button type="button" class="btn iq-refresh-btn" id="iqhLogoUrlSave">Save URL</button>
+          <input type="text" id="iqhLogoUrl" spellcheck="false" placeholder="${esc(t('inquiries.hub.logoUrlPlaceholder'))}">
+          <button type="button" class="btn iq-refresh-btn" id="iqhLogoUrlSave">${esc(t('inquiries.hub.logoSaveUrlBtn'))}</button>
         </div>
         <div class="iqh-logo-meta" id="iqhLogoMeta"></div>
         <div class="iqh-cors hidden" id="iqhCors">
-          <div class="iqh-cors-t">Firebase Storage blocked the upload (CORS)</div>
-          <p>You do not need Storage — this site already serves kumonlogo.png publicly. Press “Use this site's logo”. If you still want uploads, save this as cors.json and run the command below in Cloud Shell.</p>
+          <div class="iqh-cors-t">${esc(t('inquiries.hub.logoCorsTitle'))}</div>
+          <p>${esc(t('inquiries.hub.logoCorsDesc'))}</p>
           <pre id="iqhCorsPre"></pre>
           <div class="iqh-cors-actions">
-            <button type="button" class="btn iq-refresh-btn" id="iqhCorsCopy">📋 Copy cors.json</button>
-            <button type="button" class="btn iq-discard-btn" id="iqhCorsHide">Hide</button>
+            <button type="button" class="btn iq-refresh-btn" id="iqhCorsCopy">${esc(t('inquiries.hub.logoCorsCopyBtn'))}</button>
+            <button type="button" class="btn iq-discard-btn" id="iqhCorsHide">${esc(t('inquiries.hub.logoCorsHideBtn'))}</button>
           </div>
         </div>
       </div>
@@ -617,11 +628,11 @@ function ensureLogoPanel(){
   else host.insertBefore(el, host.querySelector('.iqh-share-grid') || null);
   $('iqhLogoUse').addEventListener('click', useSiteLogo);
   $('iqhLogoFile').addEventListener('change', onLogoFile);
-  $('iqhLogoTpl').addEventListener('click', () => copyText(EMAIL_TEMPLATE_HTML, '📋 Template copied — paste into EmailJS → Inquiry → Content → Edit Content → HTML view, then Save.'));
+  $('iqhLogoTpl').addEventListener('click', () => copyText(EMAIL_TEMPLATE_HTML, t('inquiries.hub.logoTplCopiedToast')));
   $('iqhLogoUrlSave').addEventListener('click', saveLogoUrlFromField);
   $('iqhLogoUrl').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); saveLogoUrlFromField(); } });
   $('iqhCorsPre').textContent = CORS_JSON + '\n\n' + CORS_CMD;
-  $('iqhCorsCopy').addEventListener('click', () => copyText(CORS_JSON, '📋 cors.json copied — then run: ' + CORS_CMD));
+  $('iqhCorsCopy').addEventListener('click', () => copyText(CORS_JSON, t('inquiries.hub.logoCorsCopiedToast', { cmd: CORS_CMD })));
   $('iqhCorsHide').addEventListener('click', () => { H.corsHelp = false; renderLogoPanel(); });
   renderLogoPanel();
 }
@@ -635,17 +646,17 @@ async function renderLogoPanel(){
   const meta = $('iqhLogoMeta');
   const note = $('iqhLogoNote');
   const useBtn = $('iqhLogoUse');
-  if (useBtn){ useBtn.disabled = H.logoBusy; useBtn.textContent = H.logoBusy ? '⏳ Working…' : (isLocalHost() ? '⬆ Upload kumonlogo.png' : "✓ Use this site's logo"); }
+  if (useBtn){ useBtn.disabled = H.logoBusy; useBtn.textContent = H.logoBusy ? t('inquiries.hub.logoWorkingBtn') : (isLocalHost() ? t('inquiries.hub.logoUploadSiteBtn') : t('inquiries.hub.logoUseSiteBtn')); }
   const field = $('iqhLogoUrl');
   if (field && document.activeElement !== field) field.value = stored;
   $('iqhCors')?.classList.toggle('hidden', !H.corsHelp);
 if (note) note.textContent = isLocalHost()
-  ? 'This page is on localhost, so its address cannot load inside Gmail. Deploy the site and open it there, or upload the file to storage.'
-  : 'Emails load kumonlogo.png directly from this site. The link is versioned automatically whenever the file changes, so Gmail always shows the current logo. Press the button to force a refresh right now.';
+  ? t('inquiries.hub.logoNoteLocal')
+  : t('inquiries.hub.logoNoteLive');
 
-  let cls = 'warn', txt = 'No logo yet — emails show the KUMON text';
-  if (url && isPublicHttps(url)) { cls = 'ok'; txt = 'Public link ready — Gmail can load this'; }
-  else if (url) { cls = 'bad'; txt = 'Local address — mail clients cannot load it'; }
+  let cls = 'warn', txt = t('inquiries.hub.logoStatusNone');
+  if (url && isPublicHttps(url)) { cls = 'ok'; txt = t('inquiries.hub.logoStatusReady'); }
+  else if (url) { cls = 'bad'; txt = t('inquiries.hub.logoStatusLocal'); }
   if (status){ status.className = 'iqh-logo-status ' + cls; status.textContent = (cls==='ok'?'✓ ':cls==='bad'?'✕ ':'⚠ ') + txt; }
 
   if (preview){
@@ -654,21 +665,27 @@ if (note) note.textContent = isLocalHost()
         <span class="iqh-logo-plate">${url ? `<img src="${esc(url)}" alt="KUMON">` : '<span class="iqh-logo-alt">KUMON</span>'}</span>
         <span class="iqh-logo-macau">澳門 MACAU</span>
       </div>
-      <div class="iqh-logo-caption">${url ? esc(url) : 'Falls back to the KUMON wordmark'}</div>`;
+      <div class="iqh-logo-caption">${url ? esc(url) : esc(t('inquiries.hub.logoFallbackCaption'))}</div>`;
     const img = preview.querySelector('img');
     if (img) img.addEventListener('error', () => {
       img.replaceWith(Object.assign(document.createElement('span'), { className:'iqh-logo-alt', textContent:'KUMON' }));
       const c = preview.querySelector('.iqh-logo-caption');
-      if (c) c.textContent = '⚠ Not reachable: ' + url + ' — commit and push kumonlogo.png to the GitHub Pages repo.';
-      if (status){ status.className = 'iqh-logo-status bad'; status.textContent = '✕ File not published yet'; }
+      if (c) c.textContent = t('inquiries.hub.logoNotReachable', { url });
+      if (status){ status.className = 'iqh-logo-status bad'; status.textContent = t('inquiries.hub.logoStatusUnpublished'); }
     }, { once:true });
   }
   if (meta){
     let last = '';
     try { last = localStorage.getItem(EMAIL_LOGO_SENT_KEY) || ''; } catch {}
     const bits = [];
-    if (H.emailLogo?.updatedAt) bits.push(`Saved ${fmtDateTime(H.emailLogo.updatedAt)}${H.emailLogo.updatedBy ? ' by ' + H.emailLogo.updatedBy : ''}${H.emailLogo.source ? ' · ' + H.emailLogo.source : ''}`);
-    if (last) bits.push(`Last email sent with: ${last}`);
+    if (H.emailLogo?.updatedAt) {
+      bits.push(t('inquiries.hub.logoMetaSaved', {
+        time: fmtDateTime(H.emailLogo.updatedAt),
+        by: H.emailLogo.updatedBy ? t('inquiries.hub.logoMetaBy', { user: H.emailLogo.updatedBy }) : '',
+        source: H.emailLogo.source ? ' · ' + H.emailLogo.source : ''
+      }));
+    }
+    if (last) bits.push(t('inquiries.hub.logoMetaLastSent', { url: last }));
     meta.textContent = bits.join(' · ');
   }
 }
@@ -780,9 +797,9 @@ function inquiryEmailParams(r, tos, isTest=false){
   };
 }
 function errText(err){
-  const t = err?.text || err?.message || String(err);
+  const msg = err?.text || err?.message || String(err);
   const st = err?.status ? ` (HTTP ${err.status})` : '';
-  return `${t}${st}`;
+  return `${msg}${st}`;
 }
 async function deliverEmail(params){
   if (!emailjsConfigured()) throw new Error('EmailJS is not configured — set the Template ID.');
@@ -795,8 +812,8 @@ async function deliverEmail(params){
 async function sendInquiryEmail(r, { manual=false } = {}){
   const tos = getManagerEmails();
   if (!tos.length){
-    setLastNotifyError('No manager emails found in the employees list.');
-    pushNotifyLog({ name:r.name, ok:false, note:'No manager emails found' });
+    setLastNotifyError(t('inquiries.hub.notifyNoManagersErr'));
+    pushNotifyLog({ name:r.name, ok:false, note:t('inquiries.hub.notifyNoManagersErr') });
     return false;
   }
   if (!manual){
@@ -815,7 +832,9 @@ async function sendInquiryEmail(r, { manual=false } = {}){
       notifiedBy: auth.currentUser?.email || '', notifyError: null, notifyAttempts: 0
     }).catch(()=>{});
     pushNotifyLog({ name:r.name, ok:true, to:tos.length, manual });
-    toast(manual ? `📧 Emailed ${tos.length} manager(s) about ${r.name}.` : `📧 Managers notified about ${r.name}.`,'ok');
+    toast(manual
+      ? t('inquiries.hub.notifyManualSentToast', { count: tos.length, name: r.name })
+      : t('inquiries.hub.notifyAutoSentToast', { name: r.name }), 'ok');
     return true;
   } catch (err){
     const note = errText(err);
@@ -826,7 +845,7 @@ async function sendInquiryEmail(r, { manual=false } = {}){
       notifiedAt: null, notifyError: note, notifyAttempts: attempts, notifyFailedAt: new Date().toISOString()
     }).catch(()=>{});
     pushNotifyLog({ name:r.name, ok:false, note, manual });
-    if (manual) toast('⚠ Email failed — ' + note, 'err', 9000);
+    if (manual) toast(t('inquiries.hub.notifyFailToast', { note }), 'err', 9000);
     return false;
   }
 }
@@ -839,7 +858,7 @@ async function processNotifications(){
       .filter(r => (r.status || 'pending') === 'pending')
       .filter(r => !r.notifiedAt)
       .filter(r => (Number(r.notifyAttempts) || 0) < NOTIFY_MAX_ATTEMPTS)
-      .filter(r => { const t = Date.parse(r.createdAt || ''); return isFinite(t) && t >= cutoff; })
+      .filter(r => { const ts = Date.parse(r.createdAt || ''); return isFinite(ts) && ts >= cutoff; })
       .sort((a,b) => String(a.createdAt).localeCompare(String(b.createdAt)));
     for (const r of list) await sendInquiryEmail(r, { manual:false });
   } finally { H.notifying = false; }
@@ -848,20 +867,20 @@ async function sendUnsentNow(){
   const list = Object.values(H.queue)
     .filter(r => (r.status || 'pending') === 'pending' && !r.notifiedAt)
     .sort((a,b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-  if (!list.length) return toast('Nothing unsent — every awaiting inquiry has been emailed.','ok');
+  if (!list.length) return toast(t('inquiries.hub.notifyNothingUnsentToast'),'ok');
   const btn = $('iqhNotifyUnsent');
-  if (btn){ btn.disabled = true; btn.textContent = 'Sending…'; }
+  if (btn){ btn.disabled = true; btn.textContent = t('inquiries.hub.notifySendingBtn'); }
   let ok = 0;
   for (const r of list){ if (await sendInquiryEmail(r, { manual:true })) ok++; }
-  if (btn){ btn.disabled = false; btn.textContent = '📤 Send unsent now'; }
+  if (btn){ btn.disabled = false; btn.textContent = t('inquiries.hub.notifySendUnsentBtn'); }
   renderNotifyPanel();
-  toast(`📧 Sent ${ok} of ${list.length}.`, ok === list.length ? 'ok' : 'err', 6000);
+  toast(t('inquiries.hub.notifySentSummaryToast', { ok, total: list.length }), ok === list.length ? 'ok' : 'err', 6000);
 }
 async function sendTestEmail(){
   const tos = getManagerEmails();
-  if (!tos.length) return toast('⚠ No manager emails found.','err');
+  if (!tos.length) return toast(t('inquiries.hub.notifyNoManagersToast'),'err');
   const btn = $('iqhNotifyTest');
-  if (btn){ btn.disabled = true; btn.textContent = 'Sending…'; }
+  if (btn){ btn.disabled = true; btn.textContent = t('inquiries.hub.notifySendingBtn'); }
   const sample = {
     id:'TEST000000', name:'測試學生 Test Student', ageYears:5, ageMonths:2, grade:'K3',
     school:'澳大附小 ASUM', subjects:['math','english'], center:'MK', phone:'+853 6000 0000',
@@ -873,14 +892,14 @@ async function sendTestEmail(){
     await deliverEmail(inquiryEmailParams(sample, tos, true));
     setLastNotifyError('');
     pushNotifyLog({ name:'Test email', ok:true, to:tos.length, manual:true });
-    toast(`📧 Test sent to ${tos.length} manager(s) via ${templateId()}.`,'ok',6000);
+    toast(t('inquiries.hub.notifyTestSentToast', { count: tos.length, tpl: templateId() }),'ok',6000);
   } catch (err){
     const note = errText(err);
     setLastNotifyError(note);
     pushNotifyLog({ name:'Test email', ok:false, note, manual:true });
-    toast('⚠ Test failed — ' + note, 'err', 10000);
+    toast(t('inquiries.hub.notifyTestFailToast', { note }), 'err', 10000);
   } finally {
-    if (btn){ btn.disabled = false; btn.textContent = '📧 Send test'; }
+    if (btn){ btn.disabled = false; btn.textContent = t('inquiries.hub.notifySendTestBtn'); }
     renderNotifyPanel();
   }
 }
@@ -894,19 +913,19 @@ function ensureNotifyPanel(){
   el.innerHTML = `
     <div class="iqh-notify-row">
       <span class="iqh-notify-ic">📧</span>
-      <span class="iqh-notify-t">Manager email alerts</span>
+      <span class="iqh-notify-t">${esc(t('inquiries.hub.notifyTitle'))}</span>
       <span class="iqh-notify-s" id="iqhNotifyStatus"></span>
-      <label class="iqh-switch" title="Email managers when a new inquiry arrives">
+      <label class="iqh-switch" title="${esc(t('inquiries.hub.notifySwitchTitle'))}">
         <input type="checkbox" id="iqhNotifyToggle"><span class="iqh-switch-track"></span>
       </label>
-      <button type="button" class="btn iq-refresh-btn" id="iqhNotifyTest">📧 Send test</button>
-      <button type="button" class="btn iq-save-btn" id="iqhNotifyUnsent">📤 Send unsent now</button>
+      <button type="button" class="btn iq-refresh-btn" id="iqhNotifyTest">${esc(t('inquiries.hub.notifySendTestBtn'))}</button>
+      <button type="button" class="btn iq-save-btn" id="iqhNotifyUnsent">${esc(t('inquiries.hub.notifySendUnsentBtn'))}</button>
     </div>
     <div class="iqh-notify-cfg">
-      <span class="iqh-notify-label">Template ID</span>
+      <span class="iqh-notify-label">${esc(t('inquiries.hub.notifyTplIdLabel'))}</span>
       <input type="text" id="iqhTplId" spellcheck="false" autocomplete="off">
-      <button type="button" class="btn iq-refresh-btn" id="iqhTplSave">Save ID</button>
-      <span class="iqh-notify-svc">Service ${esc(EMAILJS_SERVICE_ID)}</span>
+      <button type="button" class="btn iq-refresh-btn" id="iqhTplSave">${esc(t('inquiries.hub.notifySaveIdBtn'))}</button>
+      <span class="iqh-notify-svc">${esc(t('inquiries.hub.notifyServiceLabel', { id: EMAILJS_SERVICE_ID }))}</span>
     </div>
     <div class="iqh-notify-err" id="iqhNotifyErr"></div>
     <div class="iqh-notify-recips" id="iqhNotifyRecips"></div>
@@ -918,7 +937,7 @@ function ensureNotifyPanel(){
   $('iqhNotifyUnsent').addEventListener('click', sendUnsentNow);
   $('iqhTplSave').addEventListener('click', () => {
     setTemplateId($('iqhTplId').value);
-    toast(`Template ID set to ${templateId()}. Press Send test.`,'ok',5000);
+    toast(t('inquiries.hub.notifyTplSavedToast', { id: templateId() }),'ok',5000);
   });
   $('iqhTplId').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('iqhTplSave').click(); } });
   renderNotifyPanel();
@@ -932,34 +951,36 @@ function renderNotifyPanel(){
   el.classList.toggle('off', !on);
   const tpl = $('iqhTplId');
   if (tpl && document.activeElement !== tpl) tpl.value = templateId();
-  const sdkTxt = H.emailjsState === 'ready' ? 'SDK ready'
-    : H.emailjsState === 'loading' ? 'loading SDK…'
-    : H.emailjsState === 'error' ? 'SDK failed to load' : 'SDK loads on first send';
+  const sdkTxt = H.emailjsState === 'ready' ? t('inquiries.hub.notifySdkReady')
+    : H.emailjsState === 'loading' ? t('inquiries.hub.notifySdkLoading')
+    : H.emailjsState === 'error' ? t('inquiries.hub.notifySdkError') : t('inquiries.hub.notifySdkIdle');
   const unsent = Object.values(H.queue).filter(r => (r.status||'pending') === 'pending' && !r.notifiedAt).length;
+  const unsentSuffix = unsent ? t('inquiries.hub.notifyStatusUnsent', { count: unsent }) : '';
   const status = $('iqhNotifyStatus');
   if (status) status.textContent = on
-    ? `On · ${sdkTxt}${unsent ? ` · ${unsent} unsent` : ''}`
-    : `Paused${unsent ? ` · ${unsent} unsent` : ''}`;
+    ? t('inquiries.hub.notifyStatusOn', { sdk: sdkTxt, unsent: unsentSuffix })
+    : t('inquiries.hub.notifyStatusPaused', { unsent: unsentSuffix });
   const errBox = $('iqhNotifyErr');
   if (errBox){
     const e = lastNotifyError();
     errBox.innerHTML = e
-      ? `<strong>Last EmailJS error:</strong> ${esc(e)}<br><span class="iqh-notify-fix">Check the Template ID matches EmailJS → Inquiry → Settings exactly, and that Reply To / From Name use {{email}} and {{name}}.</span>`
+      ? `<strong>${esc(t('inquiries.hub.notifyLastErrLabel'))}</strong> ${esc(e)}<br><span class="iqh-notify-fix">${esc(t('inquiries.hub.notifyLastErrFix', { email: '{{email}}', name: '{{name}}' }))}</span>`
       : '';
     errBox.classList.toggle('hidden', !e);
   }
   const recips = $('iqhNotifyRecips');
   if (recips){
     const list = getManagerEmails();
-    recips.innerHTML = `<span class="iqh-notify-label">Goes to ${list.length} manager${list.length===1?'':'s'}:</span>` +
+    const recipsLabel = t(list.length === 1 ? 'inquiries.hub.notifyRecipsOne' : 'inquiries.hub.notifyRecipsMany', { count: list.length });
+    recips.innerHTML = `<span class="iqh-notify-label">${esc(recipsLabel)}</span>` +
       list.map(e => `<span class="iqh-recip">${esc(e)}</span>`).join('');
   }
   const logEl = $('iqhNotifyLog');
   if (logEl){
     const log = notifyLog();
     logEl.innerHTML = log.length
-      ? `<span class="iqh-notify-label">Recent:</span>` + log.map(x =>
-          `<span class="iqh-logline ${x.ok?'ok':'bad'}">${x.ok?'✓':'✕'} ${esc(fmtDateTime(x.at))} · ${esc(x.name||'')} · ${x.ok?`${x.to} recipient(s)${x.manual?' · manual':''}`:esc(x.note||'failed')}</span>`).join('')
+      ? `<span class="iqh-notify-label">${esc(t('inquiries.hub.notifyRecentLabel'))}</span>` + log.map(x =>
+          `<span class="iqh-logline ${x.ok?'ok':'bad'}">${x.ok?'✓':'✕'} ${esc(fmtDateTime(x.at))} · ${esc(x.name||'')} · ${x.ok?`${esc(t('inquiries.hub.notifyRecipientsCount', { count: x.to }))}${x.manual?esc(t('inquiries.hub.notifyManualTag')):''}`:esc(x.note||t('inquiries.hub.notifyFailedWord'))}</span>`).join('')
       : '';
   }
 }
@@ -1107,27 +1128,27 @@ function connPanel(host){
   el.innerHTML=`
     <div class="iqh-conn-row">
       <span class="iqh-conn-dot"></span>
-      <span class="iqh-conn-t">Public form connection</span>
-      <span class="iqh-conn-s">Testing…</span>
+      <span class="iqh-conn-t">${esc(t('inquiries.hub.connTitleDefault'))}</span>
+      <span class="iqh-conn-s">${esc(t('inquiries.hub.connStatusTesting'))}</span>
       <span class="iqh-conn-actions">
-        <button type="button" class="btn iq-refresh-btn iqh-conn-retest">↻ Re-test</button>
-        <button type="button" class="btn iq-discard-btn iqh-conn-toggle">Rules</button>
+        <button type="button" class="btn iq-refresh-btn iqh-conn-retest">${esc(t('inquiries.hub.connRetestBtn'))}</button>
+        <button type="button" class="btn iq-discard-btn iqh-conn-toggle">${esc(t('inquiries.hub.connRulesBtn'))}</button>
       </span>
     </div>
     <div class="iqh-conn-checks"></div>
     <div class="iqh-conn-body">
       <ol class="iqh-conn-steps">
-        <li>Open <a href="https://console.firebase.google.com/project/kumondb-f4377/database/kumondb-f4377-default-rtdb/rules" target="_blank" rel="noopener">Firebase console → Realtime Database → Rules</a>.</li>
-        <li>Paste the ruleset below (it keeps every existing page working and adds the inquiry nodes), then press Publish.</li>
-        <li>Make sure Authentication → Sign-in method → Anonymous is enabled.</li>
-        <li>Come back here and press Re-test. Parents' saved inquiries send themselves automatically.</li>
+        <li>${esc(t('inquiries.hub.connStep1Prefix'))}<a href="https://console.firebase.google.com/project/kumondb-f4377/database/kumondb-f4377-default-rtdb/rules" target="_blank" rel="noopener">${esc(t('inquiries.hub.connStep1Link'))}</a>${esc(t('inquiries.hub.connStep1Suffix'))}</li>
+        <li>${esc(t('inquiries.hub.connStep2'))}</li>
+        <li>${esc(t('inquiries.hub.connStep3'))}</li>
+        <li>${esc(t('inquiries.hub.connStep4'))}</li>
       </ol>
       <div class="iqh-conn-tabs">
-        <button type="button" class="iqh-conn-tab active" data-rules="full">Full ruleset</button>
-        <button type="button" class="iqh-conn-tab" data-rules="nodes">Just the inquiry nodes</button>
+        <button type="button" class="iqh-conn-tab active" data-rules="full">${esc(t('inquiries.hub.connTabFull'))}</button>
+        <button type="button" class="iqh-conn-tab" data-rules="nodes">${esc(t('inquiries.hub.connTabNodes'))}</button>
       </div>
       <pre class="iqh-conn-pre"></pre>
-      <button type="button" class="btn iq-save-btn iqh-conn-copy">📋 Copy rules</button>
+      <button type="button" class="btn iq-save-btn iqh-conn-copy">${esc(t('inquiries.hub.connCopyRulesBtn'))}</button>
     </div>`;
   host.insertBefore(el, host.firstChild);
   const pre=el.querySelector('.iqh-conn-pre');
@@ -1139,7 +1160,7 @@ function connPanel(host){
     el.querySelectorAll('.iqh-conn-tab').forEach(x=>x.classList.toggle('active',x===b));
     paint();
   });
-  el.querySelector('.iqh-conn-copy').onclick=()=>copyText(pre.textContent,'📋 Rules copied — paste them into the Firebase console.');
+  el.querySelector('.iqh-conn-copy').onclick=()=>copyText(pre.textContent,t('inquiries.hub.connRulesCopiedToast'));
   el.querySelector('.iqh-conn-toggle').onclick=()=>{ H.connOpen=!H.connOpen; syncConn(); };
   el.querySelector('.iqh-conn-retest').onclick=()=>runChecks(true);
   return el;
@@ -1153,15 +1174,15 @@ function syncConn(){
     el.classList.toggle('ok',good);
     el.classList.toggle('bad',bad);
     el.classList.toggle('open',H.connOpen||bad);
-    const t=el.querySelector('.iqh-conn-t'), s=el.querySelector('.iqh-conn-s');
-    t.textContent = good?'Public form is connected':bad?'Action needed — parents cannot save inquiries':'Public form connection';
-    s.textContent = good?'Anonymous submissions and QR statistics are being written normally.'
-      : bad?'The database rules are missing the public inquiry nodes. Deploy the rules below — nothing else on your site changes.'
-      : 'Testing anonymous write access…';
-    el.querySelector('.iqh-conn-toggle').textContent = (H.connOpen||bad)?'Hide rules':'Rules';
+    const titleEl=el.querySelector('.iqh-conn-t'), s=el.querySelector('.iqh-conn-s');
+    titleEl.textContent = good?t('inquiries.hub.connTitleOk'):bad?t('inquiries.hub.connTitleBad'):t('inquiries.hub.connTitleDefault');
+    s.textContent = good?t('inquiries.hub.connStatusOk')
+      : bad?t('inquiries.hub.connStatusBad')
+      : t('inquiries.hub.connStatusTestingAnon');
+    el.querySelector('.iqh-conn-toggle').textContent = (H.connOpen||bad)?t('inquiries.hub.connHideRulesBtn'):t('inquiries.hub.connRulesBtn');
     const checks=el.querySelector('.iqh-conn-checks');
     const chip=(label,state)=>`<span class="iqh-chk ${state===true?'ok':state===false?'bad':''}">${state===true?'✓':state===false?'✕':'…'} ${esc(label)}</span>`;
-    checks.innerHTML = chip('Staff read queue',H.readOk)+chip('Public write (anonymous)',H.publicWrite)+chip('QR statistics readable',H.readOk);
+    checks.innerHTML = chip(t('inquiries.hub.connChkRead'),H.readOk)+chip(t('inquiries.hub.connChkWrite'),H.publicWrite)+chip(t('inquiries.hub.connChkStats'),H.readOk);
   });
 }
 async function probePublicWrite(){
@@ -1189,7 +1210,7 @@ async function runChecks(manual=false){
   }catch{ H.readOk=false; }
   H.publicWrite=await probePublicWrite();
   H.probing=false; syncConn();
-  if(manual) toast(H.readOk&&H.publicWrite?'✓ Connected — the public form can save inquiries.':'⚠ Still blocked — publish the rules, then re-test.',H.readOk&&H.publicWrite?'ok':'err',5000);
+  if(manual) toast(H.readOk&&H.publicWrite?t('inquiries.hub.connCheckOkToast'):t('inquiries.hub.connCheckBadToast'),H.readOk&&H.publicWrite?'ok':'err',5000);
 }
 
 /* ---------- tabs ---------- */
@@ -1215,7 +1236,7 @@ function subscribe(){
     H.queue=q;
     const pending=Object.values(q).filter(r=>r.status==='pending').length;
     if(H.prevPending!==null&&pending>H.prevPending){
-      toast('📨 New public inquiry received — check the Verify tab.','ok');
+      toast(t('inquiries.hub.newInquiryToast'),'ok');
       $('iqhBadge').classList.add('pulse');
     }
     H.prevPending=pending;
@@ -1245,7 +1266,7 @@ async function loadCenters(){
 function fillCenterFilter(){
   const sel=$('iqhCenter'); if(!sel)return;
   const prev=sel.value||H.filters.center||'all';
-  sel.innerHTML=`<option value="all">All</option>`+CENTERS.map(c=>`<option value="${c.id}">${esc(centerShort(c.id))}</option>`).join('');
+  sel.innerHTML=`<option value="all">${esc(t('inquiries.hub.allOption'))}</option>`+CENTERS.map(c=>`<option value="${c.id}">${esc(centerShort(c.id))}</option>`).join('');
   sel.value=Array.from(sel.options).some(o=>o.value===prev)?prev:'all';
   H.filters.center=sel.value;
 }
@@ -1261,7 +1282,7 @@ function queueRows(){
   if(f.status!=='all')rows=rows.filter(r=>(r.status||'pending')===f.status);
   if(f.center!=='all')rows=rows.filter(r=>r.center===f.center);
   const q=f.q.trim().toLowerCase();
-  if(q)rows=rows.filter(r=>[r.name,r.phone,r.school,r.source,r.otherCenterName,r.wechatId,appsText(r),centerLabel(r.center),(SRC[r.source]||[])[1]].join(' ').toLowerCase().includes(q));
+  if(q)rows=rows.filter(r=>[r.name,r.phone,r.school,r.source,r.otherCenterName,r.wechatId,appsText(r),centerLabel(r.center),(SRC[r.source]||[])[1],srcLabel(r.source)].join(' ').toLowerCase().includes(q));
   rows.sort((a,b)=>{
     if(f.sort==='old')return String(a.createdAt).localeCompare(String(b.createdAt));
     if(f.sort==='name')return String(a.name).localeCompare(String(b.name),'zh-Hant');
@@ -1274,8 +1295,8 @@ function appTags(r){
   return appsOf(r).map(k=>`<span class="iqh-app-tag ${APPS[k].cls}">${APPS[k].icon} ${esc(APPS[k].label)}</span>`).join('');
 }
 function notifyTag(r){
-  if (r.notifiedAt) return `<span class="iqh-notified-tag" title="Managers emailed ${esc(fmtDateTime(r.notifiedAt))} to ${esc(String(r.notifiedTo||0))} address(es)">📧 sent</span>`;
-  if (r.notifyError) return `<span class="iqh-notify-fail" title="${esc(r.notifyError)}">📧 failed</span>`;
+  if (r.notifiedAt) return `<span class="iqh-notified-tag" title="${esc(t('inquiries.hub.emailSentTitle', { time: fmtDateTime(r.notifiedAt), count: String(r.notifiedTo||0) }))}">${esc(t('inquiries.hub.emailSentTag'))}</span>`;
+  if (r.notifyError) return `<span class="iqh-notify-fail" title="${esc(r.notifyError)}">${esc(t('inquiries.hub.emailFailedTag'))}</span>`;
   return '';
 }
 function renderQueue(){
@@ -1284,50 +1305,51 @@ function renderQueue(){
   $('iqhQVerified').textContent=all.filter(r=>r.status==='verified').length;
   $('iqhQRejected').textContent=all.filter(r=>r.status==='rejected').length;
   $('iqhQTotal').textContent=all.length;
-  $('iqhStatusChips').innerHTML=[['pending','Awaiting'],['verified','Verified'],['rejected','Rejected'],['all','All']].map(([k,l])=>{
+  $('iqhStatusChips').innerHTML=['pending','verified','rejected','all'].map(k=>{
     const n=k==='all'?all.length:all.filter(r=>(r.status||'pending')===k).length;
-    return `<button type="button" class="tab-btn${H.filters.status===k?' active':''}" data-qf="${k}">${l}<span class="iq-chip-n">${n}</span></button>`;
+    return `<button type="button" class="tab-btn${H.filters.status===k?' active':''}" data-qf="${k}">${esc(qStatusLabel(k))}<span class="iq-chip-n">${n}</span></button>`;
   }).join('');
   $$('#iqhStatusChips [data-qf]').forEach(b=>b.onclick=()=>{H.filters.status=b.dataset.qf;renderQueue();});
   const rows=queueRows();
   H.viewIds=rows.map(r=>r.id);
   H.selection=new Set([...H.selection].filter(id=>H.viewIds.includes(id)));
-  $('iqhShowing').textContent=`Showing ${rows.length} of ${all.length} submissions`;
+  $('iqhShowing').textContent=t('inquiries.hub.showingSubmissions', { shown: rows.length, total: all.length });
   $('iqhQueueEmpty').classList.toggle('hidden',rows.length>0);
-  $('iqhEmptyTitle').textContent=all.length?'No submissions match the current filters':'No submissions yet';
+  $('iqhEmptyTitle').textContent=all.length?t('inquiries.hub.emptyNoMatch'):t('inquiries.hub.emptyNoSubmissions');
   $('iqhQueueList').innerHTML=rows.map(r=>{
-    const st=ST[r.status||'pending'];
-    const subs=(r.subjects||[]).map(k=>{const d=SUBJ.find(x=>x.k===k);return d?`<span class="subj-chip ${d.cls}">${d.label}</span>`:'';}).join('');
+    const stKey = r.status || 'pending';
+    const st=ST[stKey];
+    const subs=(r.subjects||[]).map(k=>{const d=SUBJ.find(x=>x.k===k);return d?`<span class="subj-chip ${d.cls}">${esc(t(d.i18n))}</span>`:'';}).join('');
     const src=SRC[r.source]||['',''];
-    const disc=r.discussion==='yes'?'<span class="iqh-f2f-tag">🤝 Face-to-face</span>':`<span class="iqh-call-tag">📞 ${esc(r.callbackTime||'call')}</span>`;
+    const disc=r.discussion==='yes'?`<span class="iqh-f2f-tag">${esc(t('inquiries.hub.tagFaceToFace'))}</span>`:`<span class="iqh-call-tag">📞 ${esc(r.callbackTime||t('inquiries.hub.callFallback'))}</span>`;
     const tel=digits(r.phone);
-    const canVerify=(r.status||'pending')==='pending';
+    const canVerify=stKey==='pending';
     return `<div class="iqh-card st-${st[1]}" data-id="${esc(r.id)}">
       <div class="iqh-card-top">
         <input type="checkbox" class="iqh-sel" data-id="${esc(r.id)}"${H.selection.has(r.id)?' checked':''}>
         <div>
           <span class="iqh-card-name" data-open="${esc(r.id)}">${esc(r.name)}</span>
-          <div class="iqh-card-sub">${r.ageYears!==''&&r.ageYears!=null?esc(r.ageYears+' yr')+' · ':''}${esc(r.grade||'')} · ${esc(r.school||'')}</div>
+          <div class="iqh-card-sub">${r.ageYears!==''&&r.ageYears!=null?esc(t('inquiries.ageYr', { age: r.ageYears }))+' · ':''}${esc(r.grade||'')} · ${esc(r.school||'')}</div>
         </div>
-        <span class="iqh-card-status"><span class="iqh-st ${st[1]}">${st[0]}</span></span>
+        <span class="iqh-card-status"><span class="iqh-st ${st[1]}">${esc(qStatusLabel(stKey))}</span></span>
       </div>
       <div class="iqh-card-meta">${subs}<span class="iq-center-pill" title="${esc(centerLabel(r.center))}">${esc(r.center||'—')}</span>${tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(r.phone)}</a>`:''}</div>
       ${appsOf(r).length||r.wechatId?`<div class="iqh-card-line">${appTags(r)}${r.wechatId?`<span class="iqh-wx-id">ID ${esc(r.wechatId)}</span>`:''}</div>`:''}
-      <div class="iqh-card-line">${disc}<span class="iqh-src-tag">${src[0]} ${esc(r.source==='other'?(r.sourceOther||'Other'):src[1])}</span><span>${esc(fmtDateTime(r.createdAt))}</span>${notifyTag(r)}</div>
-      ${r.status==='verified'&&r.studentId?`<div class="iqh-card-line"><span class="iqh-verified-link">✓ In database · ${esc(r.centerName||r.centerId||'')}</span></div>`:''}
-      ${r.status==='rejected'&&r.rejectReason?`<div class="iqh-card-line"><b>Reason:</b> ${esc(r.rejectReason)}</div>`:''}
+      <div class="iqh-card-line">${disc}<span class="iqh-src-tag">${src[0]} ${esc(r.source==='other'?(r.sourceOther||t('inquiries.hub.src.other')):srcLabel(r.source))}</span><span>${esc(fmtDateTime(r.createdAt))}</span>${notifyTag(r)}</div>
+      ${r.status==='verified'&&r.studentId?`<div class="iqh-card-line"><span class="iqh-verified-link">${esc(t('inquiries.hub.tagInDb', { center: r.centerName||r.centerId||'' }))}</span></div>`:''}
+      ${r.status==='rejected'&&r.rejectReason?`<div class="iqh-card-line"><b>${esc(t('inquiries.hub.reasonLabel'))}</b> ${esc(r.rejectReason)}</div>`:''}
       <div class="iqh-card-actions">
-        <button type="button" class="iqh-btn-sm ghost" data-open="${esc(r.id)}">👁 Review</button>
-        ${canVerify?`<button type="button" class="iqh-btn-sm ok" data-verify="${esc(r.id)}">✓ Verify</button>
-        <button type="button" class="iqh-btn-sm warn" data-reject="${esc(r.id)}">✕ Reject</button>`:''}
-        ${r.status==='rejected'?`<button type="button" class="iqh-btn-sm ghost" data-reopen="${esc(r.id)}">↩ Reopen</button>`:''}
+        <button type="button" class="iqh-btn-sm ghost" data-open="${esc(r.id)}">${esc(t('inquiries.hub.btnReview'))}</button>
+        ${canVerify?`<button type="button" class="iqh-btn-sm ok" data-verify="${esc(r.id)}">${esc(t('inquiries.hub.btnVerify'))}</button>
+        <button type="button" class="iqh-btn-sm warn" data-reject="${esc(r.id)}">${esc(t('inquiries.hub.btnReject'))}</button>`:''}
+        ${r.status==='rejected'?`<button type="button" class="iqh-btn-sm ghost" data-reopen="${esc(r.id)}">${esc(t('inquiries.hub.btnReopen'))}</button>`:''}
         <button type="button" class="iqh-btn-sm danger" data-del="${esc(r.id)}">🗑</button>
       </div>
     </div>`;
   }).join('');
   const sel=H.selection.size;
   $('iqhBulkBar').classList.toggle('hidden',!sel);
-  $('iqhBulkCount').textContent=`${sel} selected`;
+  $('iqhBulkCount').textContent=t('inquiries.hub.bulkSelectedCount', { count: sel });
   $('iqhBulkVerify').disabled=!rows.some(r=>H.selection.has(r.id)&&r.status==='pending');
 }
 
@@ -1386,18 +1408,18 @@ function buildStudent(r,edits){
 async function verifyOne(r,edits={},skipDup=false){
   const code=edits.center||r.center;
   const cid=H.centerMap[code];
-  if(!cid)throw new Error(`No database center matches "${code}" (${centerLabel(code)}). Open Review and pick a center.`);
+  if(!cid)throw new Error(t('inquiries.hub.errNoDbCenter', { code, label: centerLabel(code) }));
   const v={...r,...edits};
   if(!v.name||!v.birthday||!v.grade||!v.school||!digits(v.phone)||!(v.subjects||[]).length)
-    throw new Error('Missing name, birthday, grade, school, phone or subjects — open Review to complete.');
+    throw new Error(t('inquiries.hub.errMissingFields'));
   if(!skipDup){
     const list=await centerStudents(cid);
     const nm=(v.name||'').toLowerCase(),ph=digits(v.phone);
     const dup=list.find(s=>(s.nameCn||'').toLowerCase()===nm||(s.namePinyin||'').toLowerCase()===nm||(v.birthday&&s.birthday===v.birthday)||(ph&&digits(s.phone?.mom)===ph));
     if(dup){
-      const ok=await confirmBox('⚠️ Similar student exists',
-        `${dup.nameCn||dup.namePinyin} (${dup.studentNumber||dup.id}) already exists in this center with a matching name, birthday or phone. Add this inquiry as a new student anyway?`,
-        {ok:'Add anyway',danger:true});
+      const ok=await confirmBox(t('inquiries.hub.dupTitle'),
+        t('inquiries.hub.dupMsg', { name: dup.nameCn||dup.namePinyin, id: dup.studentNumber||dup.id }),
+        {ok:t('inquiries.hub.dupOk'),danger:true});
       if(!ok)return null;
     }
   }
@@ -1422,7 +1444,7 @@ async function undoVerify(results){
       await update(ref(db,`publicInquiryQueue/${res.id}`),{status:'pending',studentId:null,centerId:null,centerName:null,verifiedAt:null,verifiedBy:null,verified:null});
     }catch(err){console.error(err);}
   }
-  refreshReport();toast('↩ Verification undone — students removed, back in the queue.','ok');
+  refreshReport();toast(t('inquiries.hub.undoVerifyToast'),'ok');
 }
 async function quickVerify(id){
   const r=H.queue[id];if(!r)return;
@@ -1430,52 +1452,56 @@ async function quickVerify(id){
     const res=await verifyOne(r);
     if(!res)return;
     refreshReport();
-    toast(`✓ ${r.name} added to the database — now in the Report tab.`,'ok',{label:'Undo',fn:()=>undoVerify([res])},8000);
+    toast(t('inquiries.hub.verifiedAddedToast', { name: r.name }),'ok',{label:t('inquiries.hub.undoBtn'),fn:()=>undoVerify([res])},8000);
   }catch(err){toast('⚠ '+err.message,'err',null,5000);openDrawer(id);}
 }
 async function bulkVerify(){
   const ids=[...H.selection].filter(id=>H.queue[id]?.status==='pending');
   if(!ids.length)return;
-  const ok=await confirmBox('✓ Verify selected',`Add ${ids.length} inquiry(ies) to the database as pending students? Each goes to the center the parent chose.`,{ok:'Verify all'});
+  const ok=await confirmBox(t('inquiries.hub.bulkVerifyTitle'),t('inquiries.hub.bulkVerifyMsg', { count: ids.length }),{ok:t('inquiries.hub.bulkVerifyOk')});
   if(!ok)return;
   const results=[];let failed=0;
   for(const id of ids){
     try{const res=await verifyOne(H.queue[id],{},true);if(res)results.push(res);}catch(err){console.error(err);failed++;}
   }
   H.selection.clear();refreshReport();
-  toast(`✓ Verified ${results.length}${failed?` · ${failed} skipped (open Review to fix)`:''}.`,'ok',results.length?{label:'Undo',fn:()=>undoVerify(results)}:null,8000);
+  toast(failed
+    ? t('inquiries.hub.bulkVerifiedWithFailedToast', { ok: results.length, failed })
+    : t('inquiries.hub.bulkVerifiedToast', { ok: results.length }),
+    'ok',results.length?{label:t('inquiries.hub.undoBtn'),fn:()=>undoVerify(results)}:null,8000);
 }
 async function rejectOne(id,reason=''){
   const r=H.queue[id];if(!r)return;
   const prev=r.status||'pending';
   await update(ref(db,`publicInquiryQueue/${id}`),{status:'rejected',rejectedAt:new Date().toISOString(),rejectedBy:auth.currentUser?.email||'',rejectReason:reason||null});
-  toast(`✕ ${r.name} rejected.`,'',{label:'Undo',fn:async()=>{await update(ref(db,`publicInquiryQueue/${id}`),{status:prev,rejectedAt:null,rejectedBy:null,rejectReason:null});toast('↩ Reopened.','ok');}},8000);
+  toast(t('inquiries.hub.rejectedOneToast', { name: r.name }),'',{label:t('inquiries.hub.undoBtn'),fn:async()=>{await update(ref(db,`publicInquiryQueue/${id}`),{status:prev,rejectedAt:null,rejectedBy:null,rejectReason:null});toast(t('inquiries.hub.reopenedToast'),'ok');}},8000);
 }
 async function bulkReject(){
   const ids=[...H.selection];if(!ids.length)return;
-  const ok=await confirmBox('✕ Reject selected',`Reject ${ids.length} submission(s)? They stay in the queue for reference and are NOT added to the database.`,{ok:'Reject',danger:true});
+  const ok=await confirmBox(t('inquiries.hub.bulkRejectTitle'),t('inquiries.hub.bulkRejectMsg', { count: ids.length }),{ok:t('inquiries.hub.bulkRejectOk'),danger:true});
   if(!ok)return;
   for(const id of ids)await update(ref(db,`publicInquiryQueue/${id}`),{status:'rejected',rejectedAt:new Date().toISOString(),rejectedBy:auth.currentUser?.email||''});
-  H.selection.clear();toast(`✕ ${ids.length} rejected.`,'ok');
+  H.selection.clear();toast(t('inquiries.hub.bulkRejectedToast', { count: ids.length }),'ok');
 }
-async function reopen(id){await update(ref(db,`publicInquiryQueue/${id}`),{status:'pending',rejectedAt:null,rejectedBy:null,rejectReason:null});toast('↩ Back in the awaiting queue.','ok');}
+async function reopen(id){await update(ref(db,`publicInquiryQueue/${id}`),{status:'pending',rejectedAt:null,rejectedBy:null,rejectReason:null});toast(t('inquiries.hub.reopenQueueToast'),'ok');}
 async function deleteOne(id){
   const r=H.queue[id];if(!r)return;
-  const ok=await confirmBox('🗑 Delete submission',`Permanently delete ${r.name}'s submission from the queue?${r.status==='verified'?' The student record already created is NOT deleted.':''}`,{ok:'Delete',danger:true});
+  const msg = t('inquiries.hub.deleteOneMsg', { name: r.name }) + (r.status==='verified' ? t('inquiries.hub.deleteOneVerifiedNote') : '');
+  const ok=await confirmBox(t('inquiries.hub.deleteOneTitle'),msg,{ok:t('inquiries.hub.deleteOk'),danger:true});
   if(!ok)return;
   const copy=JSON.parse(JSON.stringify(r));
   await remove(ref(db,`publicInquiryQueue/${id}`));
   if(H.drawerId===id)closeDrawer();
-  toast('🗑 Submission deleted.','',{label:'Undo',fn:async()=>{const{id:_,...data}=copy;await set(ref(db,`publicInquiryQueue/${id}`),data);toast('↩ Restored.','ok');}},8000);
+  toast(t('inquiries.hub.deletedOneToast'),'',{label:t('inquiries.hub.undoBtn'),fn:async()=>{const{id:_,...data}=copy;await set(ref(db,`publicInquiryQueue/${id}`),data);toast(t('inquiries.hub.restoredToast'),'ok');}},8000);
 }
 async function bulkDelete(){
   const ids=[...H.selection];if(!ids.length)return;
-  const ok=await confirmBox('🗑 Delete selected',`Permanently delete ${ids.length} submission(s) from the queue? Verified student records are NOT deleted.`,{ok:'Delete',danger:true});
+  const ok=await confirmBox(t('inquiries.hub.bulkDeleteTitle'),t('inquiries.hub.bulkDeleteMsg', { count: ids.length }),{ok:t('inquiries.hub.deleteOk'),danger:true});
   if(!ok)return;
   const copies=ids.map(id=>JSON.parse(JSON.stringify(H.queue[id]))).filter(Boolean);
   for(const id of ids)await remove(ref(db,`publicInquiryQueue/${id}`));
   H.selection.clear();
-  toast(`🗑 ${ids.length} deleted.`,'',{label:'Undo',fn:async()=>{for(const c of copies){const{id:_,...d}=c;await set(ref(db,`publicInquiryQueue/${c.id}`),d);}toast('↩ Restored.','ok');}},8000);
+  toast(t('inquiries.hub.bulkDeletedToast', { count: ids.length }),'',{label:t('inquiries.hub.undoBtn'),fn:async()=>{for(const c of copies){const{id:_,...d}=c;await set(ref(db,`publicInquiryQueue/${c.id}`),d);}toast(t('inquiries.hub.restoredToast'),'ok');}},8000);
 }
 
 /* ---------- drawer ---------- */
@@ -1503,23 +1529,24 @@ function drawerNav(dir){
 function renderDrawer(){
   const r=H.queue[H.drawerId];if(!r){closeDrawer();return;}
   const idx=H.viewIds.indexOf(r.id),pos=idx>=0?`${idx+1} / ${H.viewIds.length}`:'—';
-  const st=ST[r.status||'pending'];
+  const stKey = r.status || 'pending';
+  const st=ST[stKey];
   const v={...r,...(r.verified||{})};
   const names=splitName(v.name);
   const gradeOpts=`<option value="">—</option>`+GRADE_ORDER.map(g=>`<option value="${esc(g)}"${v.grade===g?' selected':''}>${esc(g)}</option>`).join('')+(v.grade&&!GRADE_ORDER.includes(v.grade)?`<option value="${esc(v.grade)}" selected>${esc(v.grade)}</option>`:'');
   const centerOpts=H.centers.map(c=>`<option value="${esc(c.id)}"${H.centerMap[v.center]===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
-  const subjRow=SUBJ.map(d=>`<label class="iqh-subj-opt subj-chip ${d.cls}"><input type="checkbox" class="iqh-subj-cb" data-subj="${d.k}"${(v.subjects||[]).includes(d.k)?' checked':''}>${d.label}</label>`).join('');
+  const subjRow=SUBJ.map(d=>`<label class="iqh-subj-opt subj-chip ${d.cls}"><input type="checkbox" class="iqh-subj-cb" data-subj="${d.k}"${(v.subjects||[]).includes(d.k)?' checked':''}>${esc(t(d.i18n))}</label>`).join('');
   const kv=(k,val)=>`<dt>${esc(k)}</dt><dd>${val||'—'}</dd>`;
-  const editable=(r.status||'pending')==='pending';
+  const editable=stKey==='pending';
   const tel=digits(r.phone);
   const acts=[];
-  if(appsOf(r).includes('whatsapp')&&tel) acts.push(`<a class="iqh-mini-act wa" href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">💬 Open WhatsApp</a>`);
-  if(r.wechatId) acts.push(`<button type="button" class="iqh-mini-act wc" id="iqhCopyWx">📋 Copy WeChat ID</button>`);
-  if(tel) acts.push(`<a class="iqh-mini-act" href="tel:${esc(tel)}">📞 Call</a>`);
+  if(appsOf(r).includes('whatsapp')&&tel) acts.push(`<a class="iqh-mini-act wa" href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">${esc(t('inquiries.hub.drOpenWhatsapp'))}</a>`);
+  if(r.wechatId) acts.push(`<button type="button" class="iqh-mini-act wc" id="iqhCopyWx">${esc(t('inquiries.hub.drCopyWx'))}</button>`);
+  if(tel) acts.push(`<a class="iqh-mini-act" href="tel:${esc(tel)}">${esc(t('inquiries.hub.drCall'))}</a>`);
   $('iqhDrawer').innerHTML=`
     <div class="iq-dr-head">
       <div class="iq-dr-toprow">
-        <div class="iq-dr-badges"><span class="iqh-st ${st[1]}">${st[0]}</span><span class="iq-center-pill" title="${esc(centerLabel(r.center))}">${esc(r.center||'—')}</span>${notifyTag(r)}</div>
+        <div class="iq-dr-badges"><span class="iqh-st ${st[1]}">${esc(qStatusLabel(stKey))}</span><span class="iq-center-pill" title="${esc(centerLabel(r.center))}">${esc(r.center||'—')}</span>${notifyTag(r)}</div>
         <div class="iq-dr-nav">
           <button type="button" id="iqhDrPrev"${idx<=0?' disabled':''}>‹</button><span class="iq-dr-pos">${pos}</span>
           <button type="button" id="iqhDrNext"${idx===-1||idx>=H.viewIds.length-1?' disabled':''}>›</button>
@@ -1527,80 +1554,80 @@ function renderDrawer(){
         </div>
       </div>
       <h3>${esc(r.name)}</h3>
-      <div class="iq-dr-sub">Submitted ${esc(fmtDateTime(r.createdAt))} · via ${esc(r.channel||'direct')} · ref ${esc(r.id.slice(-6).toUpperCase())}</div>
+      <div class="iq-dr-sub">${esc(t('inquiries.hub.drSubmittedLine', { date: fmtDateTime(r.createdAt), channel: r.channel||'direct', ref: r.id.slice(-6).toUpperCase() }))}</div>
     </div>
     <div class="iq-dr-body">
       ${editable?`
-      <div class="iq-dr-sec"><h4>Verify details — edit before adding</h4>
+      <div class="iq-dr-sec"><h4>${esc(t('inquiries.hub.drSecVerifyEdit'))}</h4>
         <div class="iqh-form-grid">
-          <div class="field full"><label>Student name (as submitted)</label><input id="iqhFName" type="text" value="${esc(v.name||'')}"></div>
-          <div class="field"><label>Chinese name</label><input id="iqhFNameCn" type="text" value="${esc(v.nameCn!==undefined?v.nameCn:names.nameCn)}"></div>
-          <div class="field"><label>Pinyin / English</label><input id="iqhFNameEn" type="text" value="${esc(v.namePinyin!==undefined?v.namePinyin:names.namePinyin)}"></div>
-          <div class="field"><label>Birthday</label><input id="iqhFDob" type="date" value="${esc(v.birthday||'')}"></div>
-          <div class="field"><label>Grade</label><select id="iqhFGrade">${gradeOpts}</select></div>
-          <div class="field full"><label>School</label><input id="iqhFSchool" type="text" list="iqhSchoolList" value="${esc(v.school||'')}"><datalist id="iqhSchoolList">${SCHOOLS.map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
-          <div class="field"><label>Contact number</label><input id="iqhFPhone" type="tel" value="${esc(v.phone||'')}"></div>
-          <div class="field"><label>Center (database)</label><select id="iqhFCenter">${centerOpts||'<option value="">No centers loaded</option>'}</select></div>
-          <div class="field full"><label>Subjects of interest</label><div class="iqh-subj-row">${subjRow}</div></div>
-          <div class="field full"><label>Staff note (saved with the student)</label><textarea id="iqhFNotes" placeholder="Call log, follow-up…">${esc(v.notes||'')}</textarea></div>
+          <div class="field full"><label>${esc(t('inquiries.hub.drFieldStudentName'))}</label><input id="iqhFName" type="text" value="${esc(v.name||'')}"></div>
+          <div class="field"><label>${esc(t('inquiries.hub.drFieldChineseName'))}</label><input id="iqhFNameCn" type="text" value="${esc(v.nameCn!==undefined?v.nameCn:names.nameCn)}"></div>
+          <div class="field"><label>${esc(t('inquiries.hub.drFieldPinyin'))}</label><input id="iqhFNameEn" type="text" value="${esc(v.namePinyin!==undefined?v.namePinyin:names.namePinyin)}"></div>
+          <div class="field"><label>${esc(t('inquiries.hub.drFieldBirthday'))}</label><input id="iqhFDob" type="date" value="${esc(v.birthday||'')}"></div>
+          <div class="field"><label>${esc(t('inquiries.hub.drFieldGrade'))}</label><select id="iqhFGrade">${gradeOpts}</select></div>
+          <div class="field full"><label>${esc(t('inquiries.hub.drFieldSchool'))}</label><input id="iqhFSchool" type="text" list="iqhSchoolList" value="${esc(v.school||'')}"><datalist id="iqhSchoolList">${SCHOOLS.map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
+          <div class="field"><label>${esc(t('inquiries.hub.drFieldPhone'))}</label><input id="iqhFPhone" type="tel" value="${esc(v.phone||'')}"></div>
+          <div class="field"><label>${esc(t('inquiries.hub.drFieldDbCenter'))}</label><select id="iqhFCenter">${centerOpts||`<option value="">${esc(t('inquiries.hub.drNoCentersLoaded'))}</option>`}</select></div>
+          <div class="field full"><label>${esc(t('inquiries.hub.drFieldSubjects'))}</label><div class="iqh-subj-row">${subjRow}</div></div>
+          <div class="field full"><label>${esc(t('inquiries.hub.drFieldStaffNote'))}</label><textarea id="iqhFNotes" placeholder="${esc(t('inquiries.hub.drStaffNotePlaceholder'))}">${esc(v.notes||'')}</textarea></div>
         </div>
       </div>`:`
-      <div class="iq-dr-sec"><h4>Details</h4><dl class="iq-dr-kv">
-        ${kv('Birthday',esc(fmtDate(v.birthday)))}${kv('Age',v.ageYears!==''&&v.ageYears!=null?esc(v.ageYears+' yr'):'')}
-        ${kv('Grade',esc(v.grade))}${kv('School',esc(v.school))}
-        ${kv('Subjects',(v.subjects||[]).map(k=>{const d=SUBJ.find(x=>x.k===k);return d?`<span class="subj-chip ${d.cls}">${d.label}</span>`:'';}).join(' '))}
-        ${kv('Phone',tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(v.phone)}</a>`:'')}
+      <div class="iq-dr-sec"><h4>${esc(t('inquiries.hub.drSecDetails'))}</h4><dl class="iq-dr-kv">
+        ${kv(t('inquiries.hub.drFieldBirthday'),esc(fmtDate(v.birthday)))}${kv(t('inquiries.hub.drFieldAge'),v.ageYears!==''&&v.ageYears!=null?esc(t('inquiries.ageYr', { age: v.ageYears })):'')}
+        ${kv(t('inquiries.hub.drFieldGrade'),esc(v.grade))}${kv(t('inquiries.hub.drFieldSchool'),esc(v.school))}
+        ${kv(t('inquiries.hub.drFieldSubjectsShort'),(v.subjects||[]).map(k=>{const d=SUBJ.find(x=>x.k===k);return d?`<span class="subj-chip ${d.cls}">${esc(t(d.i18n))}</span>`:'';}).join(' '))}
+        ${kv(t('inquiries.hub.drFieldPhoneShort'),tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(v.phone)}</a>`:'')}
       </dl></div>`}
-      <div class="iq-dr-sec"><h4>Contact &amp; parent's answers</h4><dl class="iq-dr-kv">
-        ${kv('Center',esc(centerLabel(r.center)))}
-        ${kv('Phone',tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(r.phone)}</a>`:'')}
-        ${kv('App',appTags(r)||'—')}
-        ${r.wechatId?kv('WeChat ID',`<span class="iqh-wx-id">${esc(r.wechatId)}</span>`):''}
-        ${kv('After assessment',r.discussion==='yes'?'<span class="iqh-f2f-tag">🤝 Face-to-face</span>':`<span class="iqh-call-tag">📞 ${esc(r.callbackTime||'')}</span>`)}
-        ${kv('Languages',esc((r.languages||[]).map(k=>(LANGS.find(x=>x.k===k)||{}).l||k).join(' · ')))}
-        ${kv('Heard via',esc((SRC[r.source]||['',''])[1])+(r.sourceOther?' — '+esc(r.sourceOther):''))}
-        ${kv('Other center',r.otherCenter==='yes'?esc(r.otherCenterName||'Yes'):'No')}
-        ${kv('Consent',r.consent?'✓ Given':'—')}
+      <div class="iq-dr-sec"><h4>${esc(t('inquiries.hub.drSecContactAnswers'))}</h4><dl class="iq-dr-kv">
+        ${kv(t('inquiries.hub.drFieldCenter'),esc(centerLabel(r.center)))}
+        ${kv(t('inquiries.hub.drFieldPhoneShort'),tel?`<a class="iq-tel" href="tel:${esc(tel)}">${esc(r.phone)}</a>`:'')}
+        ${kv(t('inquiries.hub.drFieldApp'),appTags(r)||'—')}
+        ${r.wechatId?kv(t('inquiries.hub.drFieldWechatId'),`<span class="iqh-wx-id">${esc(r.wechatId)}</span>`):''}
+        ${kv(t('inquiries.hub.drFieldAfterAssessment'),r.discussion==='yes'?`<span class="iqh-f2f-tag">${esc(t('inquiries.hub.tagFaceToFace'))}</span>`:`<span class="iqh-call-tag">📞 ${esc(r.callbackTime||'')}</span>`)}
+        ${kv(t('inquiries.hub.drFieldLanguages'),esc((r.languages||[]).map(k=>langLabel(k)).join(' · ')))}
+        ${kv(t('inquiries.hub.drFieldHeardVia'),esc(srcLabel(r.source))+(r.sourceOther?' — '+esc(r.sourceOther):''))}
+        ${kv(t('inquiries.hub.drFieldOtherCenter'),r.otherCenter==='yes'?esc(r.otherCenterName||t('inquiries.hub.drYes')):esc(t('inquiries.hub.drNo')))}
+        ${kv(t('inquiries.hub.drFieldConsent'),r.consent?esc(t('inquiries.hub.drConsentGiven')):'—')}
       </dl>${acts.length?`<div class="iqh-contact-actions">${acts.join('')}</div>`:''}</div>
-      <div class="iq-dr-sec"><h4>Manager email</h4>
+      <div class="iq-dr-sec"><h4>${esc(t('inquiries.hub.drSecManagerEmail'))}</h4>
         ${r.notifiedAt
-          ? `<div class="iq-dr-sub">📧 Sent ${esc(fmtDateTime(r.notifiedAt))} to ${esc(String(r.notifiedTo||0))} manager address(es)${r.notifiedBy?' by '+esc(r.notifiedBy):''}.</div>`
+          ? `<div class="iq-dr-sub">${esc(t('inquiries.hub.drEmailSentLine', { time: fmtDateTime(r.notifiedAt), count: String(r.notifiedTo||0), by: r.notifiedBy ? t('inquiries.hub.drEmailSentBy', { user: r.notifiedBy }) : '' }))}</div>`
           : r.notifyError
-            ? `<div class="iq-dr-sub" style="color:#991b1b;">⚠ Last attempt failed: ${esc(r.notifyError)}</div>`
-            : `<div class="iq-dr-sub">Not emailed yet. Automatic alerts go out while this page is open; you can send it manually below.</div>`}
+            ? `<div class="iq-dr-sub" style="color:#991b1b;">${esc(t('inquiries.hub.drEmailFailedLine', { error: r.notifyError }))}</div>`
+            : `<div class="iq-dr-sub">${esc(t('inquiries.hub.drEmailNotYetLine'))}</div>`}
       </div>
-      ${r.status==='verified'?`<div class="iq-dr-sec"><h4>Database record</h4>
-        <span class="iqh-verified-link">✓ Verified ${esc(fmtDateTime(r.verifiedAt))} by ${esc(r.verifiedBy||'staff')}</span>
-        <div class="iq-dr-sub">${esc(r.centerName||'')} · student ${esc(r.studentId||'')}</div></div>`:''}
-      ${r.status==='rejected'?`<div class="iq-dr-sec"><h4>Rejected</h4>
-        <div class="iq-dr-sub">${esc(fmtDateTime(r.rejectedAt))} by ${esc(r.rejectedBy||'staff')}${r.rejectReason?' · '+esc(r.rejectReason):''}</div></div>`:''}
-      ${editable?`<div class="iq-dr-sec"><h4>Reject instead</h4>
-        <div class="iqh-reject-wrap"><textarea id="iqhRejectReason" placeholder="Reason (optional) — kept for reference, not added to the database"></textarea></div></div>`:''}
+      ${r.status==='verified'?`<div class="iq-dr-sec"><h4>${esc(t('inquiries.hub.drSecDbRecord'))}</h4>
+        <span class="iqh-verified-link">${esc(t('inquiries.hub.drVerifiedByLine', { time: fmtDateTime(r.verifiedAt), user: r.verifiedBy||t('inquiries.hub.drStaffFallback') }))}</span>
+        <div class="iq-dr-sub">${esc(r.centerName||'')} · ${esc(t('inquiries.hub.drStudentIdPrefix', { id: r.studentId||'' }))}</div></div>`:''}
+      ${r.status==='rejected'?`<div class="iq-dr-sec"><h4>${esc(t('inquiries.hub.drSecRejected'))}</h4>
+        <div class="iq-dr-sub">${esc(t('inquiries.hub.drRejectedByLine', { time: fmtDateTime(r.rejectedAt), user: r.rejectedBy||t('inquiries.hub.drStaffFallback') }))}${r.rejectReason?' · '+esc(r.rejectReason):''}</div></div>`:''}
+      ${editable?`<div class="iq-dr-sec"><h4>${esc(t('inquiries.hub.drSecRejectInstead'))}</h4>
+        <div class="iqh-reject-wrap"><textarea id="iqhRejectReason" placeholder="${esc(t('inquiries.hub.drRejectPlaceholder'))}"></textarea></div></div>`:''}
     </div>
     <div class="iq-dr-foot">
-      ${editable?`<button type="button" id="iqhDrSave" class="btn iq-refresh-btn">💾 Save edits</button>
-      <button type="button" id="iqhDrVerify" class="btn iq-save-btn">✓ Verify &amp; add</button>
-      <button type="button" id="iqhDrReject" class="btn iq-discard-btn">✕ Reject</button>`:''}
-      ${r.status==='rejected'?`<button type="button" id="iqhDrReopen" class="btn iq-save-btn">↩ Reopen</button>`:''}
-      ${r.status==='verified'&&r.studentId&&r.centerId===sessionStorage.getItem('selectedCenter')?`<a class="btn" href="student-form.html?id=${encodeURIComponent(r.studentId)}&returnUrl=inquiries.html">✏️ Student form</a>`:''}
-      <button type="button" id="iqhDrEmail" class="btn iq-refresh-btn">📧 ${r.notifiedAt?'Resend':'Email'}</button>
-      <button type="button" id="iqhDrCopy" class="btn iq-refresh-btn">📋 Copy</button>
+      ${editable?`<button type="button" id="iqhDrSave" class="btn iq-refresh-btn">${esc(t('inquiries.hub.drSaveEditsBtn'))}</button>
+      <button type="button" id="iqhDrVerify" class="btn iq-save-btn">${esc(t('inquiries.hub.drVerifyAddBtn'))}</button>
+      <button type="button" id="iqhDrReject" class="btn iq-discard-btn">${esc(t('inquiries.hub.drRejectBtn'))}</button>`:''}
+      ${r.status==='rejected'?`<button type="button" id="iqhDrReopen" class="btn iq-save-btn">${esc(t('inquiries.hub.drReopenBtn'))}</button>`:''}
+      ${r.status==='verified'&&r.studentId&&r.centerId===sessionStorage.getItem('selectedCenter')?`<a class="btn" href="student-form.html?id=${encodeURIComponent(r.studentId)}&returnUrl=inquiries.html">${esc(t('inquiries.hub.drStudentFormBtn'))}</a>`:''}
+      <button type="button" id="iqhDrEmail" class="btn iq-refresh-btn">${esc(r.notifiedAt?t('inquiries.hub.drResendBtn'):t('inquiries.hub.drEmailBtn'))}</button>
+      <button type="button" id="iqhDrCopy" class="btn iq-refresh-btn">${esc(t('inquiries.hub.drCopyBtn'))}</button>
       <button type="button" id="iqhDrDelete" class="btn iqh-danger-btn">🗑</button>
     </div>`;
   const d=$('iqhDrawer');
   d.querySelector('#iqhDrClose').onclick=closeDrawer;
   d.querySelector('#iqhDrPrev').onclick=()=>drawerNav(-1);
   d.querySelector('#iqhDrNext').onclick=()=>drawerNav(1);
-  d.querySelector('#iqhCopyWx')?.addEventListener('click',()=>copyText(r.wechatId,'📋 WeChat ID copied.'));
+  d.querySelector('#iqhCopyWx')?.addEventListener('click',()=>copyText(r.wechatId,t('inquiries.hub.drWxCopied')));
   d.querySelector('#iqhDrEmail').onclick=async()=>{
-    const b=d.querySelector('#iqhDrEmail'); b.disabled=true; b.textContent='📧 Sending…';
+    const b=d.querySelector('#iqhDrEmail'); b.disabled=true; b.textContent=t('inquiries.hub.drSendingBtn');
     await sendInquiryEmail(r,{manual:true});
-    b.disabled=false; b.textContent='📧 Resend';
+    b.disabled=false; b.textContent=t('inquiries.hub.drResendBtn');
   };
   d.querySelector('#iqhDrCopy').onclick=()=>copyText([
     r.name,
     `DOB: ${r.birthday||'—'} · Grade ${r.grade||'—'} · ${r.school||''}`,
-    `Subjects: ${(r.subjects||[]).map(k=>(SUBJ.find(x=>x.k===k)||{}).label).join(', ')}`,
+    `Subjects: ${(r.subjects||[]).map(k=>subjLabel(k)).join(', ')}`,
     `Center: ${centerLabel(r.center)} · Phone: ${r.phone}`,
     appsText(r)?`App: ${appsText(r)}`:'',
     r.wechatId?`WeChat ID: ${r.wechatId}`:'',
@@ -1632,23 +1659,23 @@ function renderDrawer(){
     const e=readEdits();let bad=false;
     [['#iqhFName',e.name],['#iqhFDob',e.birthday],['#iqhFGrade',e.grade],['#iqhFSchool',e.school],['#iqhFPhone',digits(e.phone)]].forEach(([sel,val])=>{
       const el=d.querySelector(sel);if(!el)return;el.classList.toggle('iqh-field-err',!val);if(!val)bad=true;});
-    if(!e.subjects.length){toast('⚠ Choose at least one subject.','err');bad=true;}
+    if(!e.subjects.length){toast(t('inquiries.hub.errChooseSubject'),'err');bad=true;}
     return bad;
   };
   d.querySelector('#iqhDrSave')?.addEventListener('click',async()=>{
     const e=readEdits();
-    try{await update(ref(db,`publicInquiryQueue/${r.id}`),{...e,editedAt:new Date().toISOString(),editedBy:auth.currentUser?.email||''});toast('💾 Edits saved to the queue (not yet in the database).','ok');}
-    catch(err){toast('⚠ Save failed — '+err.message,'err');}
+    try{await update(ref(db,`publicInquiryQueue/${r.id}`),{...e,editedAt:new Date().toISOString(),editedBy:auth.currentUser?.email||''});toast(t('inquiries.hub.savedQueueToast'),'ok');}
+    catch(err){toast(t('inquiries.hub.saveQueueFailedToast', { message: err.message }),'err');}
   });
   d.querySelector('#iqhDrVerify')?.addEventListener('click',async()=>{
-    if(markInvalid()){toast('⚠ Complete the highlighted fields.','err');return;}
+    if(markInvalid()){toast(t('inquiries.hub.errCompleteHighlighted'),'err');return;}
     const e=readEdits();
-    if(!H.centerMap[e.center]){toast('⚠ Pick a database center.','err');return;}
+    if(!H.centerMap[e.center]){toast(t('inquiries.hub.errPickDbCenter'),'err');return;}
     try{
       const res=await verifyOne({...r,...e},e,false);
       if(!res)return;
       closeDrawer();refreshReport();
-      toast(`✓ ${r.name} added to the database — now in the Report tab.`,'ok',{label:'Undo',fn:()=>undoVerify([res])},8000);
+      toast(t('inquiries.hub.verifiedAddedToast', { name: r.name }),'ok',{label:t('inquiries.hub.undoBtn'),fn:()=>undoVerify([res])},8000);
     }catch(err){toast('⚠ '+err.message,'err',null,5000);}
   });
   d.querySelector('#iqhDrReject')?.addEventListener('click',()=>rejectOne(r.id,d.querySelector('#iqhRejectReason')?.value.trim()||''));
@@ -1658,10 +1685,10 @@ function renderDrawer(){
 function buildLinks(){
   H.baseUrl=location.protocol==='file:'?'':location.origin+location.pathname.replace(/[^/]*$/,'')+'inquiry-form.html';
   H.qrUrl=H.baseUrl?H.baseUrl+'?src=qr':'';
-  $('iqhPublicLink').value=H.qrUrl||'Deploy the site to generate the permanent link';
+  $('iqhPublicLink').value=H.qrUrl||t('inquiries.hub.publicLinkPlaceholder');
   $('iqhOpenLink').href=H.qrUrl||'#';
   $('iqhPosterUrl').textContent=H.baseUrl||'—';
-  $('iqhShareNote').textContent=H.baseUrl?'Channel links add ?src=… so visits are attributed in the stats below. The QR itself always uses ?src=qr and never changes.':'file:// has no public URL — open this page from your deployed website to generate the QR.';
+  $('iqhShareNote').textContent=H.baseUrl?t('inquiries.hub.shareNoteLive'):t('inquiries.hub.shareNoteFile');
   const pc=document.querySelector('.iqh-poster-centers');
   if(pc) pc.textContent=CENTERS.map(c=>c.en).join(' · ');
   updateChannelLink();
@@ -1685,16 +1712,16 @@ async function ensureQr(){
   }
 }
 async function downloadQr(){
-  if(!H.qrUrl){toast('⚠ No public URL yet.','err');return;}
-  if(!(await ensureQrLib())){toast('⚠ QR library unavailable.','err');return;}
+  if(!H.qrUrl){toast(t('inquiries.hub.qrNoUrlToast'),'err');return;}
+  if(!(await ensureQrLib())){toast(t('inquiries.hub.qrNoLibToast'),'err');return;}
   const tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(tmp);
   new window.QRCode(tmp,{text:H.qrUrl,width:1024,height:1024,correctLevel:window.QRCode.CorrectLevel.H,colorDark:'#1d3557',colorLight:'#ffffff'});
   await new Promise(r=>setTimeout(r,220));
   const cv=tmp.querySelector('canvas'),img=tmp.querySelector('img');
   const url=cv?cv.toDataURL('image/png'):(img?img.src:'');tmp.remove();
-  if(!url){toast('⚠ Could not render PNG.','err');return;}
+  if(!url){toast(t('inquiries.hub.qrRenderFailToast'),'err');return;}
   const a=document.createElement('a');a.href=url;a.download='kumon-inquiry-qr.png';a.click();
-  toast('⬇ QR downloaded (1024px).','ok');
+  toast(t('inquiries.hub.qrDownloadedToast'),'ok');
 }
 async function ensurePosterLogo(){
   const inner=document.querySelector('.iqh-poster-inner');
@@ -1710,7 +1737,7 @@ async function ensurePosterLogo(){
   await new Promise(r=>{ if(img.complete)r(); else { img.onload=r; img.onerror=r; } });
 }
 async function printPoster(){
-  if(!H.qrUrl){toast('⚠ No public URL yet.','err');return;}
+  if(!H.qrUrl){toast(t('inquiries.hub.qrNoUrlToast'),'err');return;}
   await ensurePosterLogo();
   const box=$('iqhPosterQr');
   if(!box.childElementCount){
@@ -1723,8 +1750,8 @@ async function printPoster(){
 }
 function last14(){const out=[];for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);out.push(dkey(d));}return out;}
 function renderShareStats(){
-  const t=H.stats.totals||{};
-  const scans=t.scans||0,visits=t.visits||0,starts=t.starts||0,subs=t.submissions||Object.keys(H.queue).length;
+  const totals=H.stats.totals||{};
+  const scans=totals.scans||0,visits=totals.visits||0,starts=totals.starts||0,subs=totals.submissions||Object.keys(H.queue).length;
   $('iqhStScans').textContent=scans;$('iqhStVisits').textContent=visits;$('iqhStStarts').textContent=starts;$('iqhStSubs').textContent=subs;
   const basis=scans||visits;
   $('iqhStConv').textContent=(basis?Math.round(subs/basis*100):0)+'%';
@@ -1734,7 +1761,7 @@ function sbar(label,n,max,color){
   return `<div class="iq-sbar-row"><span class="subj-chip" style="min-width:110px;justify-content:center;background:#f8fafc;color:var(--text);border-color:var(--border)">${esc(label)}</span><span class="iq-sbar-track"><span class="iq-sbar-fill" style="width:${max?Math.round(n/max*100):0}%;background:${color};display:block"></span></span><span class="iq-sbar-n">${n}</span></div>`;
 }
 function renderShareCharts(){
-  const t=H.stats.totals||{},daily=H.stats.daily||{};
+  const totals=H.stats.totals||{},daily=H.stats.daily||{};
   const days=last14();
   const data=days.map(k=>({k,v:(daily[k]||{}).visits||0,s:(daily[k]||{}).submissions||0}));
   const max=Math.max(1,...data.map(d=>d.v));
@@ -1743,29 +1770,29 @@ function renderShareCharts(){
     const segH=n=>n>0?Math.max(3,Math.round(n/max*110)):0;
     const stack=(d.v||d.s)?`${d.s?`<span class="seg s-green" style="height:${segH(d.s)}px"></span>`:''}${d.v?`<span class="seg iqh-s-blue" style="height:${segH(d.v)}px"></span>`:''}`:'<span class="seg s-zero" style="height:2px"></span>';
     const label=`${+d.k.slice(8)}/${+d.k.slice(5,7)}`;
-    return `<button type="button" class="iq-bar-col iqh-bar-col" title="${d.k} · ${d.v} visits · ${d.s} submissions"><span class="iq-bar-total">${d.v||'·'}</span><span class="iq-bar-stack">${stack}</span><span class="iq-bar-month">${label}</span></button>`;
+    return `<button type="button" class="iq-bar-col iqh-bar-col" title="${esc(t('inquiries.hub.shareDayTooltip', { date: d.k, visits: d.v, subs: d.s }))}"><span class="iq-bar-total">${d.v||'·'}</span><span class="iq-bar-stack">${stack}</span><span class="iq-bar-month">${label}</span></button>`;
   }).join('');
-  const scans=t.scans||0,visits=t.visits||0,starts=t.starts||0,subs=t.submissions||Object.keys(H.queue).length;
+  const scans=totals.scans||0,visits=totals.visits||0,starts=totals.starts||0,subs=totals.submissions||Object.keys(H.queue).length;
   const fmax=Math.max(1,scans,visits);
-  $('iqhFunnel').innerHTML=[['QR scans',scans,'#457b9d'],['Visits',visits,'#0284c7'],['Started',starts,'#d97706'],['Submitted',subs,'#059669']].map(([l,n,c])=>sbar(l,n,fmax,c)).join('');
+  $('iqhFunnel').innerHTML=[[t('inquiries.hub.funnelQrScans'),scans,'#457b9d'],[t('inquiries.hub.funnelVisits'),visits,'#0284c7'],[t('inquiries.hub.funnelStarted'),starts,'#d97706'],[t('inquiries.hub.funnelSubmitted'),subs,'#059669']].map(([l,n,c])=>sbar(l,n,fmax,c)).join('');
   const rows=Object.values(H.queue);
   const srcCount={};rows.forEach(r=>{srcCount[r.source||'other']=(srcCount[r.source||'other']||0)+1;});
   const srcArr=Object.entries(srcCount).sort((a,b)=>b[1]-a[1]).slice(0,8);
   const smax=Math.max(1,...srcArr.map(x=>x[1]));
-  $('iqhSources').innerHTML=srcArr.length?srcArr.map(([k,n],i)=>sbar((SRC[k]||['','Other'])[1],n,smax,SRC_COLORS[i%SRC_COLORS.length])).join(''):'<p class="hint">No submissions yet.</p>';
+  $('iqhSources').innerHTML=srcArr.length?srcArr.map(([k,n],i)=>sbar(srcLabel(k),n,smax,SRC_COLORS[i%SRC_COLORS.length])).join(''):`<p class="hint">${esc(t('inquiries.hub.noSubmissionsYetPeriod'))}</p>`;
   const cCounts=CENTERS.map(c=>({c,n:rows.filter(r=>r.center===c.id).length}));
   const cmax=Math.max(1,...cCounts.map(x=>x.n));
   $('iqhCenters').innerHTML=cCounts.map(({c,n})=>sbar(centerShort(c.id),n,cmax,c.color)).join('')
     + [['WhatsApp',rows.filter(r=>appsOf(r).includes('whatsapp')).length,'#087f5b'],['WeChat',rows.filter(r=>appsOf(r).includes('wechat')).length,'#2f9e44']]
       .map(([l,n,c])=>sbar(l,n,Math.max(1,rows.length),c)).join('');
-  $('iqhLangs').innerHTML=LANGS.map(d=>{const n=rows.filter(r=>(r.languages||[]).includes(d.k)).length;return `<span class="iqh-lang-chip">${esc(d.l)} <b>${n}</b></span>`;}).join('');
+  $('iqhLangs').innerHTML=LANGS.map(d=>{const n=rows.filter(r=>(r.languages||[]).includes(d.k)).length;return `<span class="iqh-lang-chip">${esc(t(d.i18n))} <b>${n}</b></span>`;}).join('');
 }
 function renderShare(){buildLinks();renderShareStats();renderShareCharts();ensureNotifyPanel();ensureLogoPanel();}
 
 /* ---------- export ---------- */
 function exportQueue(){
   const rows=queueRows();
-  if(!rows.length){toast('Nothing to export.','err');return;}
+  if(!rows.length){toast(t('inquiries.hub.exportEmptyToast'),'err');return;}
   const cell=v=>{const s=String(v??'');return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
   const head=['Received','Name','DOB','Age','Grade','School','Subjects','Center','Phone','Contact app','WeChat ID','Face-to-face','Callback','Languages','Source','Other center','Status','Managers emailed','Notes','Ref'];
   const lines=[head.join(',')];
@@ -1779,7 +1806,7 @@ function exportQueue(){
   const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Public_Inquiries_${todayIso()}.csv`;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-  toast(`⬇ Exported ${rows.length} submissions.`,'ok');
+  toast(t('inquiries.hub.exportCsvToast', { count: rows.length }),'ok');
 }
 
 /* ---------- init ---------- */

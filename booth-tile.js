@@ -6,8 +6,11 @@
 // ============================================================
 (function () {
   'use strict';
-  const TITLE = 'Booth Games Registration';
-  const DESC = 'Public sign-up forms with banner, grade rules, time slots, short links, QR posters & live reports · 攤位遊戲報名';
+  const isZh = () => String(document.documentElement.lang || localStorage.getItem('kumonLanguage') || '').toLowerCase().startsWith('zh');
+  const TITLE = () => isZh() ? '攤位遊戲報名' : 'Booth Games Registration';
+  const DESC = () => isZh()
+    ? '包含橫幅、年級規則、時段、短連結、QR 海報與即時報表的公開報名表'
+    : 'Public sign-up forms with banner, grade rules, time slots, short links, QR posters & live reports';
 
   function inject() {
     if (document.getElementById('boothGamesTile')) return;
@@ -52,11 +55,11 @@
       title = Array.from(tile.querySelectorAll('*')).find(n =>
         n.children.length === 0 && /ASHR/.test(n.textContent || ''));
     }
-    if (title) title.textContent = TITLE;
+    if (title) title.textContent = TITLE();
 
     // Description
     const desc = tile.querySelector('p, small, [class*="desc"]');
-    if (desc) desc.textContent = DESC;
+    if (desc) desc.textContent = DESC();
 
     src.parentNode.insertBefore(tile, src.nextSibling);
   }

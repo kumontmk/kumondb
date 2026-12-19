@@ -1,7 +1,15 @@
 import { auth, requireAuth, logout, db } from './auth.js';
 import { ref, update, remove, onValue, push } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { i18nReady, t, currentLanguage } from './notes-i18n.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    await i18nReady.catch(() => {});
+
+    const bodyEditor = document.getElementById('noteBodyInput');
+    if (bodyEditor) {
+        bodyEditor.setAttribute('data-placeholder', t('notes.bodyPlaceholder'));
+    }
+
     const isAuth = requireAuth();
     if (!isAuth) return;
 
@@ -14,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (storedUser) {
         const user = JSON.parse(storedUser);
-        document.getElementById('userInfo').textContent = `${user.name || user.email} Notes`;
+        document.getElementById('userInfo').textContent = t('notes.userNotesHeader', { name: user.name || user.email });
     }
 
     document.getElementById('logoutBtn')?.addEventListener('click', logout);
@@ -22,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentUserUid) {
         initNotesPage(currentUserUid);
     } else {
-        document.getElementById('notesGrid').innerHTML = '<div class="empty-state">⚠️ Could not load user session. Please refresh or log in again.</div>';
+        document.getElementById('notesGrid').innerHTML = `<div class="empty-state">${t('notes.sessionError')}</div>`;
     }
 });
 
@@ -59,7 +67,7 @@ function initNotesPage(uid) {
         form.reset();
         document.getElementById('noteId').value = '';
         document.getElementById('noteBodyInput').innerHTML = ''; // Clear rich text
-        document.getElementById('modalTitle').textContent = 'Add New Note';
+        document.getElementById('modalTitle').textContent = t('notes.modalAddTitle');
         openModal();
     });
 
@@ -76,18 +84,18 @@ function initNotesPage(uid) {
             document.getElementById('noteId').value = note.id;
             document.getElementById('noteTitleInput').value = note.title;
             document.getElementById('noteBodyInput').innerHTML = note.body; // Load HTML
-            document.getElementById('modalTitle').textContent = 'Edit Note';
+            document.getElementById('modalTitle').textContent = t('notes.modalEditTitle');
             closeViewModal();
             openModal();
         }
     });
 
     viewDeleteBtn.addEventListener('click', async () => {
-        if (confirm('Are you sure you want to delete this note?')) {
+        if (confirm(t('notes.confirmDelete'))) {
             try { 
                 await remove(ref(db, `notes/${uid}/${currentViewNoteId}`)); 
                 closeViewModal();
-            } catch (err) { alert('Failed to delete note.'); }
+            } catch (err) { alert(t('notes.deleteFailed')); }
         }
     });
 
@@ -106,11 +114,11 @@ function initNotesPage(uid) {
         tempDiv.innerHTML = body;
         const isBodyEmpty = !tempDiv.textContent.trim();
 
-        if (!title || isBodyEmpty) return alert('Please fill in both Title and Body.');
+        if (!title || isBodyEmpty) return alert(t('notes.fillRequired'));
 
         const saveBtn = document.getElementById('saveNoteBtn');
         saveBtn.disabled = true;
-        saveBtn.textContent = 'Saving...';
+        saveBtn.textContent = t('common.saving');
 
         const noteData = { title, body, updatedAt: new Date().toISOString() };
 
@@ -124,10 +132,10 @@ function initNotesPage(uid) {
             closeModal();
         } catch (err) {
             console.error('Error saving note:', err);
-            alert('Failed to save note.');
+            alert(t('notes.saveFailed'));
         } finally {
             saveBtn.disabled = false;
-            saveBtn.textContent = 'Save Note';
+            saveBtn.textContent = t('notes.saveNoteBtn');
         }
     });
 
@@ -142,23 +150,24 @@ function initNotesPage(uid) {
         currentNotesArray.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
 
         if (currentNotesArray.length === 0) {
-            notesGrid.innerHTML = '<div class="empty-state">📭 No notes yet. Click "Add New Note" to create your first one!</div>';
+            notesGrid.innerHTML = `<div class="empty-state">${escapeHtml(t('notes.emptyState'))}</div>`;
             return;
         }
 
+        const dateLocale = currentLanguage() === 'zh-TW' ? 'zh-TW' : 'en-US';
         currentNotesArray.forEach(note => {
             const card = document.createElement('div');
             card.className = 'note-card';
-            const updatedDate = new Date(note.updatedAt || note.createdAt).toLocaleString();
+            const updatedDate = new Date(note.updatedAt || note.createdAt).toLocaleString(dateLocale);
 
             // Note: We DO NOT escape note.body here because it contains HTML tags from the rich text editor
             card.innerHTML = `
                 <div class="note-title">${escapeHtml(note.title)}</div>
                 <div class="note-body">${note.body}</div>
-                <div class="note-meta">Last updated: ${escapeHtml(updatedDate)}</div>
+                <div class="note-meta">${escapeHtml(t('notes.lastUpdated', { date: updatedDate }))}</div>
                 <div class="note-actions">
-                    <button class="secondary edit-btn" data-id="${note.id}">✏️ Edit</button>
-                    <button class="danger delete-btn" data-id="${note.id}">🗑️ Delete</button>
+                    <button class="secondary edit-btn" data-id="${note.id}">${escapeHtml(t('notes.editBtn'))}</button>
+                    <button class="danger delete-btn" data-id="${note.id}">${escapeHtml(t('notes.deleteBtn'))}</button>
                 </div>
             `;
             
@@ -169,7 +178,7 @@ function initNotesPage(uid) {
                 
                 currentViewNoteId = note.id;
                 viewTitle.textContent = note.title;
-                viewMeta.textContent = `Last updated: ${updatedDate}`;
+                viewMeta.textContent = t('notes.lastUpdated', { date: updatedDate });
                 viewBody.innerHTML = note.body; // Render full HTML
                 openViewModal();
             });
@@ -186,7 +195,7 @@ function initNotesPage(uid) {
                     document.getElementById('noteId').value = note.id;
                     document.getElementById('noteTitleInput').value = note.title;
                     document.getElementById('noteBodyInput').innerHTML = note.body;
-                    document.getElementById('modalTitle').textContent = 'Edit Note';
+                    document.getElementById('modalTitle').textContent = t('notes.modalEditTitle');
                     openModal();
                 }
             });
@@ -195,9 +204,9 @@ function initNotesPage(uid) {
         document.querySelectorAll('.delete-btn').forEach(btn => {
             btn.addEventListener('click', async (e) => {
                 e.stopPropagation();
-                if (confirm('Are you sure you want to delete this note?')) {
+                if (confirm(t('notes.confirmDelete'))) {
                     try { await remove(ref(db, `notes/${uid}/${btn.dataset.id}`)); } 
-                    catch (err) { alert('Failed to delete note.'); }
+                    catch (err) { alert(t('notes.deleteFailed')); }
                 }
             });
         });

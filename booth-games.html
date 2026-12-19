@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Booth Games Registration - Kumon DB</title>
+<title data-i18n="boothGames.pageTitle">Booth Games Registration - Kumon DB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="booth-games.css">
@@ -11,53 +11,54 @@
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script type="module" src="booth-games-i18n.js"></script>
 <script type="module" src="booth-games.js"></script>
 </head>
 <body>
 
 <div id="page-loader">
   <div class="spinner"></div>
-  <p>Loading booth games… 載入中…</p>
+  <p data-i18n="boothGames.loading">Loading booth games…</p>
 </div>
 
 <header>
   <nav>
-    <a href="centers.html">← Centers</a>
+    <a href="centers.html" data-i18n="boothGames.header.backToCenters">← Centers</a>
   </nav>
-  <h1>🎪 Booth Games Registration</h1>
+  <h1 data-i18n="boothGames.header.title">🎪 Booth Games Registration</h1>
 </header>
 
 <main id="mainContent" class="dashboard hidden">
 
   <div class="event-bar">
-    <label for="eventSelect">Event 活動</label>
+    <label for="eventSelect" data-i18n="boothGames.eventBar.eventLabel">Event</label>
     <select id="eventSelect"></select>
-    <button id="newEventBtn" class="btn primary">＋ New Event</button>
-    <button id="demoBtn" class="btn ghost">✨ Sample</button>
+    <button id="newEventBtn" class="btn primary" data-i18n="boothGames.eventBar.newEvent">＋ New Event</button>
+    <button id="demoBtn" class="btn ghost" data-i18n="boothGames.eventBar.sample">✨ Sample</button>
     <span id="windowBadge" class="event-status"></span>
     <span class="spacer"></span>
-    <button id="dupEventBtn" class="btn ghost">⧉ Duplicate</button>
-    <button id="delEventBtn" class="btn ghost danger-ghost">🗑 Delete</button>
+    <button id="dupEventBtn" class="btn ghost" data-i18n="boothGames.eventBar.duplicate">⧉ Duplicate</button>
+    <button id="delEventBtn" class="btn ghost danger-ghost" data-i18n="boothGames.eventBar.delete">🗑 Delete</button>
   </div>
 
   <div id="emptyState" class="empty-hero hidden">
     <div class="empty-emoji">🎪</div>
-    <h2>No booth events yet</h2>
-    <p>Create your first sign-up form — banner, games, grade rules, time slots, a short public link and a QR poster. Reports update live as parents register.</p>
+    <h2 data-i18n="boothGames.empty.title">No booth events yet</h2>
+    <p data-i18n="boothGames.empty.desc">Create your first sign-up form — banner, games, grade rules, time slots, a short public link and a QR poster. Reports update live as parents register.</p>
     <div class="empty-actions">
-      <button id="emptyCreateBtn" class="btn primary big">＋ Create an event</button>
-      <button id="emptyDemoBtn" class="btn secondary big">✨ Try a sample event</button>
+      <button id="emptyCreateBtn" class="btn primary big" data-i18n="boothGames.empty.createBtn">＋ Create an event</button>
+      <button id="emptyDemoBtn" class="btn secondary big" data-i18n="boothGames.empty.demoBtn">✨ Try a sample event</button>
     </div>
   </div>
 
   <nav class="tabs" id="tabsBar">
-    <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
-    <button class="tab-btn" data-tab="regs">📋 Registrations</button>
-    <button class="tab-btn" data-tab="builder">🛠️ Form &amp; Games</button>
-    <button class="tab-btn" data-tab="results">🏆 Results 比賽成績</button>
-    <button class="tab-btn" data-tab="share">🔗 Share &amp; QR</button>
-    <button class="tab-btn" data-tab="checkin">🎟️ Check-in</button>
-    <button class="tab-btn" data-tab="followups">📞 Follow Ups 跟進</button>
+    <button class="tab-btn active" data-tab="dashboard" data-i18n="boothGames.tabs.dashboard">📊 Dashboard</button>
+    <button class="tab-btn" data-tab="regs" data-i18n="boothGames.tabs.regs">📋 Registrations</button>
+    <button class="tab-btn" data-tab="builder" data-i18n="boothGames.tabs.builder">🛠️ Form &amp; Games</button>
+    <button class="tab-btn" data-tab="results" data-i18n="boothGames.tabs.results">🏆 Results</button>
+    <button class="tab-btn" data-tab="share" data-i18n="boothGames.tabs.share">🔗 Share &amp; QR</button>
+    <button class="tab-btn" data-tab="checkin" data-i18n="boothGames.tabs.checkin">🎟️ Check-in</button>
+    <button class="tab-btn" data-tab="followups" data-i18n="boothGames.tabs.followups">📞 Follow Ups</button>
   </nav>
 
   <!-- ================= DASHBOARD ================= -->
@@ -66,38 +67,38 @@
 
     <div class="charts-grid">
       <div class="card chart-card wide">
-        <h3>📈 Submissions over time 每日報名</h3>
+        <h3 data-i18n="boothGames.dashboard.charts.timeline">📈 Submissions over time</h3>
         <div class="chart-box"><canvas id="chTimeline"></canvas></div>
       </div>
       <div class="card chart-card">
-        <h3>🎓 Grade distribution 年級分佈</h3>
+        <h3 data-i18n="boothGames.dashboard.charts.grades">🎓 Grade distribution</h3>
         <div class="chart-box"><canvas id="chGrades"></canvas></div>
       </div>
       <div class="card chart-card">
-        <h3>🎮 Game popularity 遊戲受歡迎程度</h3>
+        <h3 data-i18n="boothGames.dashboard.charts.games">🎮 Game popularity</h3>
         <div class="chart-box"><canvas id="chGames"></canvas></div>
       </div>
       <div class="card chart-card">
-        <h3>💡 Subject interest 科目興趣</h3>
+        <h3 data-i18n="boothGames.dashboard.charts.interests">💡 Subject interest</h3>
         <div class="chart-box"><canvas id="chInterests"></canvas></div>
       </div>
       <div class="card chart-card">
-        <h3>💬 Contact apps 聯絡方式</h3>
+        <h3 data-i18n="boothGames.dashboard.charts.apps">💬 Contact apps</h3>
         <div class="chart-box"><canvas id="chApps"></canvas></div>
       </div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <h3>🎟️ Slot occupancy 場次名額</h3>
-        <button id="rebuildCountsBtn" class="btn small secondary">🔧 Rebuild seat counts 重算名額</button>
+        <h3 data-i18n="boothGames.dashboard.occupancy.title">🎟️ Slot occupancy</h3>
+        <button id="rebuildCountsBtn" class="btn small secondary" data-i18n="boothGames.dashboard.occupancy.rebuildBtn">🔧 Rebuild seat counts</button>
       </div>
       <div id="countsSyncWarn" class="sync-warn hidden"></div>
       <div id="slotOccupancy"></div>
     </div>
 
     <div class="card">
-      <h3>🕒 Latest registrations 最新報名</h3>
+      <h3 data-i18n="boothGames.dashboard.recent.title">🕒 Latest registrations</h3>
       <div id="recentList"></div>
     </div>
   </section>
@@ -106,42 +107,42 @@
   <section id="tab-regs" class="tab-content">
     <div class="card">
       <div class="regs-toolbar">
-        <input id="regSearch" type="search" placeholder="🔎 Search name, school, phone, center… 搜尋">
-        <select id="regGameFilter"><option value="">All games 全部遊戲</option></select>
+        <input id="regSearch" type="search" data-i18n-placeholder="boothGames.regs.searchPlaceholder" placeholder="🔎 Search name, school, phone, center…">
+        <select id="regGameFilter"><option value="" data-i18n="boothGames.regs.allGames">All games</option></select>
         <select id="regBandFilter">
-          <option value="">All grades 全部年級</option>
-          <option value="K">Kindergarten 幼兒 (K)</option>
-          <option value="P">Primary 小學 (P)</option>
-          <option value="F">Secondary 中學 (F)</option>
+          <option value="" data-i18n="boothGames.regs.allGrades">All grades</option>
+          <option value="K" data-i18n="boothGames.regs.bandK">Kindergarten (K)</option>
+          <option value="P" data-i18n="boothGames.regs.bandP">Primary (P)</option>
+          <option value="F" data-i18n="boothGames.regs.bandF">Secondary (F)</option>
         </select>
         <select id="regCurrentFilter">
-          <option value="">All families 全部</option>
-          <option value="yes">Current students 現有學生</option>
-          <option value="no">Prospects 新客戶</option>
+          <option value="" data-i18n="boothGames.regs.allFamilies">All families</option>
+          <option value="yes" data-i18n="boothGames.regs.currentStudents">Current students</option>
+          <option value="no" data-i18n="boothGames.regs.prospects">Prospects</option>
         </select>
         <select id="regStatusFilter">
-          <option value="">All statuses 全部狀態</option>
-          <option value="registered">Registered 已報名</option>
-          <option value="attended">Attended 已出席</option>
+          <option value="" data-i18n="boothGames.regs.allStatuses">All statuses</option>
+          <option value="registered" data-i18n="boothGames.regs.statusRegistered">Registered</option>
+          <option value="attended" data-i18n="boothGames.regs.statusAttended">Attended</option>
         </select>
         <select id="regSort">
-          <option value="newest">Newest first 最新</option>
-          <option value="oldest">Oldest first 最舊</option>
-          <option value="id">ID 編號 (001 → 999)</option>
-          <option value="name">Name 姓名</option>
-          <option value="grade">Grade 年級</option>
-          <option value="age">Age 年齡</option>
+          <option value="newest" data-i18n="boothGames.regs.sortNewest">Newest first</option>
+          <option value="oldest" data-i18n="boothGames.regs.sortOldest">Oldest first</option>
+          <option value="id" data-i18n="boothGames.regs.sortId">ID (001 → 999)</option>
+          <option value="name" data-i18n="boothGames.regs.sortName">Name</option>
+          <option value="grade" data-i18n="boothGames.regs.sortGrade">Grade</option>
+          <option value="age" data-i18n="boothGames.regs.sortAge">Age</option>
         </select>
-        <button id="regClearFilters" class="btn ghost">✖ Clear</button>
-        <button id="exportRegsBtn" class="btn primary">📊 Export Excel</button>
+        <button id="regClearFilters" class="btn ghost" data-i18n="boothGames.regs.clearFilters">✖ Clear</button>
+        <button id="exportRegsBtn" class="btn primary" data-i18n="boothGames.regs.exportExcel">📊 Export Excel</button>
       </div>
 
       <div id="bulkBar" class="bulk-bar hidden">
         <span id="bulkCount"></span>
-        <button id="bulkAttendBtn" class="btn small primary">✓ Mark attended</button>
-        <button id="bulkExportBtn" class="btn small secondary">📊 Export selected</button>
-        <button id="bulkDeleteBtn" class="btn small danger">🗑 Delete</button>
-        <button id="bulkClearBtn" class="btn small ghost">Clear selection</button>
+        <button id="bulkAttendBtn" class="btn small primary" data-i18n="boothGames.regs.bulk.markAttended">✓ Mark attended</button>
+        <button id="bulkExportBtn" class="btn small secondary" data-i18n="boothGames.regs.bulk.exportSelected">📊 Export selected</button>
+        <button id="bulkDeleteBtn" class="btn small danger" data-i18n="boothGames.regs.bulk.delete">🗑 Delete</button>
+        <button id="bulkClearBtn" class="btn small ghost" data-i18n="boothGames.regs.bulk.clearSelection">Clear selection</button>
       </div>
 
       <div class="table-wrap">
@@ -149,14 +150,14 @@
           <thead>
             <tr>
               <th class="col-check"><input type="checkbox" id="checkAll"></th>
-              <th class="row-num" style="width:56px;">ID 編號</th>
-              <th>Student 學生</th>
-              <th>Contact 聯絡</th>
-              <th>Kumon 公文式</th>
-              <th>Games &amp; slots 遊戲場次</th>
-              <th>Submitted 提交</th>
-              <th>Status 狀態</th>
-              <th>Actions 操作</th>
+              <th class="row-num" style="width:56px;" data-i18n="boothGames.regs.table.id">ID</th>
+              <th data-i18n="boothGames.regs.table.student">Student</th>
+              <th data-i18n="boothGames.regs.table.contact">Contact</th>
+              <th data-i18n="boothGames.regs.table.kumon">Kumon</th>
+              <th data-i18n="boothGames.regs.table.gamesSlots">Games &amp; slots</th>
+              <th data-i18n="boothGames.regs.table.submitted">Submitted</th>
+              <th data-i18n="boothGames.regs.table.status">Status</th>
+              <th data-i18n="boothGames.regs.table.actions">Actions</th>
             </tr>
           </thead>
           <tbody id="regTableBody"></tbody>
@@ -164,7 +165,7 @@
       </div>
       <div id="regsEmpty" class="empty-block hidden">
         <div class="empty-emoji">🎟️</div>
-        <p>No registrations match. Share the public link to start collecting sign-ups!<br>未有報名紀錄 — 請先分享公開連結。</p>
+        <p data-i18n="boothGames.regs.table.empty">No registrations match. Share the public link to start collecting sign-ups!</p>
       </div>
       <div class="regs-foot"><span id="regCount"></span></div>
     </div>
@@ -172,68 +173,68 @@
 
   <!-- ================= BUILDER ================= -->
   <section id="tab-builder" class="tab-content">
-    <div id="builderNewHint" class="new-hint hidden">✏️ Creating a new event — fill in the details below, then press Save. Nothing is stored until you save.</div>
+    <div id="builderNewHint" class="new-hint hidden" data-i18n="boothGames.builder.newHint">✏️ Creating a new event — fill in the details below, then press Save. Nothing is stored until you save.</div>
 
     <div class="card">
-      <h3>🎫 Event details 活動資料</h3>
+      <h3 data-i18n="boothGames.builder.eventDetailsTitle">🎫 Event details</h3>
       <div class="form-grid settings-grid">
-        <div class="field"><label>Event title (English) 活動名稱</label><input id="bTitle" type="text" placeholder="e.g. Kumon Open Day — Booth Games"></div>
-        <div class="field"><label>Event title (Chinese) 中文名稱</label><input id="bTitleCn" type="text" placeholder="例：公文式開放日 · 攤位遊戲"></div>
-        <div class="field span2"><label>Description 簡介 (shown on the public form)</label><textarea id="bDesc" rows="2" placeholder="Join us for games… 歡迎參加攤位遊戲日…"></textarea></div>
+        <div class="field"><label data-i18n="boothGames.builder.titleEnLabel">Event title (English)</label><input id="bTitle" type="text" data-i18n-placeholder="boothGames.builder.titleEnPlaceholder" placeholder="e.g. Kumon Open Day — Booth Games"></div>
+        <div class="field"><label data-i18n="boothGames.builder.titleCnLabel">Event title (Chinese)</label><input id="bTitleCn" type="text" data-i18n-placeholder="boothGames.builder.titleCnPlaceholder" placeholder="e.g. 公文式開放日 · 攤位遊戲"></div>
+        <div class="field span2"><label data-i18n="boothGames.builder.descLabel">Description (shown on the public form)</label><textarea id="bDesc" rows="2" data-i18n-placeholder="boothGames.builder.descPlaceholder" placeholder="Join us for games, prizes and fun…"></textarea></div>
       </div>
 
       <div class="date-group">
-        <div class="date-group-title">📅 Event schedule 活動日期</div>
+        <div class="date-group-title" data-i18n="boothGames.builder.scheduleTitle">📅 Event schedule</div>
         <div class="form-grid settings-grid">
-          <div class="field"><label>Event start date 活動開始日期</label><input id="bEventStart" type="date"></div>
-          <div class="field"><label>Event end date 活動結束日期</label><input id="bEventEnd" type="date"></div>
-          <div class="field"><label>Event time text 活動時間</label><input id="bTimeText" type="text" placeholder="12:00 – 19:00"></div>
+          <div class="field"><label data-i18n="boothGames.builder.eventStartLabel">Event start date</label><input id="bEventStart" type="date"></div>
+          <div class="field"><label data-i18n="boothGames.builder.eventEndLabel">Event end date</label><input id="bEventEnd" type="date"></div>
+          <div class="field"><label data-i18n="boothGames.builder.timeTextLabel">Event time text</label><input id="bTimeText" type="text" data-i18n-placeholder="boothGames.builder.timeTextPlaceholder" placeholder="12:00 – 19:00"></div>
         </div>
       </div>
 
       <div class="date-group">
-        <div class="date-group-title">📝 Registration window 報名日期</div>
+        <div class="date-group-title" data-i18n="boothGames.builder.regWindowTitle">📝 Registration window</div>
         <div class="form-grid settings-grid">
-          <div class="field"><label>Registration opens 報名開始</label><input id="bRegStart" type="date"></div>
-          <div class="field"><label>Registration closes 報名截止</label><input id="bRegEnd" type="date"></div>
-          <div class="field"><label>Accepting registrations 接受報名</label>
-            <select id="bActive"><option value="true">Yes 是</option><option value="false">Paused 暫停</option></select>
+          <div class="field"><label data-i18n="boothGames.builder.regStartLabel">Registration opens</label><input id="bRegStart" type="date"></div>
+          <div class="field"><label data-i18n="boothGames.builder.regEndLabel">Registration closes</label><input id="bRegEnd" type="date"></div>
+          <div class="field"><label data-i18n="boothGames.builder.acceptingLabel">Accepting registrations</label>
+            <select id="bActive"><option value="true" data-i18n="boothGames.builder.acceptingYes">Yes</option><option value="false" data-i18n="boothGames.builder.acceptingPaused">Paused</option></select>
           </div>
         </div>
-        <p class="hint">These dates are independent of the event dates — parents can register before the event begins. 報名日期與活動日期獨立，家長可於活動開始前報名。</p>
+        <p class="hint" data-i18n="boothGames.builder.regWindowHint">These dates are independent of the event dates — parents can register before the event begins.</p>
       </div>
 
       <div class="form-grid settings-grid">
-        <div class="field span2"><label>Venue (English) 地點（英文）</label><input id="bVenueEn" type="text" placeholder="The Venetian Macao, Cotai Exhibition Hall A, Booth E03 &amp; F04"></div>
-        <div class="field span2"><label>Venue (Chinese) 地點（中文）</label><input id="bVenueCn" type="text" placeholder="威尼斯人金光會展展館A 展位E03、F04"></div>
+        <div class="field span2"><label data-i18n="boothGames.builder.venueEnLabel">Venue (English)</label><input id="bVenueEn" type="text" data-i18n-placeholder="boothGames.builder.venueEnPlaceholder" placeholder="The Venetian Macao, Cotai Exhibition Hall A, Booth E03 &amp; F04"></div>
+        <div class="field span2"><label data-i18n="boothGames.builder.venueCnLabel">Venue (Chinese)</label><input id="bVenueCn" type="text" data-i18n-placeholder="boothGames.builder.venueCnPlaceholder" placeholder="威尼斯人金光會展展館A 展位E03、F04"></div>
       </div>
     </div>
 
     <div class="card">
-      <h3>🖼️ Banner 橫額</h3>
+      <h3 data-i18n="boothGames.builder.bannerTitle">🖼️ Banner</h3>
       <div id="bannerPreview" class="banner-preview"></div>
       <div class="banner-tools">
-        <label class="btn secondary file-btn">📁 Upload image<input id="bannerFile" type="file" accept="image/*" hidden></label>
-        <button id="bannerRemove" class="btn ghost">✖ Remove image</button>
-        <span class="hint">Uploads are auto-resized &amp; compressed. Or pick a gradient below 或選擇漸層底色：</span>
+        <label class="btn secondary file-btn"><span data-i18n="boothGames.builder.uploadImage">📁 Upload image</span><input id="bannerFile" type="file" accept="image/*" hidden></label>
+        <button id="bannerRemove" class="btn ghost" data-i18n="boothGames.builder.removeImage">✖ Remove image</button>
+        <span class="hint" data-i18n="boothGames.builder.bannerHint">Uploads are auto-resized &amp; compressed. Or pick a gradient below:</span>
       </div>
       <div id="presetRow" class="preset-row"></div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <h3>🎮 Games &amp; time slots 遊戲與時段</h3>
-        <button id="addGameBtn" class="btn primary">＋ Add game</button>
+        <h3 data-i18n="boothGames.builder.gamesTitle">🎮 Games &amp; time slots</h3>
+        <button id="addGameBtn" class="btn primary" data-i18n="boothGames.builder.addGameBtn">＋ Add game</button>
       </div>
-      <p class="hint">Set a grade range per game (e.g. P1–P6). The public form locks games outside the child's grade. Each slot has its own date and capacity 每場次可設日期及名額上限。</p>
+      <p class="hint" data-i18n="boothGames.builder.gamesHint">Set a grade range per game (e.g. P1–P6). The public form locks games outside the child's grade. Each slot has its own date and capacity.</p>
       <div id="gamesList"></div>
     </div>
 
     <div class="save-bar" id="saveBar">
-      <span id="draftChip" class="draft-chip hidden">● Unsaved draft 未儲存</span>
+      <span id="draftChip" class="draft-chip hidden" data-i18n="boothGames.builder.saveBar.unsavedDraft">● Unsaved draft</span>
       <span class="spacer"></span>
-      <button id="cancelDraftBtn" class="btn secondary">✖ Cancel</button>
-      <button id="saveEventBtn" class="btn primary big">💾 Save event</button>
+      <button id="cancelDraftBtn" class="btn secondary" data-i18n="boothGames.builder.saveBar.cancelBtn">✖ Cancel</button>
+      <button id="saveEventBtn" class="btn primary big" data-i18n="boothGames.builder.saveBar.saveBtn">💾 Save event</button>
     </div>
   </section>
 
@@ -241,27 +242,27 @@
   <section id="tab-share" class="tab-content">
     <div class="share-grid">
       <div class="card">
-        <h3>🔗 Public link 公開連結</h3>
-        <div class="link-box"><code id="publicUrl">—</code><button id="copyLinkBtn" class="btn small primary">📋 Copy</button></div>
+        <h3 data-i18n="boothGames.share.publicLinkTitle">🔗 Public link</h3>
+        <div class="link-box"><code id="publicUrl">—</code><button id="copyLinkBtn" class="btn small primary" data-i18n="boothGames.share.copyBtn">📋 Copy</button></div>
         <div class="share-actions">
-          <button id="waShareBtn" class="btn secondary">💬 WhatsApp</button>
-          <button id="openLinkBtn" class="btn ghost">↗ Open preview</button>
+          <button id="waShareBtn" class="btn secondary" data-i18n="boothGames.share.whatsappBtn">💬 WhatsApp</button>
+          <button id="openLinkBtn" class="btn ghost" data-i18n="boothGames.share.openPreviewBtn">↗ Open preview</button>
         </div>
         <div class="code-row">
-          <label>Short code 短代碼</label>
+          <label data-i18n="boothGames.share.shortCodeLabel">Short code</label>
           <input id="customCode" type="text" maxlength="14" spellcheck="false">
-          <button id="applyCodeBtn" class="btn small secondary">Apply</button>
-          <button id="regenCodeBtn" class="btn small ghost">♻️ Random</button>
+          <button id="applyCodeBtn" class="btn small secondary" data-i18n="boothGames.share.applyBtn">Apply</button>
+          <button id="regenCodeBtn" class="btn small ghost" data-i18n="boothGames.share.randomBtn">♻️ Random</button>
         </div>
         <div class="toggle-row">
           <label class="switch"><input type="checkbox" id="activeToggle"><span class="slider"></span></label>
-          <span>Accepting registrations 接受報名</span>
+          <span data-i18n="boothGames.share.acceptingLabel">Accepting registrations</span>
         </div>
         <div id="shareWindowState" class="window-state"></div>
       </div>
 
       <div class="card qr-card">
-        <h3>📱 QR code 二維碼</h3>
+        <h3 data-i18n="boothGames.share.qrTitle">📱 QR code</h3>
         <div id="qrPreview" class="qr-preview"></div>
         <div class="qr-tools">
           <select id="qrSize">
@@ -269,10 +270,10 @@
             <option value="768" selected>768 px</option>
             <option value="1024">1024 px</option>
           </select>
-          <button id="dlQrBtn" class="btn secondary">⬇ QR PNG</button>
-          <button id="dlPosterBtn" class="btn primary">⬇ Poster PNG</button>
+          <button id="dlQrBtn" class="btn secondary" data-i18n="boothGames.share.dlQrBtn">⬇ QR PNG</button>
+          <button id="dlPosterBtn" class="btn primary" data-i18n="boothGames.share.dlPosterBtn">⬇ Poster PNG</button>
         </div>
-        <p class="hint">Poster includes your banner, event title, QR and registration dates — ready to print or send. 海報包含橫額、名稱、二維碼及報名日期。</p>
+        <p class="hint" data-i18n="boothGames.share.posterHint">Poster includes your banner, event title, QR and registration dates — ready to print or send.</p>
       </div>
     </div>
   </section>
@@ -280,175 +281,175 @@
   <!-- ================= CHECK-IN (QR only) ================= -->
   <section id="tab-checkin" class="tab-content">
     <div class="card">
-      <h3>📷 Scan to check in 掃描報到</h3>
-      <p class="hint">Scan the QR on the participant's confirmation screen. A USB scanner also works — just scan, no clicking. 掃描參加者確認畫面上的 QR 即可報到；USB 掃描槍亦可直接掃描。</p>
+      <h3 data-i18n="boothGames.checkin.scanTitle">📷 Scan to check in</h3>
+      <p class="hint" data-i18n="boothGames.checkin.scanHint">Scan the QR on the participant's confirmation screen. A USB scanner also works — just scan, no clicking.</p>
       <input id="checkinInput" class="ci-scan-catch" type="text" inputmode="none" autocomplete="off" spellcheck="false" tabindex="-1" aria-hidden="true">
       <div class="ci-scan-actions">
-        <button id="checkinCameraBtn" class="btn primary big">📷 Scan QR 掃描二維碼</button>
+        <button id="checkinCameraBtn" class="btn primary big" data-i18n="boothGames.checkin.scanBtn">📷 Scan QR</button>
       </div>
       <div id="checkinResult" class="checkin-result"></div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <h3>✅ Arrivals by slot 各場次報到</h3>
+        <h3 data-i18n="boothGames.checkin.arrivalsTitle">✅ Arrivals by slot</h3>
         <span id="checkinTotals" class="hint"></span>
       </div>
       <div id="checkinSlots"></div>
     </div>
 
     <div class="card">
-      <h3>🕒 Recent activity 最近紀錄</h3>
+      <h3 data-i18n="boothGames.checkin.recentTitle">🕒 Recent activity</h3>
       <div id="checkinLog" class="ci-log"></div>
     </div>
   </section>
 
-  <!-- 🏆 RESULTS TAB 比賽成績 -->
+  <!-- 🏆 RESULTS TAB -->
 <section id="tab-results" class="tab-content">
   <div class="card">
     <div class="card-head">
-      <h3>🏆 Competition results 比賽成績 <span class="rt-live">● LIVE 即時</span></h3>
+      <h3><span data-i18n="boothGames.results.title">🏆 Competition results</span> <span class="rt-live" data-i18n="boothGames.results.liveBadge">● LIVE</span></h3>
       <div class="rt-actions">
-        <button type="button" class="btn secondary small" id="rtCopyBtn">📋 Copy summary 複製摘要</button>
+        <button type="button" class="btn secondary small" id="rtCopyBtn" data-i18n="boothGames.results.copySummaryBtn">📋 Copy summary</button>
         <div class="rt-export-stack">
-          <button type="button" class="btn secondary small" id="rtExportBtn">📊 Export Excel 匯出</button>
-          <button type="button" class="btn small rt-winners-btn" id="rtWinnersBtn">🥇 Winners only 只匯出得獎者 <span class="rt-winners-count" id="rtWinnersCount">0</span></button>
+          <button type="button" class="btn secondary small" id="rtExportBtn" data-i18n="boothGames.results.exportBtn">📊 Export Excel</button>
+          <button type="button" class="btn small rt-winners-btn" id="rtWinnersBtn"><span data-i18n="boothGames.results.winnersOnlyBtn">🥇 Winners only</span> <span class="rt-winners-count" id="rtWinnersCount">0</span></button>
         </div>
-        <button type="button" class="btn primary small" id="rtPrintBtn">🖨️ Award sheets 列印得獎表</button>
+        <button type="button" class="btn primary small" id="rtPrintBtn" data-i18n="boothGames.results.printBtn">🖨️ Award sheets</button>
       </div>
     </div>
     <div class="rt-controls">
-      <input type="search" id="rtSearch" placeholder="🔍 Search student, school or ID 搜尋學生、學校或編號…  ( / )">
-      <select id="rtDepth" title="Ranking depth 顯示名次">
-        <option value="1">🥇 Winner only 只顯示冠軍</option>
-        <option value="3" selected>🏅 Podium · Top 3 前三名</option>
-        <option value="5">Top 5 前五名</option>
-        <option value="10">Top 10 前十名</option>
-        <option value="all">All results 全部</option>
+      <input type="search" id="rtSearch" data-i18n-placeholder="boothGames.results.searchPlaceholder" placeholder="🔍 Search student, school or ID…  ( / )">
+      <select id="rtDepth" data-i18n-title="boothGames.results.depthTitle" title="Ranking depth">
+        <option value="1" data-i18n="boothGames.results.depth1">🥇 Winner only</option>
+        <option value="3" selected data-i18n="boothGames.results.depth3">🏅 Podium · Top 3</option>
+        <option value="5" data-i18n="boothGames.results.depth5">Top 5</option>
+        <option value="10" data-i18n="boothGames.results.depth10">Top 10</option>
+        <option value="all" data-i18n="boothGames.results.depthAll">All results</option>
       </select>
-      <label class="rt-toggle"><input type="checkbox" id="rtAttended"> ✅ Attended only 只計已出席</label>
+      <label class="rt-toggle"><input type="checkbox" id="rtAttended"> <span data-i18n="boothGames.results.attendedOnly">✅ Attended only</span></label>
       <span class="spacer"></span>
       <div class="rt-stats" id="rtStats"></div>
     </div>
-    <p class="hint">Ranked by fastest recorded time within each grade category — equal times share the medal. Click any row to open the student record. 以各年級組別最快時間排名，同時間並列；按任何一行可開啟學生紀錄。</p>
+    <p class="hint" data-i18n="boothGames.results.hint">Ranked by fastest recorded time within each grade category — equal times share the medal. Click any row to open the student record.</p>
   </div>
   <div id="rtGames"></div>
 </section>
-<!-- 📞 FOLLOW UPS TAB 學生跟進 -->
+<!-- 📞 FOLLOW UPS TAB -->
 <section id="tab-followups" class="tab-content">
   <div class="card">
     <div class="card-head">
-      <h3>📞 Follow-ups 學生跟進</h3>
+      <h3 data-i18n="boothGames.followups.title">📞 Follow-ups</h3>
       <div class="fu-actions">
-        <button type="button" class="btn secondary small" id="fuCopyCallsBtn">📋 Copy call list 複製致電名單</button>
-        <button type="button" class="btn primary small" id="fuExportBtn">📊 Export Excel 匯出</button>
+        <button type="button" class="btn secondary small" id="fuCopyCallsBtn" data-i18n="boothGames.followups.copyCallsBtn">📋 Copy call list</button>
+        <button type="button" class="btn primary small" id="fuExportBtn" data-i18n="boothGames.followups.exportBtn">📊 Export Excel</button>
       </div>
     </div>
     <div class="fu-stats" id="fuStats"></div>
     <div class="regs-toolbar">
-      <input type="search" id="fuSearch" placeholder="🔍 Search name, school, phone or ID 搜尋姓名、學校、電話或編號…">
+      <input type="search" id="fuSearch" data-i18n-placeholder="boothGames.followups.searchPlaceholder" placeholder="🔍 Search name, school, phone or ID…">
       <select id="fuGroupFilter">
-        <option value="">All groups 全部群組</option>
-        <option value="none">— Not in group 未加群組</option>
-        <option value="wechat">💬 WeChat group</option>
-        <option value="whatsapp">📱 WhatsApp group</option>
+        <option value="" data-i18n="boothGames.followups.allGroups">All groups</option>
+        <option value="none" data-i18n="boothGames.followups.groupNone">— Not in group</option>
+        <option value="wechat" data-i18n="boothGames.followups.groupWeChat">💬 WeChat group</option>
+        <option value="whatsapp" data-i18n="boothGames.followups.groupWhatsApp">📱 WhatsApp group</option>
       </select>
       <select id="fuEnrolledFilter">
-        <option value="">Enrolled: all 報讀全部</option>
-        <option value="yes">✅ Enrolled 已報讀</option>
-        <option value="no">❌ Not enrolled 未報讀</option>
+        <option value="" data-i18n="boothGames.followups.enrolledAll">Enrolled: all</option>
+        <option value="yes" data-i18n="boothGames.followups.enrolledYes">✅ Enrolled</option>
+        <option value="no" data-i18n="boothGames.followups.enrolledNo">❌ Not enrolled</option>
       </select>
       <select id="fuDtFilter">
-        <option value="">DT: all 全部</option>
-        <option value="taken">📝 DT taken 已測</option>
-        <option value="none">No DT 未測</option>
-        <option value="pending">⏳ Pending send 待傳送</option>
-        <option value="sent">✅ Sent to record 已傳送</option>
+        <option value="" data-i18n="boothGames.followups.dtAll">DT: all</option>
+        <option value="taken" data-i18n="boothGames.followups.dtTaken">📝 DT taken</option>
+        <option value="none" data-i18n="boothGames.followups.dtNone">No DT</option>
+        <option value="pending" data-i18n="boothGames.followups.dtPending">⏳ Pending send</option>
+        <option value="sent" data-i18n="boothGames.followups.dtSent">✅ Sent to record</option>
       </select>
       <select id="fuCurrentFilter">
-        <option value="">All families 全部</option>
-        <option value="yes">Current students 現有學生</option>
-        <option value="no">Prospects 新客戶</option>
+        <option value="" data-i18n="boothGames.followups.allFamilies">All families</option>
+        <option value="yes" data-i18n="boothGames.followups.currentStudents">Current students</option>
+        <option value="no" data-i18n="boothGames.followups.prospects">Prospects</option>
       </select>
       <select id="fuAppFilter">
-        <option value="">All apps 全部</option>
-        <option value="wechat">💬 WeChat</option>
-        <option value="whatsapp">📱 WhatsApp</option>
-        <option value="none">No app 沒有</option>
+        <option value="" data-i18n="boothGames.followups.allApps">All apps</option>
+        <option value="wechat" data-i18n="boothGames.followups.appWeChat">💬 WeChat</option>
+        <option value="whatsapp" data-i18n="boothGames.followups.appWhatsApp">📱 WhatsApp</option>
+        <option value="none" data-i18n="boothGames.followups.appNone">No app</option>
       </select>
       <select id="fuSort">
-        <option value="newest">Newest first 最新</option>
-        <option value="name">Name 姓名</option>
-        <option value="grade">Grade 年級</option>
-        <option value="age">Age 年齡</option>
-        <option value="id">ID 編號 (001 → 999)</option>
+        <option value="newest" data-i18n="boothGames.followups.sortNewest">Newest first</option>
+        <option value="name" data-i18n="boothGames.followups.sortName">Name</option>
+        <option value="grade" data-i18n="boothGames.followups.sortGrade">Grade</option>
+        <option value="age" data-i18n="boothGames.followups.sortAge">Age</option>
+        <option value="id" data-i18n="boothGames.followups.sortId">ID (001 → 999)</option>
       </select>
-      <button type="button" class="btn ghost small" id="fuClearFilters">✖ Clear 清除</button>
+      <button type="button" class="btn ghost small" id="fuClearFilters" data-i18n="boothGames.followups.clearFilters">✖ Clear</button>
     </div>
     <div class="bulk-bar hidden" id="fuBulkBar">
-      <span id="fuBulkCount">0 selected 已選</span>
-      <button type="button" class="btn-small secondary" id="fuBulkGroupNone">— No group 未加</button>
-      <button type="button" class="btn-small secondary" id="fuBulkGroupWeChat">💬 WeChat group</button>
-      <button type="button" class="btn-small secondary" id="fuBulkGroupWhatsApp">📱 WhatsApp group</button>
-      <button type="button" class="btn-small secondary" id="fuBulkEnrollYes">✅ Enrolled 已報讀</button>
-      <button type="button" class="btn-small secondary" id="fuBulkEnrollNo">❌ Not enrolled 未報讀</button>
-      <button type="button" class="btn-small primary" id="fuBulkExportBtn">📊 Export selected</button>
-      <button type="button" class="btn-small danger" id="fuBulkClearBtn">Clear selection</button>
+      <span id="fuBulkCount">0 selected</span>
+      <button type="button" class="btn-small secondary" id="fuBulkGroupNone" data-i18n="boothGames.followups.bulk.groupNone">— No group</button>
+      <button type="button" class="btn-small secondary" id="fuBulkGroupWeChat" data-i18n="boothGames.followups.bulk.groupWeChat">💬 WeChat group</button>
+      <button type="button" class="btn-small secondary" id="fuBulkGroupWhatsApp" data-i18n="boothGames.followups.bulk.groupWhatsApp">📱 WhatsApp group</button>
+      <button type="button" class="btn-small secondary" id="fuBulkEnrollYes" data-i18n="boothGames.followups.bulk.enrollYes">✅ Enrolled</button>
+      <button type="button" class="btn-small secondary" id="fuBulkEnrollNo" data-i18n="boothGames.followups.bulk.enrollNo">❌ Not enrolled</button>
+      <button type="button" class="btn-small primary" id="fuBulkExportBtn" data-i18n="boothGames.followups.bulk.exportSelected">📊 Export selected</button>
+      <button type="button" class="btn-small danger" id="fuBulkClearBtn" data-i18n="boothGames.followups.bulk.clearSelection">Clear selection</button>
     </div>
     <div class="table-wrap">
       <table class="data-table fu-table">
         <thead>
           <tr>
             <th class="col-check"><input type="checkbox" id="fuCheckAll"></th>
-            <th>ID 編號</th>
-            <th>Name 姓名</th>
-            <th>Grade 年級</th>
-            <th>School 學校</th>
-            <th>Age 年齡</th>
-            <th>Phone 電話</th>
-            <th>App 聯絡</th>
-            <th>Kumon 公文式</th>
-            <th>DT 診斷測試</th>
-            <th>Group 已加群組</th>
-            <th>Enrolled 報讀</th>
+            <th data-i18n="boothGames.followups.table.id">ID</th>
+            <th data-i18n="boothGames.followups.table.name">Name</th>
+            <th data-i18n="boothGames.followups.table.grade">Grade</th>
+            <th data-i18n="boothGames.followups.table.school">School</th>
+            <th data-i18n="boothGames.followups.table.age">Age</th>
+            <th data-i18n="boothGames.followups.table.phone">Phone</th>
+            <th data-i18n="boothGames.followups.table.app">App</th>
+            <th data-i18n="boothGames.followups.table.kumon">Kumon</th>
+            <th data-i18n="boothGames.followups.table.dt">DT</th>
+            <th data-i18n="boothGames.followups.table.group">Group</th>
+            <th data-i18n="boothGames.followups.table.enrolled">Enrolled</th>
             <th></th>
           </tr>
         </thead>
         <tbody id="fuTableBody"></tbody>
       </table>
     </div>
-    <div class="empty-block hidden" id="fuEmpty">📞 No students match. Share the public link or add students manually. 沒有符合的學生 — 請分享公開連結或手動登記。</div>
+    <div class="empty-block hidden" id="fuEmpty" data-i18n="boothGames.followups.table.empty">📞 No students match. Share the public link or add students manually.</div>
     <div class="regs-foot" id="fuCount"></div>
-    <p class="hint">Group and Enrolled changes are staged until you press 💾 Save — nothing is written before that. Click any row to open the full record (DTs, contact, games). 群組及報讀變更需按「儲存」才生效；按任何一行可開啟完整紀錄。</p>
+    <p class="hint" data-i18n="boothGames.followups.table.hint">Group and Enrolled changes are staged until you press 💾 Save — nothing is written before that. Click any row to open the full record (DTs, contact, games).</p>
   </div>
   <div class="save-bar hidden" id="fuSaveBar">
-    <span class="draft-chip" id="fuDirtyChip">● 0 unsaved 未儲存</span>
+    <span class="draft-chip" id="fuDirtyChip">● 0 unsaved</span>
     <span class="spacer"></span>
-    <button type="button" class="btn ghost" id="fuDiscardBtn">✖ Discard 放棄</button>
-    <button type="button" class="btn primary" id="fuSaveBtn">💾 Save follow-ups 儲存跟進</button>
+    <button type="button" class="btn ghost" id="fuDiscardBtn" data-i18n="boothGames.followups.saveBar.discardBtn">✖ Discard</button>
+    <button type="button" class="btn primary" id="fuSaveBtn" data-i18n="boothGames.followups.saveBar.saveBtn">💾 Save follow-ups</button>
   </div>
 </section>
 </main>
 
 <!-- ================= DETAIL DRAWER ================= -->
 <div id="drawerScrim" class="drawer-scrim hidden"></div>
-<aside id="regDrawer" class="drawer hidden" aria-label="Registration details">
+<aside id="regDrawer" class="drawer hidden" data-i18n-aria-label="boothGames.drawer.ariaLabel" aria-label="Registration details">
   <div class="drawer-head">
-    <h3 id="drawerTitle">Registration</h3>
+    <h3 id="drawerTitle" data-i18n="boothGames.drawer.defaultTitle">Registration</h3>
     <button id="drawerClose" class="close-btn" type="button">×</button>
   </div>
   <div id="drawerBody" class="drawer-body"></div>
   <div class="drawer-actions">
     <button id="drawerAttendBtn" class="btn primary"></button>
-    <button id="drawerDeleteBtn" class="btn danger">🗑 Delete</button>
+    <button id="drawerDeleteBtn" class="btn danger" data-i18n="boothGames.drawer.deleteBtn">🗑 Delete</button>
   </div>
 </aside>
 
 <div id="ciCameraModal" class="modal hidden">
   <div class="modal-box">
-    <h3>📷 Scan registration QR 掃描報名 QR</h3>
+    <h3 data-i18n="boothGames.checkin.cameraModalTitle">📷 Scan registration QR</h3>
     <div id="ciCameraReader"></div>
-    <div class="modal-actions"><button id="ciCameraClose" class="btn secondary">✖ Close 關閉</button></div>
+    <div class="modal-actions"><button id="ciCameraClose" class="btn secondary" data-i18n="boothGames.checkin.cameraCloseBtn">✖ Close</button></div>
   </div>
 </div>
 

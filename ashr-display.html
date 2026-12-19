@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ASHR Display — Kumon DB</title>
+<title data-i18n="display.docTitle">ASHR Display — Kumon DB</title>
 <link rel="stylesheet" href="ashr-stage.css">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -29,10 +29,11 @@
 </head>
 <body>
   <div id="stageHost"></div>
-  <div id="connDot" class="disp-ui disp-conn" title="Live connection"></div>
-  <button id="soundBtn" class="disp-ui disp-sound">🔊 Tap once to enable sound</button>
-  <button id="fsBtn" class="disp-ui disp-fs" title="Fullscreen (F)">⛶</button>
+  <div id="connDot" class="disp-ui disp-conn" title="Live connection" data-i18n-title="display.connTitle"></div>
+  <button id="soundBtn" class="disp-ui disp-sound" data-i18n="display.enableSound">🔊 Tap once to enable sound</button>
+  <button id="fsBtn" class="disp-ui disp-fs" title="Fullscreen (F)" data-i18n-title="display.fullscreenTitle">⛶</button>
 
+  <script type="module" src="ashr-i18n.js"></script>
   <script type="module" src="ashr-display.js"></script>
 </body>
 </html>

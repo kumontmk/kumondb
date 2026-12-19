@@ -83,7 +83,7 @@ let activeTagFilter = null;  // tag used to filter the list view
    I18N SPECIFIC HOOKS
 ========================================= */
 function applyAnnouncementSpecificI18n() {
-  document.documentElement.lang = currentLanguage;
+  document.documentElement.lang = currentLanguage();
   document.title = t('documentTitle');
   if (quill) quill.root.dataset.placeholder = t('announcementDetails');
 
@@ -136,7 +136,7 @@ function formatDate(value) {
   if (!value) return '';
   const date = new Date(value);
   if (isNaN(date.getTime())) return String(value);
-  const locale = currentLanguage === 'zh-TW' ? 'zh-TW' : 'en-US';
+  const locale = currentLanguage() === 'zh-TW' ? 'zh-TW' : 'en-US';
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
   }).format(date);
@@ -320,7 +320,7 @@ async function canManageBulletin(user, userData) {
 function ensureEditor() {
   if (quill) return true;
   if (!window.Quill) {
-    alert('Rich text editor failed to load.');
+    alert(t('editorLoadFailed'));
     return false;
   }
   quill = new Quill('#editor', {
@@ -350,7 +350,7 @@ function ensureEditor() {
 function renderModalChips() {
   if (!tagChips) return;
   tagChips.innerHTML = modalTags.map((tag, i) =>
-    `<span class="tag-pill ${tagColorClass(tag)}">#${escapeHtml(tag)}<button type="button" class="tag-remove" data-index="${i}" aria-label="Remove tag">×</button></span>`
+    `<span class="tag-pill ${tagColorClass(tag)}">#${escapeHtml(tag)}<button type="button" class="tag-remove" data-index="${i}" aria-label="${escapeHtml(t('removeTag'))}">×</button></span>`
   ).join('');
 }
 
@@ -674,7 +674,7 @@ async function saveAnnouncement(e) {
 
     saveAnnouncementBtn.disabled = true;
     const originalBtnText = saveAnnouncementBtn.textContent;
-    saveAnnouncementBtn.textContent = 'Processing images...'; // Feedback for user
+    saveAnnouncementBtn.textContent = t('processingImages'); // Feedback for user
 
     try {
         // 1. Compress Base64 images to <= 100KB

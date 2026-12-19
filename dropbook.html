@@ -35,15 +35,15 @@
     <div id="mainContent" class="form-container hidden">
         <div class="controls">
             <!-- 📱 Segmented status filter (drives the hidden select used by existing JS) -->
-            <div class="segmented" id="statusSegmented" aria-label="Status filter">
+            <div class="segmented" id="statusSegmented" data-i18n-aria-label="dropbook.statusFilterAria" aria-label="Status filter">
                 <button type="button" class="segment active" data-value="all" data-i18n="dropbook.allDropPause">All (Drop &amp; Pause)</button>
                 <button type="button" class="segment" data-value="drop" data-i18n="dropbook.dropOnly">Drop Only</button>
                 <button type="button" class="segment" data-value="pause" data-i18n="dropbook.pauseOnly">Pause Only</button>
             </div>
             <select id="filterStatus" class="hidden" aria-hidden="true">
-                <option value="all">All</option>
-                <option value="drop">Drop</option>
-                <option value="pause">Pause</option>
+                <option value="all" data-i18n="dropbook.filterAll">All</option>
+                <option value="drop" data-i18n="dropbook.drop">Drop</option>
+                <option value="pause" data-i18n="dropbook.pause">Pause</option>
             </select>
 
             <!-- View Mode Controls -->
@@ -71,7 +71,7 @@
             </div>
 
             <!-- Add Request Button (desktop pill / mobile FAB) -->
-            <button id="addRequestBtn" class="add-request-btn" aria-label="Add Request">
+            <button id="addRequestBtn" class="add-request-btn" data-i18n-aria-label="dropbook.addRequestAria" aria-label="Add Request">
                 <span class="fab-icon" aria-hidden="true">＋</span>
                 <span class="fab-text" data-i18n="dropbook.addRequest">➕ Add Request</span>
             </button>

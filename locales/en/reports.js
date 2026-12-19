@@ -53,10 +53,19 @@ export default {
     searchLabel: '🔍 Search Student',
     searchPlaceholder: 'Name, pinyin or student no…',
     clearSearch: 'Clear search',
-    noSearchResults: 'No students match “{query}” in {month}.',
+    noSearchResults: 'No students match “{{query}}” in {{month}}.',
     removeATTitle: '🗑️ Remove AT',
     remove: 'Remove',
-    confirmSaveTitle: 'Are you sure?',
+    confirmDefaultTitle: 'Are you sure?',
+    confirmDefaultOk: 'Confirm',
+    confirmSaveTitle: '💾 Save Changes',
     save: 'Save',
+    subjMath: 'Math',
+    subjChinese: 'Chinese',
+    subjChineseTrad: 'Chinese (Trad)',
+    subjChineseSimp: 'Chinese (Simp)',
+    subjEnglishErp: 'English ERP',
+    subjEnglishEfl: 'English EFL',
+    subjPencil: 'ZI/ZII Pencil'
   }
 };

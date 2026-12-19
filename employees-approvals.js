@@ -14,6 +14,9 @@ import {
   getAuth,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t, currentLanguage } from './employees-i18n.js';
+
+await i18nReady.catch(() => {});
 
 const auth = getAuth();
 const MASTER_ADMIN_EMAIL = 'kumonchamps@gmail.com';
@@ -83,28 +86,52 @@ function isToday(value) {
 }
 
 function daysWaiting(value) {
-  const t = ms(value);
-  if (!t) return 0;
-  return Math.floor((Date.now() - t) / 86400000);
+  const ts = ms(value);
+  if (!ts) return 0;
+  return Math.floor((Date.now() - ts) / 86400000);
 }
 
 function timeAgo(value) {
-  const t = ms(value);
-  if (!t) return '—';
-  const mins = Math.floor((Date.now() - t) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  const ts = ms(value);
+  if (!ts) return '—';
+  const mins = Math.floor((Date.now() - ts) / 60000);
+  if (mins < 1) return t('emp.approvals.timeJustNow');
+  if (mins < 60) return t('emp.approvals.timeMinsAgo', { mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return t('emp.approvals.timeHrsAgo', { hrs });
   const days = Math.floor(hrs / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(t).toLocaleDateString();
+  if (days < 30) return t('emp.approvals.timeDaysAgo', { days });
+  return new Date(ts).toLocaleDateString(currentLanguage());
 }
 
 function exactTime(value) {
   const d = new Date(value);
   if (isNaN(d.getTime())) return '';
-  return d.toLocaleString();
+  return d.toLocaleString(currentLanguage());
+}
+
+const KNOWN_ROLE_KEYS = new Set([
+  'English Teacher',
+  'Math Teacher',
+  'Chinese Teacher',
+  'Tutorial Teacher',
+  'Admin',
+  'Manager',
+  'Master Admin',
+  'Custodian'
+]);
+
+function translatePosition(pos) {
+  const trimmed = String(pos || '').trim();
+  if (!trimmed) return '';
+  return KNOWN_ROLE_KEYS.has(trimmed) ? t(`emp.roles.${trimmed}`) : trimmed;
+}
+
+function formatPositionsDisplay(positionsArr, fallbackStr) {
+  const list = positionsArr.length
+    ? positionsArr
+    : String(fallbackStr || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return list.map(translatePosition).filter(Boolean).join(', ');
 }
 
 function getPositions(emp) {
@@ -133,9 +160,11 @@ function buildRow(id, v) {
     : (v?.proposedOutTime || v?.proposedTime || v?.proposedClockOut || '');
 
   const emp = state.employees[v?.empId] || {};
-  const name = emp.englishName || v?.empName || emp.name || v?.empId || 'Unknown';
+  const name = emp.englishName || v?.empName || emp.name || v?.empId || t('common.unknown');
   const chinese = emp.chineseName || v?.empChineseName || '';
-  const positions = getPositions(emp).join(', ') || v?.position || '';
+  const empPosList = getPositions(emp);
+  const positions = empPosList.join(', ') || v?.position || '';
+  const positionsDisplay = formatPositionsDisplay(empPosList, v?.position || '');
   const requestedAt = v?.resubmittedAt || v?.requestedAt || v?.createdAt || '';
 
   return {
@@ -145,6 +174,7 @@ function buildRow(id, v) {
     name,
     chinese,
     positions,
+    positionsDisplay,
     email: emp.email || v?.email || '',
     date: v?.date || '',
     center: v?.center || v?.centerId || '',
@@ -170,7 +200,7 @@ function visibleRows() {
 
   if (q) {
     rows = rows.filter((r) =>
-      normText([r.name, r.chinese, r.email, r.center, r.date, r.positions].join(' ')).includes(q)
+      normText([r.name, r.chinese, r.email, r.center, r.date, r.positions, r.positionsDisplay].join(' ')).includes(q)
     );
   }
   if (state.center !== 'all') {
@@ -321,37 +351,37 @@ function panelMarkup() {
   return `
     <div class="pta-head">
       <div>
-        <h3 class="pta-title">Pending Timeclock Approvals</h3>
-        <p class="pta-sub">Employee-submitted clock-out and clock-in fixes. Approving writes the time straight into the timecard.</p>
+        <h3 class="pta-title">${esc(t('emp.approvals.title'))}</h3>
+        <p class="pta-sub">${esc(t('emp.approvals.subtitle'))}</p>
       </div>
-      <span class="pta-live"><i></i> Live</span>
+      <span class="pta-live"><i></i> ${esc(t('emp.approvals.live'))}</span>
     </div>
 
     <div class="pta-stats" id="ptaStats"></div>
 
     <div class="pta-toolbar">
-      <input type="text" id="ptaSearch" placeholder="🔎 Search employee, center or date..." aria-label="Search approvals">
-      <select id="ptaCenter" aria-label="Filter by center"><option value="all">All centers</option></select>
-      <span class="pta-field">From <input type="date" id="ptaFrom" aria-label="From date"></span>
-      <span class="pta-field">To <input type="date" id="ptaTo" aria-label="To date"></span>
-      <select id="ptaSort" aria-label="Sort">
-        <option value="requested_desc">Newest request</option>
-        <option value="requested_asc">Oldest request</option>
-        <option value="date_desc">Shift date ↓</option>
-        <option value="date_asc">Shift date ↑</option>
-        <option value="name_asc">Employee A–Z</option>
+      <input type="text" id="ptaSearch" placeholder="${esc(t('emp.approvals.searchPlaceholder'))}" aria-label="${esc(t('emp.approvals.searchAria'))}">
+      <select id="ptaCenter" aria-label="${esc(t('emp.approvals.centerAria'))}"><option value="all">${esc(t('emp.approvals.allCenters'))}</option></select>
+      <span class="pta-field">${esc(t('emp.approvals.fromLabel'))} <input type="date" id="ptaFrom" aria-label="${esc(t('emp.approvals.fromAria'))}"></span>
+      <span class="pta-field">${esc(t('emp.approvals.toLabel'))} <input type="date" id="ptaTo" aria-label="${esc(t('emp.approvals.toAria'))}"></span>
+      <select id="ptaSort" aria-label="${esc(t('emp.approvals.sortAria'))}">
+        <option value="requested_desc">${esc(t('emp.approvals.sortRequestedDesc'))}</option>
+        <option value="requested_asc">${esc(t('emp.approvals.sortRequestedAsc'))}</option>
+        <option value="date_desc">${esc(t('emp.approvals.sortDateDesc'))}</option>
+        <option value="date_asc">${esc(t('emp.approvals.sortDateAsc'))}</option>
+        <option value="name_asc">${esc(t('emp.approvals.sortNameAsc'))}</option>
       </select>
-      <button type="button" class="pta-btn ghost" id="ptaSelectAll">Select all</button>
-      <button type="button" class="pta-btn ghost" id="ptaReset">Reset filters</button>
-      <button type="button" class="pta-btn ghost" id="ptaExport">⬇ Export CSV</button>
-      <button type="button" class="pta-btn primary" id="ptaRefresh">↻ Refresh</button>
+      <button type="button" class="pta-btn ghost" id="ptaSelectAll">${esc(t('emp.approvals.btnSelectAll'))}</button>
+      <button type="button" class="pta-btn ghost" id="ptaReset">${esc(t('emp.approvals.btnReset'))}</button>
+      <button type="button" class="pta-btn ghost" id="ptaExport">${esc(t('emp.approvals.btnExport'))}</button>
+      <button type="button" class="pta-btn primary" id="ptaRefresh">${esc(t('emp.approvals.btnRefresh'))}</button>
     </div>
 
     <div class="pta-bulk" id="ptaBulk" style="display:none;">
-      <span class="pta-bulk-count" id="ptaBulkCount">0 selected</span>
-      <button type="button" class="pta-btn ghost" id="ptaClearSel">Clear</button>
-      <button type="button" class="pta-btn danger" id="ptaDenySel">❌ Deny selected</button>
-      <button type="button" class="pta-btn primary" id="ptaApproveSel">✅ Approve selected</button>
+      <span class="pta-bulk-count" id="ptaBulkCount">${esc(t('emp.approvals.selectedCount', { count: 0 }))}</span>
+      <button type="button" class="pta-btn ghost" id="ptaClearSel">${esc(t('emp.approvals.btnClearSel'))}</button>
+      <button type="button" class="pta-btn danger" id="ptaDenySel">${esc(t('emp.approvals.btnDenySel'))}</button>
+      <button type="button" class="pta-btn primary" id="ptaApproveSel">${esc(t('emp.approvals.btnApproveSel'))}</button>
     </div>
 
     <div id="ptaBody"></div>
@@ -378,7 +408,7 @@ function mount() {
   btn.id = 'approvalsTabBtn';
   btn.dataset.mainTab = TAB_KEY;
   btn.className = String(anchorBtn.className || '').replace(/\bactive\b/g, '').replace(/\s+/g, ' ').trim();
-  btn.innerHTML = `⏱️ Pending Timeclock Approvals <span class="tab-badge hidden" id="approvalsBadge">0</span>`;
+  btn.innerHTML = `<span data-i18n="emp.approvals.tabBtn">${esc(t('emp.approvals.tabBtn'))}</span> <span class="tab-badge hidden" id="approvalsBadge">0</span>`;
 
   const permBtn = anchorBtn.parentElement.querySelector('[data-main-tab="permissions"]');
   if (permBtn) permBtn.insertAdjacentElement('beforebegin', btn);
@@ -437,10 +467,10 @@ function render() {
   const statsEl = panel.querySelector('#ptaStats');
   if (statsEl) {
     statsEl.innerHTML = `
-      <div class="pta-stat"><span>Pending</span><strong>${s.pending}</strong></div>
-      <div class="pta-stat warn"><span>Waiting ${AGING_DAYS}+ days</span><strong>${s.aging}</strong></div>
-      <div class="pta-stat ok"><span>Approved today</span><strong>${s.approvedToday}</strong></div>
-      <div class="pta-stat bad"><span>Denied today</span><strong>${s.deniedToday}</strong></div>
+      <div class="pta-stat"><span>${esc(t('emp.approvals.statPending'))}</span><strong>${s.pending}</strong></div>
+      <div class="pta-stat warn"><span>${esc(t('emp.approvals.statWaiting', { days: AGING_DAYS }))}</span><strong>${s.aging}</strong></div>
+      <div class="pta-stat ok"><span>${esc(t('emp.approvals.statApprovedToday'))}</span><strong>${s.approvedToday}</strong></div>
+      <div class="pta-stat bad"><span>${esc(t('emp.approvals.statDeniedToday'))}</span><strong>${s.deniedToday}</strong></div>
     `;
   }
 
@@ -449,7 +479,7 @@ function render() {
     const opts = centerOptions();
     const current = state.center;
     centerSel.innerHTML =
-      `<option value="all">All centers</option>` +
+      `<option value="all">${esc(t('emp.approvals.allCenters'))}</option>` +
       opts.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     centerSel.value = opts.includes(current) ? current : 'all';
     if (centerSel.value === 'all') state.center = 'all';
@@ -461,7 +491,7 @@ function render() {
   const bulk = panel.querySelector('#ptaBulk');
   const bulkCount = panel.querySelector('#ptaBulkCount');
   if (bulk) bulk.style.display = state.selected.size ? 'flex' : 'none';
-  if (bulkCount) bulkCount.textContent = `${state.selected.size} selected`;
+  if (bulkCount) bulkCount.textContent = t('emp.approvals.selectedCount', { count: state.selected.size });
 
   const body = panel.querySelector('#ptaBody');
   if (!body) return;
@@ -469,14 +499,14 @@ function render() {
   if (state.error) {
     body.innerHTML = `
       <div class="pta-error">
-        <span>⚠️ Could not load approvals: ${esc(state.error.message || state.error)}</span>
-        <button type="button" class="pta-btn primary" id="ptaRetry">Try again</button>
+        <span>${esc(t('emp.approvals.loadError', { message: state.error.message || state.error }))}</span>
+        <button type="button" class="pta-btn primary" id="ptaRetry">${esc(t('emp.approvals.btnTryAgain'))}</button>
       </div>`;
     return;
   }
 
   if (state.loading) {
-    body.innerHTML = `<div class="pta-empty"><strong>⏳ Loading approvals…</strong>Reading submitted timeclock fixes.</div>`;
+    body.innerHTML = `<div class="pta-empty"><strong>${esc(t('emp.approvals.loadingTitle'))}</strong>${esc(t('emp.approvals.loadingDesc'))}</div>`;
     return;
   }
 
@@ -484,8 +514,8 @@ function render() {
     const filtered = allRows().length > 0;
     body.innerHTML = `
       <div class="pta-empty">
-        <strong>${filtered ? 'No approvals match your filters' : '✅ Nothing waiting for approval'}</strong>
-        ${filtered ? 'Try resetting the filters above.' : 'New employee submissions will appear here automatically.'}
+        <strong>${esc(filtered ? t('emp.approvals.emptyFilteredTitle') : t('emp.approvals.emptyAllTitle'))}</strong>
+        ${esc(filtered ? t('emp.approvals.emptyFilteredDesc') : t('emp.approvals.emptyAllDesc'))}
       </div>`;
     return;
   }
@@ -497,14 +527,14 @@ function render() {
       <table class="pta-table">
         <thead>
           <tr>
-            <th style="width:38px;"><input type="checkbox" class="pta-check" id="ptaHeadCheck" ${allPicked ? 'checked' : ''} aria-label="Select all"></th>
-            <th>Employee</th>
-            <th>Shift Date</th>
-            <th>Center</th>
-            <th>Recorded</th>
-            <th>Proposed Fix</th>
-            <th>Requested</th>
-            <th style="width:190px;">Actions</th>
+            <th style="width:38px;"><input type="checkbox" class="pta-check" id="ptaHeadCheck" ${allPicked ? 'checked' : ''} aria-label="${esc(t('emp.approvals.selectAllAria'))}"></th>
+            <th>${esc(t('emp.approvals.thEmployee'))}</th>
+            <th>${esc(t('emp.approvals.thShiftDate'))}</th>
+            <th>${esc(t('emp.approvals.thCenter'))}</th>
+            <th>${esc(t('emp.approvals.thRecorded'))}</th>
+            <th>${esc(t('emp.approvals.thProposedFix'))}</th>
+            <th>${esc(t('emp.approvals.thRequested'))}</th>
+            <th style="width:190px;">${esc(t('emp.approvals.thActions'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -525,30 +555,32 @@ function rowMarkup(r) {
   const picked = state.selected.has(r.id);
   const value = proposedValue(r);
   const recorded = r.fixType === 'in'
-    ? (r.outTime ? `<span class="pta-chip out">OUT</span> <span class="pta-time">${esc(r.outTime)}</span>` : '—')
-    : (r.inTime ? `<span class="pta-chip in">IN</span> <span class="pta-time">${esc(r.inTime)}</span>` : '—');
+    ? (r.outTime ? `<span class="pta-chip out">${esc(t('emp.approvals.chipOut'))}</span> <span class="pta-time">${esc(r.outTime)}</span>` : '—')
+    : (r.inTime ? `<span class="pta-chip in">${esc(t('emp.approvals.chipIn'))}</span> <span class="pta-time">${esc(r.inTime)}</span>` : '—');
 
   const ageChip = r.waiting >= AGING_DAYS
-    ? `<span class="pta-chip age">${r.waiting}d waiting</span>`
-    : (r.resubmitted ? `<span class="pta-chip new">resubmitted</span>` : '');
+    ? `<span class="pta-chip age">${esc(t('emp.approvals.chipWaiting', { days: r.waiting }))}</span>`
+    : (r.resubmitted ? `<span class="pta-chip new">${esc(t('emp.approvals.chipResubmitted'))}</span>` : '');
+
+  const fixChipLabel = r.fixType === 'in' ? t('emp.approvals.chipIn') : t('emp.approvals.chipOut');
 
   return `
     <tr data-id="${esc(r.id)}" class="${busy ? 'is-busy' : ''} ${picked ? 'is-picked' : ''}">
-      <td data-label=""><input type="checkbox" class="pta-check pta-row-check" data-id="${esc(r.id)}" ${picked ? 'checked' : ''} ${busy ? 'disabled' : ''} aria-label="Select row"></td>
-      <td data-label="Employee">
+      <td data-label=""><input type="checkbox" class="pta-check pta-row-check" data-id="${esc(r.id)}" ${picked ? 'checked' : ''} ${busy ? 'disabled' : ''} aria-label="${esc(t('emp.approvals.selectRowAria'))}"></td>
+      <td data-label="${esc(t('emp.approvals.thEmployee'))}">
         <div>
           <div class="pta-name">${esc(r.name)}${r.chinese ? ` <span class="pta-meta">(${esc(r.chinese)})</span>` : ''}</div>
-          <div class="pta-meta">${esc(r.positions || r.email || '')}</div>
+          <div class="pta-meta">${esc(r.positionsDisplay || r.email || '')}</div>
         </div>
       </td>
-      <td data-label="Shift Date"><span class="pta-time">${esc(r.date || '—')}</span></td>
-      <td data-label="Center">${esc(r.center || '—')}</td>
-      <td data-label="Recorded">${recorded}</td>
-      <td data-label="Proposed Fix">
-        <span class="pta-chip ${r.fixType}">${r.fixType.toUpperCase()}</span>
-        <input type="time" class="pta-time-input" data-id="${esc(r.id)}" value="${esc(value)}" ${busy ? 'disabled' : ''} aria-label="Proposed time">
+      <td data-label="${esc(t('emp.approvals.thShiftDate'))}"><span class="pta-time">${esc(r.date || '—')}</span></td>
+      <td data-label="${esc(t('emp.approvals.thCenter'))}">${esc(r.center || '—')}</td>
+      <td data-label="${esc(t('emp.approvals.thRecorded'))}">${recorded}</td>
+      <td data-label="${esc(t('emp.approvals.thProposedFix'))}">
+        <span class="pta-chip ${r.fixType}">${esc(fixChipLabel)}</span>
+        <input type="time" class="pta-time-input" data-id="${esc(r.id)}" value="${esc(value)}" ${busy ? 'disabled' : ''} aria-label="${esc(t('emp.approvals.proposedTimeAria'))}">
       </td>
-      <td data-label="Requested">
+      <td data-label="${esc(t('emp.approvals.thRequested'))}">
         <div>
           <div>${esc(timeAgo(r.requestedAt))}</div>
           <div class="pta-meta">${esc(exactTime(r.requestedAt))} ${ageChip}</div>
@@ -556,8 +588,8 @@ function rowMarkup(r) {
       </td>
       <td data-label="">
         <div class="pta-row-actions">
-          <button type="button" class="pta-btn primary" data-pta-approve="${esc(r.id)}" ${busy ? 'disabled' : ''}>✅ Approve</button>
-          <button type="button" class="pta-btn danger" data-pta-deny="${esc(r.id)}" ${busy ? 'disabled' : ''}>❌ Deny</button>
+          <button type="button" class="pta-btn primary" data-pta-approve="${esc(r.id)}" ${busy ? 'disabled' : ''}>${esc(t('emp.approvals.btnApprove'))}</button>
+          <button type="button" class="pta-btn danger" data-pta-deny="${esc(r.id)}" ${busy ? 'disabled' : ''}>${esc(t('emp.approvals.btnDeny'))}</button>
         </div>
       </td>
     </tr>`;
@@ -568,29 +600,29 @@ function rowMarkup(r) {
 ========================================= */
 function bindPanel(panel) {
   panel.addEventListener('input', (e) => {
-    const t = e.target;
-    if (t.id === 'ptaSearch') { state.search = t.value; render(); return; }
-    if (t.classList.contains('pta-time-input')) {
-      state.timeOverrides[t.dataset.id] = t.value;
+    const target = e.target;
+    if (target.id === 'ptaSearch') { state.search = target.value; render(); return; }
+    if (target.classList.contains('pta-time-input')) {
+      state.timeOverrides[target.dataset.id] = target.value;
     }
   });
 
   panel.addEventListener('change', (e) => {
-    const t = e.target;
-    if (t.id === 'ptaCenter') { state.center = t.value; render(); return; }
-    if (t.id === 'ptaFrom') { state.from = t.value; render(); return; }
-    if (t.id === 'ptaTo') { state.to = t.value; render(); return; }
-    if (t.id === 'ptaSort') { state.sort = t.value; render(); return; }
-    if (t.id === 'ptaHeadCheck') {
+    const target = e.target;
+    if (target.id === 'ptaCenter') { state.center = target.value; render(); return; }
+    if (target.id === 'ptaFrom') { state.from = target.value; render(); return; }
+    if (target.id === 'ptaTo') { state.to = target.value; render(); return; }
+    if (target.id === 'ptaSort') { state.sort = target.value; render(); return; }
+    if (target.id === 'ptaHeadCheck') {
       const rows = visibleRows();
-      if (t.checked) rows.forEach((r) => state.selected.add(r.id));
+      if (target.checked) rows.forEach((r) => state.selected.add(r.id));
       else rows.forEach((r) => state.selected.delete(r.id));
       render();
       return;
     }
-    if (t.classList.contains('pta-row-check')) {
-      if (t.checked) state.selected.add(t.dataset.id);
-      else state.selected.delete(t.dataset.id);
+    if (target.classList.contains('pta-row-check')) {
+      if (target.checked) state.selected.add(target.dataset.id);
+      else state.selected.delete(target.dataset.id);
       render();
     }
   });
@@ -639,13 +671,13 @@ function rowById(id) {
 }
 
 function validateTime(row, time) {
-  if (!time) return 'Please enter the proposed time first.';
-  if (!row.date || !row.empId) return 'This request is missing a date or employee id.';
+  if (!time) return t('emp.approvals.errNoTime');
+  if (!row.date || !row.empId) return t('emp.approvals.errMissingFields');
   if (row.fixType === 'out' && row.inTime && normTime(time) <= row.inTime) {
-    return 'Clock-out must be later than the recorded clock-in.';
+    return t('emp.approvals.errOutBeforeIn');
   }
   if (row.fixType === 'in' && row.outTime && normTime(time) >= row.outTime) {
-    return 'Clock-in must be earlier than the recorded clock-out.';
+    return t('emp.approvals.errInAfterOut');
   }
   return null;
 }
@@ -740,12 +772,19 @@ async function runSingle(id, approve) {
     delete state.timeOverrides[id];
     undoBatch = [action];
     showToast(
-      approve ? `Approved ${row.name} — ${row.date}` : `Denied ${row.name} — ${row.date}`,
+      t(approve ? 'emp.approvals.toastApprovedSingle' : 'emp.approvals.toastDeniedSingle', {
+        name: row.name,
+        date: row.date
+      }),
       true
     );
   } catch (err) {
     console.error('Approval action failed:', err);
-    alert(`Failed to ${approve ? 'approve' : 'deny'} this request: ${err.message || err}`);
+    alert(
+      t(approve ? 'emp.approvals.errApproveSingle' : 'emp.approvals.errDenySingle', {
+        message: err.message || err
+      })
+    );
   } finally {
     state.busy.delete(id);
     render();
@@ -760,13 +799,17 @@ async function runBulk(approve) {
   if (approve) {
     const bad = rows.filter((r) => validateTime(r, normTime(proposedValue(r))));
     if (bad.length) {
-      alert(`${bad.length} selected request(s) have a missing or invalid time:\n\n${bad.map((r) => `• ${r.name} — ${r.date}`).join('\n')}\n\nFix the highlighted times and try again.`);
+      alert(
+        t('emp.approvals.errBulkInvalid', {
+          count: bad.length,
+          list: bad.map((r) => `• ${r.name} — ${r.date}`).join('\n')
+        })
+      );
       return;
     }
   }
 
-  const label = approve ? 'Approve' : 'Deny';
-  if (!confirm(`${label} ${rows.length} selected request(s)?`)) return;
+  if (!confirm(t(approve ? 'emp.approvals.confirmBulkApprove' : 'emp.approvals.confirmBulkDeny', { count: rows.length }))) return;
 
   rows.forEach((r) => state.busy.add(r.id));
   render();
@@ -793,13 +836,13 @@ async function runBulk(approve) {
   if (done.length) {
     undoBatch = done;
     showToast(
-      `${approve ? 'Approved' : 'Denied'} ${done.length} request(s)` +
-      (failed.length ? ` · ${failed.length} failed` : ''),
+      t(approve ? 'emp.approvals.toastBulkApproved' : 'emp.approvals.toastBulkDenied', { count: done.length }) +
+      (failed.length ? t('emp.approvals.toastFailedSuffix', { count: failed.length }) : ''),
       true
     );
   }
   if (failed.length && !done.length) {
-    alert(`Failed to ${label.toLowerCase()} ${failed.length} request(s). Check the console for details.`);
+    alert(t(approve ? 'emp.approvals.errBulkApproveFailed' : 'emp.approvals.errBulkDenyFailed', { count: failed.length }));
   }
   render();
 }
@@ -807,7 +850,7 @@ async function runBulk(approve) {
 async function refreshNow() {
   const btn = document.getElementById('ptaRefresh');
   const original = btn?.textContent;
-  if (btn) { btn.disabled = true; btn.textContent = '↻ Refreshing…'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('emp.approvals.btnRefreshing'); }
   try {
     const snap = await get(ref(db, 'timecardVerifications'));
     state.verifications = snap.exists() ? snap.val() : {};
@@ -816,7 +859,7 @@ async function refreshNow() {
   } catch (err) {
     state.error = err;
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = original || '↻ Refresh'; }
+    if (btn) { btn.disabled = false; btn.textContent = original || t('emp.approvals.btnRefresh'); }
     render();
   }
 }
@@ -826,14 +869,26 @@ async function refreshNow() {
 ========================================= */
 function exportCsv() {
   const rows = visibleRows();
-  if (!rows.length) { alert('Nothing to export with the current filters.'); return; }
+  if (!rows.length) { alert(t('emp.approvals.errNothingExport')); return; }
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const header = ['Employee', 'Chinese Name', 'Position', 'Shift Date', 'Center', 'Recorded In', 'Recorded Out', 'Fix Type', 'Proposed Time', 'Requested At', 'Days Waiting'];
+  const header = [
+    t('emp.approvals.csvEmployee'),
+    t('emp.approvals.csvChineseName'),
+    t('emp.approvals.csvPosition'),
+    t('emp.approvals.csvShiftDate'),
+    t('emp.approvals.csvCenter'),
+    t('emp.approvals.csvRecordedIn'),
+    t('emp.approvals.csvRecordedOut'),
+    t('emp.approvals.csvFixType'),
+    t('emp.approvals.csvProposedTime'),
+    t('emp.approvals.csvRequestedAt'),
+    t('emp.approvals.csvDaysWaiting')
+  ];
   const lines = [header.map(cell).join(',')];
   rows.forEach((r) => {
     lines.push([
-      r.name, r.chinese, r.positions, r.date, r.center,
-      r.inTime, r.outTime, r.fixType.toUpperCase(),
+      r.name, r.chinese, r.positionsDisplay || r.positions, r.date, r.center,
+      r.inTime, r.outTime, r.fixType === 'in' ? t('emp.approvals.chipIn') : t('emp.approvals.chipOut'),
       proposedValue(r), exactTime(r.requestedAt), r.waiting
     ].map(cell).join(','));
   });
@@ -858,8 +913,8 @@ function showToast(message, canUndo) {
   toast.id = 'ptaToast';
   toast.innerHTML = `
     <span class="pta-toast-msg">${esc(message)}</span>
-    ${canUndo ? '<button type="button" id="ptaUndoBtn">Undo</button>' : ''}
-    <button type="button" id="ptaToastClose" aria-label="Dismiss">✕</button>
+    ${canUndo ? `<button type="button" id="ptaUndoBtn">${esc(t('emp.approvals.btnUndo'))}</button>` : ''}
+    <button type="button" id="ptaToastClose" aria-label="${esc(t('emp.approvals.dismissAria'))}">✕</button>
     <span class="pta-toast-bar" id="ptaToastBar"></span>
   `;
   document.body.appendChild(toast);
@@ -876,7 +931,7 @@ function showToast(message, canUndo) {
   toast.querySelector('#ptaUndoBtn')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
-    btn.textContent = 'Undoing…';
+    btn.textContent = t('emp.approvals.btnUndoing');
     const batch = undoBatch || [];
     let ok = 0;
     for (const action of batch) {
@@ -885,8 +940,8 @@ function showToast(message, canUndo) {
     }
     undoBatch = null;
     hideToast();
-    if (ok) showToast(`Reverted ${ok} change(s)`, false);
-    else alert('Undo failed. Please check the record manually.');
+    if (ok) showToast(t('emp.approvals.toastReverted', { count: ok }), false);
+    else alert(t('emp.approvals.errUndoFailed'));
     setTimeout(hideToast, 2600);
   });
 

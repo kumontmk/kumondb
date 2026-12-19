@@ -1,7 +1,7 @@
 import { auth, db } from './auth.js';
 import { ref, get, push, set, update, remove, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { applyI18n, t, i18nReady } from './change-classes-i18n.js';
+import { applyI18n, t, i18nReady, currentLanguage } from './change-classes-i18n.js';
 
 // ============================================
 // STATE
@@ -65,7 +65,30 @@ function localISODate() {
 function monthLabel(ym) {
   const [y, m] = String(ym).split('-').map(Number);
   if (!y || !m) return ym;
-  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
+  const loc = currentLanguage() === 'zh-TW' ? 'zh-TW' : 'en-US';
+  return new Date(y, m - 1, 1).toLocaleDateString(loc, { year: 'numeric', month: 'long' });
+}
+
+function formatSubject(name) {
+  const map = {
+    'Math': 'cc.subjMath',
+    'English': 'cc.subjEnglish',
+    'Chinese': 'cc.subjChinese',
+    'English ERP': 'cc.subjEnglishErp',
+    'English EFL': 'cc.subjEnglishEfl',
+    'Chinese (Trad)': 'cc.subjChineseTrad',
+    'Chinese (Simp)': 'cc.subjChineseSimp'
+  };
+  return map[name] ? t(map[name]) : (name || '-');
+}
+
+function formatHistoryAction(action) {
+  const map = {
+    'created': 'cc.historyCreated',
+    'edited': 'cc.historyEdited',
+    'created from parent request': 'cc.historyFromParent'
+  };
+  return map[action] ? t(map[action]) : (action || '');
 }
 
 // Scheduled records whose replacement date has already passed
@@ -596,20 +619,20 @@ function renderTable(records) {
     const countBadge = (parseInt(r.classCount,10)||1) > 1 ? ` <span class="count-badge">×${r.classCount}</span>` : '';
 
     tr.innerHTML = `
-      <td>${r._incoming ? `<span class="incoming-badge" title="Incoming from ${escapeHtml(r._originCenterName)}">📥</span>` :
+      <td>${r._incoming ? `<span class="incoming-badge" title="${escapeHtml(t('cc.incomingFrom', { center: r._originCenterName || '' }))}">📥</span>` :
         `<input type="checkbox" class="row-check" data-id="${r.id}" ${selectedIds.has(r.id) ? 'checked' : ''}>`}</td>
       <td>
         <div class="student-cell">
           <span class="student-name">
-            ${isVisiting ? '<span class="visiting-dot" title="Visiting"></span>' : ''}
-            ${escapeHtml(r.nameCn || r.nameEn || 'Unknown')}
+            ${isVisiting ? `<span class="visiting-dot" title="${escapeHtml(t('cc.visiting'))}"></span>` : ''}
+            ${escapeHtml(r.nameCn || r.nameEn || t('common.unknown'))}
             ${r.nickname ? `<span style="color:var(--text-light);font-weight:400;">(${escapeHtml(r.nickname)})</span>` : ''}
             ${parentBadge}
           </span>
           <span class="student-meta">${r.pinyin ? escapeHtml(r.pinyin) : ''} ${r.grade ? `• G${escapeHtml(r.grade)}` : ''} ${r.studentNumber ? `• #${escapeHtml(r.studentNumber)}` : ''}</span>
         </div>
       </td>
-      <td>${escapeHtml(r.subject || '-')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</td>
+      <td>${escapeHtml(formatSubject(r.subject))} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</td>
       <td><span class="type-badge ${getTypeClass(r.type)}">${escapeHtml(formatType(r.type))}</span></td>
       <td>${formatDate(r.absenceDate)} ${r.originalTime ? `<br><small style="color:var(--text-light);">${escapeHtml(r.originalTime)}</small>` : ''}</td>
       <td class="${overdue ? 'overdue-cell' : ''}">${formatReplacementCell(r)}${countBadge}${overdue ? ` <span class="overdue-flag" title="${tt('cc.overdueTip', 'Overdue — replacement date has passed')}">⚠️</span>` : ''}</td>
@@ -670,12 +693,12 @@ function renderCards(records) {
       <div class="cc-card-top">
         <div>
           <div class="cc-card-name">
-            ${isVisiting ? '<span class="visiting-dot"></span>' : ''}
-            ${escapeHtml(r.nameCn || r.nameEn || 'Unknown')}
+            ${isVisiting ? `<span class="visiting-dot" title="${escapeHtml(t('cc.visiting'))}"></span>` : ''}
+            ${escapeHtml(r.nameCn || r.nameEn || t('common.unknown'))}
             ${r.nickname ? `<span style="color:var(--text-light);font-weight:400;">(${escapeHtml(r.nickname)})</span>` : ''}
             ${parentBadge}
           </div>
-          <div class="cc-card-subject">${escapeHtml(r.subject || '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</div>
+          <div class="cc-card-subject">${escapeHtml(r.subject ? formatSubject(r.subject) : '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</div>
         </div>
         <div class="cc-card-badges">
           <span class="type-badge ${getTypeClass(r.type)}">${escapeHtml(formatType(r.type))}</span>
@@ -686,7 +709,7 @@ function renderCards(records) {
       <div class="cc-card-dates">
         <div class="cc-card-date-item"><strong>${t('cc.absenceDate')}</strong><span>${formatDate(r.absenceDate)} ${r.originalTime || ''}</span></div>
         <div class="cc-card-date-item"><strong>${t('cc.replacementDate')}</strong><span>${r.replacementDate ? formatDate(r.replacementDate) + ' ' + (r.replacementTime || '') : '—'}${countBadge}</span></div>
-        <div class="cc-card-date-item"><strong>Center</strong><span>${formatCenterRoute(r)}</span></div>
+        <div class="cc-card-date-item"><strong>${t('cc.colCenter')}</strong><span>${formatCenterRoute(r)}</span></div>
       </div>
       ${r.note ? `<div style="font-size:0.82rem;color:var(--text-light);background:#f8fafc;padding:0.5rem;border-radius:6px;margin-top:0.3rem;">📝 ${escapeHtml(r.note)}</div>` : ''}
       <div class="cc-card-actions">
@@ -863,7 +886,7 @@ async function handleRowAction(action, id) {
   switch (action) {
     case 'view': openDetail(id); break;
     case 'edit':
-      if (record._incoming) return showToast('📥 Incoming records can only be edited at their home center', 'error');
+      if (record._incoming) return showToast(t('cc.incomingEditOnlyHome'), 'error');
       openAddEditModal(id); break;
     case 'complete': {
       if (!await showConfirm(t('cc.completeTitle'), t('cc.completeMsg', { name: record.nameCn || record.nameEn }))) return;
@@ -897,7 +920,7 @@ function populateReplacementCenters(selectedId) {
   Object.entries(allCentersData).forEach(([cid, c]) => {
     const opt = document.createElement('option');
     opt.value = cid;
-    opt.textContent = c.name + (cid === centerId ? ' (this center)' : '');
+    opt.textContent = c.name + (cid === centerId ? t('cc.thisCenterSuffix') : '');
     sel.appendChild(opt);
   });
   sel.value = selectedId || centerId;
@@ -964,7 +987,7 @@ function renderStudentResults(matches) {
     const item = document.createElement('div');
     item.className = 'search-result-item';
     item.innerHTML = `
-      <div class="search-result-name">${escapeHtml(s.nameCn || 'Unknown')} ${s.nickname ? `(${escapeHtml(s.nickname)})` : ''}</div>
+      <div class="search-result-name">${escapeHtml(s.nameCn || t('common.unknown'))} ${s.nickname ? `(${escapeHtml(s.nickname)})` : ''}</div>
       <div class="search-result-meta">${s.namePinyin || ''} ${s.grade ? `• G${s.grade}` : ''} ${s.studentNumber ? `• #${s.studentNumber}` : ''}</div>`;
     item.addEventListener('click', () => selectStudentForForm(s));
     div.appendChild(item);
@@ -980,9 +1003,9 @@ function selectStudentForForm(s) {
   if (si) si.value = '';
   document.getElementById('studentResults')?.classList.add('hidden');
   const sn = document.getElementById('selectedStudentName');
-  if (sn) sn.textContent = `${s.nameCn || 'Unknown'} ${s.nickname ? `(${s.nickname})` : ''}`;
+  if (sn) sn.textContent = `${s.nameCn || t('common.unknown')} ${s.nickname ? `(${s.nickname})` : ''}`;
   const sm = document.getElementById('selectedStudentMeta');
-  if (sm) sm.textContent = [s.namePinyin, s.grade ? `Grade ${s.grade}` : '', s.studentNumber ? `#${s.studentNumber}` : '', s.school].filter(Boolean).join(' • ');
+  if (sm) sm.textContent = [s.namePinyin, s.grade ? `${t('cc.grade')} ${s.grade}` : '', s.studentNumber ? `#${s.studentNumber}` : '', s.school].filter(Boolean).join(' • ');
   document.getElementById('selectedStudentInfo')?.classList.remove('hidden');
   populateSubjects(s);
 }
@@ -995,7 +1018,7 @@ function populateSubjects(student) {
   getCurrentSubjects(student).forEach(s => {
     const opt = document.createElement('option');
     opt.value = s.name;
-    opt.textContent = `${s.name} (${s.currentLevel || s.startLevel || '-'})`;
+    opt.textContent = `${formatSubject(s.name)} (${s.currentLevel || s.startLevel || '-'})`;
     opt.dataset.level = s.currentLevel || s.startLevel || '';
     select.appendChild(opt);
   });
@@ -1046,7 +1069,7 @@ function openAddEditModal(id) {
       const select = document.getElementById('subjectSelect');
       if (r.subject && !Array.from(select.options).some(o => o.value === r.subject)) {
         const opt = document.createElement('option');
-        opt.value = r.subject; opt.textContent = `${r.subject} (${r.subjectLevel || '-'})`; opt.dataset.level = r.subjectLevel || '';
+        opt.value = r.subject; opt.textContent = `${formatSubject(r.subject)} (${r.subjectLevel || '-'})`; opt.dataset.level = r.subjectLevel || '';
         select.appendChild(opt);
       }
       if (select) select.value = r.subject || '';
@@ -1171,7 +1194,7 @@ function wireDetailModal() {
   document.getElementById('deleteDetailBtn')?.addEventListener('click', async () => {
     if (!currentDetailId) return;
     const rec = getAllRecords().find(r => r.id === currentDetailId);
-    if (rec?._incoming) return showToast('📥 Incoming records can only be deleted at their home center', 'error');
+    if (rec?._incoming) return showToast(t('cc.incomingDeleteOnlyHome'), 'error');
     if (!await showConfirm(t('cc.deleteTitle'), t('cc.deleteMsg'))) return;
     try {
       const origin = rec?._originCenterId || centerId;
@@ -1191,7 +1214,7 @@ function openDetail(id) {
   const historyHtml = history.length > 0
     ? `<div class="history-timeline">${history.slice().reverse().map(h => `
         <div class="history-item">
-          <div class="history-date">${new Date(h.at).toLocaleString()} — ${escapeHtml(h.action || '')}</div>
+          <div class="history-date">${new Date(h.at).toLocaleString()} — ${escapeHtml(formatHistoryAction(h.action))}</div>
           <div class="history-reason">${escapeHtml(h.by || '')}</div>
         </div>`).join('')}</div>`
     : `<div class="history-empty">${t('cc.noHistory')}</div>`;
@@ -1204,7 +1227,7 @@ function openDetail(id) {
   detailContent.innerHTML = `
     <div class="detail-section"><h4>👤 ${t('cc.detailStudent')}</h4>
       <div class="detail-grid">
-        <div class="detail-item"><strong>${t('cc.name')}</strong><span>${escapeHtml(r.nameCn || r.nameEn || 'Unknown')} ${r.nickname ? `(${escapeHtml(r.nickname)})` : ''}</span></div>
+        <div class="detail-item"><strong>${t('cc.name')}</strong><span>${escapeHtml(r.nameCn || r.nameEn || t('common.unknown'))} ${r.nickname ? `(${escapeHtml(r.nickname)})` : ''}</span></div>
         <div class="detail-item"><strong>${t('cc.pinyin')}</strong><span>${escapeHtml(r.pinyin || '-')}</span></div>
         <div class="detail-item"><strong>${t('cc.grade')}</strong><span>${escapeHtml(r.grade || '-')}</span></div>
         <div class="detail-item"><strong>${t('cc.studentNumber')}</strong><span>${escapeHtml(r.studentNumber || '-')}</span></div>
@@ -1214,15 +1237,15 @@ function openDetail(id) {
     </div>
     <div class="detail-section"><h4>📋 ${t('cc.detailChangeClass')}</h4>
       <div class="detail-grid">
-        <div class="detail-item"><strong>${t('cc.subject')}</strong><span>${escapeHtml(r.subject || '-')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</span></div>
+        <div class="detail-item"><strong>${t('cc.subject')}</strong><span>${escapeHtml(formatSubject(r.subject))} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</span></div>
         <div class="detail-item"><strong>${t('cc.type')}</strong><span><span class="type-badge ${getTypeClass(r.type)}">${escapeHtml(formatType(r.type))}</span></span></div>
         <div class="detail-item"><strong>${t('cc.status')}</strong><span><span class="status-badge status-${r.replacementStatus || 'none'}">${formatStatus(r.replacementStatus)}</span></span></div>
         <div class="detail-item"><strong>${t('cc.homeworkPU')}</strong><span>${r.homeworkPickedUp ? '✓' : '—'}</span></div>
         <div class="detail-item"><strong>${t('cc.absenceDate')}</strong><span>${formatDate(r.absenceDate)} ${r.originalTime || ''}</span></div>
         <div class="detail-item"><strong>${t('cc.replacementDate')}</strong><span>${r.replacementDate ? formatDate(r.replacementDate) + ' ' + (r.replacementTime || '') : '—'}</span></div>
-        <div class="detail-item"><strong>Current Center</strong><span>${escapeHtml(r._originCenterName || '-')}</span></div>
-        <div class="detail-item"><strong>Replacement Center</strong><span>${escapeHtml(r.replacementCenterName || r._originCenterName || '-')}</span></div>
-        <div class="detail-item"><strong>Classes</strong><span>${(parseInt(r.classCount,10)||1) > 1 ? '×' + r.classCount : '1'}</span></div>
+        <div class="detail-item"><strong>${t('cc.currentCenter')}</strong><span>${escapeHtml(r._originCenterName || '-')}</span></div>
+        <div class="detail-item"><strong>${t('cc.replacementCenter')}</strong><span>${escapeHtml(r.replacementCenterName || r._originCenterName || '-')}</span></div>
+        <div class="detail-item"><strong>${t('cc.classCount')}</strong><span>${(parseInt(r.classCount,10)||1) > 1 ? '×' + r.classCount : '1'}</span></div>
         ${r.note ? `<div class="detail-item full-width"><strong>${t('cc.note')}</strong><span>${escapeHtml(r.note)}</span></div>` : ''}
         ${parentLine}
       </div>
@@ -1435,7 +1458,7 @@ async function generateOrRegenerate(fam) {
   const membersMap = buildMembersMap(fam);
   const phoneCode = familyPhoneCode(fam);
   const newCode = phoneCode || randomCode();
-  if (!phoneCode) showToast('⚠️ No phone number on record — a random code was used instead', 'error');
+  if (!phoneCode) showToast(t('links.noPhoneRandomCode'), 'error');
 
   if (existing) {
     if (!await showConfirm(t('links.regenerate'), t('links.regenerateConfirm'))) return;
@@ -1710,8 +1733,8 @@ function renderPending() {
       tr.className = `pr-${r.status || 'pending'}`;
       tr.innerHTML = `
         <td>${new Date(r.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${r.parentEditedAt ? `<span title="${escapeHtml(t('pending.editedByParent'))}"> ✏️</span>` : ''}</td>
-        <td><strong>${escapeHtml(cleanName(r.studentName) || cleanName(r.studentNameEn) || 'Unknown')}</strong>${cBadge}<br><small style="color:var(--text-light);">${escapeHtml(r.studentNameEn || '')}</small></td>
-        <td>${escapeHtml(r.subject || '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</td>
+        <td><strong>${escapeHtml(cleanName(r.studentName) || cleanName(r.studentNameEn) || t('common.unknown'))}</strong>${cBadge}<br><small style="color:var(--text-light);">${escapeHtml(r.studentNameEn || '')}</small></td>
+        <td>${escapeHtml(r.subject ? formatSubject(r.subject) : '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</td>
         <td>${formatDate(r.absenceDate)}<br><small style="color:var(--text-light);">${escapeHtml(r.originalTime || '')}</small></td>
         <td>${formatDate(r.preferredDate)}<br><small style="color:var(--text-light);">${escapeHtml(r.preferredTime || '')}${r.preferredCenterName ? ` @ ${escapeHtml(r.preferredCenterName)}` : ''}</small></td>
         <td class="reason-cell">${escapeHtml(r.reason || '—')}</td>
@@ -1726,8 +1749,8 @@ function renderPending() {
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;gap:0.5rem;">
           <div>
-            <div class="cc-card-name">${escapeHtml(cleanName(r.studentName) || cleanName(r.studentNameEn) || 'Unknown')} ${cBadge}</div>
-            <div class="cc-card-subject">${escapeHtml(r.subject || '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</div>
+            <div class="cc-card-name">${escapeHtml(cleanName(r.studentName) || cleanName(r.studentNameEn) || t('common.unknown'))} ${cBadge}</div>
+            <div class="cc-card-subject">${escapeHtml(r.subject ? formatSubject(r.subject) : '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</div>
           </div>
           ${statusPill}
         </div>
@@ -1873,7 +1896,7 @@ function openReqDetail(r) {
     <div class="detail-section"><h4>📋 ${t('pending.detailTitle')}</h4>
       <div class="detail-grid">
         <div class="detail-item"><strong>${t('pending.colStudent')}</strong><span>${escapeHtml(r.studentName || '')} ${escapeHtml(r.studentNameEn || '')}</span></div>
-        <div class="detail-item"><strong>${t('pending.colSubject')}</strong><span>${escapeHtml(r.subject || '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</span></div>
+        <div class="detail-item"><strong>${t('pending.colSubject')}</strong><span>${escapeHtml(r.subject ? formatSubject(r.subject) : '')} ${r.subjectLevel ? `(${escapeHtml(r.subjectLevel)})` : ''}</span></div>
         <div class="detail-item"><strong>${t('pending.colAbsence')}</strong><span>${formatDate(r.absenceDate)} ${r.originalTime || ''} (${escapeHtml(r.originalDay || '')})</span></div>
         <div class="detail-item"><strong>${t('pending.colPreferred')}</strong><span>${formatDate(r.preferredDate)} ${r.preferredTime || ''}${r.preferredCenterName ? ` @ ${escapeHtml(r.preferredCenterName)}` : ''}</span></div>
         <div class="detail-item full-width"><strong>${t('pending.colReason')}</strong><span>${escapeHtml(r.reason || '—')}</span></div>
@@ -1931,7 +1954,8 @@ function updatePendingNotifications() {
   if (pendings.length > 0) { if (badge) { badge.textContent = pendings.length; badge.classList.remove('hidden'); } }
   else badge?.classList.add('hidden');
 
-  document.title = pendings.length > 0 ? `(${pendings.length}) ${BASE_TITLE}` : BASE_TITLE;
+  const baseTitle = t('cc.pageTitle') || BASE_TITLE;
+  document.title = pendings.length > 0 ? `(${pendings.length}) ${baseTitle}` : baseTitle;
 
   if (pendingPrimed && knownPendingIds) {
     pendings.filter(r => !knownPendingIds.has(r.id)).forEach(r => {

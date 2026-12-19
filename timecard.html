@@ -31,9 +31,9 @@
 
     <!-- 🛠️ MASTER ADMIN PANEL (kumonchamps only) -->
     <div id="adminClockPanel" class="admin-clock-panel hidden">
-      <div class="acp-title">🛠️ Clock In / Out an Employee</div>
+      <div class="acp-title" data-i18n="timecard.adminPanelTitle">🛠️ Clock In / Out an Employee</div>
         <div class="acp-row">
-          <label class="control-label" for="adminEmpSearch">Employee</label>
+          <label class="control-label" for="adminEmpSearch" data-i18n="timecard.employee">Employee</label>
 
           <div class="admin-search-wrapper">
             <input
@@ -41,6 +41,7 @@
               id="adminEmpSearch"
               class="day-select"
               placeholder="Search active employee..."
+              data-i18n-placeholder="timecard.searchActiveEmployee"
               autocomplete="off"
             >
 
@@ -50,13 +51,13 @@
           </div>
         </div>
       <div class="acp-row">
-        <label class="control-label" for="adminCenterSelect">Center</label>
+        <label class="control-label" for="adminCenterSelect" data-i18n="timecard.center">Center</label>
         <select id="adminCenterSelect" class="day-select"></select>
       </div>
       <div id="adminStatusLine" class="acp-status">—</div>
       <div class="acp-actions">
-        <button id="adminClockInBtn" class="acp-btn in" type="button">Clock In</button>
-        <button id="adminClockOutBtn" class="acp-btn out" type="button">Clock Out</button>
+        <button id="adminClockInBtn" class="acp-btn in" type="button" data-i18n="timecard.clockIn">Clock In</button>
+        <button id="adminClockOutBtn" class="acp-btn out" type="button" data-i18n="timecard.clockOut">Clock Out</button>
       </div>
     </div>
 
@@ -101,7 +102,7 @@
             <polyline points="16 17 21 12 16 7"/>
             <line x1="21" y1="12" x2="9" y2="12"/>
           </svg>
-          <span id="tapLogLabel" class="tap-log-label">Log In</span>
+          <span id="tapLogLabel" class="tap-log-label" data-i18n="timecard.tapLogIn">Log In</span>
         </span>
       </button>
       <div class="tap-button-hint" data-i18n="timecard.tapOR">OR</div>

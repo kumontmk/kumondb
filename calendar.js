@@ -375,7 +375,7 @@ async function loadCenterDetails() {
     centerName = data.name || data.centerName || "Center";
     const titleEl = document.getElementById('calendar-center-name');
     if (titleEl) {
-      titleEl.textContent = `${centerName} Calendar`;
+      titleEl.textContent = t('calendar.centerCalendarTitle', { center: centerName });
     }
   }
 }
@@ -1167,7 +1167,7 @@ function switchTabAndPrint(tabId, docTitle) {
 
   // Format: "Kumon Taipa Mei Keng 2025 Calendar"
   const headerText = t('calendar.printHeaderTitle', {
-    center: centerName || 'Kumon Center',
+    center: centerName || t('calendar.kumonCenterFallback'),
     year
   });
 

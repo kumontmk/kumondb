@@ -863,7 +863,7 @@ function renderWeeklyReportHtml(text) {
   const body = document.getElementById('weeklyReportBody');
   if (!body) return;
   if (!text || text.startsWith('No DTs')) {
-    body.innerHTML = '<div class="wr-empty">🗓️ Nothing scheduled in this window.</div>';
+    body.innerHTML = `<div class="wr-empty">${t('dashboard.weeklyReport.empty')}</div>`;
     return;
   }
   let html = '', groupOpen = false, section = 'dt';
@@ -905,7 +905,13 @@ function initWeeklyReport() {
     const now = new Date();
     const end = new Date(); end.setDate(end.getDate() + WR_REPORT_DAYS);
     const rangeEl = document.getElementById('weeklyReportRange');
-    if (rangeEl) rangeEl.textContent = `${now.getDate()}/${now.getMonth() + 1} – ${end.getDate()}/${end.getMonth() + 1}/${end.getFullYear()} · Today + ${WR_REPORT_DAYS} days`;
+    if (rangeEl) {
+      rangeEl.textContent = t('dashboard.weeklyReport.range', {
+        start: `${now.getDate()}/${now.getMonth() + 1}`,
+        end: `${end.getDate()}/${end.getMonth() + 1}/${end.getFullYear()}`,
+        days: WR_REPORT_DAYS
+      });
+    }
     
     weeklyReportRaw = buildWeeklyReport();
     renderWeeklyReportHtml(weeklyReportRaw);
@@ -938,11 +944,11 @@ function initWeeklyReport() {
     
     // 🆕 Show the toast notification if copy was successful
     if (ok) {
-      showDashboardToast('📋 Report copied to clipboard!');
+      showDashboardToast(t('dashboard.weeklyReport.copiedToast'));
     }
 
     const b = e.currentTarget, orig = b.textContent;
-    b.textContent = '✅ Copied!'; 
+    b.textContent = t('dashboard.weeklyReport.copiedBtn'); 
     b.disabled = true;
     setTimeout(() => { b.textContent = orig; b.disabled = false; }, 1500);
   });
@@ -1935,14 +1941,14 @@ function openDTModal(dateStr) {
                 data-student="${studentId}"
                 data-date="${dateStr}"
                 data-subject="${safeSubject}"
-                title="Cancel DT">❌</button>
+                title="${t('dashboard.cancelDT.tooltip')}">❌</button>
 
               <button class="dt-action-btn reschedule"
                 data-student="${studentId}"
                 data-date="${dateStr}"
                 data-subject="${safeSubject}"
                 data-time="${safeTime}"
-                title="Reschedule DT">📅</button>
+                title="${t('dashboard.rescheduleDT.tooltip')}">📅</button>
             </td>
           </tr>
         `;
@@ -1998,8 +2004,8 @@ function openDTModal(dateStr) {
           wrapper.innerHTML = `
             <input type="date" class="inline-reschedule-date" value="${oldDate}">
             <input type="time" class="inline-reschedule-time" value="${oldTime}">
-            <button type="button" class="inline-confirm-btn" title="Confirm">✓</button>
-            <button type="button" class="inline-cancel-btn" title="Cancel">×</button>
+            <button type="button" class="inline-confirm-btn" title="${t('dashboard.inlineConfirm')}">✓</button>
+            <button type="button" class="inline-cancel-btn" title="${t('common.cancel')}">×</button>
           `;
 
           cell.appendChild(wrapper);
@@ -2433,7 +2439,7 @@ function addDTSubjectRow() {
         <option value="English EFL">English EFL</option>
       </select>
     </div>
-    <button type="button" class="remove-dt-row-btn" title="Remove">×</button>
+    <button type="button" class="remove-dt-row-btn" title="${t('dashboard.removeRow')}">×</button>
   `;
   row.querySelector('.remove-dt-row-btn').onclick = () => {
     row.remove();
@@ -2613,7 +2619,7 @@ function addQISubjectRow() {
         ${subjectOptions}
       </select>
     </div>
-    <button type="button" class="remove-qi-row-btn" title="Remove">×</button>
+    <button type="button" class="remove-qi-row-btn" title="${t('dashboard.removeRow')}">×</button>
   `;
 
   const removeBtn = row.querySelector('.remove-qi-row-btn');
@@ -3440,12 +3446,12 @@ function buildExpectedStudentRow({ student, time, allTimes, status, isClassChang
   if (visiting) btn.classList.add('visiting');
 
   const pinyin = getDashAttendancePinyin(student);
-  const displayName = student.nameCn || student.name || pinyin || student.nickname || 'Unknown';
+  const displayName = student.nameCn || student.name || pinyin || student.nickname || t('common.unknown');
 
   const metaParts = [
     pinyin,
-    student.grade ? `Grade ${student.grade}` : '',
-    student.studentNumber ? `No: ${student.studentNumber}` : ''
+    student.grade ? t('dashboard.attendance.gradeLabel', { grade: student.grade }) : '',
+    student.studentNumber ? t('dashboard.attendance.noLabel', { number: student.studentNumber }) : ''
   ].filter(Boolean);
 
   if (isClassChange && absenceDate) {
@@ -3822,7 +3828,7 @@ function renderDashboardAbsencePane() {
   if (noteLabel) noteLabel.textContent = t('dashboard.attendance.absenceNote');
 
   if (!student) {
-    infoDiv.innerHTML = `<span style="color:#dc3545;">❌ No student selected.</span>`;
+    infoDiv.innerHTML = `<span style="color:#dc3545;">❌ ${dashAttendanceEscapeHtml(t('dashboard.attendance.noStudentSelected'))}</span>`;
     document.getElementById('dashAbsenceSubjectRows').innerHTML = '';
     document.getElementById('dashAbsenceExistingList').innerHTML = '';
     return;
@@ -3842,7 +3848,7 @@ function renderDashboardAbsencePane() {
   infoDiv.innerHTML = `
     ${visiting ? `
       <div style="background:#fef3c7; color:#92400e; padding:0.55rem 0.75rem; border-radius:6px; margin-bottom:0.75rem; font-size:0.85rem; font-weight:600; border:1px solid #fcd34d;">
-        🏫 Visiting from: <strong>${dashAttendanceEscapeHtml(student.homeCenterName || '')}</strong>
+        🏫 ${dashAttendanceEscapeHtml(t('dashboard.attendance.visitingFrom'))} <strong>${dashAttendanceEscapeHtml(student.homeCenterName || '')}</strong>
       </div>
     ` : ''}
 
@@ -3852,10 +3858,10 @@ function renderDashboardAbsencePane() {
       </h3>
 
       <div style="display:flex; flex-wrap:wrap; gap:0.25rem 0.75rem; font-size:0.85rem; color:#475569;">
-        <span><strong>Pinyin:</strong> ${dashAttendanceEscapeHtml(pinyin || '-')}</span>
-        <span><strong>Nickname:</strong> ${dashAttendanceEscapeHtml(student.nickname || '-')}</span>
-        <span><strong>Grade:</strong> ${dashAttendanceEscapeHtml(student.grade || '-')}</span>
-        <span><strong>School:</strong> ${dashAttendanceEscapeHtml(student.school || '-')}</span>
+        <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.pinyin'))}</strong> ${dashAttendanceEscapeHtml(pinyin || '-')}</span>
+        <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.nickname'))}</strong> ${dashAttendanceEscapeHtml(student.nickname || '-')}</span>
+        <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.grade'))}</strong> ${dashAttendanceEscapeHtml(student.grade || '-')}</span>
+        <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.school'))}</strong> ${dashAttendanceEscapeHtml(student.school || '-')}</span>
       </div>
     </div>
   `;
@@ -3882,11 +3888,11 @@ function renderAbsenceSubjectRows() {
   let centerOptionsHtml = '';
   centerNamesCache.forEach((name, id) => {
     const selected = id === centerId ? 'selected' : '';
-    const label = id === centerId ? `${dashAttendanceEscapeHtml(name)} (this center)` : dashAttendanceEscapeHtml(name);
+    const label = id === centerId ? `${dashAttendanceEscapeHtml(name)} ${dashAttendanceEscapeHtml(t('dashboard.attendance.thisCenter'))}` : dashAttendanceEscapeHtml(name);
     centerOptionsHtml += `<option value="${dashAttendanceEscapeHtml(id)}" ${selected}>${label}</option>`;
   });
   if (!centerOptionsHtml) {
-    centerOptionsHtml = `<option value="${dashAttendanceEscapeHtml(centerId)}" selected>Current Center</option>`;
+    centerOptionsHtml = `<option value="${dashAttendanceEscapeHtml(centerId)}" selected>${dashAttendanceEscapeHtml(t('dashboard.attendance.currentCenter'))}</option>`;
   }
 
   subjects.forEach((subject) => {
@@ -3903,7 +3909,7 @@ function renderAbsenceSubjectRows() {
           </div>
           <div class="dash-absence-subject-meta">
             🕒 ${dashAttendanceEscapeHtml(slot.fullSchedule)}<br>
-            ${dashAttendanceEscapeHtml(dateStr)}: ${dashAttendanceEscapeHtml(slot.day || 'No day')} ${dashAttendanceEscapeHtml(slot.time || '--:--')}
+            ${dashAttendanceEscapeHtml(dateStr)}: ${dashAttendanceEscapeHtml(slot.day || t('dashboard.attendance.noDay'))} ${dashAttendanceEscapeHtml(slot.time || '--:--')}
           </div>
         </div>
       </div>
@@ -3921,7 +3927,7 @@ function renderAbsenceSubjectRows() {
             ${centerOptionsHtml}
           </select>
           <div class="absence-class-count-wrapper">
-            <label class="absence-class-count-label">Classes:</label>
+            <label class="absence-class-count-label">${dashAttendanceEscapeHtml(t('dashboard.attendance.classesLabel'))}</label>
             <input type="number" class="absence-class-count" min="1" max="9" step="1" value="1">
           </div>
         </div>
@@ -4132,7 +4138,7 @@ async function saveDashboardAbsence() {
 
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '⏳ Saving...';
+    btn.textContent = `⏳ ${t('common.saving')}`;
   }
 
   try {
@@ -4293,6 +4299,16 @@ function getDashAttendanceStatusColor(status) {
     'Late': '#ef4444',
     'Not Today': '#6b7280'
   }[status] || '#666';
+}
+
+function getDashAttendanceStatusDisplay(status) {
+  switch (status) {
+    case 'On Time': return t('dashboard.attendance.statusOnTime');
+    case 'Early': return t('dashboard.attendance.statusEarly');
+    case 'Late': return t('dashboard.attendance.late');
+    case 'Not Today': return t('dashboard.attendance.notToday');
+    default: return status || '';
+  }
 }
 
 function getDashAttendanceDateWarnings(dateStr) {
@@ -4536,11 +4552,11 @@ function setupDashboardAttendanceModals() {
 }
 
 function showDashAttendanceWarning({
-  title = '⚠️ Warning',
+  title = t('dashboard.attendance.warningTitle'),
   message = '',
   items = [],
-  proceedText = 'Proceed Anyway',
-  cancelText = 'Cancel'
+  proceedText = t('dashboard.attendance.proceed'),
+  cancelText = t('dashboard.attendance.cancel')
 }) {
   return new Promise((resolve) => {
     const modal = document.getElementById('dashAttendanceWarningModal');
@@ -4638,7 +4654,7 @@ function showDashAttendanceWarning({
 
 async function openDashboardAttendanceEntry() {
     if (!centerId) {
-        alert('No center selected.');
+        alert(t('dashboard.attendance.noCenterSelected'));
         return;
     }
     const canContinue = await confirmDashAttendanceDateWarnings();
@@ -4725,7 +4741,7 @@ function renderDashboardAttendanceManualResults(matches) {
     results.innerHTML = '';
     
     if (!matches.length) {
-        results.innerHTML = `<div class="dash-attendance-result-empty"> No matching current students found. </div>`;
+        results.innerHTML = `<div class="dash-attendance-result-empty"> ${dashAttendanceEscapeHtml(t('dashboard.attendance.noMatchingStudents'))} </div>`;
         results.classList.remove('hidden');
         return;
     }
@@ -4739,13 +4755,13 @@ function renderDashboardAttendanceManualResults(matches) {
         if (visiting) item.classList.add('visiting-student');
 
         const pinyin = getDashAttendancePinyin(student);
-        const displayName = student.nameCn || student.name || pinyin || student.nickname || 'Unknown Student';
+        const displayName = student.nameCn || student.name || pinyin || student.nickname || t('dashboard.unknownStudent');
         
         const metaParts = [];
         if (pinyin) metaParts.push(pinyin);
-        if (student.nickname) metaParts.push(`Nickname: ${student.nickname}`);
-        if (student.studentNumber) metaParts.push(`No: ${student.studentNumber}`);
-        if (student.grade) metaParts.push(`Grade: ${student.grade}`);
+        if (student.nickname) metaParts.push(`${t('dashboard.attendance.nickname')} ${student.nickname}`);
+        if (student.studentNumber) metaParts.push(t('dashboard.attendance.noLabel', { number: student.studentNumber }));
+        if (student.grade) metaParts.push(t('dashboard.attendance.gradeLabel', { grade: student.grade }));
         if (student.school) metaParts.push(student.school);
         
         // 🏫 Center indicator for visiting students
@@ -4838,7 +4854,7 @@ async function selectDashboardAttendanceStudent(student, method = 'manual') {
     openDashboardAttendanceConfirmModal(existingRecords);
   } catch (err) {
     console.error('Dashboard attendance selection failed:', err);
-    showDashboardToast(err.message || 'Attendance error', true);
+    showDashboardToast(err.message || t('dashboard.attendance.error'), true);
 
     if (method === 'qr') {
       dashAttendanceRestartTimer = setTimeout(async () => {
@@ -4865,7 +4881,7 @@ function renderDashboardAttendanceConfirm(existingRecords = []) {
   const student = attendanceSelectedStudent;
 
   if (!student) {
-    infoDiv.innerHTML = `<span style="color:#dc3545;">❌ No student selected.</span>`;
+    infoDiv.innerHTML = `<span style="color:#dc3545;">❌ ${dashAttendanceEscapeHtml(t('dashboard.attendance.noStudentSelected'))}</span>`;
     subDiv.innerHTML = '';
     confirmBtn.style.display = 'none';
     return;
@@ -4913,7 +4929,7 @@ function renderDashboardAttendanceConfirm(existingRecords = []) {
   const existingWarningHtml = existingRecords.length > 0
     ? `
       <div style="margin-top:0.5rem; color:#b45309; font-size:0.8rem; font-weight:700;">
-        ⚠️ Already recorded today: ${dashAttendanceEscapeHtml(existingSubjectsText)}
+        ⚠️ ${dashAttendanceEscapeHtml(t('dashboard.attendance.alreadyRecordedPrefix'))} ${dashAttendanceEscapeHtml(existingSubjectsText)}
       </div>
     `
     : '';
@@ -4921,7 +4937,7 @@ function renderDashboardAttendanceConfirm(existingRecords = []) {
     const visiting = isVisitingStudent(student);
     const visitingBanner = visiting
         ? `<div style="background:#fef3c7; color:#92400e; padding:0.55rem 0.75rem; border-radius:6px; margin-bottom:0.75rem; font-size:0.85rem; font-weight:600; border:1px solid #fcd34d;">
-             🏫 Visiting from: <strong>${dashAttendanceEscapeHtml(student.homeCenterName)}</strong>
+             🏫 ${dashAttendanceEscapeHtml(t('dashboard.attendance.visitingFrom'))} <strong>${dashAttendanceEscapeHtml(student.homeCenterName)}</strong>
            </div>`
         : '';
 
@@ -4932,11 +4948,11 @@ function renderDashboardAttendanceConfirm(existingRecords = []) {
                 ${dashAttendanceEscapeHtml(student.nameCn || student.name || pinyin || 'N/A')}
             </h3>
             <div style="display:flex; flex-wrap:wrap; gap:0.25rem 0.75rem; font-size:0.85rem; color:#475569;">
-                <span><strong>Pinyin:</strong> ${dashAttendanceEscapeHtml(pinyin || '-')}</span>
-                <span><strong>Nickname:</strong> ${dashAttendanceEscapeHtml(student.nickname || '-')}</span>
-                <span><strong>Grade:</strong> ${dashAttendanceEscapeHtml(student.grade || '-')}</span>
-                <span><strong>School:</strong> ${dashAttendanceEscapeHtml(student.school || '-')}</span>
-                ${visiting ? `<span><strong>Home Center:</strong> ${dashAttendanceEscapeHtml(student.homeCenterName)}</span>` : ''}
+                <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.pinyin'))}</strong> ${dashAttendanceEscapeHtml(pinyin || '-')}</span>
+                <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.nickname'))}</strong> ${dashAttendanceEscapeHtml(student.nickname || '-')}</span>
+                <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.grade'))}</strong> ${dashAttendanceEscapeHtml(student.grade || '-')}</span>
+                <span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.school'))}</strong> ${dashAttendanceEscapeHtml(student.school || '-')}</span>
+                ${visiting ? `<span><strong>${dashAttendanceEscapeHtml(t('dashboard.attendance.homeCenter'))}</strong> ${dashAttendanceEscapeHtml(student.homeCenterName)}</span>` : ''}
             </div>
             ${existingWarningHtml}
         </div>
@@ -4996,7 +5012,7 @@ function renderDashboardAttendanceConfirm(existingRecords = []) {
             ${t('dashboard.attendance.today')}: ${dashAttendanceEscapeHtml(todayDay)} ${dashAttendanceEscapeHtml(todayTime)} |
             ${t('dashboard.attendance.status')}:
             <span style="color:${color}; font-weight:700;">
-              ${dashAttendanceEscapeHtml(status)}
+              ${dashAttendanceEscapeHtml(getDashAttendanceStatusDisplay(status))}
             </span>
           </div>
         </div>
@@ -5015,7 +5031,7 @@ async function recordDashboardAttendance() {
   const checks = document.querySelectorAll('#dashAttendanceSubjectCheckboxes .att-subject-check:checked');
 
   if (!attendanceSelectedStudent) {
-    showDashboardToast('No student selected.', true);
+    showDashboardToast(t('dashboard.attendance.noStudentSelected'), true);
     return;
   }
 
@@ -5045,7 +5061,7 @@ async function recordDashboardAttendance() {
 
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '⏳ Saving...';
+    btn.textContent = `⏳ ${t('common.saving')}`;
   }
 
   const now = new Date();
@@ -5288,7 +5304,7 @@ async function startDashboardAttendanceScanner() {
               await selectDashboardAttendanceStudent(student, 'qr');
           } catch (err) {
               console.error('Dashboard attendance scan processing failed:', err);
-              showDashboardToast(err.message || 'Scan error', true);
+              showDashboardToast(err.message || t('dashboard.attendance.scanError'), true);
               dashAttendanceRestartTimer = setTimeout(async () => {
                   await startDashboardAttendanceScanner();
               }, 1200);
@@ -5306,11 +5322,11 @@ async function startDashboardAttendanceScanner() {
     let message = err.message || String(err);
 
     if (err.name === 'NotAllowedError') {
-      message = 'Camera permission denied.';
+      message = t('dashboard.attendance.cameraDenied');
     } else if (err.name === 'NotFoundError') {
-      message = 'No camera found.';
+      message = t('dashboard.attendance.cameraNotFound');
     } else if (err.name === 'NotReadableError') {
-      message = 'Camera is being used by another application.';
+      message = t('dashboard.attendance.cameraInUse');
     }
 
     status.textContent = t('dashboard.attendance.cameraError', {
@@ -5380,7 +5396,7 @@ async function openLogFollowUpModal() {
   await loadTeachersForFU();
 
   const teacherSelect = document.getElementById('fuTeacherSelect');
-  teacherSelect.innerHTML = '<option value="">— Select Teacher —</option>' +
+  teacherSelect.innerHTML = `<option value="">${dashAttendanceEscapeHtml(t('dashboard.followUp.selectTeacher'))}</option>` +
     fuTeachers.map(t => `<option value="${t.uid}">${t.name}</option>`).join('');
 
   const storedUser = sessionStorage.getItem('kumonUser');
@@ -5522,7 +5538,7 @@ async function saveFuModal() {
   
   const selectedSubjects = Array.from(document.querySelectorAll('.fu-subject-check:checked')).map(cb => cb.value);
   if (selectedSubjects.length === 0) {
-    alert('⚠️ Please select at least one subject.');
+    alert(t('dashboard.followUp.selectSubject'));
     return;
   }
   
@@ -5532,15 +5548,15 @@ async function saveFuModal() {
   let dateSent = '', month = '', sent = false;
   if (type === 'call') {
     dateSent = document.getElementById('fuCallDate').value;
-    if (!dateSent) return alert('⚠️ Please select the call date.');
+    if (!dateSent) return alert(t('dashboard.followUp.selectCallDate'));
     const callNotes = document.getElementById('fuCallNotes').value.trim();
-    if (!callNotes) return alert('⚠️ Please enter call notes.');
+    if (!callNotes) return alert(t('dashboard.followUp.enterCallNotes'));
     month = dateSent.slice(0, 7);
     sent = true;
   } else {
     const msgEn = document.getElementById('fuMsgEn').value.trim();
     const msgZh = document.getElementById('fuMsgZh').value.trim();
-    if (!msgEn && !msgZh) return alert('⚠️ Please enter the message in English or Chinese.');
+    if (!msgEn && !msgZh) return alert(t('dashboard.followUp.enterMessage'));
     sent = false;
     month = '';
     dateSent = '';
@@ -5606,11 +5622,11 @@ async function saveFuModal() {
   
   try {
     await Promise.all(jobs);
-    showDashboardToast(`✅ Saved ${jobs.length} follow-up(s)`);
+    showDashboardToast(t('dashboard.followUp.savedCount', { count: jobs.length }));
     document.getElementById('logFollowUpModal').classList.add('hidden');
   } catch (err) {
     console.error('Error saving follow-ups:', err);
-    showDashboardToast('❌ Failed to save follow-ups', true);
+    showDashboardToast(t('dashboard.followUp.saveFailed'), true);
   } finally {
     btn.disabled = false;
     btn.textContent = t('dashboard.followUp.save');
@@ -5967,12 +5983,12 @@ function buildCalendarPicker() {
   head.className = 'cal-picker-head';
   const prev = document.createElement('button');
   prev.type = 'button'; prev.className = 'cal-picker-step'; prev.textContent = '‹';
-  prev.setAttribute('aria-label', 'Previous year');
+  prev.setAttribute('aria-label', calEnhT('dashboard.calendarPicker.prevYear', 'Previous year'));
   const year = document.createElement('span');
   year.className = 'cal-picker-year';
   const next = document.createElement('button');
   next.type = 'button'; next.className = 'cal-picker-step'; next.textContent = '›';
-  next.setAttribute('aria-label', 'Next year');
+  next.setAttribute('aria-label', calEnhT('dashboard.calendarPicker.nextYear', 'Next year'));
   head.append(prev, year, next);
 
   const grid = document.createElement('div');

@@ -44,24 +44,30 @@ export default {
     todo: "To Do List",
     todoDesc: "Team & personal Kanban boards with labels, checklists, due dates, comments, attachments & live reports",
   },
-  bulletin: {
-    title: "📢 Bulletin Board ",
-    viewAll: "View all → ",
-    readMore: "Read more → ",
-    empty: "No announcements yet. ",
-    loadFailed: "Failed to load announcements. ",
-    cardTitle: "Announcements ",
-    cardDescription: "View announcements and join the discussion "
-  },
-  common: {
-    unknown: "Unknown ",
-    logout: "Logout "
-  },
   notifications: {
+    title: "Notifications",
+    markAllRead: "Mark all read",
+    clearAll: "Clear all",
+    empty: "No notifications",
+    newApplication: "New Application",
+    approved: "Approved",
+    rejected: "Rejected",
+    leave: "Leave",
+    yourLeave: "Your leave",
+    yourLeaveApproved: "Your leave was approved",
+    yourLeaveRejected: "Your leave was rejected",
+    announcement: "Announcement",
+    newAnnouncement: "New announcement",
     profileEditPending: "Profile edit awaiting approval",
     profileEditApproved: "Your profile edits were approved & posted",
     profileEditRejected: "Your profile edit request was not approved",
-    myProfileTitle: "My Profile"
+    myProfileTitle: "My Profile",
+    justNow: "just now",
+    minutesAgo: "{{count}}m ago",
+    hoursAgo: "{{count}}h ago",
+    daysAgo: "{{count}}d ago",
+    fieldOne: "{{count}} field",
+    fieldMany: "{{count}} fields"
   },
   missing: {
     title: "⚠️ Missing Clock-Out Records ",

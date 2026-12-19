@@ -12,6 +12,7 @@ import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebase
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { firebaseConfig } from './auth.js';
+import { i18nReady, t } from './payslip-i18n.js';
 
 // Bulletproof Firebase initialization (prevents the no-app error)
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
@@ -77,7 +78,7 @@ function toast(msg, type = 'info', action = null, ms = 4500) {
     el.appendChild(b);
   }
   const x = document.createElement('button');
-  x.type = 'button'; x.className = 'toast-close'; x.textContent = '✕'; x.setAttribute('aria-label', 'Dismiss');
+  x.type = 'button'; x.className = 'toast-close'; x.textContent = '✕'; x.setAttribute('aria-label', t('payslip.dismiss'));
   x.addEventListener('click', dismiss);
   el.appendChild(x);
   box.appendChild(el);
@@ -90,7 +91,7 @@ function setSaveStatus(state, text) {
   el.dataset.state = state;
   el.textContent = text;
 }
-function markDirty() { setSaveStatus('dirty', '● Unsaved changes'); }
+function markDirty() { setSaveStatus('dirty', t('payslip.statusUnsaved')); }
 
 /* ============ AUTH (same rules as employees.js) ============ */
 function grantAccess() {
@@ -103,7 +104,7 @@ function showDenied(html) {
   $('accessDenied').querySelector('p').innerHTML = html;
 }
 async function checkAuthorization(user) {
-  if (!user) { showDenied('No user session. Please log in first.'); return false; }
+  if (!user) { showDenied(t('payslip.noUserSession')); return false; }
   if ((user.email || '').toLowerCase() === AUTHORIZED_EMAIL) { grantAccess(); return true; }
   try {
     const uSnap = await get(ref(db, `users/${user.uid}`));
@@ -116,10 +117,11 @@ async function checkAuthorization(user) {
       if (ep.includes('manager') || ep.includes('master admin')) { grantAccess(); return true; }
     }
   } catch (err) { console.error('Auth check error:', err); }
-  showDenied(`<strong>${esc(user.email)}</strong> is not authorized to access this page.`);
+  showDenied(t('payslip.notAuthorizedHtml', { email: `<strong>${esc(user.email)}</strong>` }));
   return false;
 }
 onAuthStateChanged(auth, async (user) => {
+  await i18nReady.catch(() => {});
   if (await checkAuthorization(user)) initApp();
 });
 $('backToDashboard').addEventListener('click', () => window.location.href = 'centers.html');
@@ -184,7 +186,7 @@ function defaultSlipName(month) {
 }
 function updateSlipNamePlaceholder() {
   const inp = $('slipName');
-  if (inp) inp.placeholder = `Auto: ${defaultSlipName(val('payMonth'))}`;
+  if (inp) inp.placeholder = t('payslip.placeholderAuto', { name: defaultSlipName(val('payMonth')) });
 }
 function updateBatchScopeLabel() {
   const m = val('payMonth');
@@ -192,8 +194,8 @@ function updateBatchScopeLabel() {
   if (!sel) return;
   const oMonth = sel.querySelector('option[value="month"]');
   const oAuto = sel.querySelector('option[value="auto"]');
-  if (oMonth) oMonth.textContent = m ? `Saved forms — ${m}` : 'Saved forms — selected month';
-  if (oAuto) oAuto.textContent = m ? `All employees — auto-filled (${m})` : 'All employees — auto-filled (selected month)';
+  if (oMonth) oMonth.textContent = m ? t('payslip.batchScopeMonthSelected', { month: m }) : t('payslip.batchScopeMonthDefault');
+  if (oAuto) oAuto.textContent = m ? t('payslip.batchScopeAutoSelected', { month: m }) : t('payslip.batchScopeAutoDefault');
 }
 function newSlipKey(empId, month) {
   // Unique key so one employee + month can hold many named forms.
@@ -211,7 +213,7 @@ function remRowEl(r = {}) {
     ? `<input type="text" class="r-amount r-amount-text" value="${esc(r.amount ?? '')}" readonly title="${esc(r.amount ?? '')}">`
     : `<input type="number" class="r-amount" value="${esc(r.amount ?? '')}" min="0" step="any" placeholder="MOP$">`;
   div.innerHTML =
-    `<input type="text" class="r-label" value="${esc(r.label || '')}" placeholder="Item (e.g. Overtime, Allowance)" ${r.basic || r.leaveId ? 'readonly' : ''}>` +
+    `<input type="text" class="r-label" value="${esc(r.label || '')}" placeholder="${esc(t('payslip.placeholderRemItem'))}" ${r.basic || r.leaveId ? 'readonly' : ''}>` +
     amountInput +
     `<button type="button" class="del-row danger" ${r.basic || r.leaveId ? 'style="visibility:hidden"' : ''}>✕</button>`;
   return div;
@@ -222,7 +224,7 @@ function dedRowEl(r = {}) {
   div.className = 'row-line' + (isLeave ? ' leave-unpaid' : '');
   if (r.leaveId) { div.dataset.leaveId = r.leaveId; div.dataset.leaveKind = r.leaveKind; }
   div.innerHTML =
-    `<input type="text" class="r-label" value="${esc(r.label || '')}" placeholder="Deduction (e.g. Social Security, Absence)" ${isLeave ? 'readonly' : ''}>` +
+    `<input type="text" class="r-label" value="${esc(r.label || '')}" placeholder="${esc(t('payslip.placeholderDedItem'))}" ${isLeave ? 'readonly' : ''}>` +
     `<input type="number" class="r-amount" value="${esc(r.amount ?? '')}" min="0" step="any" placeholder="MOP$">` +
     `<button type="button" class="del-row danger" ${isLeave ? 'style="visibility:hidden"' : ''}>✕</button>`;
   return div;
@@ -426,13 +428,13 @@ function injectLeaveHints() {
   const remCard = $('remRows')?.closest('.card');
   if (remCard && !remCard.querySelector('.leave-hint')) {
     const p = document.createElement('p'); p.className = 'hint leave-hint';
-    p.textContent = 'Approved Annual / Sick Leave inside the pay period is listed automatically for full-time employees — the amount is included in the basic wage.';
+    p.textContent = t('payslip.remLeaveHint');
     remCard.appendChild(p);
   }
   const dedCard = $('dedRows')?.closest('.card');
   if (dedCard && !dedCard.querySelector('.leave-hint')) {
     const p = document.createElement('p'); p.className = 'hint leave-hint';
-    p.textContent = 'Approved Unpaid Leave inside the pay period is listed automatically — type the deduction amount (MOP$).';
+    p.textContent = t('payslip.dedLeaveHint');
     dedCard.appendChild(p);
   }
 }
@@ -551,7 +553,7 @@ function resetForm() {
     .forEach(id => $(id).value = '');
   $('workerPosition').value = DEFAULT_POSITION;
   defaultRemRows(); defaultDedRows(); renderPreview();
-  setSaveStatus('idle', 'Not saved yet');
+  setSaveStatus('idle', t('payslip.statusNotSaved'));
 }
 
 /* ============ SAVE / LOAD / DELETE (Firebase /payslips) ============ */
@@ -560,10 +562,10 @@ function resetForm() {
 //  - Save as New → always stores an extra named copy (auto-numbers on name clash)
 async function savePayslip(asNew = false) {
   const month = val('payMonth');
-  if (!month) { toast('Please select the remuneration month first.', 'warn'); $('payMonth').focus(); return; }
-  if (!validatePeriod()) { toast('Pay period “From” is after “To”. Please fix the dates.', 'warn'); $('periodFrom').focus(); return; }
+  if (!month) { toast(t('payslip.toastSelectMonthFirst'), 'warn'); $('payMonth').focus(); return; }
+  if (!validatePeriod()) { toast(t('payslip.toastInvalidPeriod'), 'warn'); $('periodFrom').focus(); return; }
   const empId = $('empSelect').value || 'manual';
-  const who = val('workerName') || employees[empId]?.englishName || 'Manual';
+  const who = val('workerName') || employees[empId]?.englishName || t('payslip.manualLabel');
   let name = val('slipName') || defaultSlipName(month);
   const nameKey = (p) => ((p.name || '').trim() || defaultSlipName(p.month)).toLowerCase();
 
@@ -577,7 +579,7 @@ async function savePayslip(asNew = false) {
     const clash = Object.entries(payslips || {}).find(([, p]) =>
       (p.empId || 'manual') === empId && p.month === month && nameKey(p) === name.toLowerCase());
     if (clash && !asNew) {
-      if (!confirm(`A payslip named "${name}" for ${who} (${month}) already exists. Overwrite it?`)) return;
+      if (!confirm(t('payslip.confirmOverwrite', { name, who, month }))) return;
       key = clash[0];
     } else if (clash && asNew) {
       // Keep both forms — pick a free numbered name
@@ -606,12 +608,12 @@ async function savePayslip(asNew = false) {
       savedBy: auth.currentUser?.email || '', savedAt: new Date().toISOString()
     });
     currentKey = key;
-    setSaveStatus('saved', `✓ Saved “${name}” · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
-    toast(updating ? `Payslip updated: “${name}”.` : (asNew ? `Saved as new form: “${name}”.` : 'Payslip saved.'), 'success');
+    setSaveStatus('saved', t('payslip.statusSaved', { name, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }));
+    toast(updating ? t('payslip.toastUpdated', { name }) : (asNew ? t('payslip.toastSavedAsNew', { name }) : t('payslip.toastSaved')), 'success');
   } catch (err) {
     console.error(err);
     pendingSavedKey = null;
-    toast('Failed to save: ' + err.message, 'danger');
+    toast(t('payslip.toastSaveFailed', { message: err.message }), 'danger');
   } finally { btn.disabled = false; if (btn2) btn2.disabled = false; }
 }
 function rememberWage() {
@@ -627,7 +629,7 @@ function renderSavedSelect() {
   const prev = sel.value;
   const entries = Object.entries(payslips || {});
   const nameOf = (p) => (p.name || '').trim() || defaultSlipName(p.month);
-  const whoOf = (p) => employees[p.empId]?.englishName || p.data?.worker?.name || (p.empId ? p.empId : 'Manual entry');
+  const whoOf = (p) => employees[p.empId]?.englishName || p.data?.worker?.name || (p.empId ? p.empId : t('payslip.manualEntryGroup'));
   // Group by employee for readability — many named forms per staff member
   const groups = new Map();
   entries.forEach(entry => {
@@ -636,7 +638,7 @@ function renderSavedSelect() {
     groups.get(g).push(entry);
   });
   const sortedGroups = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  let html = '<option value="">— Select saved payslip —</option>';
+  let html = `<option value="">${esc(t('payslip.selectSavedOption'))}</option>`;
   for (const [g, list] of sortedGroups) {
     list.sort((a, b) =>
       String(b[1].month || '').localeCompare(String(a[1].month || '')) ||
@@ -652,33 +654,33 @@ function renderSavedSelect() {
 }
 function loadSaved() {
   const key = $('savedSelect').value;
-  if (!key || !payslips[key]) { toast('Select a saved payslip first.', 'warn'); return; }
+  if (!key || !payslips[key]) { toast(t('payslip.toastSelectSavedFirst'), 'warn'); return; }
   const rec = payslips[key];
   $('empSelect').value = rec.empId || '';
   applyStateToForm(rec.data || {}, rec.month);
   currentKey = key;
   $('slipName').value = rec.name || '';
   updateSlipNamePlaceholder();
-  setSaveStatus('saved', `✓ Loaded “${rec.name || defaultSlipName(rec.month)}”`);
-  toast('Payslip loaded.', 'success');
+  setSaveStatus('saved', t('payslip.statusLoaded', { name: rec.name || defaultSlipName(rec.month) }));
+  toast(t('payslip.toastLoaded'), 'success');
 }
 async function deleteSaved() {
   const key = $('savedSelect').value;
-  if (!key || !payslips[key]) { toast('Select a saved payslip first.', 'warn'); return; }
+  if (!key || !payslips[key]) { toast(t('payslip.toastSelectSavedFirst'), 'warn'); return; }
   const rec = payslips[key];
-  const label = `${rec.name || defaultSlipName(rec.month)} · ${rec.data?.worker?.name || rec.empId || 'Manual'} · ${rec.month}`;
-  if (!confirm(`Delete saved payslip "${label}"?`)) return;
+  const label = `${rec.name || defaultSlipName(rec.month)} · ${rec.data?.worker?.name || rec.empId || t('payslip.manualLabel')} · ${rec.month}`;
+  if (!confirm(t('payslip.confirmDeleteSaved', { label }))) return;
   try {
     await remove(ref(db, `payslips/${key}`));
     if (currentKey === key) currentKey = null;
-    toast('Payslip deleted.', 'danger', {
-      label: 'Undo',
+    toast(t('payslip.toastDeleted'), 'danger', {
+      label: t('payslip.undoBtn'),
       fn: async () => {
-        try { await set(ref(db, `payslips/${key}`), rec); toast('Payslip restored.', 'success'); }
-        catch (e) { toast('Restore failed: ' + e.message, 'danger'); }
+        try { await set(ref(db, `payslips/${key}`), rec); toast(t('payslip.toastRestored'), 'success'); }
+        catch (e) { toast(t('payslip.toastRestoreFailed', { message: e.message }), 'danger'); }
       }
     }, 6000);
-  } catch (err) { toast('Delete failed: ' + err.message, 'danger'); }
+  } catch (err) { toast(t('payslip.toastDeleteFailed', { message: err.message }), 'danger'); }
 }
 
 /* ============ PAPER-SIZE CHOOSERS (A4 / A5) ============ */
@@ -702,40 +704,40 @@ function closeSizeRows() { toggleSizeRow('word', false); }
 function exportWord(paper = 'a4') {
   const label = String(paper).toUpperCase();
   const month = val('payMonth');
-  if (!month) { toast('Please select the remuneration month first.', 'warn'); return false; }
-  if (!validatePeriod()) { toast('Pay period “From” is after “To”. Please fix the dates.', 'warn'); return false; }
+  if (!month) { toast(t('payslip.toastSelectMonthFirst'), 'warn'); return false; }
+  if (!validatePeriod()) { toast(t('payslip.toastInvalidPeriod'), 'warn'); return false; }
   rememberWage();
   const s = collectState();
   downloadDoc(
     wordDocHTML(buildPayslipHTML(s, paper), 'Pay Slip', paper),
     `Payslip_${sanitizeFile(s.worker.name) || 'Employee'}_${month}_${label}.doc`
   );
-  toast(`Word file downloaded (${label}).`, 'success');
+  toast(t('payslip.toastWordDownloaded', { size: label }), 'success');
   return true;
 }
 function batchExport() {
   const month = val('payMonth');
-  if (!month) { toast('Please select the remuneration month first.', 'warn'); return; }
+  if (!month) { toast(t('payslip.toastSelectMonthFirst'), 'warn'); return; }
   const list = Object.entries(employees)
     .sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
-  if (!list.length) { toast('No employees found in the database.', 'warn'); return; }
+  if (!list.length) { toast(t('payslip.toastNoEmployees'), 'warn'); return; }
   const parts = list.map(([id]) => buildPayslipHTML(stateForEmployee(id, month), 'a4'));
   const joined = parts.join('<p style="page-break-after:always;margin:0;"></p>');
   downloadDoc(wordDocHTML(joined, `Payslips ${month}`, 'a4'), `Payslips_All_Employees_${month}_A4.doc`);
-  toast(`Batch exported: ${list.length} payslips in one A4 file.`, 'success');
+  toast(t('payslip.toastBatchExported', { count: list.length }), 'success');
 }
 function printPayslip(paper = 'a4') {
   const A5 = String(paper).toLowerCase() === 'a5';
   const label = A5 ? 'A5' : 'A4';
-  if (!validatePeriod()) { toast('Pay period “From” is after “To”. Please fix the dates.', 'warn'); return false; }
+  if (!validatePeriod()) { toast(t('payslip.toastInvalidPeriod'), 'warn'); return false; }
   const s = collectState();
   const w = window.open('', '_blank');
-  if (!w) { toast('Pop-up blocked. Allow pop-ups to print.', 'warn'); return false; }
+  if (!w) { toast(t('payslip.toastPopupBlocked'), 'warn'); return false; }
   const pageCss = A5 ? '@page{size:A5;margin:10mm;}' : '@page{size:A4;margin:15mm;}';
   w.document.write(`<html><head><meta charset="utf-8"><title>Pay Slip (${label})</title><style>${pageCss}html,body{margin:0;padding:0;}body{font-family:'Times New Roman',Times,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body>${buildPayslipHTML(s, paper)}</body></html>`);
   w.document.close();
   setTimeout(() => { w.focus(); w.print(); }, 300);
-  toast(`Print dialog opened (${label}). Choose “Save as PDF” for a PDF file.`, 'info');
+  toast(t('payslip.toastPrintOpened', { size: label }), 'info');
   return true;
 }
 /* ---- NEW: batch print ALL payslips, A4 or A5, one slip per page ---- */
@@ -744,30 +746,33 @@ function batchPrint(paper = 'a4') {
   const label = A5 ? 'A5' : 'A4';
   const scope = $('batchScope')?.value || 'month';
   const month = val('payMonth');
-  let parts = [], count = 0, scopeLabel = '';
+  let parts = [], count = 0, scopeLabel = '', toastScopeLabel = '';
 
   if (scope === 'auto') {
     // Mirrors the Word batch: auto-filled slip for every employee, selected month
-    if (!month) { toast('Please select the remuneration month first.', 'warn'); return false; }
+    if (!month) { toast(t('payslip.toastSelectMonthFirst'), 'warn'); return false; }
     const list = Object.entries(employees)
       .sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
-    if (!list.length) { toast('No employees found in the database.', 'warn'); return false; }
+    if (!list.length) { toast(t('payslip.toastNoEmployees'), 'warn'); return false; }
     parts = list.map(([id]) => buildPayslipHTML(stateForEmployee(id, month), paper));
     count = list.length;
     scopeLabel = `all employees · ${month}`;
+    toastScopeLabel = t('payslip.scopeAllEmployeesMonth', { month });
   } else {
     let entries = Object.entries(payslips || {});
     if (scope === 'month') {
-      if (!month) { toast('Please select the remuneration month first.', 'warn'); return false; }
+      if (!month) { toast(t('payslip.toastSelectMonthFirst'), 'warn'); return false; }
       entries = entries.filter(([, p]) => p.month === month);
       scopeLabel = `saved forms · ${month}`;
+      toastScopeLabel = t('payslip.scopeSavedMonth', { month });
     } else {
       scopeLabel = 'all saved forms';
+      toastScopeLabel = t('payslip.scopeAllSaved');
     }
     if (!entries.length) {
       toast(scope === 'month'
-        ? `No saved payslips for ${month}. Save forms first, or switch the batch scope.`
-        : 'No saved payslips yet. Save a form first.', 'warn');
+        ? t('payslip.toastNoSavedForMonth', { month })
+        : t('payslip.toastNoSavedYet'), 'warn');
       return false;
     }
     // Employee name → month → form name, so slips come out grouped per staff member
@@ -783,13 +788,15 @@ function batchPrint(paper = 'a4') {
   }
 
   const w = window.open('', '_blank');
-  if (!w) { toast('Pop-up blocked. Allow pop-ups to print.', 'warn'); return false; }
+  if (!w) { toast(t('payslip.toastPopupBlocked'), 'warn'); return false; }
   const pageCss = A5 ? '@page{size:A5;margin:10mm;}' : '@page{size:A4;margin:15mm;}';
   const joined = parts.join('<div style="page-break-after:always;break-after:page;height:0;margin:0;"></div>');
   w.document.write(`<html><head><meta charset="utf-8"><title>Payslips — ${esc(scopeLabel)} (${label})</title><style>${pageCss}html,body{margin:0;padding:0;}body{font-family:'Times New Roman',Times,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body>${joined}</body></html>`);
   w.document.close();
   setTimeout(() => { w.focus(); w.print(); }, 400);
-  toast(`Print dialog opened — ${count} payslip${count === 1 ? '' : 's'} (${label}, ${scopeLabel}). Choose “Save as PDF” for a PDF file.`, 'info', null, 6000);
+  toast(count === 1
+    ? t('payslip.toastBatchPrintOpenedOne', { count, size: label, scope: toastScopeLabel })
+    : t('payslip.toastBatchPrintOpenedMany', { count, size: label, scope: toastScopeLabel }), 'info', null, 6000);
   return true;
 }
 
@@ -801,7 +808,7 @@ function initApp() {
   defaultRemRows();
   defaultDedRows();
   renderPreview();
-  setSaveStatus('idle', 'Not saved yet');
+  setSaveStatus('idle', t('payslip.statusNotSaved'));
   injectLeaveHints();
 
   // Live data
@@ -810,7 +817,7 @@ function initApp() {
     const sel = $('empSelect'); const prev = sel.value;
     const entries = Object.entries(employees)
       .sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
-    sel.innerHTML = '<option value="">— Manual entry —</option>' +
+    sel.innerHTML = `<option value="">${esc(t('payslip.manualEntry'))}</option>` +
       entries.map(([id, e]) => `<option value="${esc(id)}">${esc(e.englishName || id)}</option>`).join('');
     if (prev && employees[prev]) sel.value = prev;
     syncLeaveRows();
@@ -870,9 +877,9 @@ function initApp() {
   closeSizeRows(); // normalize initial closed state (aria + tabindex)
   $('batchExportBtn').addEventListener('click', batchExport);
   $('resetBtn').addEventListener('click', () => {
-    if (hasContent() && !confirm('Reset the form? Unsaved changes will be lost.')) return;
+    if (hasContent() && !confirm(t('payslip.confirmReset'))) return;
     resetForm();
-    toast('Form reset.', 'info');
+    toast(t('payslip.toastFormReset'), 'info');
   });
   $('savePayslipBtn').addEventListener('click', () => savePayslip());
   $('saveAsNewBtn').addEventListener('click', () => savePayslip(true));

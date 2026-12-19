@@ -11,6 +11,7 @@ import {
   getAuth,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t } from './employee-activity-log-i18n.js';
 
 const auth = getAuth();
 
@@ -124,7 +125,7 @@ function getEmployeeLabel(log) {
     return `${name} (${email})`;
   }
 
-  return name || email || uid || 'Unknown';
+  return name || email || uid || t('common.unknown');
 }
 
 /* =========================================
@@ -204,7 +205,7 @@ async function loadActivityLogs() {
     tbody.innerHTML = `
       <tr>
         <td colspan="7" class="message-row">
-          Loading activity logs...
+          ${escapeHtml(t('activityLog.loadingLogs'))}
         </td>
       </tr>
     `;
@@ -253,7 +254,7 @@ async function loadActivityLogs() {
     tbody.innerHTML = `
       <tr>
         <td colspan="7" class="message-row" style="color:#dc3545;">
-          Error loading activity logs. Check Firebase rules and console.
+          ${escapeHtml(t('activityLog.loadError'))}
         </td>
       </tr>
     `;
@@ -290,7 +291,7 @@ function populateFilters() {
     }
   });
 
-  centerFilter.innerHTML = '<option value="">All Centers</option>';
+  centerFilter.innerHTML = `<option value="">${escapeHtml(t('activityLog.allCenters'))}</option>`;
 
   Array.from(centers.entries())
     .sort((a, b) => String(a[1]).localeCompare(String(b[1])))
@@ -301,7 +302,7 @@ function populateFilters() {
       centerFilter.appendChild(option);
     });
 
-  employeeFilter.innerHTML = '<option value="">All Employees</option>';
+  employeeFilter.innerHTML = `<option value="">${escapeHtml(t('activityLog.allEmployees'))}</option>`;
 
   Array.from(employees.entries())
     .sort((a, b) => String(a[1]).localeCompare(String(b[1])))
@@ -312,7 +313,7 @@ function populateFilters() {
       employeeFilter.appendChild(option);
     });
 
-  actionFilter.innerHTML = '<option value="">All Actions</option>';
+  actionFilter.innerHTML = `<option value="">${escapeHtml(t('activityLog.allActions'))}</option>`;
 
   Array.from(actions)
     .sort((a, b) => a.localeCompare(b))
@@ -412,7 +413,7 @@ function renderTable() {
     tbody.innerHTML = `
       <tr>
         <td colspan="7" class="message-row">
-          No activity records found.
+          ${escapeHtml(t('activityLog.emptyRecords'))}
         </td>
       </tr>
     `;
@@ -466,15 +467,15 @@ CSV EXPORT
 
 function exportCsv() {
   const headers = [
-    'Employee Name',
-    'Email',
-    'Date',
-    'Time',
-    'Center',
-    'Page',
-    'Path',
-    'Action',
-    'Details'
+    t('activityLog.csvEmployeeName'),
+    t('activityLog.csvEmail'),
+    t('activityLog.csvDate'),
+    t('activityLog.csvTime'),
+    t('activityLog.csvCenter'),
+    t('activityLog.csvPage'),
+    t('activityLog.csvPath'),
+    t('activityLog.csvAction'),
+    t('activityLog.csvDetails')
   ];
 
   const rows = state.filteredLogs.map((log) => {
@@ -541,7 +542,7 @@ exportCsvBtn?.addEventListener('click', exportCsv);
 START
 ========================================= */
 
-requireManagerAccess()
+Promise.all([requireManagerAccess(), i18nReady.catch(() => {})])
   .then(() => {
     loadActivityLogs();
   })

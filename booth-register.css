@@ -35,7 +35,7 @@ em { color:var(--coral); font-style:normal; font-weight:800; }
 .screen { position:relative; z-index:1; min-height:100dvh; }
 
 /* ---------- state screens ---------- */
-.state-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; padding:1.5rem; }
+.state-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; padding:calc(4.2rem + env(safe-area-inset-top)) 1.5rem 1.5rem; }
 .state-card,.success-card { background:var(--card); border-radius:22px; padding:2.2rem 1.8rem; max-width:520px; width:100%; text-align:center; box-shadow:0 14px 44px rgba(22,35,59,.14); border:1px solid rgba(232,226,214,.8); animation:popIn .4s cubic-bezier(.2,.9,.3,1.2); position:relative; overflow:hidden; }
 @keyframes popIn { from { opacity:0; transform:translateY(18px) scale(.97); } to { opacity:1; transform:none; } }
 .state-emoji { font-size:3.2rem; margin-bottom:.5rem; }
@@ -46,13 +46,13 @@ em { color:var(--coral); font-style:normal; font-weight:800; }
 @keyframes spin { to { transform:rotate(360deg); } }
 
 /* ---------- header ---------- */
-.pub-header { position:sticky; top:0; z-index:100; display:flex; align-items:center; padding:calc(.6rem + env(safe-area-inset-top)) 1rem .6rem; color:#fff;
+.pub-header { position:sticky; top:0; z-index:100; display:flex; align-items:center; padding:calc(.6rem + env(safe-area-inset-top)) calc(7.8rem + env(safe-area-inset-right)) .6rem 1rem; color:#fff;
   background:linear-gradient(115deg,var(--navy),var(--blue-deep) 60%,var(--blue)); box-shadow:0 3px 14px rgba(22,35,59,.28); }
 .pub-header::after { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(-55deg,rgba(255,255,255,.05) 0 12px,transparent 12px 30px); }
 .pub-brand { display:flex; align-items:center; gap:.6rem; min-width:0; position:relative; z-index:1; }
 .pub-logo { font-size:1.6rem; }
 .pub-brand strong { font-family:var(--display); font-size:.95rem; display:block; }
-.pub-brand small { opacity:.85; font-size:.72rem; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:70vw; }
+.pub-brand small { opacity:.85; font-size:.72rem; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:calc(100vw - 175px); }
 
 /* ---------- hero ---------- */
 #screenMain { max-width:680px; margin:0 auto; padding:1rem 1rem calc(2.5rem + env(safe-area-inset-bottom)); }
@@ -386,3 +386,63 @@ SUCCESS SCREEN — compact emoji + instruction on top
   max-width: 100%;
 }
 #screenSuccess .screenshot-top-hint::before { content: '📸 '; }
+
+/* ============================================
+   LIVE LANGUAGE TOGGLE (accessible on all screens)
+   ============================================ */
+.lang-toggle {
+  position: fixed;
+  top: calc(.58rem + env(safe-area-inset-top));
+  right: calc(.85rem + env(safe-area-inset-right));
+  z-index: 250;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(22, 35, 59, .88);
+  border: 1.5px solid rgba(255, 255, 255, .32);
+  box-shadow: 0 4px 16px rgba(22, 35, 59, .24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.lang-toggle button {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, .92);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: .8rem;
+  line-height: 1.2;
+  padding: .34rem .72rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .18s, color .18s, box-shadow .18s, transform .1s;
+}
+.lang-toggle button:hover:not(.active) {
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+}
+.lang-toggle button:active {
+  transform: scale(.95);
+}
+.lang-toggle button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.lang-toggle button.active {
+  background: #fff;
+  color: var(--blue-deep);
+  box-shadow: 0 1px 6px rgba(22, 35, 59, .22);
+}
+@media (max-width: 560px) {
+  .lang-toggle {
+    top: calc(.52rem + env(safe-area-inset-top));
+    right: calc(.65rem + env(safe-area-inset-right));
+  }
+  .lang-toggle button {
+    font-size: .76rem;
+    padding: .32rem .62rem;
+  }
+}

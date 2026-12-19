@@ -15,8 +15,31 @@ windowState, timeAgo, slugify, copyText, downloadDataUrl, loadImg,
 renderQrCanvas, wrapLines, rr,
 normalizeEventConfig, normalizeGames, eventRangeLabel, venueLines
 } from './booth-shared.js';
+import { i18nReady, t, currentLanguage, applyI18n } from './booth-games-i18n.js';
+
+await i18nReady.catch(() => {});
 
 const $ = id => document.getElementById(id);
+const lang = () => currentLanguage();
+const isZh = () => String(currentLanguage() || '').toLowerCase().startsWith('zh');
+const dateLocale = () => isZh() ? 'zh-Hant-HK' : 'en-GB';
+const gameDisplay = g => isZh() ? (g?.nameCn || g?.name || '') : (g?.name || g?.nameCn || '');
+const DT_SUBJECT_KEYS = {
+  'Math': 'boothGames.drawer.dt.subjects.math',
+  'Chinese (Trad)': 'boothGames.drawer.dt.subjects.chineseTrad',
+  'Chinese (Simp)': 'boothGames.drawer.dt.subjects.chineseSimp',
+  'English ERP': 'boothGames.drawer.dt.subjects.englishErp',
+  'English EFL': 'boothGames.drawer.dt.subjects.englishEfl'
+};
+const dtSubjectLabel = s => DT_SUBJECT_KEYS[s] ? t(DT_SUBJECT_KEYS[s]) : String(s || '');
+const BANNER_KEYS = {
+  fiesta: 'boothGames.builder.banners.fiesta',
+  ocean: 'boothGames.builder.banners.ocean',
+  candy: 'boothGames.builder.banners.candy',
+  meadow: 'boothGames.builder.banners.meadow',
+  night: 'boothGames.builder.banners.night'
+};
+const errMsg = err => t('boothGames.errors.generic', { message: err?.message || err });
 
 // ============================================
 // STATE
@@ -110,7 +133,7 @@ function applyMode() {
   const sel = $('eventSelect');
   let temp = sel.querySelector('option[value="__new"]');
   if (creatingNew) {
-    if (!temp) { temp = document.createElement('option'); temp.value = '__new'; temp.textContent = '✏️ New event (draft)'; sel.appendChild(temp); }
+    if (!temp) { temp = document.createElement('option'); temp.value = '__new'; temp.textContent = t('boothGames.eventBar.newEventOption'); sel.appendChild(temp); }
     sel.value = '__new';
   } else if (temp) temp.remove();
 
@@ -141,14 +164,25 @@ function switchTab(name, silent = false) {
 
 function updateEventBar() {
   const badge = $('windowBadge');
-  if (creatingNew) { badge.textContent = '● New draft 新草稿'; badge.className = 'event-status pending'; return; }
+  if (creatingNew) { badge.textContent = t('boothGames.eventBar.statusDraft'); badge.className = 'event-status pending'; return; }
   if (!currentEventId || !loaded.config) { badge.textContent = ''; badge.className = 'event-status hidden'; return; }
   const ws = windowState(config);
   badge.classList.remove('hidden');
-  if (ws.state === 'open') { badge.textContent = `● Open 報名中${ws.daysLeft != null ? ` · ${ws.daysLeft}d left` : ''}`; badge.className = 'event-status active'; }
-  else if (ws.state === 'before') { badge.textContent = `● Opens ${fmtDate(config.regStart, false)}`; badge.className = 'event-status pending'; }
-  else if (ws.state === 'paused') { badge.textContent = '● Paused 暫停'; badge.className = 'event-status pending'; }
-  else { badge.textContent = '● Closed 已結束'; badge.className = 'event-status inactive'; }
+  if (ws.state === 'open') {
+    badge.textContent = ws.daysLeft != null
+      ? t('boothGames.eventBar.statusOpenDays', { days: ws.daysLeft })
+      : t('boothGames.eventBar.statusOpen');
+    badge.className = 'event-status active';
+  } else if (ws.state === 'before') {
+    badge.textContent = t('boothGames.eventBar.statusOpens', { date: fmtDate(config.regStart, false, lang()) });
+    badge.className = 'event-status pending';
+  } else if (ws.state === 'paused') {
+    badge.textContent = t('boothGames.eventBar.statusPaused');
+    badge.className = 'event-status pending';
+  } else {
+    badge.textContent = t('boothGames.eventBar.statusClosed');
+    badge.className = 'event-status inactive';
+  }
 }
 
 function renderAll() {
@@ -248,12 +282,12 @@ function setupStatic() {
   $('bulkAttendBtn').addEventListener('click', () => markAttended([...selected]));
   $('bulkDeleteBtn').addEventListener('click', () => {
     if (!selected.size) return;
-    if (confirm(`Delete ${selected.size} registration(s)? You can undo right after. 刪除後可即時復原。`)) deleteRegs([...selected]);
+    if (confirm(t('boothGames.regs.bulk.deleteConfirm', { count: selected.size }))) deleteRegs([...selected]);
   });
   $('bulkExportBtn').addEventListener('click', () => exportExcel([...selected]));
   $('bulkClearBtn').addEventListener('click', () => { selected.clear(); renderRegs(); });
 
-  $('copyLinkBtn').addEventListener('click', async () => { await copyText(publicUrl()); showToast('📋 Link copied! 已複製連結', 'success'); });
+  $('copyLinkBtn').addEventListener('click', async () => { await copyText(publicUrl()); showToast(t('boothGames.share.copiedToast'), 'success'); });
   $('waShareBtn').addEventListener('click', () => window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage())}`, '_blank'));
   $('openLinkBtn').addEventListener('click', () => window.open(publicUrl(), '_blank'));
   $('applyCodeBtn').addEventListener('click', () => applyCustomCode($('customCode').value));
@@ -267,8 +301,8 @@ function setupStatic() {
         [`boothEvents/${currentEventId}/config/isActive`]: val,
         [`boothIndex/${currentEventId}/isActive`]: val
       });
-      showToast(val ? '▶ Registration resumed 已恢復報名' : '⏸ Registration paused 已暫停報名', 'success');
-    } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+      showToast(val ? t('boothGames.share.resumedToast') : t('boothGames.share.pausedToast'), 'success');
+    } catch (err) { showToast(errMsg(err), 'error'); }
   });
   $('dlQrBtn').addEventListener('click', downloadQr);
   $('dlPosterBtn').addEventListener('click', downloadPoster);
@@ -283,7 +317,7 @@ function setupStatic() {
   });
   $('drawerDeleteBtn').addEventListener('click', () => {
     if (!drawerRegId) return;
-    if (confirm('Delete this registration? You can undo right after. 刪除後可即時復原。')) { deleteRegs([drawerRegId]); closeDrawer(); }
+    if (confirm(t('boothGames.drawer.deleteConfirm'))) { deleteRegs([drawerRegId]); closeDrawer(); }
   });
 
   restoreFilters();
@@ -319,12 +353,12 @@ function renderDashboard() {
   const fill = cap ? Math.round(booked / cap * 100) + '%' : '—';
 
   $('dashStats').innerHTML =
-    statCard('📝', total, 'Registrations 報名總數', PALETTE[0]) +
-    statCard('✅', attended, 'Attended 已出席', PALETTE[3]) +
-    statCard('🎓', current, 'Current students 現有學生', PALETTE[5]) +
-    statCard('🌱', total - current, 'Prospects 新客戶', PALETTE[4]) +
-    statCard('🎂', avgAge, 'Average age 平均年齡', PALETTE[2]) +
-    statCard('🎟️', fill, 'Seats filled 名額使用率', PALETTE[1]);
+    statCard('📝', total, escapeHtml(t('boothGames.dashboard.stats.registrations')), PALETTE[0]) +
+    statCard('✅', attended, escapeHtml(t('boothGames.dashboard.stats.attended')), PALETTE[3]) +
+    statCard('🎓', current, escapeHtml(t('boothGames.dashboard.stats.currentStudents')), PALETTE[5]) +
+    statCard('🌱', total - current, escapeHtml(t('boothGames.dashboard.stats.prospects')), PALETTE[4]) +
+    statCard('🎂', avgAge, escapeHtml(t('boothGames.dashboard.stats.averageAge')), PALETTE[2]) +
+    statCard('🎟️', fill, escapeHtml(t('boothGames.dashboard.stats.seatsFilled')), PALETTE[1]);
 
   renderCharts(list);
   renderOccupancy();
@@ -354,7 +388,7 @@ function renderCharts(list) {
   if (!days.length) days.push(localDateStr());
   makeChart('chTimeline', {
     type:'bar',
-    data:{ labels:days.map(d => fmtDate(d, false).replace(/ \d{4}$/, '')),
+    data:{ labels:days.map(d => fmtDateShort(d, lang())),
       datasets:[{ data:days.map(d => dayCount[d] || 0), backgroundColor:days.map(d => d === localDateStr() ? PALETTE[2] : PALETTE[0]), borderRadius:6, maxBarThickness:34 }] },
     options:{ ...baseOpts, scales:{ x:axis, y:{ ...axis, beginAtZero:true, ticks:{ ...axis.ticks, precision:0 } } } }
   });
@@ -369,7 +403,7 @@ function renderCharts(list) {
   const gEntries = Object.entries(games);
   makeChart('chGames', {
     type:'doughnut',
-    data:{ labels:gEntries.map(([, g]) => `${g.emoji || '🎮'} ${g.name || g.nameCn || 'Game'}`),
+    data:{ labels:gEntries.map(([, g]) => `${g.emoji || '🎮'} ${gameDisplay(g) || t('boothGames.dashboard.charts.defaultGame')}`),
       datasets:[{ data:gEntries.map(([gid]) => list.filter(r => (r.selections || []).some(s => s.gameId === gid)).length),
         backgroundColor:gEntries.map(([, g], i) => g.color || PALETTE[i % PALETTE.length]), borderWidth:2, borderColor:'#fff' }] },
     options:{ ...baseOpts, cutout:'56%', plugins:{ legend:{ display:true, position:'right', labels:{ color:'#3b4a63', font:{ family:'Nunito', weight:'700', size:11 }, boxWidth:14 } } } }
@@ -377,7 +411,7 @@ function renderCharts(list) {
 
   makeChart('chInterests', {
     type:'bar',
-    data:{ labels:INTERESTS.map(o => o.cn),
+    data:{ labels:INTERESTS.map(o => isZh() ? o.cn : o.en),
       datasets:[{ data:INTERESTS.map(o => list.filter(r => normalizeInterests(r.interests).includes(o.id)).length), backgroundColor:INTERESTS.map((_, i) => PALETTE[i % PALETTE.length]), borderRadius:5 }] },  
     options:{ ...baseOpts, indexAxis:'y', scales:{ x:{ ...axis, beginAtZero:true, ticks:{ ...axis.ticks, precision:0 } }, y:axis } }
   });
@@ -387,7 +421,7 @@ function renderCharts(list) {
   const both = list.filter(r => r.contactApps?.wechat && r.contactApps?.whatsapp).length;
   makeChart('chApps', {
     type:'doughnut',
-    data:{ labels:['WeChat only 微信', 'WhatsApp only', 'Both 兩者'], datasets:[{ data:[wcOnly, waOnly, both], backgroundColor:[PALETTE[3], PALETTE[0], PALETTE[2]], borderWidth:2, borderColor:'#fff' }] },
+    data:{ labels:[t('boothGames.dashboard.charts.wechatOnly'), t('boothGames.dashboard.charts.whatsappOnly'), t('boothGames.dashboard.charts.bothApps')], datasets:[{ data:[wcOnly, waOnly, both], backgroundColor:[PALETTE[3], PALETTE[0], PALETTE[2]], borderWidth:2, borderColor:'#fff' }] },
     options:{ ...baseOpts, cutout:'56%', plugins:{ legend:{ display:true, position:'right', labels:{ color:'#3b4a63', font:{ family:'Nunito', weight:'700', size:11 }, boxWidth:14 } } } }
   });
 }
@@ -395,10 +429,10 @@ function renderCharts(list) {
 function renderRecent(list) {
   const wrap = $('recentList');
   const top = [...list].sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''))).slice(0, 5);
-  if (!top.length) { wrap.innerHTML = '<p class="hint">Nothing yet — share the link! 分享連結後即會顯示。</p>'; return; }
+  if (!top.length) { wrap.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.dashboard.recent.empty'))}</p>`; return; }
   wrap.innerHTML = top.map(r => {
     const emojis = (r.selections || []).map(s => games[s.gameId]?.emoji || '🎮').join(' ');
-    return `<div class="recent-row"><span class="recent-name">${escapeHtml(r.studentName || '')}</span><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span><span>${emojis}</span><span class="recent-time">${escapeHtml(timeAgo(r.submittedAt))}</span></div>`;
+    return `<div class="recent-row"><span class="recent-name">${escapeHtml(r.studentName || '')}</span><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span><span>${emojis}</span><span class="recent-time">${escapeHtml(timeAgo(r.submittedAt, lang()))}</span></div>`;
   }).join('');
 }
 
@@ -452,10 +486,11 @@ function filteredRegs() {
 
 function renderRegs() {
   if (creatingNew) return;
+  const curLang = lang();
   const gfSel = $('regGameFilter');
   const keep = gfSel.value;
-  gfSel.innerHTML = '<option value="">All games 全部遊戲</option>' +
-    Object.entries(games).map(([gid, g]) => `<option value="${escapeHtml(gid)}">${g.emoji || '🎮'} ${escapeHtml(g.name || g.nameCn || gid)}</option>`).join('');
+  gfSel.innerHTML = `<option value="">${escapeHtml(t('boothGames.regs.allGames'))}</option>` +
+    Object.entries(games).map(([gid, g]) => `<option value="${escapeHtml(gid)}">${g.emoji || '🎮'} ${escapeHtml(gameDisplay(g) || gid)}</option>`).join('');
   gfSel.value = Object.keys(games).includes(keep) ? keep : '';
 
   const entries = filteredRegs();
@@ -467,16 +502,16 @@ function renderRegs() {
   entries.forEach(([id, r], i) => {
     const status = r.status || 'registered';
     const apps = [
-      r.contactApps?.wechat ? '<span class="app-badge app-wechat">💬 WeChat</span>' : '',
-      r.contactApps?.whatsapp ? '<span class="app-badge app-whatsapp">📱 WhatsApp</span>' : ''
+      r.contactApps?.wechat ? `<span class="app-badge app-wechat">${escapeHtml(t('boothGames.drawer.info.wechat'))}</span>` : '',
+      r.contactApps?.whatsapp ? `<span class="app-badge app-whatsapp">${escapeHtml(t('boothGames.drawer.info.whatsapp'))}</span>` : ''
     ].join('');
     const kumon = r.isCurrentStudent === 'yes'
       ? `<div>${escapeHtml(r.currentCenter || '—')}</div><div class="cell-sub">${escapeHtml(r.currentSubjects || '')}</div>`
-      : '<span class="prospect-chip">🌱 Prospect 新客戶</span>';
+      : `<span class="prospect-chip">${escapeHtml(t('boothGames.regs.table.prospectChip'))}</span>`;
     const chips = (r.selections || []).map(s => {
       const g = games[s.gameId];
-      const day = s.date ? fmtDateShort(s.date) + ' ' : '';
-      return `<span class="game-chip" style="--gc:${g?.color || PALETTE[0]}">${g?.emoji || '🎮'} ${day}${escapeHtml(s.start || '')}</span>`;
+      const day = s.date ? fmtDateShort(s.date, curLang) + ' ' : '';
+      return `<span class="game-chip" style="--gc:${g?.color || PALETTE[0]}">${g?.emoji || '🎮'} ${escapeHtml(day)}${escapeHtml(s.start || '')}</span>`;
     }).join('');
     const schoolLine = r.school ? `<div class="cell-sub">🏫 ${escapeHtml(r.school)}</div>` : '';
     const tr = document.createElement('tr');
@@ -484,13 +519,13 @@ function renderRegs() {
     tr.innerHTML =
       `<td class="col-check"><input type="checkbox" class="row-check" data-id="${escapeHtml(id)}" ${selected.has(id) ? 'checked' : ''}></td>` +
       `<td class="row-num" style="width:56px;font-family:'Courier New',monospace;font-weight:800;color:#245a94;">${escapeHtml(regIdLabel(r.seq))}</td>` +
-      `<td><div class="cell-name">${escapeHtml(r.studentName || '')}</div><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span> <span class="cell-sub">${r.ageYears != null ? r.ageYears + 'y' : ''}</span>${schoolLine}</td>` +
+      `<td><div class="cell-name">${escapeHtml(r.studentName || '')}</div><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span> <span class="cell-sub">${r.ageYears != null ? escapeHtml(t('boothGames.regs.table.ageShort', { years: r.ageYears })) : ''}</span>${schoolLine}</td>` +
       `<td><div>${escapeHtml(r.parentPhone || '')}</div>${apps}</td>` +
       `<td>${kumon}</td>` +
       `<td>${chips || '—'}</td>` +
-      `<td class="cell-sub">${r.submittedAt ? new Date(r.submittedAt).toLocaleDateString('en-GB') : '—'}</td>` +
-      `<td><span class="status-badge st-${status}">${status === 'attended' ? '✅ Attended' : '📝 Registered'}</span></td>` +
-      `<td><div class="row-actions"><button class="btn-small primary" data-act="view" data-id="${escapeHtml(id)}">👁</button><button class="btn-small secondary" data-act="attend" data-id="${escapeHtml(id)}">${status === 'attended' ? '↩' : '✓'}</button><button class="btn-small danger" data-act="del" data-id="${escapeHtml(id)}">🗑</button></div></td>`;
+      `<td class="cell-sub">${r.submittedAt ? new Date(r.submittedAt).toLocaleDateString(dateLocale()) : '—'}</td>` +
+      `<td><span class="status-badge st-${status}">${escapeHtml(status === 'attended' ? t('boothGames.regs.table.badgeAttended') : t('boothGames.regs.table.badgeRegistered'))}</span></td>` +
+      `<td><div class="row-actions"><button class="btn-small primary" data-act="view" data-id="${escapeHtml(id)}" title="${escapeHtml(t('boothGames.regs.table.viewTitle'))}">👁</button><button class="btn-small secondary" data-act="attend" data-id="${escapeHtml(id)}" title="${escapeHtml(status === 'attended' ? t('boothGames.regs.table.undoAttendTitle') : t('boothGames.regs.table.attendTitle'))}">${status === 'attended' ? '↩' : '✓'}</button><button class="btn-small danger" data-act="del" data-id="${escapeHtml(id)}" title="${escapeHtml(t('boothGames.regs.table.deleteTitle'))}">🗑</button></div></td>`;
     tr.addEventListener('click', e => {
       if (e.target.closest('button') || e.target.closest('input')) return;
       openDrawer(id);
@@ -507,14 +542,14 @@ function renderRegs() {
     if (btn.dataset.act === 'view') openDrawer(id);
     else if (btn.dataset.act === 'attend') toggleAttend(id);
     else if (btn.dataset.act === 'del') {
-      if (confirm('Delete this registration? You can undo right after. 刪除後可即時復原。')) deleteRegs([id]);
+      if (confirm(t('boothGames.regs.table.deleteOneConfirm'))) deleteRegs([id]);
     }
   }));
 
   $('regsEmpty').classList.toggle('hidden', entries.length > 0);
-  $('regCount').textContent = `${entries.length} of ${Object.keys(regs).length} registrations 筆報名`;
+  $('regCount').textContent = t('boothGames.regs.table.countSummary', { shown: entries.length, total: Object.keys(regs).length });
   $('bulkBar').classList.toggle('hidden', selected.size === 0);
-  $('bulkCount').textContent = `${selected.size} selected 已選`;
+  $('bulkCount').textContent = t('boothGames.regs.bulk.selectedCount', { count: selected.size });
   const all = $('checkAll');
   all.checked = lastVisible.length > 0 && lastVisible.every(id => selected.has(id));
   all.indeterminate = selected.size > 0 && !all.checked;
@@ -528,8 +563,8 @@ async function toggleAttend(id) {
   renderAll();
   try {
     await update(ref(db, `boothEvents/${currentEventId}/registrations/${id}`), { status:to, attendedAt });
-    showToast(to === 'attended' ? '✅ Checked in! 已報到' : '↩ Check-in undone 已取消報到', 'success');
-  } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+    showToast(to === 'attended' ? t('boothGames.regs.toasts.checkedIn') : t('boothGames.regs.toasts.checkinUndone'), 'success');
+  } catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 async function markAttended(ids) {
@@ -543,8 +578,8 @@ async function markAttended(ids) {
     updates[`boothEvents/${currentEventId}/registrations/${id}/attendedAt`] = now;
   });
   selected.clear(); renderAll();
-  try { await update(ref(db), updates); showToast(`✅ ${ids.length} marked attended 已標記出席`, 'success'); }
-  catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+  try { await update(ref(db), updates); showToast(t('boothGames.regs.toasts.bulkAttended', { count: ids.length }), 'success'); }
+  catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 // ============================================
@@ -595,9 +630,9 @@ async function ensureSeqNumbers({ silent = true } = {}) {
       });
       renderAll();
     }
-    if (!silent) showToast(`🔢 ID numbers up to date 編號已更新`, 'success');
+    if (!silent) showToast(t('boothGames.regs.toasts.idsUpdated'), 'success');
   } catch (err) {
-    if (!silent) showToast(`Error: ${err.message}`, 'error');
+    if (!silent) showToast(errMsg(err), 'error');
     else console.error('ID backfill failed:', err);
   } finally { seqRunning = false; }
 }
@@ -667,7 +702,7 @@ async function reconcileCounts({ silent = true } = {}) {
   reconcileRunning = true;
   const eid = currentEventId;
   const btn = $('rebuildCountsBtn');
-  if (btn && !silent) { btn.disabled = true; btn.textContent = '⏳ Rebuilding…'; }
+  if (btn && !silent) { btn.disabled = true; btn.textContent = t('boothGames.dashboard.occupancy.rebuilding'); }
   try {
     const [regsSnap, gamesSnap, countsSnap] = await Promise.all([
       get(ref(db, `boothEvents/${eid}/registrations`)),
@@ -703,13 +738,13 @@ async function reconcileCounts({ silent = true } = {}) {
         renderAll();
       }
     }
-    if (!silent) showToast(changed ? `🔧 Seat counts rebuilt — ${changed} slot(s) corrected 已重算名額` : '✅ Seat counts already correct 名額正確', 'success');
+    if (!silent) showToast(changed ? t('boothGames.dashboard.occupancy.rebuiltToast', { count: changed }) : t('boothGames.dashboard.occupancy.alreadyCorrectToast'), 'success');
   } catch (err) {
-    if (!silent) showToast(`Error: ${err.message}`, 'error');
+    if (!silent) showToast(errMsg(err), 'error');
     else console.error('Seat count reconcile failed:', err);
   } finally {
     reconcileRunning = false;
-    if (btn && !silent) { btn.disabled = false; btn.textContent = '🔧 Rebuild seat counts 重算名額'; }
+    if (btn && !silent) { btn.disabled = false; btn.textContent = t('boothGames.dashboard.occupancy.rebuildBtn'); }
   }
 }
 
@@ -717,8 +752,9 @@ function renderOccupancy() {
   const wrap = $('slotOccupancy');
   const warn = $('countsSyncWarn');
   const entries = Object.entries(games);
+  const curLang = lang();
   if (!entries.length) {
-    wrap.innerHTML = '<p class="hint">No games yet — add them in Form & Games. 請先新增遊戲。</p>';
+    wrap.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.dashboard.occupancy.noGames'))}</p>`;
     if (warn) warn.classList.add('hidden');
     return;
   }
@@ -726,7 +762,7 @@ function renderOccupancy() {
   const drift = countsDrift();
   if (warn) {
     warn.classList.toggle('hidden', drift.length === 0);
-    if (drift.length) warn.textContent = `⚠️ ${drift.length} slot count(s) do not match the registration records. Press “Rebuild seat counts”. 名額與報名紀錄不一致，請按「重算名額」。`;
+    if (drift.length) warn.textContent = t('boothGames.dashboard.occupancy.syncWarn', { count: drift.length });
   }
   wrap.innerHTML = entries.map(([gid, g]) => {
     const slots = Object.entries(g.slots || {}).sort((a, b) =>
@@ -737,10 +773,10 @@ function renderOccupancy() {
       const cap = Number(s.capacity) || 0;
       const pct = cap ? Math.min(100, Math.round(b / cap * 100)) : 0;
       const full = cap > 0 && b >= cap;
-      const fix = b !== truth ? `<span class="occ-fix" title="Should be ${truth} 應為 ${truth}">→ ${truth}</span>` : '';
-      return `<div class="occ-row"><span class="occ-time">${escapeHtml(fmtDateShort(s.date))} · ${escapeHtml(slotLabel(s))}</span><div class="occ-bar"><div class="occ-fill" style="--oc:${g.color || PALETTE[0]};width:${pct}%"></div></div><span class="occ-num">${b} / ${cap}${fix}</span><span class="status-badge ${full ? 'st-full' : 'st-open'}">${full ? 'FULL 額滿' : 'OPEN'}</span></div>`;
+      const fix = b !== truth ? `<span class="occ-fix" title="${escapeHtml(t('boothGames.dashboard.occupancy.shouldBe', { count: truth }))}">→ ${truth}</span>` : '';
+      return `<div class="occ-row"><span class="occ-time">${escapeHtml(fmtDateShort(s.date, curLang))} · ${escapeHtml(slotLabel(s))}</span><div class="occ-bar"><div class="occ-fill" style="--oc:${g.color || PALETTE[0]};width:${pct}%"></div></div><span class="occ-num">${b} / ${cap}${fix}</span><span class="status-badge ${full ? 'st-full' : 'st-open'}">${escapeHtml(full ? t('boothGames.dashboard.occupancy.full') : t('boothGames.dashboard.occupancy.open'))}</span></div>`;
     }).join('');
-    return `<div class="occ-game"><div class="occ-game-head"><span>${g.emoji || '🎮'}</span><span>${escapeHtml(g.name || '')} ${escapeHtml(g.nameCn || '')}</span><span class="range-chip">${escapeHtml(rangeLabel(g.minGrade, g.maxGrade))}</span></div>${rows || '<p class="hint">No slots.</p>'}</div>`;
+    return `<div class="occ-game"><div class="occ-game-head"><span>${g.emoji || '🎮'}</span><span>${escapeHtml(gameDisplay(g))}</span><span class="range-chip">${escapeHtml(rangeLabel(g.minGrade, g.maxGrade, curLang))}</span></div>${rows || `<p class="hint">${escapeHtml(t('boothGames.dashboard.occupancy.noSlots'))}</p>`}</div>`;
   }).join('');
 }
 
@@ -762,8 +798,8 @@ async function deleteRegs(ids) {
       try { await bumpSlotCount(eid, gid, sid, -1); }
       catch (e) { console.error('Seat release failed:', e); }
     }
-    showToast(`🗑 Deleted ${stash.length} registration(s) — seats released 已刪除並釋放名額`, 'info', {
-      label:'Undo 復原',
+    showToast(t('boothGames.regs.toasts.deletedUndo', { count: stash.length }), 'info', {
+      label: t('boothGames.regs.toasts.undoLabel'),
       fn: async () => {
         const back = {};
         stash.forEach(({ id, data }) => {
@@ -779,15 +815,15 @@ async function deleteRegs(ids) {
             if (eid === currentEventId) applyLocalCount(gid, sid, +1);
           }
           renderAll();
-          showToast('↩ Restored — seats re-booked 已復原並重新佔位', 'success');
-        } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+          showToast(t('boothGames.regs.toasts.restored'), 'success');
+        } catch (err) { showToast(errMsg(err), 'error'); }
       }
     });
   } catch (err) {
     stash.forEach(({ id, data }) => { regs[id] = data; });
     affected.forEach(({ gid, sid }) => applyLocalCount(gid, sid, +1));
     renderAll();
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(errMsg(err), 'error');
   }
 }
 
@@ -811,7 +847,7 @@ function openDrawer(id) {
 function closeDrawer() {
 const rid = drawerRegId;
 if (rid && regs[rid] && (resDirty.has(rid) || dtDirty.has(rid) || recDirty.has(rid) || infoDirty.has(rid))) {
-if (!confirm('Discard unsaved student info / game results / DTs / record notes? 放棄未儲存的學生資料／成績／診斷測試／備註？')) return;
+if (!confirm(t('boothGames.drawer.discardUnsavedConfirm'))) return;
 resDrop(rid); dtDrop(rid); recDrop(rid); infoDrop(rid);
 }
 if (rid && !regs[rid]) { resDrop(rid); dtDrop(rid); recDrop(rid); infoDrop(rid); }
@@ -820,27 +856,28 @@ $('drawerScrim').classList.add('hidden');
 $('regDrawer').classList.add('hidden');
 }
 function dwRow(label, value) {
-  return `<div class="dw-row"><span class="dw-label">${label}</span><span class="dw-value">${value || '—'}</span></div>`;
+  return `<div class="dw-row"><span class="dw-label">${escapeHtml(label)}</span><span class="dw-value">${value || '—'}</span></div>`;
 }
 function fillDrawer(id) {
 const r = regs[id]; if (!r) { closeDrawer(); return; }
 const status = r.status || 'registered';
-$('drawerTitle').innerHTML = `${escapeHtml(r.studentName || '')} <span class="status-badge st-${status}" style="margin-left:.4rem">${status === 'attended' ? '✅ Attended' : '📝 Registered'}</span>`;
+const curLang = lang();
+$('drawerTitle').innerHTML = `${escapeHtml(r.studentName || '')} <span class="status-badge st-${status}" style="margin-left:.4rem">${escapeHtml(status === 'attended' ? t('boothGames.drawer.badgeAttended') : t('boothGames.drawer.badgeRegistered'))}</span>`;
 const selHtml = (r.selections || []).map((s, i) => {
 const g = games[s.gameId];
-return `<span class="game-chip" style="--gc:${g?.color || PALETTE[0]}">${g?.emoji || '🎮'} ${escapeHtml(s.gameName || g?.name || '')} · ${escapeHtml(slotFullLabel(s))}<button type="button" class="chip-x" data-rm-game="${i}" title="Remove game 移除遊戲">✕</button></span>`;
+return `<span class="game-chip" style="--gc:${g?.color || PALETTE[0]}">${g?.emoji || '🎮'} ${escapeHtml((g ? gameDisplay(g) : s.gameName) || '')} · ${escapeHtml(slotFullLabel(s, curLang))}<button type="button" class="chip-x" data-rm-game="${i}" title="${escapeHtml(t('boothGames.drawer.removeGameTitle'))}">✕</button></span>`;
 }).join('');
 $('drawerBody').innerHTML =
 `<div id="dwInfoWrap">${infoSectionsHtml(r, id)}</div>` +
-`<div class="dw-section"><h4>🎪 Games 遊戲</h4><div class="dw-chips">${selHtml || '—'}</div><button type="button" class="btn ghost small dw-add-game" id="dwAddGameBtn">＋ Add game 新增遊戲</button></div>` +
+`<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.gamesSection'))}</h4><div class="dw-chips">${selHtml || '—'}</div><button type="button" class="btn ghost small dw-add-game" id="dwAddGameBtn">${escapeHtml(t('boothGames.drawer.addGameBtn'))}</button></div>` +
 resultsSectionHtml(r, id) +
 dtSectionHtml(r, id) +
-`<div class="dw-section"><h4>🗂 Record 紀錄</h4>` +
-dwRow('ID 編號', '<strong>' + escapeHtml(regIdLabel(r.seq)) + '</strong>') +
-dwRow('Submitted 提交', r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-GB') : '') +
+`<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.recordSection'))}</h4>` +
+dwRow(t('boothGames.drawer.idLabel'), '<strong>' + escapeHtml(regIdLabel(r.seq)) + '</strong>') +
+dwRow(t('boothGames.drawer.submittedLabel'), r.submittedAt ? escapeHtml(new Date(r.submittedAt).toLocaleString(dateLocale())) : '') +
 recSectionHtml(r, id) +
 `</div>`;
-$('drawerAttendBtn').textContent = status === 'attended' ? '↩ Undo check-in 取消報到' : '✓ Check in 報到';
+$('drawerAttendBtn').textContent = status === 'attended' ? t('boothGames.drawer.undoAttendBtn') : t('boothGames.drawer.attendBtn');
 bindDrawerGames(id);
 bindResults(id);
 bindDt(id);
@@ -884,7 +921,7 @@ const hint = body.querySelector(`[data-score-hint="${gid}"]`);
 if (!inp || !hint) return;
 const s = String(inp.value || '').trim();
 const n = s ? parseScoreNum(s) : null;
-hint.textContent = n == null ? '' : (isNaN(n) ? '⚠ format' : 'pts 分');
+hint.textContent = n == null ? '' : (isNaN(n) ? t('boothGames.drawer.results.formatWarn') : t('boothGames.drawer.results.scoreUnit'));
 hint.classList.toggle('bad', isNaN(n));
 }
 
@@ -915,58 +952,59 @@ function fmtTimeSec(sec) {
 function resultsSectionHtml(r, rid) {
 const seen = new Set();
 const sels = [];
+const curLang = lang();
 (r.selections || []).forEach(s => {
 if (s && s.gameId && !seen.has(s.gameId)) { seen.add(s.gameId); sels.push(s); }
 });
-let html = `<div class="dw-section"><h4>🏁 Game results 遊戲成績</h4>`;
-if (!sels.length) return html + `<p class="hint">No games selected 未選擇遊戲</p></div>`;
-html += `<p class="hint res-hint">Record set, time & remarks per challenge — fastest time wins. 記錄每項挑戰的組別、時間及備註 — 最快時間勝出。</p>`;
+let html = `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.results.sectionTitle'))}</h4>`;
+if (!sels.length) return html + `<p class="hint">${escapeHtml(t('boothGames.drawer.results.noGames'))}</p></div>`;
+html += `<p class="hint res-hint">${escapeHtml(t('boothGames.drawer.results.hint'))}</p>`;
 sels.forEach(s => {
 const gid = s.gameId, g = games[gid] || {};
 const isMath = rtGameIsMath(gid);
 const v = resVals(rid, gid);
-const t = resTimers[resKey(rid, gid)];
-const running = !!(t && t.running);
+const tm = resTimers[resKey(rid, gid)];
+const running = !!(tm && tm.running);
 const saved = (r.results || {})[gid];
 const meta = saved && saved.updatedAt
-? `✓ Recorded 已記錄 · ${escapeHtml(new Date(saved.updatedAt).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))}${saved.timeSec != null ? ` · ${saved.timeSec}s` : ''}${isMath && saved.score ? ` · 🎯 ${escapeHtml(saved.score)}` : ''}`
+? `${escapeHtml(t('boothGames.drawer.results.recordedMeta', { date: new Date(saved.updatedAt).toLocaleString(dateLocale(), { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) }))}${saved.timeSec != null ? ` · ${saved.timeSec}s` : ''}${isMath && saved.score ? ` · 🎯 ${escapeHtml(saved.score)}` : ''}`
 : '';
 html +=
 `<div class="res-game${isMath ? ' res-game-math' : ''}" style="--gc:${g.color || PALETTE[0]}">` +
 `<div class="res-game-head"><span class="res-emoji">${g.emoji || '🎮'}</span>` +
-`<div class="res-names"><div class="res-name">${escapeHtml(s.gameName || g.name || g.nameCn || '')}</div>` +
-`<div class="res-slot">${escapeHtml(slotFullLabel(s))}</div></div>` +
-(isMath ? `<span class="res-math-chip" title="Winner = 50% time + 50% score 冠軍＝時間與分數各佔一半">⚖ 50/50</span>` : '') +
-`<button type="button" class="res-clear" data-res-clear="${escapeHtml(gid)}" title="Clear this game 清除此項">✕</button></div>` +
+`<div class="res-names"><div class="res-name">${escapeHtml(gameDisplay(g) || s.gameName || '')}</div>` +
+`<div class="res-slot">${escapeHtml(slotFullLabel(s, curLang))}</div></div>` +
+(isMath ? `<span class="res-math-chip" title="${escapeHtml(t('boothGames.drawer.results.mathChipTitle'))}">${escapeHtml(t('boothGames.drawer.results.mathChip'))}</span>` : '') +
+`<button type="button" class="res-clear" data-res-clear="${escapeHtml(gid)}" title="${escapeHtml(t('boothGames.drawer.results.clearTitle'))}">✕</button></div>` +
 `<div class="res-grid">` +
-`<label class="res-field"><span>Set 組</span>` +
-`<input type="text" data-res="set" data-gid="${escapeHtml(gid)}" maxlength="20" placeholder="e.g. 1" value="${escapeHtml(v.set)}"></label>` +
-`<div class="res-field"><span>Time 時間 <em class="res-sec" data-sec="${escapeHtml(gid)}"></em></span>` +
+`<label class="res-field"><span>${escapeHtml(t('boothGames.drawer.results.setLabel'))}</span>` +
+`<input type="text" data-res="set" data-gid="${escapeHtml(gid)}" maxlength="20" placeholder="${escapeHtml(t('boothGames.drawer.results.setPlaceholder'))}" value="${escapeHtml(v.set)}"></label>` +
+`<div class="res-field"><span>${escapeHtml(t('boothGames.drawer.results.timeLabel'))} <em class="res-sec" data-sec="${escapeHtml(gid)}"></em></span>` +
 `<div class="res-time-row">` +
-`<input type="text" data-res="time" data-gid="${escapeHtml(gid)}" inputmode="decimal" placeholder="1:23.4" class="${running ? 'timing' : ''}" ${running ? 'readonly' : ''} value="${escapeHtml(v.time)}">` +
-`<button type="button" class="res-timer-btn${running ? ' stop' : ''}" data-timer="${escapeHtml(gid)}" title="${running ? 'Stop 停止' : 'Start stopwatch 開始計時'}">${running ? '⏹' : '▶'}</button>` +
-`<button type="button" class="res-timer-btn ghost" data-timer-reset="${escapeHtml(gid)}" title="Reset 重設">↺</button>` +
+`<input type="text" data-res="time" data-gid="${escapeHtml(gid)}" inputmode="decimal" placeholder="${escapeHtml(t('boothGames.drawer.results.timePlaceholder'))}" class="${running ? 'timing' : ''}" ${running ? 'readonly' : ''} value="${escapeHtml(v.time)}">` +
+`<button type="button" class="res-timer-btn${running ? ' stop' : ''}" data-timer="${escapeHtml(gid)}" title="${escapeHtml(running ? t('boothGames.drawer.results.stopTitle') : t('boothGames.drawer.results.startTitle'))}">${running ? '⏹' : '▶'}</button>` +
+`<button type="button" class="res-timer-btn ghost" data-timer-reset="${escapeHtml(gid)}" title="${escapeHtml(t('boothGames.drawer.results.resetTitle'))}">↺</button>` +
 `</div></div>` +
 (isMath
-? `<label class="res-field res-score-field"><span>Score 分數 <em class="res-sec" data-score-hint="${escapeHtml(gid)}"></em></span>` +
-  `<input type="text" data-res="score" data-gid="${escapeHtml(gid)}" inputmode="decimal" maxlength="8" placeholder="e.g. 85" value="${escapeHtml(v.score)}"></label>`
+? `<label class="res-field res-score-field"><span>${escapeHtml(t('boothGames.drawer.results.scoreLabel'))} <em class="res-sec" data-score-hint="${escapeHtml(gid)}"></em></span>` +
+  `<input type="text" data-res="score" data-gid="${escapeHtml(gid)}" inputmode="decimal" maxlength="8" placeholder="${escapeHtml(t('boothGames.drawer.results.scorePlaceholder'))}" value="${escapeHtml(v.score)}"></label>`
 : '') +
-`<label class="res-field wide"><span>Remarks 備註</span>` +
-`<input type="text" data-res="remarks" data-gid="${escapeHtml(gid)}" maxlength="200" placeholder="Optional 選填" value="${escapeHtml(v.remarks)}"></label>` +
+`<label class="res-field wide"><span>${escapeHtml(t('boothGames.drawer.results.remarksLabel'))}</span>` +
+`<input type="text" data-res="remarks" data-gid="${escapeHtml(gid)}" maxlength="200" placeholder="${escapeHtml(t('boothGames.drawer.results.remarksPlaceholder'))}" value="${escapeHtml(v.remarks)}"></label>` +
 `</div>` +
-(isMath ? `<div class="res-math-note">⚖ Winner = 50% fastest time + 50% highest score, compared with the best in the grade category. 冠軍＝時間比與分數比各佔一半，對比同年級組別最佳。</div>` : '') +
+(isMath ? `<div class="res-math-note">${escapeHtml(t('boothGames.drawer.results.mathNote'))}</div>` : '') +
 (meta ? `<div class="res-meta">${meta}</div>` : '') +
 `</div>`;
 });
 const stamps = Object.values(r.results || {}).map(x => x && x.updatedAt).filter(Boolean).sort();
 const statusTxt = stamps.length
-? `✓ ${escapeHtml(new Date(stamps[stamps.length - 1]).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))}`
-: 'Not recorded yet 尚未記錄';
+? `✓ ${escapeHtml(new Date(stamps[stamps.length - 1]).toLocaleString(dateLocale(), { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))}`
+: escapeHtml(t('boothGames.drawer.results.notRecorded'));
 html +=
 `<div class="res-save-bar">` +
 `<span class="res-status">${statusTxt}</span>` +
-`<span class="draft-chip${resDirty.has(rid) ? '' : ' hidden'}" data-res-dirty>● Unsaved 未儲存</span>` +
-`<button type="button" class="btn primary small" data-res-save>💾 Save results 儲存成績</button>` +
+`<span class="draft-chip${resDirty.has(rid) ? '' : ' hidden'}" data-res-dirty>${escapeHtml(t('boothGames.drawer.results.unsavedChip'))}</span>` +
+`<button type="button" class="btn primary small" data-res-save>${escapeHtml(t('boothGames.drawer.results.saveBtn'))}</button>` +
 `</div></div>`;
 return html;
 }
@@ -1005,7 +1043,7 @@ function resUpdateSecHint(gid) {
   const hint = body.querySelector(`[data-sec="${gid}"]`);
   if (!inp || !hint) return;
   const v = parseTimeSec(inp.value);
-  hint.textContent = v == null ? '' : (isNaN(v) ? '⚠ format' : (Math.round(v * 10) / 10) + 's');
+  hint.textContent = v == null ? '' : (isNaN(v) ? t('boothGames.drawer.results.formatWarn') : (Math.round(v * 10) / 10) + 's');
   hint.classList.toggle('bad', isNaN(v));
 }
 function resTimerToggle(rid, gid) {
@@ -1088,27 +1126,27 @@ const field = badGid ? 'time' : 'score';
 const inp = $('drawerBody').querySelector(`[data-res="${field}"][data-gid="${gid}"]`);
 if (inp) { inp.classList.add('invalid'); inp.focus(); }
 showToast(badGid
-? '⚠ Invalid time — use seconds (83.4) or m:ss (1:23.4) 時間格式無效'
-: '⚠ Invalid score — numbers only, e.g. 85 分數須為數字', 'error');
+? t('boothGames.drawer.results.errInvalidTime')
+: t('boothGames.drawer.results.errInvalidScore'), 'error');
 return;
 }
-if (!Object.keys(updates).length) { showToast('Nothing to save 沒有可儲存的成績', 'info'); return; }
+if (!Object.keys(updates).length) { showToast(t('boothGames.drawer.results.nothingToSave'), 'info'); return; }
 const prev = r.results;
 const prevEdits = resEdits[rid];
 r.results = nextLocal;
 delete resEdits[rid];
 resDirty.delete(rid);
 const btn = $('drawerBody').querySelector('[data-res-save]');
-if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving…'; }
+if (btn) { btn.disabled = true; btn.textContent = t('boothGames.drawer.results.saving'); }
 try {
 await update(ref(db), updates);
-showToast('🏁 Results saved 成績已儲存', 'success');
+showToast(t('boothGames.drawer.results.savedToast'), 'success');
 if (drawerRegId === rid) fillDrawer(rid);
 } catch (err) {
 r.results = prev;
 if (prevEdits) resEdits[rid] = prevEdits;
 resDirty.add(rid);
-showToast(`Error: ${err.message}`, 'error');
+showToast(errMsg(err), 'error');
 if (drawerRegId === rid) fillDrawer(rid);
 }
 }
@@ -1132,39 +1170,39 @@ const bdtStudentsCache = {};
 
 function dtSectionHtml(r, rid) {
   const ids = dtIds(rid);
-  let html = `<div class="dw-section"><h4>📝 Diagnostic tests 診斷測試 DT</h4>`;
-  html += `<p class="hint res-hint">Record booth DT results, then send them to the student record. 記錄攤位診斷測試成績，再傳送至學生紀錄。</p>`;
-  html += `<label class="res-field dt-kc-field"><span>KC No. 平板編號 <em class="rec-tag send">→ student form 傳送</em></span>` +
-    `<input type="text" data-dt-kc maxlength="30" placeholder="e.g. KC123456" value="${escapeHtml(kcVal(rid))}"></label>`;
+  let html = `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.dt.sectionTitle'))}</h4>`;
+  html += `<p class="hint res-hint">${escapeHtml(t('boothGames.drawer.dt.hint'))}</p>`;
+  html += `<label class="res-field dt-kc-field"><span>${escapeHtml(t('boothGames.drawer.dt.kcLabel'))} <em class="rec-tag send">${escapeHtml(t('boothGames.drawer.dt.kcTag'))}</em></span>` +
+    `<input type="text" data-dt-kc maxlength="30" placeholder="${escapeHtml(t('boothGames.drawer.dt.kcPlaceholder'))}" value="${escapeHtml(kcVal(rid))}"></label>`;
   ids.forEach(id => {
     const saved = dtSaved(rid)[id];
     if (saved && saved.transferredAt) {
-      html += `<div class="dt-sent"><span>✅ ${escapeHtml(saved.subject || '')} · ${escapeHtml(saved.date || '')} · ${escapeHtml(saved.test || '')} · ${escapeHtml(saved.score || '')} · ${escapeHtml(saved.time || '')}</span><em>Sent 已傳送${saved.transferredStudentName ? ' → ' + escapeHtml(saved.transferredStudentName) : ''}</em></div>`;
+      html += `<div class="dt-sent"><span>✅ ${escapeHtml(dtSubjectLabel(saved.subject))} · ${escapeHtml(saved.date || '')} · ${escapeHtml(saved.test || '')} · ${escapeHtml(saved.score || '')} · ${escapeHtml(saved.time || '')}</span><em>${escapeHtml(t('boothGames.drawer.dt.sentLabel'))}${saved.transferredStudentName ? ' → ' + escapeHtml(saved.transferredStudentName) : ''}</em></div>`;
       return;
     }
     const v = dtVals(rid, id);
-    const opts = '<option value="">Subject 科目…</option>' + DT_SUBJECTS.map(s => `<option value="${escapeHtml(s)}" ${s === v.subject ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+    const opts = `<option value="">${escapeHtml(t('boothGames.drawer.dt.subjectPlaceholder'))}</option>` + DT_SUBJECTS.map(s => `<option value="${escapeHtml(s)}" ${s === v.subject ? 'selected' : ''}>${escapeHtml(dtSubjectLabel(s))}</option>`).join('');
     const f = (label, key, type, val, ph = '') =>
-      `<label class="res-field"><span>${label}</span><input type="${type}" data-dt="${key}" data-dtid="${escapeHtml(id)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(ph)}"></label>`;
+      `<label class="res-field"><span>${escapeHtml(label)}</span><input type="${type}" data-dt="${key}" data-dtid="${escapeHtml(id)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(ph)}"></label>`;
     html += `<div class="dt-card">` +
-      `<div class="dt-card-head"><select data-dt="subject" data-dtid="${escapeHtml(id)}">${opts}</select><button type="button" class="res-clear" data-dt-del="${escapeHtml(id)}" title="Remove 移除">✕</button></div>` +
+      `<div class="dt-card-head"><select data-dt="subject" data-dtid="${escapeHtml(id)}">${opts}</select><button type="button" class="res-clear" data-dt-del="${escapeHtml(id)}" title="${escapeHtml(t('boothGames.drawer.dt.removeTitle'))}">✕</button></div>` +
       `<div class="dt-grid">` +
-      f('Date 日期', 'date', 'date', v.date) +
-      f('Timeslot 時段', 'DTtimeslot', 'time', v.DTtimeslot) +
-      f('Test / Level 測試', 'test', 'text', v.test, 'e.g. DT 3A') +
-      f('Score 分數', 'score', 'text', v.score, 'e.g. 85/100') +
-      f('Time 時間', 'time', 'text', v.time, '20/30') +
-      f('Suggested 建議', 'suggestedStart', 'text', v.suggestedStart, 'e.g. 3A') +
-      f('Actual 實際', 'actualStart', 'text', v.actualStart, 'e.g. 3A') +
+      f(t('boothGames.drawer.dt.dateLabel'), 'date', 'date', v.date) +
+      f(t('boothGames.drawer.dt.timeslotLabel'), 'DTtimeslot', 'time', v.DTtimeslot) +
+      f(t('boothGames.drawer.dt.testLabel'), 'test', 'text', v.test, t('boothGames.drawer.dt.testPlaceholder')) +
+      f(t('boothGames.drawer.dt.scoreLabel'), 'score', 'text', v.score, t('boothGames.drawer.dt.scorePlaceholder')) +
+      f(t('boothGames.drawer.dt.timeLabel'), 'time', 'text', v.time, t('boothGames.drawer.dt.timePlaceholder')) +
+      f(t('boothGames.drawer.dt.suggestedLabel'), 'suggestedStart', 'text', v.suggestedStart, t('boothGames.drawer.dt.suggestedPlaceholder')) +
+      f(t('boothGames.drawer.dt.actualLabel'), 'actualStart', 'text', v.actualStart, t('boothGames.drawer.dt.actualPlaceholder')) +
       `</div></div>`;
   });
-  if (!ids.length) html += '<p class="hint">No DTs yet. 尚未記錄。</p>';
+  if (!ids.length) html += `<p class="hint">${escapeHtml(t('boothGames.drawer.dt.noDts'))}</p>`;
   const pend = dtPending(rid).length;
-  html += `<div class="res-save-bar"><span class="res-status">${pend ? pend + ' ready to send 可傳送' : '—'}</span>` +
-    `<span class="draft-chip${dtDirty.has(rid) ? '' : ' hidden'}" data-dt-dirty>● Unsaved 未儲存</span>` +
-    `<button type="button" class="btn ghost small" data-dt-add>＋ Add DT 新增</button>` +
-    `<button type="button" class="btn primary small" data-dt-save>💾 Save DTs & KC 儲存</button></div>`;
-  html += `<button type="button" class="btn secondary small dt-send-btn" data-dt-send ${pend ? '' : 'disabled'}>📤 Send to student form 傳送至學生表單${pend ? ` (${pend})` : ''}</button>`;
+  html += `<div class="res-save-bar"><span class="res-status">${pend ? escapeHtml(t('boothGames.drawer.dt.readyToSend', { count: pend })) : '—'}</span>` +
+    `<span class="draft-chip${dtDirty.has(rid) ? '' : ' hidden'}" data-dt-dirty>${escapeHtml(t('boothGames.drawer.dt.unsavedChip'))}</span>` +
+    `<button type="button" class="btn ghost small" data-dt-add>${escapeHtml(t('boothGames.drawer.dt.addDtBtn'))}</button>` +
+    `<button type="button" class="btn primary small" data-dt-save>${escapeHtml(t('boothGames.drawer.dt.saveBtn'))}</button></div>`;
+  html += `<button type="button" class="btn secondary small dt-send-btn" data-dt-send ${pend ? '' : 'disabled'}>${escapeHtml(pend ? t('boothGames.drawer.dt.sendBtnCount', { count: pend }) : t('boothGames.drawer.dt.sendBtn'))}</button>`;
   html += '</div>';
   return html;
 }
@@ -1261,7 +1299,7 @@ async function saveDts(rid) {
   const kcNo = String(kcVal(rid)).trim();
   const kcChanged = kcNo !== String(r.kcNo || '');
   if (kcChanged) updates[`boothEvents/${eid}/registrations/${rid}/kcNo`] = kcNo;
-  if (!Object.keys(updates).length) return showToast('Nothing to save 沒有可儲存的變更', 'info');
+  if (!Object.keys(updates).length) return showToast(t('boothGames.drawer.dt.nothingToSave'), 'info');
   const prevAll = r.diagnosticTests;
   const prevEdits = dtEdits[rid];
   const prevKc = r.kcNo;
@@ -1275,7 +1313,7 @@ async function saveDts(rid) {
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
   try {
     await update(ref(db), updates);
-    showToast(kcChanged ? '📝 DTs & KC No. saved 已儲存' : '📝 DTs saved 已儲存', 'success');
+    showToast(kcChanged ? t('boothGames.drawer.dt.savedDtsKcToast') : t('boothGames.drawer.dt.savedDtsToast'), 'success');
     if (drawerRegId === rid) fillDrawer(rid);
   } catch (err) {
     r.diagnosticTests = prevAll;
@@ -1283,28 +1321,28 @@ async function saveDts(rid) {
     if (prevEdits) dtEdits[rid] = prevEdits;
     if (prevKcEdit !== undefined) kcEdits[rid] = prevKcEdit;
     dtDirty.add(rid);
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(errMsg(err), 'error');
     if (drawerRegId === rid) fillDrawer(rid);
   }
 }
 function closeBdtModal() { $('bdtModal')?.classList.add('hidden'); bdt.rid = null; bdt.match = null; }
 async function openBdtModal(rid) {
   const r = regs[rid]; if (!r) return;
-  if (dtDirty.has(rid) || recDirty.has(rid)) return showToast('Save your changes first 請先儲存變更', 'error');
+  if (dtDirty.has(rid) || recDirty.has(rid)) return showToast(t('boothGames.drawer.dt.saveChangesFirst'), 'error');
   const pend = dtPending(rid);
-  if (!pend.length) return showToast('No saved DTs to send 沒有可傳送的 DT', 'error');
+  if (!pend.length) return showToast(t('boothGames.drawer.dt.noSavedDts'), 'error');
   if (pend.some(d => !d.subject || !d.date || !d.test || !d.score || !d.time)) {
-    return showToast('Each DT needs subject, date, test, score & time before sending 每項 DT 需填寫科目、日期、測試、分數及時間', 'error');
+    return showToast(t('boothGames.drawer.dt.fieldsRequired'), 'error');
   }
   bdt = { rid, centerId:'', match:null, students:[], busy:false };
   $('bdtSummary').innerHTML =
-    `<div class="bdt-stu"><strong>${escapeHtml(r.studentName || '')}</strong><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span><span>📞 ${escapeHtml(r.parentPhone || '—')}</span><span>${pend.length} DT(s)</span></div>` +
-    `<div class="bdt-kc-line"><span>KC No. 平板編號 → ${r.kcNo ? `<code>${escapeHtml(r.kcNo)}</code>` : '—'}</span><span>📝 Remarks stay in booth 備註只留攤位</span></div>`;
+    `<div class="bdt-stu"><strong>${escapeHtml(r.studentName || '')}</strong><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span><span>📞 ${escapeHtml(r.parentPhone || '—')}</span><span>${escapeHtml(t('boothGames.drawer.bdtModal.dtCount', { count: pend.length }))}</span></div>` +
+    `<div class="bdt-kc-line"><span>${escapeHtml(t('boothGames.drawer.bdtModal.kcLine'))} ${r.kcNo ? `<code>${escapeHtml(r.kcNo)}</code>` : '—'}</span><span>${escapeHtml(t('boothGames.drawer.bdtModal.remarksStayBooth'))}</span></div>`;
   $('bdtList').innerHTML = pend.map(d =>
-    `<div class="bdt-dt-row">${escapeHtml(d.subject)} · ${escapeHtml(d.date)}${d.DTtimeslot ? ' ' + escapeHtml(d.DTtimeslot) : ''} · ${escapeHtml(d.test)} · ${escapeHtml(d.score)} · ${escapeHtml(d.time)}${d.suggestedStart ? ' → ' + escapeHtml(d.suggestedStart) : ''}</div>`).join('');
+    `<div class="bdt-dt-row">${escapeHtml(dtSubjectLabel(d.subject))} · ${escapeHtml(d.date)}${d.DTtimeslot ? ' ' + escapeHtml(d.DTtimeslot) : ''} · ${escapeHtml(d.test)} · ${escapeHtml(d.score)} · ${escapeHtml(d.time)}${d.suggestedStart ? ' → ' + escapeHtml(d.suggestedStart) : ''}</div>`).join('');
   $('bdtModal').classList.remove('hidden');
   const sel = $('bdtCenter');
-  sel.innerHTML = '<option value="">Loading centers 載入中…</option>';
+  sel.innerHTML = `<option value="">${escapeHtml(t('boothGames.drawer.bdtModal.loadingCenters'))}</option>`;
   try {
     if (!bdtCentersCache) {
       const snap = await get(ref(db, 'centers'));
@@ -1316,8 +1354,8 @@ async function openBdtModal(rid) {
     sel.value = bdt.centerId;
     await bdtLoadStudents();
   } catch (err) {
-    sel.innerHTML = '<option value="">Error loading centers</option>';
-    showToast(`Error: ${err.message}`, 'error');
+    sel.innerHTML = `<option value="">${escapeHtml(t('boothGames.drawer.bdtModal.errorLoadingCenters'))}</option>`;
+    showToast(errMsg(err), 'error');
   }
 }
 async function bdtLoadStudents() {
@@ -1325,7 +1363,7 @@ async function bdtLoadStudents() {
   const r = regs[bdt.rid];
   const box = $('bdtMatch');
   if (!cid || !r) { box.innerHTML = ''; return; }
-  box.innerHTML = '<p class="hint">Checking phone match 正在比對電話…</p>';
+  box.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.drawer.bdtModal.checkingPhone'))}</p>`;
   try {
     if (!bdtStudentsCache[cid]) {
       const snap = await get(ref(db, `centers/${cid}/students`));
@@ -1340,7 +1378,7 @@ async function bdtLoadStudents() {
       dtPhoneMatch(s.phone?.own, r.parentPhone)) || null;
     renderBdtMatch();
   } catch (err) {
-    box.innerHTML = `<p class="hint">Error: ${escapeHtml(err.message)}</p>`;
+    box.innerHTML = `<p class="hint">${escapeHtml(errMsg(err))}</p>`;
   }
 }
 function renderBdtMatch() {
@@ -1349,17 +1387,17 @@ function renderBdtMatch() {
   const nw = $('bdtNewBtn');
   if (bdt.match) {
     const s = bdt.match;
-    box.innerHTML = `<div class="bdt-match">✅ Existing student found 找到現有學生<div class="bdt-match-name">${escapeHtml(s.nameCn || '')} ${escapeHtml(s.namePinyin || '')}</div><div class="bdt-match-meta">${escapeHtml(s.studentNumber || '—')} · ${escapeHtml(s.grade || '—')} · ${escapeHtml(s.overallStatus || '')}</div></div>`;
+    box.innerHTML = `<div class="bdt-match">${escapeHtml(t('boothGames.drawer.bdtModal.matchFound'))}<div class="bdt-match-name">${escapeHtml(s.nameCn || '')} ${escapeHtml(s.namePinyin || '')}</div><div class="bdt-match-meta">${escapeHtml(s.studentNumber || '—')} · ${escapeHtml(s.grade || '—')} · ${escapeHtml(s.overallStatus || '')}</div></div>`;
     add.classList.remove('hidden');
     add.disabled = false;
-    add.textContent = '＋ Add DTs to this student 加入此學生';
+    add.textContent = t('boothGames.drawer.bdtModal.addBtn');
     nw.className = 'btn ghost';
-    nw.textContent = '🆕 Open as new instead 仍作為新學生';
+    nw.textContent = t('boothGames.drawer.bdtModal.newBtnInstead');
   } else {
-    box.innerHTML = `<div class="bdt-none">🆕 No student with this phone in this center — the student form will open as a new inquiry. 此教室沒有此電話的學生 — 將以新查詢開啟學生表單。</div>`;
+    box.innerHTML = `<div class="bdt-none">${escapeHtml(t('boothGames.drawer.bdtModal.noMatch'))}</div>`;
     add.classList.add('hidden');
     nw.className = 'btn primary';
-    nw.textContent = '📤 Open student form (new inquiry) 開啟學生表單';
+    nw.textContent = t('boothGames.drawer.bdtModal.newBtnOpen');
   }
 }
 async function bdtAddToExisting() {
@@ -1368,10 +1406,10 @@ async function bdtAddToExisting() {
   const eid = currentEventId;
   bdt.busy = true;
   const btn = $('bdtAddBtn');
-  btn.disabled = true; btn.textContent = '⏳ Adding…';
+  btn.disabled = true; btn.textContent = t('boothGames.drawer.bdtModal.adding');
   try {
     const snap = await get(ref(db, `centers/${cid}/students/${s.id}`));
-    if (!snap.exists()) throw new Error('Student no longer exists 學生已不存在');
+    if (!snap.exists()) throw new Error(t('boothGames.drawer.bdtModal.studentNotFound'));
     const cur = snap.val();
     const arr = Array.isArray(cur.diagnosticTests) ? cur.diagnosticTests : Object.values(cur.diagnosticTests || {});
     const pend = dtPending(rid);
@@ -1386,7 +1424,7 @@ async function bdtAddToExisting() {
     const boothKc = String(r.kcNo || '').trim();
     const passKc = boothKc && !String(cur.kcNo || '').trim();
     if (!additions.length && !passKc) {
-      showToast('These DTs are already on the student record 這些 DT 已在學生紀錄中', 'info');
+      showToast(t('boothGames.drawer.bdtModal.alreadyOnRecord'), 'info');
       closeBdtModal();
       return;
     }
@@ -1410,19 +1448,20 @@ async function bdtAddToExisting() {
     delete bdtStudentsCache[cid];
     closeBdtModal();
     if (drawerRegId === rid) fillDrawer(rid);
-    showToast(`✅ ${additions.length} DT(s) added to ${stampName || 'student'}${passKc ? ' · KC No. saved 已儲存平板編號' : ''} 已加入學生紀錄`, 'success', {
-      label:'Open 開啟',
+    const toastKey = passKc ? 'boothGames.drawer.bdtModal.addedToastWithKc' : 'boothGames.drawer.bdtModal.addedToast';
+    showToast(t(toastKey, { count: additions.length, name: stampName || t('boothGames.drawer.bdtModal.studentFallback') }), 'success', {
+      label: t('boothGames.drawer.bdtModal.openAction'),
       fn: () => {
         sessionStorage.setItem('selectedCenter', cid);
         window.location.href = `student-form.html?id=${encodeURIComponent(s.id)}&returnUrl=booth-games.html`;
       }
     });
   } catch (err) {
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(errMsg(err), 'error');
   } finally {
     bdt.busy = false;
     btn.disabled = false;
-    btn.textContent = '＋ Add DTs to this student 加入此學生';
+    btn.textContent = t('boothGames.drawer.bdtModal.addBtn');
   }
 }
 function bdtOpenNew() {
@@ -1461,15 +1500,15 @@ function bdtOpenNew() {
   m.id = 'bdtModal'; m.className = 'modal hidden';
   m.innerHTML =
     `<div class="modal-box mr-box">` +
-    `<div class="mr-head"><h3>📤 Send DTs to student record 傳送診斷測試</h3><button type="button" class="close-btn" id="bdtClose">✕</button></div>` +
+    `<div class="mr-head"><h3>${escapeHtml(t('boothGames.drawer.bdtModal.title'))}</h3><button type="button" class="close-btn" id="bdtClose">✕</button></div>` +
     `<div class="mr-body">` +
     `<div id="bdtSummary"></div>` +
-    `<div class="mr-field"><label>Center 教室</label><select id="bdtCenter"></select></div>` +
+    `<div class="mr-field"><label>${escapeHtml(t('boothGames.drawer.bdtModal.centerLabel'))}</label><select id="bdtCenter"></select></div>` +
     `<div id="bdtMatch"></div>` +
-    `<div class="mr-sec">DTs to send 將傳送的診斷測試</div>` +
+    `<div class="mr-sec">${escapeHtml(t('boothGames.drawer.bdtModal.dtsToSend'))}</div>` +
     `<div id="bdtList"></div>` +
     `</div>` +
-    `<div class="mr-foot"><button type="button" class="btn ghost" id="bdtCancel">✖ Cancel 取消</button><button type="button" class="btn ghost hidden" id="bdtAddBtn">＋ Add DTs to this student 加入此學生</button><button type="button" class="btn primary" id="bdtNewBtn">📤 Open student form 開啟學生表單</button></div>` +
+    `<div class="mr-foot"><button type="button" class="btn ghost" id="bdtCancel">${escapeHtml(t('boothGames.drawer.bdtModal.cancelBtn'))}</button><button type="button" class="btn ghost hidden" id="bdtAddBtn">${escapeHtml(t('boothGames.drawer.bdtModal.addBtn'))}</button><button type="button" class="btn primary" id="bdtNewBtn">${escapeHtml(t('boothGames.drawer.bdtModal.newBtn'))}</button></div>` +
     `</div>`;
   document.body.appendChild(m);
   m.addEventListener('click', e => { if (e.target === m) closeBdtModal(); });
@@ -1502,15 +1541,15 @@ function recSetEdit(rid, field, value) {
 function recSectionHtml(r, rid) {
   const v = recVals(rid);
   const status = r.recordUpdatedAt
-    ? '✓ ' + escapeHtml(new Date(r.recordUpdatedAt).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))
+    ? '✓ ' + escapeHtml(new Date(r.recordUpdatedAt).toLocaleString(dateLocale(), { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))
     : '—';
   return `<div class="rec-grid">` +
-    `<label class="res-field"><span>Remarks 備註 <em class="rec-tag booth">booth only 只留攤位</em></span>` +
-    `<textarea data-rec="remarks" rows="2" maxlength="300" placeholder="Internal notes — not sent to the student form 內部備註 — 不會傳送至學生表單">${escapeHtml(v.remarks)}</textarea></label>` +
+    `<label class="res-field"><span>${escapeHtml(t('boothGames.drawer.rec.remarksLabel'))} <em class="rec-tag booth">${escapeHtml(t('boothGames.drawer.rec.boothOnlyTag'))}</em></span>` +
+    `<textarea data-rec="remarks" rows="2" maxlength="300" placeholder="${escapeHtml(t('boothGames.drawer.rec.remarksPlaceholder'))}">${escapeHtml(v.remarks)}</textarea></label>` +
     `</div>` +
     `<div class="res-save-bar"><span class="res-status">${status}</span>` +
-    `<span class="draft-chip${recDirty.has(rid) ? '' : ' hidden'}" data-rec-dirty>● Unsaved 未儲存</span>` +
-    `<button type="button" class="btn primary small" data-rec-save>💾 Save 儲存</button></div>`;
+    `<span class="draft-chip${recDirty.has(rid) ? '' : ' hidden'}" data-rec-dirty>${escapeHtml(t('boothGames.drawer.rec.unsavedChip'))}</span>` +
+    `<button type="button" class="btn primary small" data-rec-save>${escapeHtml(t('boothGames.drawer.rec.saveBtn'))}</button></div>`;
 }
 function bindRec(rid) {
   const body = $('drawerBody');
@@ -1522,7 +1561,7 @@ async function saveRec(rid) {
   const r = regs[rid]; if (!r) return;
   const remarks = String(recVals(rid).remarks || '').trim();
   if (remarks === String(r.remarks || '')) {
-    return showToast('Nothing to save 沒有可儲存的變更', 'info');
+    return showToast(t('boothGames.drawer.rec.nothingToSave'), 'info');
   }
   const eid = currentEventId;
   const now = new Date().toISOString();
@@ -1535,13 +1574,13 @@ async function saveRec(rid) {
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
   try {
     await update(ref(db, `boothEvents/${eid}/registrations/${rid}`), { remarks, recordUpdatedAt:now, recordUpdatedBy:by });
-    showToast('💾 Record saved 已儲存', 'success');
+    showToast(t('boothGames.drawer.rec.savedToast'), 'success');
     if (drawerRegId === rid) fillDrawer(rid);
   } catch (err) {
     Object.assign(r, prev);
     if (prevEdits) recEdits[rid] = prevEdits;
     recDirty.add(rid);
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(errMsg(err), 'error');
     if (drawerRegId === rid) fillDrawer(rid);
   }
 }
@@ -1598,8 +1637,8 @@ function renderPicker(wrap, pick, grade, existing, mode) {
   const bookedByGid = {};
   (existing || []).forEach(s => { if (s) bookedByGid[s.gameId] = s; });
   const entries = Object.entries(games);
-  let html = `<label class="pick-override"><input type="checkbox" data-pick-override ${pick.override ? 'checked' : ''}> ⚠️ Allow games outside the grade range 忽略年級限制</label>`;
-  if (!entries.length) html += '<p class="hint">No games in this event yet. 此活動尚未新增遊戲。</p>';
+  let html = `<label class="pick-override"><input type="checkbox" data-pick-override ${pick.override ? 'checked' : ''}> ${escapeHtml(t('boothGames.picker.overrideLabel'))}</label>`;
+  if (!entries.length) html += `<p class="hint">${escapeHtml(t('boothGames.picker.noGames'))}</p>`;
   entries.forEach(([gid, g]) => {
     const c = g.color || PALETTE[0];
     const eligible = !grade || gradeInRange(grade, g.minGrade, g.maxGrade);
@@ -1608,8 +1647,8 @@ function renderPicker(wrap, pick, grade, existing, mode) {
     const slots = Object.entries(g.slots || {}).sort((a, b) =>
       String(a[1].date || '').localeCompare(String(b[1].date || '')) || String(a[1].start).localeCompare(String(b[1].start)));
     let note = '';
-    if (booked) note = `<span class="pick-booked">✅ Booked 已報名 · ${escapeHtml(slotFullLabel(booked))}</span>`;
-    else if (!eligible) note = `<span class="pick-lock">🔒 Only 只限 ${escapeHtml(rangeLabel(g.minGrade, g.maxGrade))} — tick override above to add 勾選上方忽略限制</span>`;
+    if (booked) note = `<span class="pick-booked">${escapeHtml(t('boothGames.picker.booked', { slot: slotFullLabel(booked) }))}</span>`;
+    else if (!eligible) note = `<span class="pick-lock">${escapeHtml(t('boothGames.picker.lockRange', { range: rangeLabel(g.minGrade, g.maxGrade) }))}</span>`;
     const rows = slots.map(([sid, s]) => {
       const cap = Number(s.capacity) || 0;
       const used = Number(counts[gid]?.[sid]) || 0;
@@ -1617,9 +1656,9 @@ function renderPicker(wrap, pick, grade, existing, mode) {
       const selected = pick.sel[gid] === sid;
       const full = left <= 0 && !selected;
       const dis = locked || full;
-      const seats = full ? '<span class="full-badge">FULL 額滿</span>'
-        : left <= 3 ? `<span class="ps-low">${left} left 尚餘 ${left}</span>`
-        : `<span>${left} left 尚餘 ${left}</span>`;
+      const seats = full ? `<span class="full-badge">${escapeHtml(t('boothGames.picker.fullBadge'))}</span>`
+        : left <= 3 ? `<span class="ps-low">${escapeHtml(t('boothGames.picker.seatsLeft', { count: left }))}</span>`
+        : `<span>${escapeHtml(t('boothGames.picker.seatsLeft', { count: left }))}</span>`;
       return `<button type="button" class="pick-slot${selected ? ' selected' : ''}" data-pick-slot="${escapeHtml(gid)}|${escapeHtml(sid)}" ${dis ? 'disabled' : ''}>` +
         `<span class="ps-time">🎟 ${escapeHtml(fmtDateShort(s.date))} · ${escapeHtml(slotLabel(s))}</span>` +
         `<span class="ps-seats">${seats}</span><span class="ps-radio">${selected ? '✓' : ''}</span></button>`;
@@ -1629,10 +1668,10 @@ function renderPicker(wrap, pick, grade, existing, mode) {
       `<div class="pick-names"><div class="pick-en">${escapeHtml(g.name || '')}</div><div class="pick-cn">${escapeHtml(g.nameCn || '')}</div></div>` +
       `<span class="range-chip">${escapeHtml(rangeLabel(g.minGrade, g.maxGrade))}</span></div>` +
       (note ? `<div class="pick-note">${note}</div>` : '') +
-      `<div class="pick-slots">${rows || '<p class="hint">No slots. 尚未新增時段。</p>'}</div></div>`;
+      `<div class="pick-slots">${rows || `<p class="hint">${escapeHtml(t('boothGames.picker.noSlots'))}</p>`}</div></div>`;
   });
   const conflicts = pickerConflicts(pick, mode === 'add' ? existing : []);
-  if (conflicts.length) html += `<div class="pick-warn">⚠️ Time conflict 時間衝突:<br>${conflicts.map(c => escapeHtml(c)).join('<br>')}<br>Adjust the picks before saving. 請調整所選時段。</div>`;
+  if (conflicts.length) html += `<div class="pick-warn">${escapeHtml(t('boothGames.picker.conflictHeader'))}<br>${conflicts.map(c => escapeHtml(c)).join('<br>')}<br>${escapeHtml(t('boothGames.picker.conflictHint'))}</div>`;
   wrap.innerHTML = html;
   wrap.querySelector('[data-pick-override]')?.addEventListener('change', e => {
     pick.override = e.target.checked;
@@ -1676,9 +1715,9 @@ function bindDrawerGames(rid) {
 function openAddGameModal(rid) {
   const r = regs[rid]; if (!r) return;
   agPick = { rid, sel:{}, override:false };
-  $('agTitle').innerHTML = `🎪 Add games 新增遊戲 — ${escapeHtml(r.studentName || '')} <span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span>`;
+  $('agTitle').innerHTML = `${escapeHtml(t('boothGames.addGameModal.titlePrefix'))} ${escapeHtml(r.studentName || '')} <span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span>`;
   renderPicker($('agPicker'), agPick, r.grade, r.selections || [], 'add');
-  const btn = $('agSave'); btn.disabled = false; btn.textContent = '＋ Add selected 新增所選';
+  const btn = $('agSave'); btn.disabled = false; btn.textContent = t('boothGames.addGameModal.saveBtn');
   $('agModal').classList.remove('hidden');
 }
 async function commitAddGames() {
@@ -1689,13 +1728,13 @@ async function commitAddGames() {
   const list = Object.entries(agPick.sel)
     .map(([gid, sid]) => ({ gid, sid, g:games[gid], s:games[gid]?.slots?.[sid] }))
     .filter(x => x.g && x.s);
-  if (!list.length) return showToast('Pick at least one game & slot 請選擇遊戲及時段', 'error');
+  if (!list.length) return showToast(t('boothGames.addGameModal.pickRequired'), 'error');
   if (!agPick.override) {
     const bad = list.find(x => !gradeInRange(r.grade, x.g.minGrade, x.g.maxGrade));
-    if (bad) return showToast(`"${bad.g.name || bad.g.nameCn}" is not open to ${r.grade} — tick override to add anyway 年級不符，如仍要新增請勾選忽略限制`, 'error');
+    if (bad) return showToast(t('boothGames.addGameModal.gradeNotEligible', { game: gameDisplay(bad.g), grade: r.grade }), 'error');
   }
-  if (pickerConflicts(agPick, r.selections || []).length) return showToast('Selected slots overlap in time 所選時段時間重疊', 'error');
-  const btn = $('agSave'); btn.disabled = true; btn.textContent = '⏳ Adding… 新增中';
+  if (pickerConflicts(agPick, r.selections || []).length) return showToast(t('boothGames.addGameModal.overlapError'), 'error');
+  const btn = $('agSave'); btn.disabled = true; btn.textContent = t('boothGames.addGameModal.addingBtn');
   const done = [];
   const prevSels = JSON.parse(JSON.stringify(r.selections || []));
   try {
@@ -1703,7 +1742,7 @@ async function commitAddGames() {
       const ok = await claimSlotCount(eid, gid, sid, Number(s.capacity) || 0);
       if (!ok) {
         await releaseClaims(eid, done);
-        showToast(`"${g.name || g.nameCn}" ${slotFullLabel(s)} just filled up 剛已額滿 — pick another 請另選`, 'error');
+        showToast(t('boothGames.addGameModal.slotJustFilled', { game: gameDisplay(g), slot: slotFullLabel(s) }), 'error');
         refreshPickers();
         return;
       }
@@ -1727,16 +1766,16 @@ async function commitAddGames() {
       { applyLocally:false }
     );
     closeAgModal();
-    showToast(`🎪 Added ${done.length} game(s) to ${r.studentName || ''} 已新增遊戲`, 'success');
+    showToast(t('boothGames.addGameModal.addedToast', { count: done.length, name: r.studentName || '' }), 'success');
   } catch (err) {
     r.selections = prevSels;
     done.forEach(({ gid, sid }) => applyLocalCount(gid, sid, -1));
     await releaseClaims(eid, done);
     renderAll();
     if (drawerRegId === rid) fillDrawer(rid);
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(errMsg(err), 'error');
   } finally {
-    btn.disabled = false; btn.textContent = '＋ Add selected 新增所選';
+    btn.disabled = false; btn.textContent = t('boothGames.addGameModal.saveBtn');
   }
 }
 async function removeStudentGame(rid, idx) {
@@ -1746,7 +1785,7 @@ async function removeStudentGame(rid, idx) {
   const eid = currentEventId;
   const g = games[sel.gameId];
   const label = `${g?.emoji || '🎮'} ${sel.gameName || g?.name || ''} · ${slotFullLabel(sel)}`;
-  if (!confirm(`Remove ${label} from ${r.studentName || ''}? The seat is released. 移除此遊戲並釋放名額？`)) return;
+  if (!confirm(t('boothGames.addGameModal.removeConfirm', { label, name: r.studentName || '' }))) return;
   const prevSels = JSON.parse(JSON.stringify(r.selections || []));
   const prevResult = r.results?.[sel.gameId] ? JSON.parse(JSON.stringify(r.results[sel.gameId])) : null;
   const nextSels = prevSels.filter((_, i) => i !== idx);
@@ -1764,17 +1803,17 @@ async function removeStudentGame(rid, idx) {
   try {
     await update(ref(db), updates);
     try { await bumpSlotCount(eid, sel.gameId, sel.slotId, -1); } catch (e) { console.error('Seat release failed:', e); }
-    showToast('🗑 Removed — seat released 已移除並釋放名額', 'info', {
-      label:'Undo 復原',
+    showToast(t('boothGames.addGameModal.removedToast'), 'info', {
+      label: t('boothGames.addGameModal.undoLabel'),
       fn: async () => {
         const cap = Number(games[sel.gameId]?.slots?.[sel.slotId]?.capacity) || 0;
         let ok = false;
         try { ok = await claimSlotCount(eid, sel.gameId, sel.slotId, cap); } catch {}
-        if (!ok) return showToast('That slot is full now — cannot restore 該場次已額滿，無法復原', 'error');
+        if (!ok) return showToast(t('boothGames.addGameModal.slotFullRestore'), 'error');
         const cur = regs[rid];
         if (!cur) {
           try { await bumpSlotCount(eid, sel.gameId, sel.slotId, -1); } catch {}
-          return showToast('Registration no longer exists 報名已不存在', 'error');
+          return showToast(t('boothGames.addGameModal.regNotExist'), 'error');
         }
         const arr = [...(cur.selections || [])];
         if (!arr.some(s => s && s.gameId === sel.gameId)) arr.splice(Math.min(idx, arr.length), 0, sel);
@@ -1788,10 +1827,10 @@ async function removeStudentGame(rid, idx) {
           applyLocalCount(sel.gameId, sel.slotId, +1);
           renderAll();
           if (drawerRegId === rid) fillDrawer(rid);
-          showToast('↩ Game restored 已復原', 'success');
+          showToast(t('boothGames.addGameModal.restoredToast'), 'success');
         } catch (err) {
           try { await bumpSlotCount(eid, sel.gameId, sel.slotId, -1); } catch {}
-          showToast(`Error: ${err.message}`, 'error');
+          showToast(errMsg(err), 'error');
         }
       }
     });
@@ -1801,23 +1840,23 @@ async function removeStudentGame(rid, idx) {
     applyLocalCount(sel.gameId, sel.slotId, +1);
     renderAll();
     if (drawerRegId === rid) fillDrawer(rid);
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(errMsg(err), 'error');
   }
 }
 function openManualModal() {
-  if (!currentEventId || creatingNew) return showToast('Select an event first 請先選擇活動', 'error');
+  if (!currentEventId || creatingNew) return showToast(t('boothGames.manualModal.selectEventFirst'), 'error');
   mrState = { apps:{ wechat:false, whatsapp:false }, current:'no', interests:new Set() };
   mrPick = { sel:{}, override:false };
   ['mrName','mrSchool','mrBirth','mrPhone','mrWeChatId','mrCenter','mrSubjects','mrRemarks'].forEach(id => { $(id).value = ''; $(id).classList.remove('invalid'); });
   $('mrGrade').value = '';
   $('mrGrade').classList.remove('invalid');
   $('mrBirth').max = localDateStr();
-  $('mrAgeHint').textContent = 'Optional — age is calculated automatically 選填 — 自動計算年齡';
+  $('mrAgeHint').textContent = t('boothGames.manualModal.ageAutoHint');
   $('mrAgeHint').classList.remove('has-age');
   syncMrToggles();
   renderMrInterests();
   renderPicker($('mrPicker'), mrPick, '', [], 'manual');
-  const btn = $('mrSave'); btn.disabled = false; btn.textContent = '💾 Register student 登記學生';
+  const btn = $('mrSave'); btn.disabled = false; btn.textContent = t('boothGames.manualModal.saveBtn');
   $('mrModal').classList.remove('hidden');
   setTimeout(() => $('mrName').focus(), 60);
 }
@@ -1832,7 +1871,7 @@ function syncMrToggles() {
 function renderMrInterests() {
   const wrap = $('mrInterests');
   wrap.innerHTML = INTERESTS.map(o =>
-    `<button type="button" class="mr-chip${mrState.interests.has(o.id) ? ' selected' : ''}" data-mr-int="${o.id}" title="${escapeHtml(o.en)}">${escapeHtml(o.cn)}</button>`).join('');
+    `<button type="button" class="mr-chip${mrState.interests.has(o.id) ? ' selected' : ''}" data-mr-int="${o.id}" title="${escapeHtml(isZh() ? o.en : o.cn)}">${escapeHtml(isZh() ? o.cn : o.en)}</button>`).join('');
   wrap.querySelectorAll('[data-mr-int]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.mrInt;
     const o = INTERESTS.find(x => x.id === id);
@@ -1853,23 +1892,23 @@ async function commitManualReg() {
   const grade = $('mrGrade').value;
   const birth = $('mrBirth').value;
   const phone = $('mrPhone').value.trim();
-  if (!name) { $('mrName').classList.add('invalid'); $('mrName').focus(); return showToast('Enter the student name 請填寫學生姓名', 'error'); }
-  if (!grade) { $('mrGrade').classList.add('invalid'); return showToast('Choose the grade 請選擇年級', 'error'); }
-  if (birth && !calcAge(birth)) { $('mrBirth').classList.add('invalid'); return showToast('Birthday is not valid 出生日期無效', 'error'); }
-  if (phone && !validPhone(phone)) { $('mrPhone').classList.add('invalid'); return showToast('Phone number is not valid 電話號碼無效', 'error'); }
+  if (!name) { $('mrName').classList.add('invalid'); $('mrName').focus(); return showToast(t('boothGames.manualModal.errName'), 'error'); }
+  if (!grade) { $('mrGrade').classList.add('invalid'); return showToast(t('boothGames.manualModal.errGrade'), 'error'); }
+  if (birth && !calcAge(birth)) { $('mrBirth').classList.add('invalid'); return showToast(t('boothGames.manualModal.errBirthday'), 'error'); }
+  if (phone && !validPhone(phone)) { $('mrPhone').classList.add('invalid'); return showToast(t('boothGames.manualModal.errPhone'), 'error'); }
   if (mrState.current === 'yes') {
-    if (!$('mrCenter').value.trim()) { $('mrCenter').classList.add('invalid'); return showToast('Enter the current center 請填寫教室', 'error'); }
-    if (!$('mrSubjects').value.trim()) { $('mrSubjects').classList.add('invalid'); return showToast('Enter the current subject(s) 請填寫科目', 'error'); }
+    if (!$('mrCenter').value.trim()) { $('mrCenter').classList.add('invalid'); return showToast(t('boothGames.manualModal.errCenter'), 'error'); }
+    if (!$('mrSubjects').value.trim()) { $('mrSubjects').classList.add('invalid'); return showToast(t('boothGames.manualModal.errSubjects'), 'error'); }
   }
   const list = Object.entries(mrPick.sel)
     .map(([gid, sid]) => ({ gid, sid, g:games[gid], s:games[gid]?.slots?.[sid] }))
     .filter(x => x.g && x.s);
   if (!mrPick.override) {
     const bad = list.find(x => !gradeInRange(grade, x.g.minGrade, x.g.maxGrade));
-    if (bad) return showToast(`"${bad.g.name || bad.g.nameCn}" is not open to ${grade} — tick override to add anyway 年級不符，如仍要新增請勾選忽略限制`, 'error');
+    if (bad) return showToast(t('boothGames.manualModal.errGradeRange', { game: gameDisplay(bad.g), grade }), 'error');
   }
-  if (pickerConflicts(mrPick, []).length) return showToast('Selected slots overlap in time 所選時段時間重疊', 'error');
-  const btn = $('mrSave'); btn.disabled = true; btn.textContent = '⏳ Registering… 登記中';
+  if (pickerConflicts(mrPick, []).length) return showToast(t('boothGames.manualModal.errOverlap'), 'error');
+  const btn = $('mrSave'); btn.disabled = true; btn.textContent = t('boothGames.manualModal.registeringBtn');
   const done = [];
   let newId = null;
   try {
@@ -1877,7 +1916,7 @@ async function commitManualReg() {
       const ok = await claimSlotCount(eid, gid, sid, Number(s.capacity) || 0);
       if (!ok) {
         await releaseClaims(eid, done);
-        showToast(`"${g.name || g.nameCn}" ${slotFullLabel(s)} just filled up 剛已額滿 — pick another 請另選`, 'error');
+        showToast(t('boothGames.manualModal.errSlotFull', { game: gameDisplay(g), slot: slotFullLabel(s) }), 'error');
         refreshPickers();
         return;
       }
@@ -1886,7 +1925,7 @@ async function commitManualReg() {
     const seq = await claimSeq(eid);
     if (!seq) {
       await releaseClaims(eid, done);
-      showToast('This event has reached its 999-registration limit 已達 999 個報名上限', 'error');
+      showToast(t('boothGames.manualModal.errLimit'), 'error');
       return;
     }
     const a = birth ? calcAge(birth) : null;
@@ -1916,7 +1955,7 @@ async function commitManualReg() {
     renderAll();
     await update(ref(db), { [`boothEvents/${eid}/registrations/${newId}`]: reg });
     closeMrModal();
-    showToast(`✅ ${name} registered · ID ${regIdLabel(seq)} 已手動登記`, 'success');
+    showToast(t('boothGames.manualModal.registeredToast', { name, id: regIdLabel(seq) }), 'success');
     switchTab('regs');
     openDrawer(newId);
   } catch (err) {
@@ -1924,47 +1963,48 @@ async function commitManualReg() {
     done.forEach(({ gid, sid }) => applyLocalCount(gid, sid, -1));
     await releaseClaims(eid, done);
     renderAll();
-    showToast(`Error: ${err.message}`, 'error');
+    showToast(errMsg(err), 'error');
   } finally {
-    btn.disabled = false; btn.textContent = '💾 Register student 登記學生';
+    btn.disabled = false; btn.textContent = t('boothGames.manualModal.saveBtn');
   }
 }
 (function buildManualModals() {
   if (document.getElementById('mrModal')) return;
-  const gradeOpts = '<option value="">Grade 年級…</option>' + GRADES.map(g => `<option value="${g}">${escapeHtml(gradeLabel(g))}</option>`).join('');
+  const gradeOpts = `<option value="">${escapeHtml(t('boothGames.manualModal.gradePlaceholder'))}</option>` + GRADES.map(g => `<option value="${g}">${escapeHtml(gradeLabel(g, lang()))}</option>`).join('');
+  const optTag = `<span class="mr-opt">${escapeHtml(t('boothGames.manualModal.optionalTag'))}</span>`;
   const mr = document.createElement('div');
   mr.id = 'mrModal'; mr.className = 'modal hidden';
   mr.innerHTML =
     `<div class="modal-box mr-box">` +
-    `<div class="mr-head"><h3>＋ Register student 手動登記</h3><button type="button" class="close-btn" id="mrClose">✕</button></div>` +
+    `<div class="mr-head"><h3>${escapeHtml(t('boothGames.manualModal.title'))}</h3><button type="button" class="close-btn" id="mrClose">✕</button></div>` +
     `<div class="mr-body">` +
-    `<p class="hint">Walk-in or phone sign-up — bypasses the public form. Games are optional and can be added later. 現場或電話登記 — 無需公開表單；遊戲可稍後新增。</p>` +
+    `<p class="hint">${escapeHtml(t('boothGames.manualModal.hint'))}</p>` +
     `<div class="mr-grid">` +
-    `<div class="mr-field span2"><label>Student name 學生姓名 *</label><input id="mrName" type="text" maxlength="60" placeholder="Chan Tai Man 陳大文"></div>` +
-    `<div class="mr-field"><label>Grade 年級 *</label><select id="mrGrade">${gradeOpts}</select></div>` +
-    `<div class="mr-field"><label>Birthday 生日 <span class="mr-opt">(optional 選填)</span></label><input id="mrBirth" type="date"><span class="mr-sub" id="mrAgeHint">Optional — age is calculated automatically 選填 — 自動計算年齡</span></div>` +
-    `<div class="mr-field"><label>School 學校 <span class="mr-opt">(optional 選填)</span></label><input id="mrSchool" type="text" maxlength="80"></div>` +
-    `<div class="mr-field"><label>Parent phone 家長電話 <span class="mr-opt">(optional 選填)</span></label><input id="mrPhone" type="tel" maxlength="20" placeholder="6612 3456"></div>` +
-    `<div class="mr-field span2"><label>Contact apps 聯絡方式</label><div class="mr-chips"><button type="button" class="mr-chip" id="mrAppWeChat">💬 WeChat 微信</button><button type="button" class="mr-chip" id="mrAppWhatsApp">📱 WhatsApp</button></div></div>` +
-    `<div class="mr-field span2 hidden" id="mrWeChatWrap"><label>WeChat ID 微信號</label><input id="mrWeChatId" type="text" maxlength="60"></div>` +
-    `<div class="mr-field span2"><label>Current Kumon student? 目前在讀公文式？</label><div class="mr-chips"><button type="button" class="mr-chip" id="mrCurYes">✅ Yes 是</button><button type="button" class="mr-chip" id="mrCurNo">🌱 No 否</button></div></div>` +
-    `<div class="mr-field span2 hidden" id="mrCurDetails"><div class="mr-grid inner"><div class="mr-field"><label>Center 教室 *</label><input id="mrCenter" type="text" maxlength="60"></div><div class="mr-field"><label>Subject(s) 科目 *</label><input id="mrSubjects" type="text" maxlength="60"></div></div></div>` +
-    `<div class="mr-field span2"><label>Subjects of interest 想了解科目 <span class="mr-opt">(optional 選填)</span></label><div class="mr-chips" id="mrInterests"></div></div>` +
-    `<div class="mr-field span2"><label>Remarks 備註 <span class="mr-opt">(optional 選填)</span></label><textarea id="mrRemarks" rows="2" maxlength="300"></textarea></div>` +
+    `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.manualModal.nameLabel'))}</label><input id="mrName" type="text" maxlength="60" placeholder="${escapeHtml(t('boothGames.manualModal.namePlaceholder'))}"></div>` +
+    `<div class="mr-field"><label>${escapeHtml(t('boothGames.manualModal.gradeLabel'))}</label><select id="mrGrade">${gradeOpts}</select></div>` +
+    `<div class="mr-field"><label>${escapeHtml(t('boothGames.manualModal.birthdayLabel'))} ${optTag}</label><input id="mrBirth" type="date"><span class="mr-sub" id="mrAgeHint">${escapeHtml(t('boothGames.manualModal.ageAutoHint'))}</span></div>` +
+    `<div class="mr-field"><label>${escapeHtml(t('boothGames.manualModal.schoolLabel'))} ${optTag}</label><input id="mrSchool" type="text" maxlength="80"></div>` +
+    `<div class="mr-field"><label>${escapeHtml(t('boothGames.manualModal.phoneLabel'))} ${optTag}</label><input id="mrPhone" type="tel" maxlength="20" placeholder="${escapeHtml(t('boothGames.manualModal.phonePlaceholder'))}"></div>` +
+    `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.manualModal.appsLabel'))}</label><div class="mr-chips"><button type="button" class="mr-chip" id="mrAppWeChat">${escapeHtml(t('boothGames.manualModal.wechat'))}</button><button type="button" class="mr-chip" id="mrAppWhatsApp">${escapeHtml(t('boothGames.manualModal.whatsapp'))}</button></div></div>` +
+    `<div class="mr-field span2 hidden" id="mrWeChatWrap"><label>${escapeHtml(t('boothGames.manualModal.wechatIdLabel'))}</label><input id="mrWeChatId" type="text" maxlength="60"></div>` +
+    `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.manualModal.currentQuestion'))}</label><div class="mr-chips"><button type="button" class="mr-chip" id="mrCurYes">${escapeHtml(t('boothGames.manualModal.yes'))}</button><button type="button" class="mr-chip" id="mrCurNo">${escapeHtml(t('boothGames.manualModal.no'))}</button></div></div>` +
+    `<div class="mr-field span2 hidden" id="mrCurDetails"><div class="mr-grid inner"><div class="mr-field"><label>${escapeHtml(t('boothGames.manualModal.centerLabel'))}</label><input id="mrCenter" type="text" maxlength="60"></div><div class="mr-field"><label>${escapeHtml(t('boothGames.manualModal.subjectsLabel'))}</label><input id="mrSubjects" type="text" maxlength="60"></div></div></div>` +
+    `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.manualModal.interestsLabel'))} ${optTag}</label><div class="mr-chips" id="mrInterests"></div></div>` +
+    `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.manualModal.remarksLabel'))} ${optTag}</label><textarea id="mrRemarks" rows="2" maxlength="300"></textarea></div>` +
     `</div>` +
-    `<div class="mr-sec">🎪 Games & time slots 遊戲與時段 <span class="mr-opt">(optional — can be added later 可稍後新增)</span></div>` +
+    `<div class="mr-sec">${escapeHtml(t('boothGames.manualModal.gamesSecTitle'))} <span class="mr-opt">${escapeHtml(t('boothGames.manualModal.gamesSecOpt'))}</span></div>` +
     `<div id="mrPicker"></div>` +
     `</div>` +
-    `<div class="mr-foot"><button type="button" class="btn ghost" id="mrCancel">✖ Cancel 取消</button><button type="button" class="btn primary" id="mrSave">💾 Register student 登記學生</button></div>` +
+    `<div class="mr-foot"><button type="button" class="btn ghost" id="mrCancel">${escapeHtml(t('boothGames.manualModal.cancelBtn'))}</button><button type="button" class="btn primary" id="mrSave">${escapeHtml(t('boothGames.manualModal.saveBtn'))}</button></div>` +
     `</div>`;
   document.body.appendChild(mr);
   const ag = document.createElement('div');
   ag.id = 'agModal'; ag.className = 'modal hidden';
   ag.innerHTML =
     `<div class="modal-box mr-box">` +
-    `<div class="mr-head"><h3 id="agTitle">🎪 Add games 新增遊戲</h3><button type="button" class="close-btn" id="agClose">✕</button></div>` +
-    `<div class="mr-body"><p class="hint">Pick one slot per game. Full slots are locked; seats update live. 每項遊戲選一個時段；額滿場次已鎖定，名額即時更新。</p><div id="agPicker"></div></div>` +
-    `<div class="mr-foot"><button type="button" class="btn ghost" id="agCancel">✖ Cancel 取消</button><button type="button" class="btn primary" id="agSave">＋ Add selected 新增所選</button></div>` +
+    `<div class="mr-head"><h3 id="agTitle">${escapeHtml(t('boothGames.addGameModal.defaultTitle'))}</h3><button type="button" class="close-btn" id="agClose">✕</button></div>` +
+    `<div class="mr-body"><p class="hint">${escapeHtml(t('boothGames.addGameModal.hint'))}</p><div id="agPicker"></div></div>` +
+    `<div class="mr-foot"><button type="button" class="btn ghost" id="agCancel">${escapeHtml(t('boothGames.addGameModal.cancelBtn'))}</button><button type="button" class="btn primary" id="agSave">${escapeHtml(t('boothGames.addGameModal.saveBtn'))}</button></div>` +
     `</div>`;
   document.body.appendChild(ag);
   mr.addEventListener('click', e => { if (e.target === mr) closeMrModal(); });
@@ -1986,7 +2026,7 @@ async function commitManualReg() {
   $('mrBirth').addEventListener('input', () => {
     $('mrBirth').classList.remove('invalid');
     const a = calcAge($('mrBirth').value);
-    $('mrAgeHint').textContent = a ? `🎂 ${a.years}y ${a.months}m · ${a.years}歲${a.months}個月` : 'Optional — age is calculated automatically 選填 — 自動計算年齡';
+    $('mrAgeHint').textContent = a ? `🎂 ${t('boothGames.drawer.info.ageFull', { years: a.years, months: a.months })}` : t('boothGames.manualModal.ageAutoHint');
     $('mrAgeHint').classList.toggle('has-age', !!a);
   });
   ['mrName','mrPhone','mrCenter','mrSubjects'].forEach(id => $(id).addEventListener('input', () => $(id).classList.remove('invalid')));
@@ -1994,7 +2034,7 @@ async function commitManualReg() {
   if (exportBtn && !document.getElementById('addStudentBtn')) {
     const b = document.createElement('button');
     b.id = 'addStudentBtn'; b.type = 'button'; b.className = 'btn primary';
-    b.textContent = '＋ Add student 手動登記';
+    b.textContent = t('boothGames.regs.addStudentBtn');
     b.addEventListener('click', openManualModal);
     exportBtn.insertAdjacentElement('beforebegin', b);
   }
@@ -2004,55 +2044,56 @@ async function commitManualReg() {
 // EXCEL EXPORT
 // ============================================
 function exportExcel(ids) {
-  if (typeof XLSX === 'undefined') return showToast('SheetJS (XLSX) not loaded', 'error');
+  if (typeof XLSX === 'undefined') return showToast(t('boothGames.export.xlsxNotLoaded'), 'error');
   const list = (ids || Object.keys(regs)).map(id => regs[id]).filter(Boolean)
     .sort((a, b) => String(a.submittedAt || '').localeCompare(String(b.submittedAt || '')));
-  if (!list.length) return showToast('No registrations to export 沒有可匯出的報名', 'error');
+  if (!list.length) return showToast(t('boothGames.export.noRegs'), 'error');
   const wb = XLSX.utils.book_new();
   const rows = list.map(r => ({
-    'ID 編號': regIdLabel(r.seq),
-    'Code 編號': r.code || '',
-    'Student 學生': r.studentName || '',
-    'Grade 年級': r.grade || '',
-    'School 學校': r.school || '',
-    'Birthday 生日': r.birthday || '',
-    'Age 年齡': r.ageYears ?? '',
-    'Phone 電話': r.parentPhone || '',
-    'WeChat': r.contactApps?.wechat ? 'Y' : '',
-    'WhatsApp': r.contactApps?.whatsapp ? 'Y' : '',
-    'WeChat ID': r.wechatId || '',
-    'Current Student 現讀': r.isCurrentStudent === 'yes' ? 'Yes' : 'No',
-    'Center 教室': r.currentCenter || '',
-    'Current Subjects 科目': r.currentSubjects || '',
-    'Interested 興趣': normalizeInterests(r.interests).map(interestLabel).join('; '),
-    'Games & Slots 遊戲場次': (r.selections || []).map(s => `${s.gameName || games[s.gameId]?.name || ''} ${slotFullLabel(s)}`).join('; '),
-    'Status 狀態': r.status || 'registered',
-    'Submitted 提交': r.submittedAt || '',
-    'Remarks 備註': r.remarks || ''
+    [t('boothGames.export.colId')]: regIdLabel(r.seq),
+    [t('boothGames.export.colCode')]: r.code || '',
+    [t('boothGames.export.colStudent')]: r.studentName || '',
+    [t('boothGames.export.colGrade')]: r.grade || '',
+    [t('boothGames.export.colSchool')]: r.school || '',
+    [t('boothGames.export.colBirthday')]: r.birthday || '',
+    [t('boothGames.export.colAge')]: r.ageYears ?? '',
+    [t('boothGames.export.colPhone')]: r.parentPhone || '',
+    [t('boothGames.export.colWeChat')]: r.contactApps?.wechat ? 'Y' : '',
+    [t('boothGames.export.colWhatsApp')]: r.contactApps?.whatsapp ? 'Y' : '',
+    [t('boothGames.export.colWeChatId')]: r.wechatId || '',
+    [t('boothGames.export.colCurrentStudent')]: r.isCurrentStudent === 'yes' ? t('boothGames.export.yes') : t('boothGames.export.no'),
+    [t('boothGames.export.colCenter')]: r.currentCenter || '',
+    [t('boothGames.export.colCurrentSubjects')]: r.currentSubjects || '',
+    [t('boothGames.export.colInterested')]: normalizeInterests(r.interests).map(i => interestLabel(i, lang())).join('; '),
+    [t('boothGames.export.colGamesSlots')]: (r.selections || []).map(s => `${s.gameName || games[s.gameId]?.name || ''} ${slotFullLabel(s)}`).join('; '),
+    [t('boothGames.export.colStatus')]: r.status || 'registered',
+    [t('boothGames.export.colSubmitted')]: r.submittedAt || '',
+    [t('boothGames.export.colRemarks')]: r.remarks || ''
   }));
   const ws = XLSX.utils.json_to_sheet(rows);
   ws['!cols'] = [{ wch:8 },{ wch:12 },{ wch:20 },{ wch:8 },{ wch:26 },{ wch:12 },{ wch:6 },{ wch:15 },{ wch:8 },{ wch:10 },{ wch:16 },{ wch:12 },{ wch:22 },{ wch:20 },{ wch:50 },{ wch:60 },{ wch:11 },{ wch:22 },{ wch:30 }];
-  XLSX.utils.book_append_sheet(wb, ws, 'Registrations');
+  XLSX.utils.book_append_sheet(wb, ws, t('boothGames.export.sheetRegs'));
 
+  const kDate = t('boothGames.export.colDate'), kSlot = t('boothGames.export.colSlot'), kStu = t('boothGames.export.colStudent');
   Object.entries(games).forEach(([gid, g]) => {
     const roster = [];
     list.forEach(r => (r.selections || []).filter(s => s.gameId === gid).forEach(s => roster.push({
-      'Date 日期': s.date || '',
-      'Slot 場次': slotLabel(s),
-      'ID 編號': regIdLabel(r.seq), 'Code 編號': r.code || '', 'Student 學生': r.studentName || '', 'Grade 年級': r.grade || '',
-      'School 學校': r.school || '', 'Age 年齡': r.ageYears ?? '', 'Phone 電話': r.parentPhone || '',
-      'Current 現讀': r.isCurrentStudent === 'yes' ? 'Yes' : 'No', 'Status 狀態': r.status || 'registered'
+      [kDate]: s.date || '',
+      [kSlot]: slotLabel(s),
+      [t('boothGames.export.colId')]: regIdLabel(r.seq), [t('boothGames.export.colCode')]: r.code || '', [kStu]: r.studentName || '', [t('boothGames.export.colGrade')]: r.grade || '',
+      [t('boothGames.export.colSchool')]: r.school || '', [t('boothGames.export.colAge')]: r.ageYears ?? '', [t('boothGames.export.colPhone')]: r.parentPhone || '',
+      [t('boothGames.export.colCurrent')]: r.isCurrentStudent === 'yes' ? t('boothGames.export.yes') : t('boothGames.export.no'), [t('boothGames.export.colStatus')]: r.status || 'registered'
     })));
     if (!roster.length) return;
-    roster.sort((a, b) => String(a['Date 日期']).localeCompare(String(b['Date 日期'])) || String(a['Slot 場次']).localeCompare(String(b['Slot 場次'])) || String(a['Student 學生']).localeCompare(String(b['Student 學生']), 'zh-Hant'));
+    roster.sort((a, b) => String(a[kDate]).localeCompare(String(b[kDate])) || String(a[kSlot]).localeCompare(String(b[kSlot])) || String(a[kStu]).localeCompare(String(b[kStu]), 'zh-Hant'));
     const ws2 = XLSX.utils.json_to_sheet(roster);
     ws2['!cols'] = [{ wch:12 },{ wch:14 },{ wch:8 },{ wch:12 },{ wch:20 },{ wch:8 },{ wch:26 },{ wch:6 },{ wch:15 },{ wch:10 },{ wch:11 }];
-    const name = `${g.name || g.nameCn || 'Game'}`.replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31);
+    const name = `${gameDisplay(g) || t('boothGames.dashboard.charts.defaultGame')}`.replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31);
     XLSX.utils.book_append_sheet(wb, ws2, name);
   });
 
   XLSX.writeFile(wb, `BoothGames_${slugify(config.title || config.titleCn)}_${localDateStr()}.xlsx`);
-  showToast(`📊 Exported ${list.length} registration(s) 已匯出`, 'success');
+  showToast(t('boothGames.export.exportedRegs', { count: list.length }), 'success');
 }
 
 // ============================================
@@ -2111,7 +2152,7 @@ function renderPresetRow(d) {
     sw.type = 'button';
     sw.className = 'preset-swatch' + (d.config.bannerPreset === b.id && !d.config.bannerDataUrl ? ' selected' : '');
     sw.style.background = bannerCss(b.id);
-    sw.title = b.label;
+    sw.title = BANNER_KEYS[b.id] ? t(BANNER_KEYS[b.id]) : b.label;
     sw.addEventListener('click', () => {
       d.config.bannerPreset = b.id; d.config.bannerDataUrl = null; d.dirty = true;
       $('draftChip').classList.remove('hidden');
@@ -2124,7 +2165,7 @@ function renderPresetRow(d) {
 function renderBannerPreview(d) {
   const p = $('bannerPreview');
   p.style.background = d.config.bannerDataUrl ? `url(${d.config.bannerDataUrl}) center/cover` : bannerCss(d.config.bannerPreset);
-  p.innerHTML = `<div><div class="bp-title">${escapeHtml(d.config.title || 'Your event title 活動名稱')}</div><div class="bp-cn">${escapeHtml(d.config.titleCn || '')}</div></div>`;
+  p.innerHTML = `<div><div class="bp-title">${escapeHtml(d.config.title || t('boothGames.builder.previewDefaultTitle'))}</div><div class="bp-cn">${escapeHtml(d.config.titleCn || '')}</div></div>`;
 }
 
 async function handleBannerUpload(e) {
@@ -2136,8 +2177,8 @@ async function handleBannerUpload(e) {
     d.config.bannerDataUrl = dataUrl; d.dirty = true;
     $('draftChip').classList.remove('hidden');
     renderPresetRow(d); renderBannerPreview(d);
-    showToast('🖼️ Banner ready — press Save to apply 按儲存以套用', 'success');
-  } catch (err) { showToast(`Image error: ${err.message}`, 'error'); }
+    showToast(t('boothGames.builder.bannerReadyToast'), 'success');
+  } catch (err) { showToast(t('boothGames.builder.imageError', { message: err.message }), 'error'); }
   e.target.value = '';
 }
 
@@ -2159,7 +2200,7 @@ function compressBanner(file) {
       } catch (err) { reject(err); }
       finally { URL.revokeObjectURL(url); }
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image')); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(t('boothGames.builder.couldNotReadImage'))); };
     img.src = url;
   });
 }
@@ -2167,7 +2208,7 @@ function compressBanner(file) {
 function renderGamesEditor(d) {
   const wrap = $('gamesList');
   wrap.innerHTML = '';
-  const gradeOpts = sel => GRADES.map(g => `<option value="${g}" ${g === sel ? 'selected' : ''}>${gradeLabel(g)}</option>`).join('');
+  const gradeOpts = sel => GRADES.map(g => `<option value="${g}" ${g === sel ? 'selected' : ''}>${gradeLabel(g, lang())}</option>`).join('');
   const minD = d.config.eventStart || '';
   const maxD = d.config.eventEnd || d.config.eventStart || '';
   Object.entries(d.games).forEach(([gid, g]) => {
@@ -2177,15 +2218,15 @@ function renderGamesEditor(d) {
     card.innerHTML =
       `<div class="game-head">` +
         `<select class="emoji-pick">${GAME_EMOJIS.map(e => `<option value="${e}" ${e === g.emoji ? 'selected' : ''}>${e}</option>`).join('')}</select>` +
-        `<input type="color" class="g-color" value="${escapeHtml(g.color || PALETTE[0])}" title="Game colour">` +
-        `<input class="g-name" type="text" placeholder="Game name (English)" value="${escapeHtml(g.name || '')}">` +
-        `<input class="g-name-cn" type="text" placeholder="遊戲名稱（中文）" value="${escapeHtml(g.nameCn || '')}">` +
+        `<input type="color" class="g-color" value="${escapeHtml(g.color || PALETTE[0])}" title="${escapeHtml(t('boothGames.builder.gameColorTitle'))}">` +
+        `<input class="g-name" type="text" placeholder="${escapeHtml(t('boothGames.builder.gameNameEnPlaceholder'))}" value="${escapeHtml(g.name || '')}">` +
+        `<input class="g-name-cn" type="text" placeholder="${escapeHtml(t('boothGames.builder.gameNameCnPlaceholder'))}" value="${escapeHtml(g.nameCn || '')}">` +
         `<button type="button" class="btn-small secondary g-dup">⧉</button>` +
         `<button type="button" class="btn-small danger g-del">🗑</button>` +
       `</div>` +
-      `<div class="game-range">Allowed grades 限年級 <select class="g-min">${gradeOpts(g.minGrade)}</select> → <select class="g-max">${gradeOpts(g.maxGrade)}</select> <span class="range-chip g-range-preview">${escapeHtml(rangeLabel(g.minGrade, g.maxGrade))}</span></div>` +
+      `<div class="game-range">${escapeHtml(t('boothGames.builder.allowedGrades'))} <select class="g-min">${gradeOpts(g.minGrade)}</select> → <select class="g-max">${gradeOpts(g.maxGrade)}</select> <span class="range-chip g-range-preview">${escapeHtml(rangeLabel(g.minGrade, g.maxGrade))}</span></div>` +
       `<div class="g-slots"></div>` +
-      `<button type="button" class="btn-small primary g-add-slot">＋ Add time slot 新增時段</button>`;
+      `<button type="button" class="btn-small primary g-add-slot">${escapeHtml(t('boothGames.builder.addSlotBtn'))}</button>`;
     const dirty = () => { d.dirty = true; $('draftChip').classList.remove('hidden'); };
 
     card.querySelector('.emoji-pick').addEventListener('input', e => { g.emoji = e.target.value; dirty(); });
@@ -2196,7 +2237,7 @@ function renderGamesEditor(d) {
     card.querySelector('.g-max').addEventListener('input', e => { g.maxGrade = e.target.value; card.querySelector('.g-range-preview').textContent = rangeLabel(g.minGrade, g.maxGrade); dirty(); });
     card.querySelector('.g-dup').addEventListener('click', () => {
       const copy = JSON.parse(JSON.stringify(g));
-      copy.name = (copy.name || '') + ' (Copy)';
+      copy.name = (copy.name || '') + ' ' + t('boothGames.builder.copySuffix');
       const newSlots = {};
       Object.values(copy.slots || {}).forEach(s => { newSlots[uid('s')] = s; });
       copy.slots = newSlots;
@@ -2205,8 +2246,8 @@ function renderGamesEditor(d) {
     card.querySelector('.g-del').addEventListener('click', () => {
       const used = Object.values(regs).filter(r => (r.selections || []).some(s => s.gameId === gid)).length;
       const msg = used
-        ? `⚠️ ${used} registration(s) already picked this game. Delete it anyway? 已有報名選擇此遊戲，仍要刪除？`
-        : 'Delete this game? 刪除此遊戲？';
+        ? t('boothGames.builder.deleteGameUsedConfirm', { count: used })
+        : t('boothGames.builder.deleteGameConfirm');
       if (!confirm(msg)) return;
       delete d.games[gid]; dirty(); renderGamesEditor(d);
     });
@@ -2229,26 +2270,26 @@ function renderGamesEditor(d) {
         const row = document.createElement('div');
         row.className = 'slot-row';
         row.innerHTML =
-          `<input type="date" class="s-date" value="${escapeHtml(s.date || '')}" min="${escapeHtml(minD)}" max="${escapeHtml(maxD)}" title="Slot date 場次日期">` +
+          `<input type="date" class="s-date" value="${escapeHtml(s.date || '')}" min="${escapeHtml(minD)}" max="${escapeHtml(maxD)}" title="${escapeHtml(t('boothGames.builder.slotDateTitle'))}">` +
           `<input type="time" class="s-start" value="${escapeHtml(s.start || '')}"> – ` +
           `<input type="time" class="s-end" value="${escapeHtml(s.end || '')}">` +
-          `<label style="font-size:.8rem;font-weight:700;color:var(--muted)">Cap 名額</label>` +
+          `<label style="font-size:.8rem;font-weight:700;color:var(--muted)">${escapeHtml(t('boothGames.builder.capLabel'))}</label>` +
           `<input type="number" class="s-cap" min="1" max="500" value="${Number(s.capacity) || 10}">` +
           `<button type="button" class="btn-small danger s-del">🗑</button>` +
-          (booked ? `<span class="slot-booked">🎟️ ${booked} booked 已報名</span>` : '');
+          (booked ? `<span class="slot-booked">${escapeHtml(t('boothGames.builder.slotBooked', { count: booked }))}</span>` : '');
         row.querySelector('.s-date').addEventListener('input', e => { s.date = e.target.value; dirty(); });
         row.querySelector('.s-start').addEventListener('input', e => { s.start = e.target.value; dirty(); });
         row.querySelector('.s-end').addEventListener('input', e => { s.end = e.target.value; dirty(); });
         row.querySelector('.s-cap').addEventListener('input', e => { s.capacity = parseInt(e.target.value) || 1; dirty(); });
         row.querySelector('.s-del').addEventListener('click', () => {
-          if (booked && !confirm(`⚠️ ${booked} student(s) booked this slot. Delete anyway? 此場次已有報名，仍要刪除？`)) return;
+          if (booked && !confirm(t('boothGames.builder.deleteSlotUsedConfirm', { count: booked }))) return;
           delete g.slots[sid]; dirty(); renderGamesEditor(d);
         });
         slotsWrap.appendChild(row);
       });
     wrap.appendChild(card);
   });
-  if (!Object.keys(d.games).length) wrap.innerHTML = '<p class="hint">No games yet — press “Add game”. 請按「Add game」新增遊戲。</p>';
+  if (!Object.keys(d.games).length) wrap.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.builder.noGamesHint'))}</p>`;
 }
 
 function addMinutes(hhmm, mins) {
@@ -2259,25 +2300,25 @@ function addMinutes(hhmm, mins) {
 
 function validateDraft(d) {
   const errs = [];
-  if (!String(d.config.title || '').trim() && !String(d.config.titleCn || '').trim()) errs.push('Event title is required 請填寫活動名稱');
-  if (!d.config.eventStart || !d.config.eventEnd) errs.push('Set the event start and end dates 請設定活動開始及結束日期');
-  else if (d.config.eventStart > d.config.eventEnd) errs.push('Event end date must be on/after the start date 結束日不可早於開始日');
-  if (!d.config.regStart || !d.config.regEnd) errs.push('Set the registration window (from / to dates) 請設定報名日期');
-  else if (d.config.regStart > d.config.regEnd) errs.push('Registration end date must be on/after the start date 截止日不可早於開始日');
+  if (!String(d.config.title || '').trim() && !String(d.config.titleCn || '').trim()) errs.push(t('boothGames.builder.validation.titleRequired'));
+  if (!d.config.eventStart || !d.config.eventEnd) errs.push(t('boothGames.builder.validation.eventDatesRequired'));
+  else if (d.config.eventStart > d.config.eventEnd) errs.push(t('boothGames.builder.validation.eventEndBeforeStart'));
+  if (!d.config.regStart || !d.config.regEnd) errs.push(t('boothGames.builder.validation.regDatesRequired'));
+  else if (d.config.regStart > d.config.regEnd) errs.push(t('boothGames.builder.validation.regEndBeforeStart'));
   const gEntries = Object.entries(d.games);
-  if (!gEntries.length) errs.push('Add at least one game 請新增至少一項遊戲');
+  if (!gEntries.length) errs.push(t('boothGames.builder.validation.gameRequired'));
   gEntries.forEach(([, g]) => {
-    const label = g.name || g.nameCn || 'Untitled game';
-    if (!String(g.name || '').trim() && !String(g.nameCn || '').trim()) errs.push('Every game needs a name 每項遊戲需要名稱');
-    if (gradeIdx(g.minGrade) > gradeIdx(g.maxGrade)) errs.push(`"${label}": min grade is above max grade 年級範圍無效`);
+    const label = gameDisplay(g) || t('boothGames.builder.untitledGame');
+    if (!String(g.name || '').trim() && !String(g.nameCn || '').trim()) errs.push(t('boothGames.builder.validation.gameNameRequired'));
+    if (gradeIdx(g.minGrade) > gradeIdx(g.maxGrade)) errs.push(t('boothGames.builder.validation.invalidGradeRange', { label }));
     const slots = Object.values(g.slots || {});
-    if (!slots.length) errs.push(`"${label}": add at least one time slot 請新增時段`);
+    if (!slots.length) errs.push(t('boothGames.builder.validation.slotRequired', { label }));
     slots.forEach(s => {
-      if (!s.date) errs.push(`"${label}": every time slot needs a date 每個時段需設定日期`);
+      if (!s.date) errs.push(t('boothGames.builder.validation.slotDateRequired', { label }));
       else if (d.config.eventStart && d.config.eventEnd && (s.date < d.config.eventStart || s.date > d.config.eventEnd))
-        errs.push(`"${label}": slot on ${s.date} is outside the event dates 時段日期超出活動日期`);
-      if (!s.start || !s.end || s.start >= s.end) errs.push(`"${label}": slot times must be valid (end after start) 時段時間無效`);
-      if (!(Number(s.capacity) >= 1)) errs.push(`"${label}": capacity must be at least 1 名額至少為 1`);
+        errs.push(t('boothGames.builder.validation.slotDateOutside', { label, date: s.date }));
+      if (!s.start || !s.end || s.start >= s.end) errs.push(t('boothGames.builder.validation.slotTimesInvalid', { label }));
+      if (!(Number(s.capacity) >= 1)) errs.push(t('boothGames.builder.validation.slotCapInvalid', { label }));
     });
   });
   return errs;
@@ -2287,15 +2328,15 @@ async function saveEvent() {
   const d = drafts[draftKey()];
   if (!d) return;
   const errs = validateDraft(d);
-  if (errs.length) return showToast(`⚠️ ${errs[0]}${errs.length > 1 ? ` (+${errs.length - 1} more)` : ''}`, 'error');
+  if (errs.length) return showToast(`⚠️ ${errs[0]}${errs.length > 1 ? t('boothGames.builder.validation.moreErrors', { count: errs.length - 1 }) : ''}`, 'error');
 
   if (!creatingNew) {
     const warns = [];
     Object.entries(d.games).forEach(([gid, g]) => Object.entries(g.slots || {}).forEach(([sid, s]) => {
       const booked = Number(counts[gid]?.[sid]) || 0;
-      if (booked > Number(s.capacity)) warns.push(`${g.name || g.nameCn}: ${slotFullLabel(s)} has ${booked} booked but capacity ${s.capacity}`);
+      if (booked > Number(s.capacity)) warns.push(t('boothGames.builder.validation.capBelowLine', { game: gameDisplay(g), slot: slotFullLabel(s), booked, cap: s.capacity }));
     }));
-    if (warns.length && !confirm(`⚠️ Capacity below existing bookings:\n${warns.join('\n')}\n\nSave anyway? 仍要儲存？`)) return;
+    if (warns.length && !confirm(t('boothGames.builder.validation.capBelowConfirm', { lines: warns.join('\n') }))) return;
   }
 
   const btn = $('saveEventBtn');
@@ -2321,7 +2362,7 @@ async function saveEvent() {
       subscribeEvent(id);
       applyMode();
       switchTab('share');
-      showToast('🎉 Event created! Share the link or QR 活動已建立，請分享連結', 'success');
+      showToast(t('boothGames.builder.toasts.created'), 'success');
     } else {
       const cfg = { ...d.config, shortCode:config.shortCode, createdAt:config.createdAt, createdBy:config.createdBy, updatedAt:now };
       delete cfg.eventDate; delete cfg.venue;
@@ -2342,9 +2383,9 @@ async function saveEvent() {
       await refreshEventList();
       renderBuilder(true);
       renderAll();
-      showToast('💾 Event saved 已儲存', 'success');
+      showToast(t('boothGames.builder.toasts.saved'), 'success');
     }
-  } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+  } catch (err) { showToast(errMsg(err), 'error'); }
   finally { btn.disabled = false; }
 }
 
@@ -2359,7 +2400,7 @@ function cancelDraft() {
   } else {
     renderBuilder(true);
   }
-  showToast(had ? '✖ Draft discarded — nothing was saved 已放棄草稿' : '✖ Editor reset 已重設', 'info');
+  showToast(had ? t('boothGames.builder.toasts.discarded') : t('boothGames.builder.toasts.editorReset'), 'info');
 }
 
 function indexEntry(cfg) {
@@ -2379,13 +2420,13 @@ async function uniqueCode() {
 
 async function duplicateEvent() {
   if (!currentEventId || !loaded.config) return;
-  if (!confirm('Duplicate this event (settings + games, without registrations)? 複製活動（不含報名紀錄）？')) return;
+  if (!confirm(t('boothGames.builder.confirms.duplicate'))) return;
   try {
     const id = uid('bg');
     const code = await uniqueCode();
     const now = new Date().toISOString();
     const cfg = JSON.parse(JSON.stringify(config));
-    cfg.title = (cfg.title || cfg.titleCn || 'Event') + ' (Copy)';
+    cfg.title = (cfg.title || cfg.titleCn || 'Event') + ' ' + t('boothGames.builder.copySuffix');
     cfg.shortCode = code; cfg.createdAt = now; cfg.updatedAt = now;
     const gCopy = JSON.parse(JSON.stringify(games));
     const newGames = {};
@@ -2406,15 +2447,15 @@ async function duplicateEvent() {
     await refreshEventList();
     subscribeEvent(id);
     applyMode(); switchTab('share');
-    showToast('⧉ Event duplicated 已複製活動', 'success');
-  } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+    showToast(t('boothGames.builder.toasts.duplicated'), 'success');
+  } catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 async function deleteEvent() {
   if (!currentEventId) return;
   const n = Object.keys(regs).length;
-  if (!confirm(`⚠️ Delete "${config.title || currentEventId}" with ${n} registration(s), its public link and QR? 刪除此活動及所有報名？`)) return;
-  if (!confirm('FINAL CONFIRM — this permanently erases the event. Continue? 最終確認：永久刪除？')) return;
+  if (!confirm(t('boothGames.builder.confirms.deleteFirst', { title: config.title || currentEventId, count: n }))) return;
+  if (!confirm(t('boothGames.builder.confirms.deleteFinal'))) return;
   try {
     const updates = {};
     updates[`boothEvents/${currentEventId}`] = null;
@@ -2427,8 +2468,8 @@ async function deleteEvent() {
     await refreshEventList();
     if (currentEventId) subscribeEvent(currentEventId);
     applyMode(); renderAll();
-    showToast('🗑 Event deleted 已刪除活動', 'success');
-  } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+    showToast(t('boothGames.builder.toasts.deleted'), 'success');
+  } catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 // ============================================
@@ -2448,7 +2489,7 @@ function shareMessage() {
 function renderShare() {
   const ready = !creatingNew && !!config.shortCode;
   const url = publicUrl();
-  $('publicUrl').textContent = ready ? url : 'Save the event first to get a public link 請先儲存活動以取得連結';
+  $('publicUrl').textContent = ready ? url : t('boothGames.share.saveFirstUrl');
   ['copyLinkBtn','waShareBtn','openLinkBtn','applyCodeBtn','regenCodeBtn','dlQrBtn','dlPosterBtn'].forEach(id => { $(id).disabled = !ready; });
   $('activeToggle').disabled = !ready;
   if (document.activeElement !== $('customCode')) $('customCode').value = config.shortCode || '';
@@ -2457,12 +2498,15 @@ function renderShare() {
   const wsEl = $('shareWindowState');
   if (ready) {
     const ws = windowState(config);
+    const start = fmtDate(config.regStart, false), end = fmtDate(config.regEnd, false);
     const map = {
-      open:['ws-open', `✅ Registration open 報名中 · ${fmtDate(config.regStart, false)} → ${fmtDate(config.regEnd, false)}${ws.daysLeft != null ? ` (${ws.daysLeft} days left 餘 ${ws.daysLeft} 日)` : ''}`],
-      before:['ws-before', `⏳ Opens 開始於 ${fmtDate(config.regStart, false)} (${ws.days} days 倒數 ${ws.days} 日)`],
-      after:['ws-after', `🌙 Registration closed 報名已結束 (${fmtDate(config.regEnd, false)})`],
-      paused:['ws-paused', '⏸ Paused — the public form is not accepting registrations 已暫停報名'],
-      invalid:['ws-paused', 'Set the registration dates in Form & Games 請設定報名日期']
+      open:['ws-open', ws.daysLeft != null
+        ? t('boothGames.share.windowOpenDays', { start, end, days: ws.daysLeft })
+        : t('boothGames.share.windowOpen', { start, end })],
+      before:['ws-before', t('boothGames.share.windowBefore', { date: start, days: ws.days })],
+      after:['ws-after', t('boothGames.share.windowAfter', { date: end })],
+      paused:['ws-paused', t('boothGames.share.windowPaused')],
+      invalid:['ws-paused', t('boothGames.share.windowInvalid')]
     }[ws.state];
     wsEl.className = `window-state ${map[0]}`;
     wsEl.textContent = map[1];
@@ -2473,17 +2517,17 @@ function renderShare() {
   if (ready) {
     const c = renderQrCanvas(url, 220);
     if (c) qp.appendChild(c);
-    else qp.innerHTML = '<p class="hint">QR library failed to load — check the qrcode-generator script tag.</p>';
-  } else qp.innerHTML = '<p class="hint">QR appears after the event is saved. 儲存後顯示二維碼。</p>';
+    else qp.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.share.qrLibMissing'))}</p>`;
+  } else qp.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.share.qrAfterSave'))}</p>`;
 }
 
 async function applyCustomCode(raw) {
   const code = String(raw || '').trim().toUpperCase();
-  if (!/^[A-Z0-9-]{4,14}$/.test(code)) return showToast('Code must be 4–14 letters/numbers 代碼須為 4–14 個字母或數字', 'error');
-  if (code === config.shortCode) return showToast('That is already the current code 已是目前代碼', 'info');
+  if (!/^[A-Z0-9-]{4,14}$/.test(code)) return showToast(t('boothGames.share.codeInvalid'), 'error');
+  if (code === config.shortCode) return showToast(t('boothGames.share.codeUnchanged'), 'info');
   try {
     const snap = await get(ref(db, `boothCodes/${code}`));
-    if (snap.exists() && snap.val().eventId !== currentEventId) return showToast('Code already in use — pick another 代碼已被使用', 'error');
+    if (snap.exists() && snap.val().eventId !== currentEventId) return showToast(t('boothGames.share.codeInUse'), 'error');
     const updates = {};
     updates[`boothCodes/${code}`] = { eventId:currentEventId, createdAt:new Date().toISOString() };
     if (config.shortCode) updates[`boothCodes/${config.shortCode}`] = null;
@@ -2492,29 +2536,29 @@ async function applyCustomCode(raw) {
     await update(ref(db), updates);
     config.shortCode = code;
     renderShare();
-    showToast(`🔗 Short link updated 短連結已更新: ${code}`, 'success');
-  } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+    showToast(t('boothGames.share.codeUpdated', { code }), 'success');
+  } catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 async function regenerateCode() {
-  if (!confirm('Generate a new random code? The OLD link and printed QR will stop working. 舊連結及二維碼將會失效。')) return;
+  if (!confirm(t('boothGames.share.regenConfirm'))) return;
   try { await applyCustomCode(await uniqueCode()); }
-  catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+  catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 function downloadQr() {
   const url = publicUrl(); if (!url) return;
   const size = parseInt($('qrSize').value) || 768;
   const c = renderQrCanvas(url, size);
-  if (!c) return showToast('QR library not loaded', 'error');
+  if (!c) return showToast(t('boothGames.share.qrNotLoaded'), 'error');
   downloadDataUrl(c.toDataURL('image/png'), `BoothGames_QR_${config.shortCode}.png`);
-  showToast('⬇ QR downloaded 已下載二維碼', 'success');
+  showToast(t('boothGames.share.qrDownloaded'), 'success');
 }
 
 async function downloadPoster() {
   const url = publicUrl(); if (!url) return;
   const qr = renderQrCanvas(url, 440);
-  if (!qr) return showToast('QR library not loaded', 'error');
+  if (!qr) return showToast(t('boothGames.share.qrNotLoaded'), 'error');
   try {
     const W = 900, S = 2, M = 56, CW = W - M * 2;
     const FONT = "'Nunito','Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif";
@@ -2615,8 +2659,8 @@ async function downloadPoster() {
     ctx.textAlign = 'left';
 
     downloadDataUrl(canvas.toDataURL('image/png'), `BoothGames_Poster_${slugify(config.title || config.shortCode)}.png`);
-    showToast('⬇ Poster downloaded 已下載海報', 'success');
-  } catch (err) { showToast(`Poster error: ${err.message}`, 'error'); }
+    showToast(t('boothGames.share.posterDownloaded'), 'success');
+  } catch (err) { showToast(t('boothGames.share.posterError', { message: err.message }), 'error'); }
 }
 
 function drawGradientHeader(ctx, W, H) {
@@ -2629,7 +2673,7 @@ function drawGradientHeader(ctx, W, H) {
 // DEMO EVENT
 // ============================================
 async function createDemoEvent() {
-  if (!confirm('Create a sample event with demo registrations? It is a separate event you can delete anytime. 建立示範活動（可隨時刪除）？')) return;
+  if (!confirm(t('boothGames.builder.confirms.createDemo'))) return;
   try {
     const id = uid('bg');
     const code = await uniqueCode();
@@ -2719,8 +2763,8 @@ async function createDemoEvent() {
     await refreshEventList();
     subscribeEvent(id);
     applyMode(); switchTab('dashboard');
-    showToast('✨ Sample event created — explore freely, delete anytime 示範活動已建立', 'success');
-  } catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+    showToast(t('boothGames.builder.toasts.demoCreated'), 'success');
+  } catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 // ============================================
@@ -2750,9 +2794,9 @@ function ciLookup(raw, opts = {}) {
   if (!entry) {
     if (!opts.fromCamera) {
       ciLastId = null;
-      ciPushLog('❌', `QR not recognised 無法識別: ${q}`);
+      ciPushLog('❌', t('boothGames.checkin.qrNotRecognisedLog', { code: q }));
       renderCheckin();
-      showToast('❌ This QR is not a registration for this event 此 QR 不屬於本活動', 'error');
+      showToast(t('boothGames.checkin.qrNotRecognisedToast'), 'error');
     }
     return false;
   }
@@ -2771,7 +2815,7 @@ async function ciToggle(id) {
   ciPushLog(to === 'attended' ? '✅' : '↩', `${r.studentName || ''} · ${r.grade || ''}`);
   renderAll();
   try { await update(ref(db, `boothEvents/${currentEventId}/registrations/${id}`), { status:to, attendedAt }); }
-  catch (err) { showToast(`Error: ${err.message}`, 'error'); }
+  catch (err) { showToast(errMsg(err), 'error'); }
 }
 
 function renderCheckin() {
@@ -2784,7 +2828,7 @@ function renderCheckin() {
 function renderCheckinResult() {
   const wrap = $('checkinResult'); if (!wrap) return;
   if (!ciLastId || !regs[ciLastId]) {
-    wrap.innerHTML = '<div class="ci-empty">🎟️ Ready — scan a QR to check in. 準備就緒 — 掃描 QR 即可報到。</div>';
+    wrap.innerHTML = `<div class="ci-empty">${escapeHtml(t('boothGames.checkin.readyEmpty'))}</div>`;
     return;
   }
   const r = regs[ciLastId];
@@ -2800,29 +2844,29 @@ function renderCheckinResult() {
     return '<div class="ci-game-row' + (isToday ? ' today' : '') + '" style="display:flex;align-items:flex-start;gap:.55rem;min-width:0;max-width:100%;box-sizing:border-box;padding:.5rem .65rem;border-radius:10px;background:' + bg + ';border:1px solid ' + bd + ';border-left:4px solid ' + c + ';">'
       + '<span style="flex:0 0 auto;font-size:1.05rem;line-height:1.35;">' + ((g && g.emoji) || '🎮') + '</span>'
       + '<span style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:.1rem;">'
-      + '<span style="font-weight:800;color:#16233b;font-size:.9rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(s.gameName || (g && (g.name || g.nameCn)) || '') + '</span>'
-      + '<span style="font-weight:700;color:#5b6b84;font-size:.78rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(slotFullLabel(s)) + (isToday ? ' · Today 今天' : '') + '</span>'
+      + '<span style="font-weight:800;color:#16233b;font-size:.9rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(s.gameName || (g && gameDisplay(g)) || '') + '</span>'
+      + '<span style="font-weight:700;color:#5b6b84;font-size:.78rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(slotFullLabel(s)) + (isToday ? escapeHtml(t('boothGames.checkin.todayTag')) : '') + '</span>'
       + '</span></div>';
   }).join('');
 
   const metaBits = [];
-  metaBits.push('<span style="white-space:nowrap;font-weight:900;color:#245a94;">ID ' + escapeHtml(regIdLabel(r.seq)) + '</span>');
+  metaBits.push('<span style="white-space:nowrap;font-weight:900;color:#245a94;">' + escapeHtml(t('boothGames.checkin.idPrefix', { id: regIdLabel(r.seq) })) + '</span>');
   if (r.parentPhone) metaBits.push('<span style="min-width:0;overflow-wrap:anywhere;">📞 ' + escapeHtml(r.parentPhone) + '</span>');
   const apps = [r.contactApps?.wechat ? '💬 WeChat' : '', r.contactApps?.whatsapp ? '📱 WhatsApp' : ''].filter(Boolean).join(' · ');
   if (apps) metaBits.push('<span style="min-width:0;overflow-wrap:anywhere;">' + escapeHtml(apps) + '</span>');
   if (r.school) metaBits.push('<span style="min-width:0;overflow-wrap:anywhere;">🏫 ' + escapeHtml(r.school) + '</span>');
-  if (r.ageYears != null) metaBits.push('<span style="white-space:nowrap;">🎂 ' + r.ageYears + 'y</span>');
+  if (r.ageYears != null) metaBits.push('<span style="white-space:nowrap;">🎂 ' + escapeHtml(t('boothGames.regs.table.ageShort', { years: r.ageYears })) + '</span>');
 
   wrap.innerHTML =
     '<div class="ci-card ' + (attended ? 'attended' : '') + '" style="min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box;">'
     + '<div class="ci-head" style="min-width:0;max-width:100%;">'
     + '<div class="ci-name" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(r.studentName || '')
     + ' <span class="grade-chip band-' + gradeBand(r.grade) + '">' + escapeHtml(r.grade || '') + '</span></div>'
-    + '<span class="status-badge st-' + (attended ? 'attended' : 'registered') + '">' + (attended ? '✅ Attended 已報到' : '📝 Registered 已報名') + '</span>'
+    + '<span class="status-badge st-' + (attended ? 'attended' : 'registered') + '">' + escapeHtml(attended ? t('boothGames.checkin.badgeAttended') : t('boothGames.checkin.badgeRegistered')) + '</span>'
     + '</div>'
     + '<div class="ci-meta" style="display:flex;flex-wrap:wrap;gap:.35rem .8rem;min-width:0;max-width:100%;">' + metaBits.join('') + '</div>'
     + '<div class="ci-games" style="display:flex;flex-direction:column;gap:.4rem;min-width:0;max-width:100%;margin:.6rem 0 .8rem;">' + (gameRows || '<span class="hint">—</span>') + '</div>'
-    + '<div class="ci-actions"><button class="btn ' + (attended ? 'secondary' : 'primary') + ' big" data-ci-toggle="' + escapeHtml(ciLastId) + '">' + (attended ? '↩ Undo check-in 取消報到' : '✓ Check in 報到') + '</button></div>'
+    + '<div class="ci-actions"><button class="btn ' + (attended ? 'secondary' : 'primary') + ' big" data-ci-toggle="' + escapeHtml(ciLastId) + '">' + escapeHtml(attended ? t('boothGames.checkin.undoCheckinBtn') : t('boothGames.checkin.checkinBtn')) + '</button></div>'
     + '</div>';
 }
 
@@ -2830,9 +2874,9 @@ function renderCheckinSlots() {
   const wrap = $('checkinSlots'); const totals = $('checkinTotals');
   const all = Object.values(regs);
   const arrivedTotal = all.filter(r => r.status === 'attended').length;
-  if (totals) totals.textContent = arrivedTotal + ' arrived 已報到 · ' + all.length + ' registered 已報名 · ' + (all.length - arrivedTotal) + ' remaining 未到';
+  if (totals) totals.textContent = t('boothGames.checkin.totals', { arrived: arrivedTotal, total: all.length, remaining: all.length - arrivedTotal });
   const entries = Object.entries(games);
-  if (!entries.length) { wrap.innerHTML = '<p class="hint">No games yet. 尚未新增遊戲。</p>'; return; }
+  if (!entries.length) { wrap.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.checkin.noGames'))}</p>`; return; }
   const today = localDateStr();
   wrap.innerHTML = entries.map(([gid, g]) => {
     const c = g.color || PALETTE[0];
@@ -2855,19 +2899,19 @@ function renderCheckinSlots() {
       + '<div style="display:flex;align-items:center;gap:.5rem;min-width:0;max-width:100%;margin-bottom:.4rem;">'
       + '<span style="flex:0 0 auto;font-size:1.15rem;">' + (g.emoji || '🎮') + '</span>'
       + '<span style="min-width:0;font-weight:800;color:#16233b;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(g.name || '') + ' ' + escapeHtml(g.nameCn || '') + '</span>'
-      + '</div>' + (rows || '<p class="hint">No slots.</p>') + '</div>';
+      + '</div>' + (rows || `<p class="hint">${escapeHtml(t('boothGames.checkin.noSlots'))}</p>`) + '</div>';
   }).join('');
 }
 
 function renderCheckinLog() {
   const wrap = $('checkinLog'); if (!wrap) return;
-  if (!ciLog.length) { wrap.innerHTML = '<p class="hint">No activity yet this session. 本次尚未有紀錄。</p>'; return; }
+  if (!ciLog.length) { wrap.innerHTML = `<p class="hint">${escapeHtml(t('boothGames.checkin.noActivity'))}</p>`; return; }
   wrap.innerHTML = ciLog.slice(0, 8).map(e =>
     `<div class="ci-log-row"><span>${e.icon}</span><span>${escapeHtml(e.text)}</span><span class="t">${escapeHtml(e.time)}</span></div>`).join('');
 }
 
 async function ciStartCamera() {
-  if (typeof Html5Qrcode === 'undefined') return showToast('Scanner library missing — check the html5-qrcode script tag', 'error');
+  if (typeof Html5Qrcode === 'undefined') return showToast(t('boothGames.checkin.scannerLibMissing'), 'error');
   $('ciCameraModal').classList.remove('hidden');
   ciLastDecode = { text:'', at:0 };
   try {
@@ -2892,14 +2936,14 @@ async function ciStartCamera() {
         ciLastDecode = { text:decodedText, at:now };
         if (ciLookup(decodedText, { fromCamera:true })) {
           ciStopCamera();
-          showToast('✅ Participant found 已找到參加者', 'success');
+          showToast(t('boothGames.checkin.participantFound'), 'success');
         }
       },
       () => {}
     );
     ciCamActive = true;
   } catch (err) {
-    showToast(`Camera error: ${err.message || err}`, 'error');
+    showToast(t('boothGames.checkin.cameraError', { message: err.message || err }), 'error');
     $('ciCameraModal').classList.add('hidden');
   }
 }
@@ -2981,8 +3025,8 @@ function rtPrizeVal(gid, c) { const s = rtPrizeStore(); return s[gid + '::' + c.
 function rtDetect(g) { return RT_PRESETS.find(p => p.rx.test(String(g.name || '') + ' ' + String(g.nameCn || ''))) || null; }
 function rtMedal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank); }
 function rtGameTitle(d) {
-return d.preset ? `${d.preset.cn} ${d.preset.en}`
-  : [d.g.nameCn, d.g.name].filter(Boolean).join(' ') || 'Game';
+return d.preset ? (isZh() ? d.preset.cn : d.preset.en)
+  : (gameDisplay(d.g) || t('boothGames.dashboard.charts.defaultGame'));
 }
 function rtGameIsMath(gid) {
 const g = games[gid]; if (!g) return false;
@@ -3014,7 +3058,7 @@ Object.entries(games).forEach(([gid, g]) => {
     : (RT_PRESETS.find(p => p.id === pref) || null);
   const isMath = !!preset && preset.id === 'math';
   const baseCats = preset ? preset.cats
-    : [{ label:rangeLabel(g.minGrade, g.maxGrade), min:g.minGrade, max:g.maxGrade, prize:'🏅 Prize 獎品' }];
+    : [{ label:rangeLabel(g.minGrade, g.maxGrade), min:g.minGrade, max:g.maxGrade, prize:t('boothGames.results.defaultPrize') }];
   const cats = baseCats.map(c => ({ ...c, entries:[], pending:[] }));
   let extra = null, selCount = 0, noResult = 0;
   Object.entries(regs).forEach(([rid, r]) => {
@@ -3034,7 +3078,7 @@ Object.entries(games).forEach(([gid, g]) => {
     const item = { rid, r, set:res.set || '', remarks:res.remarks || '', time:res.time || '', sec, score:scoreRaw, scoreNum, attended:r.status === 'attended' };
     let cat = cats.find(c => gradeInRange(r.grade, c.min, c.max));
     if (!cat) {
-      if (!extra) extra = { label:'Other grades 其他年級', min:null, max:null, prize:'🏅 Prize 獎品', extra:true, entries:[], pending:[] };
+      if (!extra) extra = { label:t('boothGames.results.otherGrades'), min:null, max:null, prize:t('boothGames.results.defaultPrize'), extra:true, entries:[], pending:[] };
       cat = extra;
     }
     const ready = sec != null && (!isMath || scoreNum != null);
@@ -3086,49 +3130,47 @@ const prize = rtPrizeVal(d.gid, c);
 
 const rowsHtml = rows.map(({ it, rank }) => {
   const r = it.r;
-  const sub = `ID ${regIdLabel(r.seq)}${it.set ? ' · Set 組 ' + escapeHtml(it.set) : ''}${it.remarks ? ' · 💬' : ''}`;
+  const sub = `${t('boothGames.checkin.idPrefix', { id: regIdLabel(r.seq) })}${it.set ? escapeHtml(t('boothGames.results.setSub', { set: it.set })) : ''}${it.remarks ? ' · 💬' : ''}`;
   const scoreCell = d.isMath
-    ? `<td><div class="rt-time rt-score">${escapeHtml(it.score || (it.scoreNum != null ? String(it.scoreNum) : '—'))}</div><div class="rt-sec-sub">pts 分</div></td>`
+    ? `<td><div class="rt-time rt-score">${escapeHtml(it.score || (it.scoreNum != null ? String(it.scoreNum) : '—'))}</div><div class="rt-sec-sub">${escapeHtml(t('boothGames.results.ptsUnit'))}</div></td>`
     : '';
   const pctCell = d.isMath
     ? `<td><div class="rt-pct">${(it.pct * 100).toFixed(1)}%</div><div class="rt-pct-bar"><div class="rt-pct-fill" style="width:${Math.round(it.pct * 100)}%"></div></div><div class="rt-sec-sub">⏱ ${(it.timePct * 100).toFixed(0)} · 🎯 ${(it.scorePct * 100).toFixed(0)}</div></td>`
     : '';
-  return `<tr class="${rank === 1 ? 'rt-row-1' : ''}" data-rt-open="${escapeHtml(it.rid)}" title="${it.remarks ? escapeHtml(it.remarks) : 'Open record 開啟紀錄'}">` +
+  return `<tr class="${rank === 1 ? 'rt-row-1' : ''}" data-rt-open="${escapeHtml(it.rid)}" title="${it.remarks ? escapeHtml(it.remarks) : escapeHtml(t('boothGames.results.openRecordTitle'))}">` +
     `<td>${rank <= 3 ? `<span class="rt-medal">${rtMedal(rank)}</span>` : `<span class="rt-rank">${rank}</span>`}</td>` +
     `<td><div class="rt-name">${escapeHtml(r.studentName || '')}</div><div class="rt-name-sub">${sub}</div></td>` +
     `<td><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span></td>` +
     `<td><div class="rt-time">${escapeHtml(it.time || fmtTimeSec(it.sec))}</div><div class="rt-sec-sub">${Math.round(it.sec * 10) / 10}s</div></td>` +
     scoreCell + pctCell +
-    `<td><span class="status-badge ${it.attended ? 'st-attended' : 'st-registered'}" title="${it.attended ? 'Attended 已出席' : 'Registered 已報名'}">${it.attended ? '✅' : '📝'}</span></td>` +
+    `<td><span class="status-badge ${it.attended ? 'st-attended' : 'st-registered'}" title="${escapeHtml(it.attended ? t('boothGames.results.attendedTitle') : t('boothGames.results.registeredTitle'))}">${it.attended ? '✅' : '📝'}</span></td>` +
     `<td>${rank === 1 ? `<span class="rt-prize-chip">🎁 ${escapeHtml(prize)}</span>` : '—'}</td></tr>`;
 }).join('');
 
 const pendHtml = pend.length
-  ? `<div class="rt-pending"><span class="rt-pending-label">${d.isMath ? '⏳ Need time & score 待計時及評分:' : '⏳ No time yet 未計時:'}</span>` +
+  ? `<div class="rt-pending"><span class="rt-pending-label">${escapeHtml(d.isMath ? t('boothGames.results.pendingMath') : t('boothGames.results.pendingNormal'))}</span>` +
     pend.map(it => `<button type="button" class="rt-pchip" data-rt-open="${escapeHtml(it.rid)}">${escapeHtml(it.r.studentName || '')} · ${escapeHtml(it.r.grade || '')}</button>`).join('') + `</div>`
   : '';
 
 const emptyHtml = !rows.length && !pend.length
-  ? `<div class="rt-empty-cat">${d.isMath
-      ? 'No time + score pairs yet 尚未有時間＋分數 — open a student record → Game results → ▶ stopwatch + Score → Save. 於學生紀錄 → 遊戲成績 → 計時＋分數 → 儲存。'
-      : 'No times recorded in this category yet 此組別尚未記錄時間 — open a student record → Game results → ▶ stopwatch. 於學生紀錄 → 遊戲成績 → 計時。'}</div>`
+  ? `<div class="rt-empty-cat">${escapeHtml(d.isMath ? t('boothGames.results.emptyCatMath') : t('boothGames.results.emptyCatNormal'))}</div>`
   : '';
 
 const moreHtml = hidden > 0
-  ? `<button type="button" class="rt-more" data-rt-more="${escapeHtml(key)}">▾ Show all ${ranked.length} results 顯示全部</button>`
+  ? `<button type="button" class="rt-more" data-rt-more="${escapeHtml(key)}">${escapeHtml(t('boothGames.results.showAll', { count: ranked.length }))}</button>`
   : (rtExpanded.has(key) && depth !== 'all' && ranked.length > Number(depth)
-    ? `<button type="button" class="rt-more" data-rt-more="${escapeHtml(key)}">▴ Collapse 收合</button>` : '');
+    ? `<button type="button" class="rt-more" data-rt-more="${escapeHtml(key)}">${escapeHtml(t('boothGames.results.collapse'))}</button>` : '');
 
 const headCols = d.isMath
-  ? '<th>Rank 名次</th><th>Student 學生</th><th>Grade 年級</th><th>Time 時間</th><th>Score 分數</th><th>Combined 綜合</th><th>✓</th><th>Prize 獎品</th>'
-  : '<th>Rank 名次</th><th>Student 學生</th><th>Grade 年級</th><th>Time 時間</th><th>✓</th><th>Prize 獎品</th>';
+  ? `<th>${escapeHtml(t('boothGames.results.cols.rank'))}</th><th>${escapeHtml(t('boothGames.results.cols.student'))}</th><th>${escapeHtml(t('boothGames.results.cols.grade'))}</th><th>${escapeHtml(t('boothGames.results.cols.time'))}</th><th>${escapeHtml(t('boothGames.results.cols.score'))}</th><th>${escapeHtml(t('boothGames.results.cols.combined'))}</th><th>✓</th><th>${escapeHtml(t('boothGames.results.cols.prize'))}</th>`
+  : `<th>${escapeHtml(t('boothGames.results.cols.rank'))}</th><th>${escapeHtml(t('boothGames.results.cols.student'))}</th><th>${escapeHtml(t('boothGames.results.cols.grade'))}</th><th>${escapeHtml(t('boothGames.results.cols.time'))}</th><th>✓</th><th>${escapeHtml(t('boothGames.results.cols.prize'))}</th>`;
 
 return `<div class="rt-cat">` +
   `<div class="rt-cat-head">` +
   `<span class="rt-band">${escapeHtml(c.label)}</span>` +
-  (tie ? `<span class="rt-tie">⚖ Tie 同分</span>` : '') +
-  `<span class="rt-prize-wrap">🎁 <input type="text" class="rt-prize" data-rt-prize="${escapeHtml(d.gid + '::' + c.label)}" value="${escapeHtml(prize)}" maxlength="80" title="Prize for the winner 冠軍獎品 — editable 可編輯"></span>` +
-  `<span class="rt-cat-count">${vis.length} ranked 已排名</span>` +
+  (tie ? `<span class="rt-tie">${escapeHtml(t('boothGames.results.tieBadge'))}</span>` : '') +
+  `<span class="rt-prize-wrap">🎁 <input type="text" class="rt-prize" data-rt-prize="${escapeHtml(d.gid + '::' + c.label)}" value="${escapeHtml(prize)}" maxlength="80" title="${escapeHtml(t('boothGames.results.prizeInputTitle'))}"></span>` +
+  `<span class="rt-cat-count">${escapeHtml(t('boothGames.results.catRankedCount', { count: vis.length }))}</span>` +
   `</div>` +
   (rowsHtml ? `<div class="rt-table-wrap"><table class="rt-table${d.isMath ? ' rt-table-math' : ''}"><thead><tr>${headCols}</tr></thead><tbody>${rowsHtml}</tbody></table></div>` : '') +
   emptyHtml + pendHtml + moreHtml + `</div>`;
@@ -3150,11 +3192,11 @@ const winners = data.reduce((n, d) => n + d.cats.reduce((m, c) =>
 const cov = selTotal ? Math.round(timedTotal / selTotal * 100) : 0;
 
 $('rtStats').innerHTML =
-  `<span class="rt-stat">🎮 ${data.length} games 遊戲</span>` +
-  `<span class="rt-stat s-teal">🏁 ${timedTotal} ranked 已排名</span>` +
-  `<span class="rt-stat s-gold">🥇 ${winners} winners 得獎</span>` +
-  (pendTotal ? `<span class="rt-stat s-amber">⏳ ${pendTotal} incomplete 待補</span>` : '') +
-  `<span class="rt-stat">📈 ${cov}% recorded 覆蓋</span>`;
+  `<span class="rt-stat">${escapeHtml(t('boothGames.results.statsGames', { count: data.length }))}</span>` +
+  `<span class="rt-stat s-teal">${escapeHtml(t('boothGames.results.statsRanked', { count: timedTotal }))}</span>` +
+  `<span class="rt-stat s-gold">${escapeHtml(t('boothGames.results.statsWinners', { count: winners }))}</span>` +
+  (pendTotal ? `<span class="rt-stat s-amber">${escapeHtml(t('boothGames.results.statsIncomplete', { count: pendTotal }))}</span>` : '') +
+  `<span class="rt-stat">${escapeHtml(t('boothGames.results.statsRecorded', { pct: cov }))}</span>`;
 $('rtExportBtn').disabled = !timedTotal;
 $('rtCopyBtn').disabled = !timedTotal;
 $('rtPrintBtn').disabled = !data.length;
@@ -3166,7 +3208,7 @@ if (wBtn) {
 }
 
 if (!data.length) {
-  wrap.innerHTML = `<div class="empty-hero"><div class="empty-emoji">🎪</div><h2>No games in this event 此活動尚未新增遊戲</h2><p>Add games and time slots first — results will rank here automatically. 請先新增遊戲及時段，成績會自動排名。</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="builder">🛠️ Go to Form & Games 前往設定</button></div></div>`;
+  wrap.innerHTML = `<div class="empty-hero"><div class="empty-emoji">🎪</div><h2>${escapeHtml(t('boothGames.results.noGamesTitle'))}</h2><p>${escapeHtml(t('boothGames.results.noGamesDesc'))}</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="builder">${escapeHtml(t('boothGames.results.goToBuilderBtn'))}</button></div></div>`;
   return;
 }
 
@@ -3178,79 +3220,86 @@ const ctx = {
 const map = rtMapStore();
 let html = '';
 if (!timedTotal) {
-  html += `<div class="empty-hero rt-hero"><div class="empty-emoji">🏆</div><h2>No complete results yet 尚未有完整成績</h2><p>Open a registration → 🏁 Game results → ▶ stopwatch (＋ Score for Math Challenge) → 💾 Save. Rankings appear here instantly. 開啟報名紀錄 → 遊戲成績 → 計時（數學挑戰另加分數）→ 儲存，排名即時顯示。You can already set categories and prizes below, and print blank award sheets. 可先設定組別及獎品，並列印空白得獎表。</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="regs">📋 Go to registrations 前往報名列表</button></div></div>`;
+  html += `<div class="empty-hero rt-hero"><div class="empty-emoji">🏆</div><h2>${escapeHtml(t('boothGames.results.noResultsTitle'))}</h2><p>${escapeHtml(t('boothGames.results.noResultsDesc'))}</p><div class="empty-actions"><button type="button" class="btn primary" data-rt-goto="regs">${escapeHtml(t('boothGames.results.goToRegsBtn'))}</button></div></div>`;
 }
 data.forEach(d => {
   const catsHtml = d.cats.map((c, ci) => rtCatHtml(d, c, ci, ctx)).join('');
   if (ctx.q && !catsHtml) return;
   const mapVal = map[d.gid] || 'auto';
   const autoP = rtDetect(d.g);
-  const opts = `<option value="auto" ${mapVal === 'auto' ? 'selected' : ''}>🔄 Auto 自動${autoP ? ' · ' + autoP.en : ' · single 單一'}</option>` +
-    RT_PRESETS.map(p => `<option value="${p.id}" ${mapVal === p.id ? 'selected' : ''}>${p.cn} ${p.en}</option>`).join('') +
-    `<option value="single" ${mapVal === 'single' ? 'selected' : ''}>🎯 Single category 單一組別</option>`;
+  const autoLbl = autoP ? (isZh() ? autoP.cn : autoP.en) : t('boothGames.results.autoSingle');
+  const opts = `<option value="auto" ${mapVal === 'auto' ? 'selected' : ''}>${escapeHtml(t('boothGames.results.autoOption', { label: autoLbl }))}</option>` +
+    RT_PRESETS.map(p => `<option value="${p.id}" ${mapVal === p.id ? 'selected' : ''}>${escapeHtml(isZh() ? p.cn : p.en)}</option>`).join('') +
+    `<option value="single" ${mapVal === 'single' ? 'selected' : ''}>${escapeHtml(t('boothGames.results.singleCategory'))}</option>`;
   const pct = d.selCount ? Math.round(d.timed / d.selCount * 100) : 0;
   const subBits = [d.g.name, d.g.nameCn].filter(Boolean).map(escapeHtml).join(' · ');
   const mathHint = d.isMath
-    ? `<p class="hint rt-math-hint">⚖ Combined = ½ × (best time ÷ your time) + ½ × (your score ÷ top score) — higher wins, equal scores share medals. 綜合＝時間比與分數比各佔一半，越高越前，同分並列。</p>`
+    ? `<p class="hint rt-math-hint">${escapeHtml(t('boothGames.results.mathHint'))}</p>`
     : '';
   html += `<div class="rt-game" style="--rc:${d.color}">` +
     `<div class="rt-game-head">` +
     `<span class="rt-emoji">${d.g.emoji || '🎮'}</span>` +
     `<div class="rt-titles"><div class="rt-title">${escapeHtml(rtGameTitle(d))}</div>` +
-    `<div class="rt-sub">${d.preset ? subBits + ' · ' : ''}${escapeHtml(rangeLabel(d.g.minGrade, d.g.maxGrade))}${d.noResult ? ` · ⏳ ${d.noResult} awaiting 未記錄` : ''}</div></div>` +
-    (d.isMath ? `<span class="rt-formula" title="Winner = 50% time + 50% score 冠軍＝時間與分數各佔一半">⚖ 50% ⏱ + 50% 🎯</span>` : '') +
-    `<select class="rt-map" data-rt-map="${escapeHtml(d.gid)}" title="Category preset 組別設定">${opts}</select>` +
-    `<div class="rt-cover"><div class="rt-cover-bar"><div class="rt-cover-fill" style="width:${pct}%"></div></div><span>${d.timed}/${d.selCount} ranked</span></div>` +
-    `<button type="button" class="btn ghost small" data-rt-record="${escapeHtml(d.gid)}">📝 Record 記錄</button>` +
-    `</div><div class="rt-body">${mathHint}${catsHtml || '<p class="hint">No matches 沒有符合的紀錄。</p>'}</div></div>`;
+    `<div class="rt-sub">${d.preset ? subBits + ' · ' : ''}${escapeHtml(rangeLabel(d.g.minGrade, d.g.maxGrade))}${d.noResult ? escapeHtml(t('boothGames.results.awaitingCount', { count: d.noResult })) : ''}</div></div>` +
+    (d.isMath ? `<span class="rt-formula" title="${escapeHtml(t('boothGames.results.formulaTitle'))}">${escapeHtml(t('boothGames.results.formulaBadge'))}</span>` : '') +
+    `<select class="rt-map" data-rt-map="${escapeHtml(d.gid)}" title="${escapeHtml(t('boothGames.results.categoryPresetTitle'))}">${opts}</select>` +
+    `<div class="rt-cover"><div class="rt-cover-bar"><div class="rt-cover-fill" style="width:${pct}%"></div></div><span>${escapeHtml(t('boothGames.results.rankedCover', { timed: d.timed, total: d.selCount }))}</span></div>` +
+    `<button type="button" class="btn ghost small" data-rt-record="${escapeHtml(d.gid)}">${escapeHtml(t('boothGames.results.recordBtn'))}</button>` +
+    `</div><div class="rt-body">${mathHint}${catsHtml || `<p class="hint">${escapeHtml(t('boothGames.results.noCatMatches'))}</p>`}</div></div>`;
 });
-wrap.innerHTML = html || `<div class="empty-block">🔍 No results match your search 沒有符合搜尋的成績。</div>`;
+wrap.innerHTML = html || `<div class="empty-block">${escapeHtml(t('boothGames.results.noSearchMatches'))}</div>`;
 }
 
 // ---------- Excel export (results workbook) ----------
 function rtSheetName(base, used) {
-let n = String(base || 'Game').replace(/[\\\/?*\[\]:]/g, ' ').trim().slice(0, 28) || 'Game';
+let n = String(base || t('boothGames.dashboard.charts.defaultGame')).replace(/[\\\/?*\[\]:]/g, ' ').trim().slice(0, 28) || 'Game';
 let name = n, i = 2;
 while (used.has(name)) name = (n + ' ' + i++).slice(0, 31);
 used.add(name);
 return name;
 }
 function rtExportExcel() {
-if (typeof XLSX === 'undefined') return showToast('SheetJS (XLSX) not loaded', 'error');
+if (typeof XLSX === 'undefined') return showToast(t('boothGames.export.xlsxNotLoaded'), 'error');
 const data = rtBuildData();
 const all = [];
 data.forEach(d => d.cats.forEach(c => {
   const prize = rtPrizeVal(d.gid, c);
   c.entries.forEach(it => all.push({ d, c, it, rank:rtRankIn(d, it, c.entries), prize }));
 }));
-if (!all.length) return showToast('No complete results to export 沒有可匯出的成績', 'error');
+if (!all.length) return showToast(t('boothGames.results.toasts.noResultsExport'), 'error');
 const anyMath = data.some(d => d.isMath);
 const wb = XLSX.utils.book_new();
+const cGame = t('boothGames.export.colGame'), cCat = t('boothGames.export.colCategory'), cRank = t('boothGames.export.colRank'),
+  cId = t('boothGames.export.colId'), cStu = t('boothGames.export.colStudent'), cGr = t('boothGames.export.colGrade'),
+  cTime = t('boothGames.export.colTime'), cSec = t('boothGames.export.colSeconds'), cScore = t('boothGames.export.colScore'),
+  cComb = t('boothGames.export.colCombined'), cSet = t('boothGames.export.colSet'), cAtt = t('boothGames.export.colAttended'),
+  cPrize = t('boothGames.export.colPrize'), cRem = t('boothGames.export.colRemarks');
 const rowOf = (x, withGame) => {
 const r = x.it.r;
 const o = {};
-if (withGame) o['Game 遊戲'] = rtGameTitle(x.d);
+if (withGame) o[cGame] = rtGameTitle(x.d);
 Object.assign(o, {
-  'Category 組別':x.c.label, 'Rank 名次':x.rank,
-  'ID 編號':regIdLabel(r.seq), 'Student 學生':r.studentName || '', 'Grade 年級':r.grade || '',
-  'Time 時間':x.it.time || fmtTimeSec(x.it.sec), 'Seconds 秒':Math.round(x.it.sec * 1000) / 1000
+  [cCat]:x.c.label, [cRank]:x.rank,
+  [cId]:regIdLabel(r.seq), [cStu]:r.studentName || '', [cGr]:r.grade || '',
+  [cTime]:x.it.time || fmtTimeSec(x.it.sec), [cSec]:Math.round(x.it.sec * 1000) / 1000
 });
 if (x.d.isMath) {
-  o['Score 分數'] = x.it.scoreNum != null ? x.it.scoreNum : '';
-  o['Combined %'] = Math.round(x.it.pct * 1000) / 10;
+  o[cScore] = x.it.scoreNum != null ? x.it.scoreNum : '';
+  o[cComb] = Math.round(x.it.pct * 1000) / 10;
 }
 Object.assign(o, {
-  'Set 組':x.it.set || '', 'Attended 出席':x.it.attended ? 'Yes' : 'No',
-  'Prize 獎品':x.rank === 1 ? x.prize : '', 'Remarks 備註':x.it.remarks || ''
+  [cSet]:x.it.set || '', [cAtt]:x.it.attended ? t('boothGames.export.yes') : t('boothGames.export.no'),
+  [cPrize]:x.rank === 1 ? x.prize : '', [cRem]:x.it.remarks || ''
 });
 return o;
 };
-const sumHeader = ['Game 遊戲','Category 組別','Rank 名次','ID 編號','Student 學生','Grade 年級','Time 時間','Seconds 秒',
-  ...(anyMath ? ['Score 分數','Combined %'] : []), 'Set 組','Attended 出席','Prize 獎品','Remarks 備註'];
+const sumHeader = [cGame,cCat,cRank,cId,cStu,cGr,cTime,cSec,
+  ...(anyMath ? [cScore,cComb] : []), cSet,cAtt,cPrize,cRem];
 const ws = XLSX.utils.json_to_sheet(all.map(x => rowOf(x, true)), { header:sumHeader });
-ws['!cols'] = sumHeader.map(h => ({ wch: h === 'Student 學生' ? 22 : h === 'Game 遊戲' ? 30 : h === 'Prize 獎品' || h === 'Remarks 備註' ? 30 : h === 'Category 組別' ? 14 : 10 }));
-XLSX.utils.book_append_sheet(wb, ws, 'Summary');
-const used = new Set(['Summary']);
+ws['!cols'] = sumHeader.map(h => ({ wch: h === cStu ? 22 : h === cGame ? 30 : h === cPrize || h === cRem ? 30 : h === cCat ? 14 : 10 }));
+const sheetSummary = t('boothGames.export.sheetSummary');
+XLSX.utils.book_append_sheet(wb, ws, sheetSummary);
+const used = new Set([sheetSummary]);
 data.forEach(d => {
 const rows = [];
 d.cats.forEach(c => {
@@ -3258,30 +3307,30 @@ d.cats.forEach(c => {
   c.entries.forEach(it => rows.push(rowOf({ d, c, it, rank:rtRankIn(d, it, c.entries), prize }, false)));
   c.pending.forEach(it => {
     const o = {
-      'Category 組別':c.label, 'Rank 名次':'—', 'ID 編號':regIdLabel(it.r.seq),
-      'Student 學生':it.r.studentName || '', 'Grade 年級':it.r.grade || '',
-      'Time 時間':it.sec != null ? (it.time || fmtTimeSec(it.sec)) : '⏳ pending', 'Seconds 秒':it.sec != null ? Math.round(it.sec * 1000) / 1000 : ''
+      [cCat]:c.label, [cRank]:'—', [cId]:regIdLabel(it.r.seq),
+      [cStu]:it.r.studentName || '', [cGr]:it.r.grade || '',
+      [cTime]:it.sec != null ? (it.time || fmtTimeSec(it.sec)) : t('boothGames.export.pending'), [cSec]:it.sec != null ? Math.round(it.sec * 1000) / 1000 : ''
     };
-    if (d.isMath) { o['Score 分數'] = it.scoreNum != null ? it.scoreNum : '⏳ pending'; o['Combined %'] = ''; }
-    Object.assign(o, { 'Set 組':it.set || '', 'Attended 出席':it.attended ? 'Yes' : 'No', 'Prize 獎品':'', 'Remarks 備註':it.remarks || '' });
+    if (d.isMath) { o[cScore] = it.scoreNum != null ? it.scoreNum : t('boothGames.export.pending'); o[cComb] = ''; }
+    Object.assign(o, { [cSet]:it.set || '', [cAtt]:it.attended ? t('boothGames.export.yes') : t('boothGames.export.no'), [cPrize]:'', [cRem]:it.remarks || '' });
     rows.push(o);
   });
 });
 if (!rows.length) return;
-const header = ['Category 組別','Rank 名次','ID 編號','Student 學生','Grade 年級','Time 時間','Seconds 秒',
-  ...(d.isMath ? ['Score 分數','Combined %'] : []), 'Set 組','Attended 出席','Prize 獎品','Remarks 備註'];
+const header = [cCat,cRank,cId,cStu,cGr,cTime,cSec,
+  ...(d.isMath ? [cScore,cComb] : []), cSet,cAtt,cPrize,cRem];
 const ws2 = XLSX.utils.json_to_sheet(rows, { header });
-ws2['!cols'] = header.map(h => ({ wch: h === 'Student 學生' ? 22 : h === 'Prize 獎品' || h === 'Remarks 備註' ? 30 : h === 'Category 組別' ? 14 : 10 }));
-XLSX.utils.book_append_sheet(wb, ws2, rtSheetName(d.preset ? d.preset.en : (d.g.name || d.g.nameCn), used));
+ws2['!cols'] = header.map(h => ({ wch: h === cStu ? 22 : h === cPrize || h === cRem ? 30 : h === cCat ? 14 : 10 }));
+XLSX.utils.book_append_sheet(wb, ws2, rtSheetName(d.preset ? (isZh() ? d.preset.cn : d.preset.en) : gameDisplay(d.g), used));
 });
 XLSX.writeFile(wb, `BoothResults_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
-showToast(`📊 Exported ${all.length} ranked result(s) 已匯出成績`, 'success');
+showToast(t('boothGames.results.toasts.exportedResults', { count: all.length }), 'success');
 }
 
 // ---------- WhatsApp-ready summary ----------
 async function rtCopySummary() {
 const data = rtBuildData();
-const lines = [`🏆 ${config.title || config.titleCn || 'Booth Games'} — Results 比賽成績`, `📅 ${eventRangeLabel(config)}`, ''];
+const lines = [t('boothGames.results.summary.header', { title: config.title || config.titleCn || 'Booth Games' }), `📅 ${eventRangeLabel(config)}`, ''];
 let any = false;
 data.forEach(d => {
 const catLines = [];
@@ -3299,19 +3348,20 @@ d.cats.forEach(c => {
 });
 if (catLines.length) {
   lines.push(`${d.g.emoji || '🎮'} ${rtGameTitle(d)}`);
-  if (d.isMath) lines.push('⚖ Ranked by 50% time + 50% score 時間與分數各佔一半');
+  if (d.isMath) lines.push(t('boothGames.results.summary.mathRule'));
   lines.push(...catLines, '');
   any = true;
 }
 });
-if (!any) return showToast('No results to copy 沒有成績可複製', 'error');
+if (!any) return showToast(t('boothGames.results.toasts.noResultsCopy'), 'error');
 await copyText(lines.join('\n'));
-showToast('📋 Results copied — paste into WhatsApp 已複製，可貼到 WhatsApp', 'success');
+showToast(t('boothGames.results.toasts.copiedSummary'), 'success');
 }
 
 // ---------- Printable award sheets (matches the paper form) ----------
 function rtPrintHtml(data) {
 const esc = escapeHtml;
+const winLbl = esc(t('boothGames.results.print.winnerLabel'));
 const sheets = data.map(d => {
 const cols = d.isMath ? 6 : 5;
 const rows = d.cats.map(c => {
@@ -3320,18 +3370,18 @@ const rows = d.cats.map(c => {
   const band = `<tr class="band"><td colspan="${cols}">${esc(c.label)}</td></tr>`;
   if (!winners.length) {
     return band + (d.isMath
-      ? `<tr><td>Winner</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`
-      : `<tr><td>Winner</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`);
+      ? `<tr><td>${winLbl}</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`
+      : `<tr><td>${winLbl}</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="prize">${prize}</td></tr>`);
   }
   return band + winners.map(w => d.isMath
-    ? `<tr><td>Winner</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td>${esc(String(w.scoreNum))}</td><td class="prize">${prize}</td></tr>`
-    : `<tr><td>Winner</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td class="prize">${prize}</td></tr>`).join('');
+    ? `<tr><td>${winLbl}</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td>${esc(String(w.scoreNum))}</td><td class="prize">${prize}</td></tr>`
+    : `<tr><td>${winLbl}</td><td class="name">${esc(w.r.studentName || '')}</td><td>${esc(w.r.grade || '')}</td><td>${esc(w.time || fmtTimeSec(w.sec))}</td><td class="prize">${prize}</td></tr>`).join('');
 }).join('');
 const head = d.isMath
-  ? '<th style="width:12%">Rank</th><th style="width:26%">Name</th><th style="width:10%">Grade</th><th style="width:14%">Time</th><th style="width:10%">Score</th><th>Prize</th>'
-  : '<th style="width:14%">Rank</th><th style="width:30%">Name</th><th style="width:12%">Grade</th><th style="width:16%">Time</th><th>Prize</th>';
+  ? `<th style="width:12%">${esc(t('boothGames.results.cols.rank'))}</th><th style="width:26%">${esc(t('boothGames.results.cols.name'))}</th><th style="width:10%">${esc(t('boothGames.results.cols.grade'))}</th><th style="width:14%">${esc(t('boothGames.results.cols.time'))}</th><th style="width:10%">${esc(t('boothGames.results.cols.score'))}</th><th>${esc(t('boothGames.results.cols.prize'))}</th>`
+  : `<th style="width:14%">${esc(t('boothGames.results.cols.rank'))}</th><th style="width:30%">${esc(t('boothGames.results.cols.name'))}</th><th style="width:12%">${esc(t('boothGames.results.cols.grade'))}</th><th style="width:16%">${esc(t('boothGames.results.cols.time'))}</th><th>${esc(t('boothGames.results.cols.prize'))}</th>`;
 return `<div class="sheet"><div class="sheet-title" style="background:${d.color}">${esc(rtGameTitle(d))}</div>` +
-  (d.isMath ? `<div class="sheet-note">⚖ Winner = 50% time + 50% score 冠軍＝時間與分數各佔一半</div>` : '') +
+  (d.isMath ? `<div class="sheet-note">${esc(t('boothGames.results.print.mathNote'))}</div>` : '') +
   `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }).join('');
 const appendix = data.map(d => {
@@ -3347,12 +3397,12 @@ const rows = d.cats.map(c => {
 }).join('');
 if (!rows) return '';
 const head = d.isMath
-  ? '<th>Rank</th><th>Name</th><th>Grade</th><th>Time</th><th>Score</th><th>Combined</th><th>✓</th>'
-  : '<th>Rank</th><th>Name</th><th>Grade</th><th>Time</th><th>Set</th><th>✓</th>';
-return `<div class="sheet"><div class="sheet-title" style="background:${d.color}">${esc(rtGameTitle(d))} — Full rankings 完整排名</div>` +
+  ? `<th>${esc(t('boothGames.results.cols.rank'))}</th><th>${esc(t('boothGames.results.cols.name'))}</th><th>${esc(t('boothGames.results.cols.grade'))}</th><th>${esc(t('boothGames.results.cols.time'))}</th><th>${esc(t('boothGames.results.cols.score'))}</th><th>${esc(t('boothGames.results.cols.combined'))}</th><th>✓</th>`
+  : `<th>${esc(t('boothGames.results.cols.rank'))}</th><th>${esc(t('boothGames.results.cols.name'))}</th><th>${esc(t('boothGames.results.cols.grade'))}</th><th>${esc(t('boothGames.results.cols.time'))}</th><th>${esc(t('boothGames.results.cols.set'))}</th><th>✓</th>`;
+return `<div class="sheet"><div class="sheet-title" style="background:${d.color}">${esc(t('boothGames.results.print.gameFullRankings', { game: rtGameTitle(d) }))}</div>` +
   `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }).join('');
-return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Award Sheets</title><style>
+return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t('boothGames.results.print.docTitle'))}</title><style>
 body{font-family:-apple-system,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;color:#111;margin:24px;}
 .hdr{text-align:center;margin-bottom:16px}.hdr h1{font-size:20px;margin:0 0 4px}.hdr p{margin:2px;font-size:12px;color:#333}
 .sheet{border:2px solid #1e40af;margin:0 0 22px;page-break-inside:avoid}
@@ -3365,15 +3415,15 @@ th{font-weight:900}td.name{text-align:left;font-weight:700}.band td{font-weight:
 .foot{font-size:10px;color:#555;text-align:center;margin-top:10px}
 @page{margin:12mm}
 </style></head><body>
-<div class="hdr"><h1>🏆 ${esc(config.title || config.titleCn || 'Booth Games')} — Award Sheets 得獎名單</h1><p>📅 ${esc(eventRangeLabel(config))}</p></div>
+<div class="hdr"><h1>${esc(t('boothGames.results.print.header', { title: config.title || config.titleCn || 'Booth Games' }))}</h1><p>📅 ${esc(eventRangeLabel(config))}</p></div>
 ${sheets}
-${appendix ? `<div class="appendix"><h2>Full rankings 完整排名</h2>${appendix}</div>` : ''}
-<div class="foot">Generated ${esc(new Date().toLocaleString('en-GB'))} · Kumon Booth Games 公文式攤位遊戲</div>
+${appendix ? `<div class="appendix"><h2>${esc(t('boothGames.results.print.fullRankings'))}</h2>${appendix}</div>` : ''}
+<div class="foot">${esc(t('boothGames.results.print.generatedFooter', { date: new Date().toLocaleString(dateLocale()) }))}</div>
 <!-- ${Date.now()} --></body></html>`;
 }
 function rtPrintSheets() {
 const data = rtBuildData();
-if (!data.length) return showToast('Add games first 請先新增遊戲', 'error');
+if (!data.length) return showToast(t('boothGames.results.toasts.addGamesFirst'), 'error');
 const html = rtPrintHtml(data);
 let f = document.getElementById('rtPrintFrame');
 if (!f) {
@@ -3384,10 +3434,10 @@ if (!f) {
   document.body.appendChild(f);
 }
 f.onload = () => {
-  try { f.contentWindow.focus(); f.contentWindow.print(); showToast('🖨️ Award sheets ready 列印視窗已開啟', 'info'); }
+  try { f.contentWindow.focus(); f.contentWindow.print(); showToast(t('boothGames.results.toasts.printReady'), 'info'); }
   catch (err) {
     const w = window.open('', '_blank');
-    if (!w) return showToast('Allow pop-ups to print 請允許彈出視窗', 'error');
+    if (!w) return showToast(t('boothGames.results.toasts.allowPopups'), 'error');
     w.document.write(html); w.document.close(); w.focus(); w.print();
   }
 };
@@ -3414,14 +3464,14 @@ wrap.addEventListener('change', e => {
   if (mp) {
     const s = rtMapStore(); s[mp.dataset.rtMap] = mp.value; rtSaveMap(s);
     renderResults();
-    showToast('🗂 Categories updated 組別已更新', 'success');
+    showToast(t('boothGames.results.toasts.categoriesUpdated'), 'success');
     return;
   }
   const pr = e.target.closest('[data-rt-prize]');
   if (pr) {
     const s = rtPrizeStore(); s[pr.dataset.rtPrize] = pr.value; rtSavePrize(s);
     renderResults();
-    showToast('🎁 Prize saved 獎品已儲存', 'success');
+    showToast(t('boothGames.results.toasts.prizeSaved'), 'success');
   }
 });
 wrap.addEventListener('click', e => {
@@ -3432,7 +3482,7 @@ wrap.addEventListener('click', e => {
     $('regGameFilter').value = rec.dataset.rtRecord;
     persistFilters();
     switchTab('regs');
-    showToast('📝 Filtered — open a student to record 已篩選，開啟學生即可記錄', 'info');
+    showToast(t('boothGames.results.toasts.filteredToRecord'), 'info');
     return;
   }
   const more = e.target.closest('[data-rt-more]');
@@ -3507,7 +3557,7 @@ function fuRefreshBar() {
 Object.keys(fuEdits).forEach(id => { if (!regs[id]) delete fuEdits[id]; });
 const n = Object.keys(fuEdits).length;
 $('fuSaveBar').classList.toggle('hidden', n === 0);
-$('fuDirtyChip').textContent = `● ${n} unsaved 未儲存`;
+$('fuDirtyChip').textContent = t('boothGames.followups.saveBar.unsavedCount', { count: n });
 }
 function fuRenderStats() {
 const all = Object.entries(regs);
@@ -3520,11 +3570,11 @@ all.forEach(([id, r]) => {
   if (v.enrolled !== 'yes' && v.group === 'none') call++;
 });
 $('fuStats').innerHTML =
-  `<span class="fu-stat">👥 ${all.length} students 學生</span>` +
-  `<span class="fu-stat s-violet">📝 ${dt} DT taken 已測</span>` +
-  `<span class="fu-stat s-teal">💬 ${grp} in group 已加群組</span>` +
-  `<span class="fu-stat s-green">🎓 ${en} enrolled 已報讀</span>` +
-  `<span class="fu-stat s-amber">📞 ${call} to follow up 待跟進</span>`;
+  `<span class="fu-stat">${escapeHtml(t('boothGames.followups.stats.students', { count: all.length }))}</span>` +
+  `<span class="fu-stat s-violet">${escapeHtml(t('boothGames.followups.stats.dtTaken', { count: dt }))}</span>` +
+  `<span class="fu-stat s-teal">${escapeHtml(t('boothGames.followups.stats.inGroup', { count: grp }))}</span>` +
+  `<span class="fu-stat s-green">${escapeHtml(t('boothGames.followups.stats.enrolled', { count: en }))}</span>` +
+  `<span class="fu-stat s-amber">${escapeHtml(t('boothGames.followups.stats.toFollowUp', { count: call }))}</span>`;
 }
 function fuFiltered() {
 const q = ($('fuSearch').value || '').trim().toLowerCase();
@@ -3571,28 +3621,29 @@ const apps = [
   r.contactApps?.whatsapp ? '<span class="app-badge app-whatsapp">📱 WhatsApp</span>' : ''
 ].join(' ') || '<span class="cell-sub">—</span>';
 const kumon = r.isCurrentStudent === 'yes'
-  ? `<div>✅ Yes 是</div><div class="cell-sub">${escapeHtml(r.currentCenter || '')}</div>`
-  : '<span class="prospect-chip">🌱 No 否</span>';
+  ? `<div>${escapeHtml(t('boothGames.followups.table.yes'))}</div><div class="cell-sub">${escapeHtml(r.currentCenter || '')}</div>`
+  : `<span class="prospect-chip">${escapeHtml(t('boothGames.followups.table.no'))}</span>`;
 const dts = Object.values(r.diagnosticTests || {}).filter(Boolean);
 const dtCell = dts.length
   ? dts.slice(0, 2).map(d => {
-      const bits = [d.subject, d.test].filter(Boolean).join(' ') || 'DT';
+      const subj = dtSubjectLabel(d.subject);
+      const bits = [subj, d.test].filter(Boolean).join(' ') || 'DT';
       const res = [d.score, d.time].filter(Boolean).join(' · ');
-      const tip = [d.subject, d.date, d.test, d.score && ('Score 分數 ' + d.score), d.time && ('Time 時間 ' + d.time),
-        d.transferredAt ? '✅ Sent 已傳送' : '⏳ Not sent 未傳送'].filter(Boolean).join(' · ');
+      const tip = [subj, d.date, d.test, d.score && t('boothGames.followups.table.dtScore', { val: d.score }), d.time && t('boothGames.followups.table.dtTime', { val: d.time }),
+        d.transferredAt ? t('boothGames.followups.table.dtSent') : t('boothGames.followups.table.dtNotSent')].filter(Boolean).join(' · ');
       return `<span class="fu-dt-chip ${fuDtClass(d.subject)}${d.transferredAt ? ' sent' : ''}" title="${escapeHtml(tip)}">${d.transferredAt ? '✅' : '📝'} ${escapeHtml(bits)}${res ? ' · ' + escapeHtml(res) : ''}</span>`;
     }).join('') + (dts.length > 2 ? `<span class="fu-dt-more">+${dts.length - 2}</span>` : '')
-  : '<span class="cell-sub">— Not taken 未測</span>';
+  : `<span class="cell-sub">${escapeHtml(t('boothGames.followups.table.dtNotTaken'))}</span>`;
 const phone = r.parentPhone
   ? `<a class="fu-tel" href="tel:${escapeHtml(r.parentPhone)}">${escapeHtml(r.parentPhone)}</a>`
   : '<span class="cell-sub">—</span>';
 const age = r.ageYears != null
-  ? `<span title="${r.ageYears}y ${r.ageMonths ?? 0}m">${r.ageYears}y</span>`
+  ? `<span title="${escapeHtml(t('boothGames.drawer.info.ageFull', { years: r.ageYears, months: r.ageMonths ?? 0 }))}">${escapeHtml(t('boothGames.regs.table.ageShort', { years: r.ageYears }))}</span>`
   : '<span class="cell-sub">—</span>';
 return `<tr data-fu-row="${escapeHtml(id)}" class="${dirty ? 'fu-row-dirty' : ''}${fuSelected.has(id) ? ' row-selected' : ''}">` +
   `<td class="col-check"><input type="checkbox" data-fu-check="${escapeHtml(id)}" ${fuSelected.has(id) ? 'checked' : ''}></td>` +
   `<td class="row-num" style="font-family:'Courier New',monospace;font-weight:800;color:#245a94;">${escapeHtml(regIdLabel(r.seq))}</td>` +
-  `<td><div class="cell-name">${escapeHtml(r.studentName || '')}<span class="fu-dot${dirty ? '' : ' hidden'}" title="Unsaved 未儲存">●</span></div>${r.wechatId ? `<div class="cell-sub">💬 ${escapeHtml(r.wechatId)}</div>` : ''}</td>` +
+  `<td><div class="cell-name">${escapeHtml(r.studentName || '')}<span class="fu-dot${dirty ? '' : ' hidden'}" title="${escapeHtml(t('boothGames.followups.table.unsavedTitle'))}">●</span></div>${r.wechatId ? `<div class="cell-sub">💬 ${escapeHtml(r.wechatId)}</div>` : ''}</td>` +
   `<td><span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(r.grade || '')}</span></td>` +
   `<td class="fu-school">${escapeHtml(r.school || '') || '<span class="cell-sub">—</span>'}</td>` +
   `<td>${age}</td>` +
@@ -3600,16 +3651,16 @@ return `<tr data-fu-row="${escapeHtml(id)}" class="${dirty ? 'fu-row-dirty' : ''
   `<td>${apps}</td>` +
   `<td>${kumon}</td>` +
   `<td class="fu-dt-cell">${dtCell}</td>` +
-  `<td><select class="fu-select fu-g-${v.group}" data-fu-group="${escapeHtml(id)}" title="Added to group 已加群組">` +
-    `<option value="none" ${v.group === 'none' ? 'selected' : ''}>— None 未加</option>` +
-    `<option value="wechat" ${v.group === 'wechat' ? 'selected' : ''}>💬 WeChat</option>` +
-    `<option value="whatsapp" ${v.group === 'whatsapp' ? 'selected' : ''}>📱 WhatsApp</option>` +
+  `<td><select class="fu-select fu-g-${v.group}" data-fu-group="${escapeHtml(id)}" title="${escapeHtml(t('boothGames.followups.table.groupSelectTitle'))}">` +
+    `<option value="none" ${v.group === 'none' ? 'selected' : ''}>${escapeHtml(t('boothGames.followups.table.optNone'))}</option>` +
+    `<option value="wechat" ${v.group === 'wechat' ? 'selected' : ''}>${escapeHtml(t('boothGames.followups.table.optWeChat'))}</option>` +
+    `<option value="whatsapp" ${v.group === 'whatsapp' ? 'selected' : ''}>${escapeHtml(t('boothGames.followups.table.optWhatsApp'))}</option>` +
   `</select></td>` +
-  `<td><select class="fu-select fu-e-${v.enrolled}" data-fu-enrolled="${escapeHtml(id)}" title="Enrolled 已報讀？">` +
-    `<option value="no" ${v.enrolled === 'no' ? 'selected' : ''}>❌ No 未報讀</option>` +
-    `<option value="yes" ${v.enrolled === 'yes' ? 'selected' : ''}>✅ Yes 已報讀</option>` +
+  `<td><select class="fu-select fu-e-${v.enrolled}" data-fu-enrolled="${escapeHtml(id)}" title="${escapeHtml(t('boothGames.followups.table.enrolledSelectTitle'))}">` +
+    `<option value="no" ${v.enrolled === 'no' ? 'selected' : ''}>${escapeHtml(t('boothGames.followups.table.optEnrolledNo'))}</option>` +
+    `<option value="yes" ${v.enrolled === 'yes' ? 'selected' : ''}>${escapeHtml(t('boothGames.followups.table.optEnrolledYes'))}</option>` +
   `</select></td>` +
-  `<td><button type="button" class="btn-small primary" data-fu-open="${escapeHtml(id)}" title="Open full record 開啟完整紀錄">👁</button></td>` +
+  `<td><button type="button" class="btn-small primary" data-fu-open="${escapeHtml(id)}" title="${escapeHtml(t('boothGames.followups.table.openRecordTitle'))}">👁</button></td>` +
   `</tr>`;
 }
 function renderFollowups() {
@@ -3627,9 +3678,9 @@ const entries = fuFiltered();
 fuLastVisible = entries.map(([id]) => id);
 tbody.innerHTML = entries.map(([id, r]) => fuRowHtml(id, r)).join('');
 $('fuEmpty').classList.toggle('hidden', entries.length > 0);
-$('fuCount').textContent = `${entries.length} of ${Object.keys(regs).length} students 位學生`;
+$('fuCount').textContent = t('boothGames.followups.table.countSummary', { shown: entries.length, total: Object.keys(regs).length });
 $('fuBulkBar').classList.toggle('hidden', fuSelected.size === 0);
-$('fuBulkCount').textContent = `${fuSelected.size} selected 已選`;
+$('fuBulkCount').textContent = t('boothGames.followups.bulk.selectedCount', { count: fuSelected.size });
 const all = $('fuCheckAll');
 all.checked = fuLastVisible.length > 0 && fuLastVisible.every(id => fuSelected.has(id));
 all.indeterminate = fuSelected.size > 0 && !all.checked;
@@ -3639,10 +3690,10 @@ fuRefreshBar();
 async function saveFollowups() {
 if (fuSaving) return;
 const ids = Object.keys(fuEdits).filter(id => regs[id]);
-if (!ids.length) return showToast('Nothing to save 沒有可儲存的變更', 'info');
+if (!ids.length) return showToast(t('boothGames.followups.saveBar.nothingToSave'), 'info');
 fuSaving = true;
 const btn = $('fuSaveBtn');
-btn.disabled = true; btn.textContent = '⏳ Saving… 儲存中';
+btn.disabled = true; btn.textContent = t('boothGames.followups.saveBar.savingBtn');
 const now = new Date().toISOString();
 const by = auth.currentUser?.email || '';
 const updates = {}, prev = {}, prevEdits = {};
@@ -3659,7 +3710,7 @@ ids.forEach(id => {
 renderFollowups();
 try {
   await update(ref(db), updates);
-  showToast(`💾 Saved ${ids.length} follow-up(s) 已儲存跟進`, 'success');
+  showToast(t('boothGames.followups.saveBar.savedToast', { count: ids.length }), 'success');
 } catch (err) {
   ids.forEach(id => {
     if (regs[id]) {
@@ -3668,63 +3719,63 @@ try {
     if (prevEdits[id]) fuEdits[id] = prevEdits[id];
   });
   renderFollowups();
-  showToast(`Error: ${err.message}`, 'error');
+  showToast(errMsg(err), 'error');
 } finally {
   fuSaving = false;
   btn.disabled = false;
-  btn.textContent = '💾 Save follow-ups 儲存跟進';
+  btn.textContent = t('boothGames.followups.saveBar.saveBtn');
 }
 }
 function exportFuExcel(ids) {
-if (typeof XLSX === 'undefined') return showToast('SheetJS (XLSX) not loaded', 'error');
+if (typeof XLSX === 'undefined') return showToast(t('boothGames.export.xlsxNotLoaded'), 'error');
 const list = (ids || fuFiltered().map(([id]) => id)).map(id => [id, regs[id]]).filter(([, r]) => r);
-if (!list.length) return showToast('No students to export 沒有可匯出的學生', 'error');
+if (!list.length) return showToast(t('boothGames.followups.export.noStudents'), 'error');
 const rows = list.map(([id, r]) => {
   const v = fuVal(id);
   const dts = Object.values(r.diagnosticTests || {}).filter(Boolean);
   return {
-    'ID 編號':regIdLabel(r.seq),
-    'Name 姓名':r.studentName || '',
-    'Grade 年級':r.grade || '',
-    'School 學校':r.school || '',
-    'Age 年齡':r.ageYears ?? '',
-    'Phone 電話':r.parentPhone || '',
-    'WeChat':r.contactApps?.wechat ? 'Y' : '',
-    'WhatsApp':r.contactApps?.whatsapp ? 'Y' : '',
-    'WeChat ID':r.wechatId || '',
-    'Current 現讀':r.isCurrentStudent === 'yes' ? 'Yes' : 'No',
-    'Center 教室':r.currentCenter || '',
-    'KC No. 平板編號':r.kcNo || '',
-    'DT Taken 已測':dts.length,
-    'DT Results 成績':dts.map(d => [d.subject, d.date, d.test, d.score, d.time, d.transferredAt ? 'sent' : 'pending'].filter(Boolean).join(' · ')).join(' ; '),
-    'Group 群組':v.group,
-    'Enrolled 報讀':v.enrolled,
-    'Status 狀態':r.status || 'registered',
-    'Submitted 提交':r.submittedAt || '',
-    'Remarks 備註':r.remarks || ''
+    [t('boothGames.export.colId')]:regIdLabel(r.seq),
+    [t('boothGames.export.colName')]:r.studentName || '',
+    [t('boothGames.export.colGrade')]:r.grade || '',
+    [t('boothGames.export.colSchool')]:r.school || '',
+    [t('boothGames.export.colAge')]:r.ageYears ?? '',
+    [t('boothGames.export.colPhone')]:r.parentPhone || '',
+    [t('boothGames.export.colWeChat')]:r.contactApps?.wechat ? 'Y' : '',
+    [t('boothGames.export.colWhatsApp')]:r.contactApps?.whatsapp ? 'Y' : '',
+    [t('boothGames.export.colWeChatId')]:r.wechatId || '',
+    [t('boothGames.export.colCurrent')]:r.isCurrentStudent === 'yes' ? t('boothGames.export.yes') : t('boothGames.export.no'),
+    [t('boothGames.export.colCenter')]:r.currentCenter || '',
+    [t('boothGames.export.colKcNo')]:r.kcNo || '',
+    [t('boothGames.export.colDtTaken')]:dts.length,
+    [t('boothGames.export.colDtResults')]:dts.map(d => [d.subject, d.date, d.test, d.score, d.time, d.transferredAt ? t('boothGames.export.dtSentVal') : t('boothGames.export.dtPendingVal')].filter(Boolean).join(' · ')).join(' ; '),
+    [t('boothGames.export.colGroup')]:v.group,
+    [t('boothGames.export.colEnrolled')]:v.enrolled,
+    [t('boothGames.export.colStatus')]:r.status || 'registered',
+    [t('boothGames.export.colSubmitted')]:r.submittedAt || '',
+    [t('boothGames.export.colRemarks')]:r.remarks || ''
   };
 });
 const ws = XLSX.utils.json_to_sheet(rows);
 ws['!cols'] = [{ wch:8 },{ wch:22 },{ wch:8 },{ wch:26 },{ wch:6 },{ wch:15 },{ wch:8 },{ wch:10 },{ wch:16 },{ wch:9 },{ wch:20 },{ wch:16 },{ wch:9 },{ wch:60 },{ wch:10 },{ wch:9 },{ wch:11 },{ wch:22 },{ wch:30 }];
 const wb = XLSX.utils.book_new();
-XLSX.utils.book_append_sheet(wb, ws, 'Follow Ups');
+XLSX.utils.book_append_sheet(wb, ws, t('boothGames.export.sheetFollowUps'));
 XLSX.writeFile(wb, `BoothFollowUps_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
-showToast(`📊 Exported ${list.length} student(s) 已匯出跟進名單`, 'success');
+showToast(t('boothGames.followups.export.exportedToast', { count: list.length }), 'success');
 }
 async function fuCopyCallList() {
 const list = fuFiltered().filter(([id]) => fuVal(id).enrolled !== 'yes');
-if (!list.length) return showToast('No un-enrolled students in view 目前沒有未報讀學生', 'error');
+if (!list.length) return showToast(t('boothGames.followups.calls.noUnenrolled'), 'error');
 const lines = [
-  `📞 Follow-up call list 跟進致電名單 — ${config.title || config.titleCn || 'Booth Games'}`,
+  t('boothGames.followups.calls.header', { title: config.title || config.titleCn || 'Booth Games' }),
   `📅 ${eventRangeLabel(config)}`, ''
 ];
 list.forEach(([id, r]) => {
   const v = fuVal(id);
   const apps = [r.contactApps?.wechat ? 'WeChat' : '', r.contactApps?.whatsapp ? 'WhatsApp' : ''].filter(Boolean).join('/') || '—';
-  lines.push(`${r.studentName || ''} (${r.grade || ''}) — ${r.parentPhone || 'no phone 無電話'} · ${apps}${v.group !== 'none' ? ` · in ${v.group} group 已加群組` : ''}`);
+  lines.push(`${r.studentName || ''} (${r.grade || ''}) — ${r.parentPhone || t('boothGames.followups.calls.noPhone')} · ${apps}${v.group !== 'none' ? t('boothGames.followups.calls.inGroup', { group: v.group }) : ''}`);
 });
 await copyText(lines.join('\n'));
-showToast(`📋 Copied ${list.length} student(s) to call 已複製致電名單`, 'success');
+showToast(t('boothGames.followups.calls.copiedToast', { count: list.length }), 'success');
 }
 (function fuBind() {
 const sec = document.getElementById('tab-followups');
@@ -3785,7 +3836,7 @@ const stage = (field, value) => {
   if (!targets.length) return;
   targets.forEach(id => fuSetEdit(id, field, value));
   renderFollowups();
-  showToast(`📝 Staged ${targets.length} change(s) — press 💾 Save 已暫存，請按儲存`, 'info');
+  showToast(t('boothGames.followups.bulk.stagedToast', { count: targets.length }), 'info');
 };
 $('fuBulkGroupNone').addEventListener('click', () => stage('group', 'none'));
 $('fuBulkGroupWeChat').addEventListener('click', () => stage('group', 'wechat'));
@@ -3799,7 +3850,7 @@ $('fuCopyCallsBtn').addEventListener('click', fuCopyCallList);
 $('fuDiscardBtn').addEventListener('click', () => {
   Object.keys(fuEdits).forEach(k => delete fuEdits[k]);
   renderFollowups();
-  showToast('✖ Changes discarded — nothing was saved 已放棄變更', 'info');
+  showToast(t('boothGames.followups.saveBar.discardedToast'), 'info');
 });
 $('fuSaveBtn').addEventListener('click', saveFollowups);
 })();
@@ -3852,68 +3903,68 @@ const inp = wrap.querySelector('[data-info="birthday"]');
 const hint = wrap.querySelector('[data-info-age]');
 if (!inp || !hint) return;
 const a = inp.value ? calcAge(inp.value) : null;
-hint.textContent = a ? `🎂 ${a.years}y ${a.months}m · ${a.years}歲${a.months}個月` : 'Optional — age is calculated automatically 選填 — 自動計算年齡';
+hint.textContent = a ? `🎂 ${t('boothGames.drawer.info.ageFull', { years: a.years, months: a.months })}` : t('boothGames.drawer.info.ageAutoHint');
 hint.classList.toggle('has-age', !!a);
 }
 function infoSectionsHtml(r, rid) {
 if (!infoEditing.has(rid)) {
 const apps = [r.contactApps?.wechat ? '💬 WeChat' : '', r.contactApps?.whatsapp ? '📱 WhatsApp' : ''].filter(Boolean).join(' · ');
-const interests = normalizeInterests(r.interests).map(i => `<span class="interest-chip">${escapeHtml(interestLabel(i))}</span>`).join('');
-return `<div class="info-bar"><span class="info-bar-title">🧾 Student record 學生紀錄</span>` +
-  `<button type="button" class="btn ghost small" data-info-edit>✏️ Edit 編輯</button></div>` +
-  `<div class="dw-section"><h4>🧒 Child 小朋友</h4>` +
-  dwRow('Name 姓名', escapeHtml(r.studentName || '')) +
-  dwRow('Grade 年級', `<span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(gradeLabel(r.grade))}</span>`) +
-  dwRow('School 學校', escapeHtml(r.school || '')) +
-  dwRow('Birthday 生日', escapeHtml(r.birthday ? fmtDate(r.birthday, false) : '')) +
-  dwRow('Age 年齡', r.ageYears != null ? `${r.ageYears}y ${r.ageMonths ?? 0}m · ${r.ageYears}歲` : '') +
+const interests = normalizeInterests(r.interests).map(i => `<span class="interest-chip">${escapeHtml(interestLabel(i, lang()))}</span>`).join('');
+return `<div class="info-bar"><span class="info-bar-title">${escapeHtml(t('boothGames.drawer.info.studentRecord'))}</span>` +
+  `<button type="button" class="btn ghost small" data-info-edit>${escapeHtml(t('boothGames.drawer.info.editBtn'))}</button></div>` +
+  `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.info.childSection'))}</h4>` +
+  dwRow(t('boothGames.drawer.info.nameLabel'), escapeHtml(r.studentName || '')) +
+  dwRow(t('boothGames.drawer.info.gradeLabel'), `<span class="grade-chip band-${gradeBand(r.grade)}">${escapeHtml(gradeLabel(r.grade, lang()))}</span>`) +
+  dwRow(t('boothGames.drawer.info.schoolLabel'), escapeHtml(r.school || '')) +
+  dwRow(t('boothGames.drawer.info.birthdayLabel'), escapeHtml(r.birthday ? fmtDate(r.birthday, false) : '')) +
+  dwRow(t('boothGames.drawer.info.ageLabel'), r.ageYears != null ? escapeHtml(t('boothGames.drawer.info.ageFull', { years: r.ageYears, months: r.ageMonths ?? 0 })) : '') +
   `</div>` +
-  `<div class="dw-section"><h4>📞 Contact 聯絡</h4>` +
-  dwRow('Phone 電話', r.parentPhone ? `<a href="tel:${escapeHtml(r.parentPhone)}">${escapeHtml(r.parentPhone)}</a>` : '') +
-  dwRow('Apps 聯絡方式', escapeHtml(apps)) +
-  dwRow('WeChat ID', escapeHtml(r.wechatId || '')) +
+  `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.info.contactSection'))}</h4>` +
+  dwRow(t('boothGames.drawer.info.phoneLabel'), r.parentPhone ? `<a href="tel:${escapeHtml(r.parentPhone)}">${escapeHtml(r.parentPhone)}</a>` : '') +
+  dwRow(t('boothGames.drawer.info.appsLabel'), escapeHtml(apps)) +
+  dwRow(t('boothGames.drawer.info.wechatIdLabel'), escapeHtml(r.wechatId || '')) +
   `</div>` +
-  `<div class="dw-section"><h4>📚 Kumon 公文式</h4>` +
-  dwRow('Current student', r.isCurrentStudent === 'yes' ? '✅ Yes 是' : '🌱 No 否') +
-  (r.isCurrentStudent === 'yes' ? dwRow('Center 教室', escapeHtml(r.currentCenter)) + dwRow('Subjects 科目', escapeHtml(r.currentSubjects)) : '') +
-  dwRow('Interested 興趣', `<div class="dw-chips">${interests || '—'}</div>`) +
+  `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.info.kumonSection'))}</h4>` +
+  dwRow(t('boothGames.drawer.info.currentStudentLabel'), escapeHtml(r.isCurrentStudent === 'yes' ? t('boothGames.drawer.info.yes') : t('boothGames.drawer.info.no'))) +
+  (r.isCurrentStudent === 'yes' ? dwRow(t('boothGames.drawer.info.centerLabel'), escapeHtml(r.currentCenter)) + dwRow(t('boothGames.drawer.info.subjectsLabel'), escapeHtml(r.currentSubjects)) : '') +
+  dwRow(t('boothGames.drawer.info.interestedLabel'), `<div class="dw-chips">${interests || '—'}</div>`) +
   `</div>`;
 }
 const v = infoVals(rid);
-const gradeOpts = '<option value="">Grade 年級…</option>' + GRADES.map(g => `<option value="${g}" ${g === v.grade ? 'selected' : ''}>${escapeHtml(gradeLabel(g))}</option>`).join('');
-const intChips = INTERESTS.map(o => `<button type="button" class="mr-chip${v.interests.includes(o.id) ? ' selected' : ''}" data-info-int="${o.id}" title="${escapeHtml(o.en)}">${escapeHtml(o.cn)}</button>`).join('');
-return `<div class="info-bar editing"><span class="info-bar-title">✏️ Editing 編輯中</span>` +
-  `<span class="draft-chip${infoDirty.has(rid) ? '' : ' hidden'}" data-info-dirty>● Unsaved 未儲存</span></div>` +
+const gradeOpts = `<option value="">${escapeHtml(t('boothGames.drawer.info.gradePlaceholder'))}</option>` + GRADES.map(g => `<option value="${g}" ${g === v.grade ? 'selected' : ''}>${escapeHtml(gradeLabel(g, lang()))}</option>`).join('');
+const intChips = INTERESTS.map(o => `<button type="button" class="mr-chip${v.interests.includes(o.id) ? ' selected' : ''}" data-info-int="${o.id}" title="${escapeHtml(isZh() ? o.en : o.cn)}">${escapeHtml(isZh() ? o.cn : o.en)}</button>`).join('');
+return `<div class="info-bar editing"><span class="info-bar-title">${escapeHtml(t('boothGames.drawer.info.editingTitle'))}</span>` +
+  `<span class="draft-chip${infoDirty.has(rid) ? '' : ' hidden'}" data-info-dirty>${escapeHtml(t('boothGames.drawer.info.unsavedChip'))}</span></div>` +
   `<div class="info-zone">` +
-  `<div class="dw-section"><h4>🧒 Child 小朋友</h4><div class="mr-grid inner">` +
-  `<div class="mr-field span2"><label>Student name 學生姓名 *</label><input type="text" data-info="studentName" maxlength="60" value="${escapeHtml(v.studentName)}"></div>` +
-  `<div class="mr-field"><label>Grade 年級 *</label><select data-info="grade">${gradeOpts}</select></div>` +
-  `<div class="mr-field"><label>Birthday 生日</label><input type="date" data-info="birthday" max="${localDateStr()}" value="${escapeHtml(v.birthday)}"><span class="mr-sub" data-info-age></span></div>` +
-  `<div class="mr-field span2"><label>School 學校</label><input type="text" data-info="school" maxlength="80" value="${escapeHtml(v.school)}"></div>` +
+  `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.info.childSection'))}</h4><div class="mr-grid inner">` +
+  `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.drawer.info.nameRequiredLabel'))}</label><input type="text" data-info="studentName" maxlength="60" value="${escapeHtml(v.studentName)}"></div>` +
+  `<div class="mr-field"><label>${escapeHtml(t('boothGames.drawer.info.gradeRequiredLabel'))}</label><select data-info="grade">${gradeOpts}</select></div>` +
+  `<div class="mr-field"><label>${escapeHtml(t('boothGames.drawer.info.birthdayLabel'))}</label><input type="date" data-info="birthday" max="${localDateStr()}" value="${escapeHtml(v.birthday)}"><span class="mr-sub" data-info-age></span></div>` +
+  `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.drawer.info.schoolLabel'))}</label><input type="text" data-info="school" maxlength="80" value="${escapeHtml(v.school)}"></div>` +
   `</div></div>` +
-  `<div class="dw-section"><h4>📞 Contact 聯絡</h4><div class="mr-grid inner">` +
-  `<div class="mr-field span2"><label>Parent phone 家長電話</label><input type="tel" data-info="parentPhone" maxlength="20" placeholder="6612 3456" value="${escapeHtml(v.parentPhone)}"></div>` +
-  `<div class="mr-field span2"><label>Contact apps 聯絡方式</label><div class="mr-chips">` +
-  `<button type="button" class="mr-chip${v.wechat ? ' selected' : ''}" data-info-app="wechat">💬 WeChat 微信</button>` +
-  `<button type="button" class="mr-chip${v.whatsapp ? ' selected' : ''}" data-info-app="whatsapp">📱 WhatsApp</button>` +
+  `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.info.contactSection'))}</h4><div class="mr-grid inner">` +
+  `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.drawer.info.phoneLabel'))}</label><input type="tel" data-info="parentPhone" maxlength="20" placeholder="${escapeHtml(t('boothGames.drawer.info.phonePlaceholder'))}" value="${escapeHtml(v.parentPhone)}"></div>` +
+  `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.drawer.info.contactAppsLabel'))}</label><div class="mr-chips">` +
+  `<button type="button" class="mr-chip${v.wechat ? ' selected' : ''}" data-info-app="wechat">${escapeHtml(t('boothGames.drawer.info.wechat'))}</button>` +
+  `<button type="button" class="mr-chip${v.whatsapp ? ' selected' : ''}" data-info-app="whatsapp">${escapeHtml(t('boothGames.drawer.info.whatsapp'))}</button>` +
   `</div></div>` +
-  `<div class="mr-field span2${v.wechat ? '' : ' hidden'}"><label>WeChat ID 微信號</label><input type="text" data-info="wechatId" maxlength="60" value="${escapeHtml(v.wechatId)}"></div>` +
+  `<div class="mr-field span2${v.wechat ? '' : ' hidden'}"><label>${escapeHtml(t('boothGames.drawer.info.wechatIdLabel'))}</label><input type="text" data-info="wechatId" maxlength="60" value="${escapeHtml(v.wechatId)}"></div>` +
   `</div></div>` +
-  `<div class="dw-section"><h4>📚 Kumon 公文式</h4><div class="mr-grid inner">` +
-  `<div class="mr-field span2"><label>Current Kumon student? 目前在讀公文式？</label><div class="mr-chips">` +
-  `<button type="button" class="mr-chip${v.current === 'yes' ? ' selected' : ''}" data-info-cur="yes">✅ Yes 是</button>` +
-  `<button type="button" class="mr-chip${v.current !== 'yes' ? ' selected' : ''}" data-info-cur="no">🌱 No 否</button>` +
+  `<div class="dw-section"><h4>${escapeHtml(t('boothGames.drawer.info.kumonSection'))}</h4><div class="mr-grid inner">` +
+  `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.drawer.info.currentQuestion'))}</label><div class="mr-chips">` +
+  `<button type="button" class="mr-chip${v.current === 'yes' ? ' selected' : ''}" data-info-cur="yes">${escapeHtml(t('boothGames.drawer.info.yes'))}</button>` +
+  `<button type="button" class="mr-chip${v.current !== 'yes' ? ' selected' : ''}" data-info-cur="no">${escapeHtml(t('boothGames.drawer.info.no'))}</button>` +
   `</div></div>` +
   `<div class="mr-field span2${v.current === 'yes' ? '' : ' hidden'}"><div class="mr-grid inner">` +
-  `<div class="mr-field"><label>Center 教室 *</label><input type="text" data-info="currentCenter" maxlength="60" value="${escapeHtml(v.currentCenter)}"></div>` +
-  `<div class="mr-field"><label>Subject(s) 科目 *</label><input type="text" data-info="currentSubjects" maxlength="60" value="${escapeHtml(v.currentSubjects)}"></div>` +
+  `<div class="mr-field"><label>${escapeHtml(t('boothGames.drawer.info.centerRequiredLabel'))}</label><input type="text" data-info="currentCenter" maxlength="60" value="${escapeHtml(v.currentCenter)}"></div>` +
+  `<div class="mr-field"><label>${escapeHtml(t('boothGames.drawer.info.subjectsRequiredLabel'))}</label><input type="text" data-info="currentSubjects" maxlength="60" value="${escapeHtml(v.currentSubjects)}"></div>` +
   `</div></div>` +
-  `<div class="mr-field span2"><label>Subjects of interest 想了解科目</label><div class="mr-chips">${intChips}</div></div>` +
+  `<div class="mr-field span2"><label>${escapeHtml(t('boothGames.drawer.info.interestsFieldLabel'))}</label><div class="mr-chips">${intChips}</div></div>` +
   `</div></div>` +
   `</div>` +
-  `<div class="res-save-bar info-save-bar"><span class="res-status">Changes apply on Save 按儲存才生效</span>` +
-  `<button type="button" class="btn ghost small" data-info-cancel>✖ Cancel 取消</button>` +
-  `<button type="button" class="btn primary small" data-info-save>💾 Save info 儲存資料</button></div>`;
+  `<div class="res-save-bar info-save-bar"><span class="res-status">${escapeHtml(t('boothGames.drawer.info.changesApplyHint'))}</span>` +
+  `<button type="button" class="btn ghost small" data-info-cancel>${escapeHtml(t('boothGames.drawer.info.cancelBtn'))}</button>` +
+  `<button type="button" class="btn primary small" data-info-save>${escapeHtml(t('boothGames.drawer.info.saveInfoBtn'))}</button></div>`;
 }
 function refreshInfo(rid) {
 const wrap = $('dwInfoWrap'); if (!wrap || !regs[rid]) return;
@@ -3930,7 +3981,7 @@ wrap.querySelector('[data-info-edit]')?.addEventListener('click', () => {
 wrap.querySelector('[data-info-cancel]')?.addEventListener('click', () => {
   infoDrop(rid);
   refreshInfo(rid);
-  showToast('✖ Changes discarded — nothing was saved 已放棄變更', 'info');
+  showToast(t('boothGames.drawer.info.discardedToast'), 'info');
 });
 wrap.querySelector('[data-info-save]')?.addEventListener('click', () => saveInfo(rid));
 wrap.querySelectorAll('[data-info]').forEach(inp => {
@@ -3976,16 +4027,16 @@ const name = String(v.studentName || '').trim();
 const grade = v.grade;
 const birth = String(v.birthday || '').trim();
 const phone = String(v.parentPhone || '').trim();
-if (!name) { mark('[data-info="studentName"]'); return showToast('Enter the student name 請填寫學生姓名', 'error'); }
-if (!grade) { mark('[data-info="grade"]'); return showToast('Choose the grade 請選擇年級', 'error'); }
-if (birth && !calcAge(birth)) { mark('[data-info="birthday"]'); return showToast('Birthday is not valid 出生日期無效', 'error'); }
-if (phone && !validPhone(phone)) { mark('[data-info="parentPhone"]'); return showToast('Phone number is not valid 電話號碼無效', 'error'); }
+if (!name) { mark('[data-info="studentName"]'); return showToast(t('boothGames.drawer.info.errName'), 'error'); }
+if (!grade) { mark('[data-info="grade"]'); return showToast(t('boothGames.drawer.info.errGrade'), 'error'); }
+if (birth && !calcAge(birth)) { mark('[data-info="birthday"]'); return showToast(t('boothGames.drawer.info.errBirthday'), 'error'); }
+if (phone && !validPhone(phone)) { mark('[data-info="parentPhone"]'); return showToast(t('boothGames.drawer.info.errPhone'), 'error'); }
 const current = v.current === 'yes' ? 'yes' : 'no';
 const center = String(v.currentCenter || '').trim();
 const subjects = String(v.currentSubjects || '').trim();
 if (current === 'yes') {
-  if (!center) { mark('[data-info="currentCenter"]'); return showToast('Enter the current center 請填寫教室', 'error'); }
-  if (!subjects) { mark('[data-info="currentSubjects"]'); return showToast('Enter the current subject(s) 請填寫科目', 'error'); }
+  if (!center) { mark('[data-info="currentCenter"]'); return showToast(t('boothGames.drawer.info.errCenter'), 'error'); }
+  if (!subjects) { mark('[data-info="currentSubjects"]'); return showToast(t('boothGames.drawer.info.errSubjects'), 'error'); }
 }
 const a = birth ? calcAge(birth) : null;
 const payload = {
@@ -4012,7 +4063,7 @@ renderAll();
 if (drawerRegId === rid) fillDrawer(rid);
 try {
   await update(ref(db, `boothEvents/${currentEventId}/registrations/${rid}`), payload);
-  showToast('💾 Student info saved 已儲存學生資料', 'success');
+  showToast(t('boothGames.drawer.info.savedToast'), 'success');
 } catch (err) {
   Object.assign(r, prev);
   infoEditing.add(rid);
@@ -4020,7 +4071,7 @@ try {
   infoDirty.add(rid);
   renderAll();
   if (drawerRegId === rid) fillDrawer(rid);
-  showToast(`Error: ${err.message}`, 'error');
+  showToast(errMsg(err), 'error');
 } finally { infoSaving = false; }
 }
 
@@ -4030,7 +4081,7 @@ try {
 // rank-1 finisher (ties included), per category.
 // ============================================
 function rtExportWinnersExcel() {
-if (typeof XLSX === 'undefined') return showToast('SheetJS (XLSX) not loaded', 'error');
+if (typeof XLSX === 'undefined') return showToast(t('boothGames.export.xlsxNotLoaded'), 'error');
 const data = rtBuildData();
 const anyMath = data.some(d => d.isMath);
 const winRows = [];
@@ -4042,53 +4093,53 @@ data.forEach(d => d.cats.forEach(c => {
     const r = it.r;
     const dts = Object.values(r.diagnosticTests || {}).filter(Boolean);
     const sentCount = dts.filter(x => x.transferredAt).length;
-    const dtSent = !dts.length ? '' : (sentCount === dts.length ? 'Yes' : sentCount ? 'Partial' : 'No');
+    const dtSent = !dts.length ? '' : (sentCount === dts.length ? t('boothGames.export.yes') : sentCount ? t('boothGames.export.partial') : t('boothGames.export.no'));
     const fu = (typeof fuVal === 'function') ? fuVal(it.rid) : { group:'none', enrolled:'no' };
     const apps = [r.contactApps?.wechat ? 'WeChat' : '', r.contactApps?.whatsapp ? 'WhatsApp' : ''].filter(Boolean).join(' / ');
-    const dtResults = dts.map(x => [x.subject, x.date, x.test, x.score, x.time, x.transferredAt ? 'sent' : 'pending'].filter(Boolean).join(' · ')).join(' ; ');
+    const dtResults = dts.map(x => [x.subject, x.date, x.test, x.score, x.time, x.transferredAt ? t('boothGames.export.dtSentVal') : t('boothGames.export.dtPendingVal')].filter(Boolean).join(' · ')).join(' ; ');
     const dtSubjects = [...new Set(dts.map(x => x.subject).filter(Boolean))].join('; ');
     const personal = {
-      'ID 編號':regIdLabel(r.seq),
-      'Student 學生':r.studentName || '',
-      'Grade 年級':r.grade || '',
-      'School 學校':r.school || '',
-      'Age 年齡':r.ageYears != null ? `${r.ageYears}y ${r.ageMonths ?? 0}m` : '',
-      'Birthday 生日':r.birthday || '',
-      'Phone 電話':r.parentPhone || '',
-      'Contact apps 聯絡':apps,
-      'WeChat ID':r.wechatId || '',
-      'Current 現讀':r.isCurrentStudent === 'yes' ? 'Yes' : 'No',
-      'Center 教室':r.currentCenter || '',
-      'Current subjects 科目':r.currentSubjects || '',
-      'Interested 興趣':normalizeInterests(r.interests).map(interestLabel).join('; ')
+      [t('boothGames.export.colId')]:regIdLabel(r.seq),
+      [t('boothGames.export.colStudent')]:r.studentName || '',
+      [t('boothGames.export.colGrade')]:r.grade || '',
+      [t('boothGames.export.colSchool')]:r.school || '',
+      [t('boothGames.export.colAge')]:r.ageYears != null ? t('boothGames.drawer.info.ageFull', { years: r.ageYears, months: r.ageMonths ?? 0 }) : '',
+      [t('boothGames.export.colBirthday')]:r.birthday || '',
+      [t('boothGames.export.colPhone')]:r.parentPhone || '',
+      [t('boothGames.export.colContactApps')]:apps,
+      [t('boothGames.export.colWeChatId')]:r.wechatId || '',
+      [t('boothGames.export.colCurrent')]:r.isCurrentStudent === 'yes' ? t('boothGames.export.yes') : t('boothGames.export.no'),
+      [t('boothGames.export.colCenter')]:r.currentCenter || '',
+      [t('boothGames.export.colCurrentSubjects')]:r.currentSubjects || '',
+      [t('boothGames.export.colInterested')]:normalizeInterests(r.interests).map(i => interestLabel(i, lang())).join('; ')
     };
     const dtBlock = {
-      'DT Completed 已完成DT':dts.length ? 'Yes' : 'No',
-      'DT Count 數目':dts.length,
-      'DT Subjects 科目':dtSubjects,
-      'DT Results 成績':dtResults,
-      'DT Sent 已傳送':dtSent,
-      'KC No. 平板編號':r.kcNo || ''
+      [t('boothGames.export.colDtCompleted')]:dts.length ? t('boothGames.export.yes') : t('boothGames.export.no'),
+      [t('boothGames.export.colDtCount')]:dts.length,
+      [t('boothGames.export.colDtSubjects')]:dtSubjects,
+      [t('boothGames.export.colDtResults')]:dtResults,
+      [t('boothGames.export.colDtSent')]:dtSent,
+      [t('boothGames.export.colKcNo')]:r.kcNo || ''
     };
     const tail = {
-      'Group 群組':fu.group,
-      'Enrolled 報讀':fu.enrolled,
-      'Booth remarks 攤位備註':r.remarks || '',
-      'Status 狀態':r.status || 'registered',
-      'Submitted 提交':r.submittedAt || ''
+      [t('boothGames.export.colGroup')]:fu.group,
+      [t('boothGames.export.colEnrolled')]:fu.enrolled,
+      [t('boothGames.export.colBoothRemarks')]:r.remarks || '',
+      [t('boothGames.export.colStatus')]:r.status || 'registered',
+      [t('boothGames.export.colSubmitted')]:r.submittedAt || ''
     };
     winRows.push({
-      'Game 遊戲':rtGameTitle(d),
-      'Category 組別':c.label,
-      'Rank 名次':1,
-      'Prize 獎品':prize,
+      [t('boothGames.export.colGame')]:rtGameTitle(d),
+      [t('boothGames.export.colCategory')]:c.label,
+      [t('boothGames.export.colRank')]:1,
+      [t('boothGames.export.colPrize')]:prize,
       ...personal,
-      'Time 時間':it.time || fmtTimeSec(it.sec),
-      'Seconds 秒':Math.round(it.sec * 1000) / 1000,
-      ...(anyMath ? { 'Score 分數':d.isMath ? (it.scoreNum ?? '') : '', 'Combined %':d.isMath ? Math.round(it.pct * 1000) / 10 : '' } : {}),
-      'Set 組':it.set || '',
-      'Attended 出席':it.attended ? 'Yes' : 'No',
-      'Game remarks 備註':it.remarks || '',
+      [t('boothGames.export.colTime')]:it.time || fmtTimeSec(it.sec),
+      [t('boothGames.export.colSeconds')]:Math.round(it.sec * 1000) / 1000,
+      ...(anyMath ? { [t('boothGames.export.colScore')]:d.isMath ? (it.scoreNum ?? '') : '', [t('boothGames.export.colCombined')]:d.isMath ? Math.round(it.pct * 1000) / 10 : '' } : {}),
+      [t('boothGames.export.colSet')]:it.set || '',
+      [t('boothGames.export.colAttended')]:it.attended ? t('boothGames.export.yes') : t('boothGames.export.no'),
+      [t('boothGames.export.colGameRemarks')]:it.remarks || '',
       ...dtBlock,
       ...tail
     });
@@ -4098,28 +4149,28 @@ data.forEach(d => d.cats.forEach(c => {
     agg.prizes.push(prize);
   });
 }));
-if (!winRows.length) return showToast('No winners yet — record results first 尚未有得獎者', 'error');
+if (!winRows.length) return showToast(t('boothGames.results.toasts.noWinnersExport'), 'error');
 const wb = XLSX.utils.book_new();
 const ws = XLSX.utils.json_to_sheet(winRows);
 ws['!cols'] = Object.keys(winRows[0]).map(k => ({
-  wch:/Remarks|Results|Interested|Prize|Game|Student|School|Center|subjects|Submitted/.test(k) ? 30
-    : /Category|Contact|Birthday|Time|Combined|DT Sent|DT Subjects/.test(k) ? 16 : 12
+  wch:/Remarks|Results|Interested|Prize|Game|Student|School|Center|subjects|Submitted|備註|成績|興趣|獎品|遊戲|學生|學校|教室|科目|提交/i.test(k) ? 30
+    : /Category|Contact|Birthday|Time|Combined|DT Sent|DT Subjects|組別|聯絡|生日|時間|綜合|傳送/i.test(k) ? 16 : 12
 }));
-XLSX.utils.book_append_sheet(wb, ws, 'Winners');
+XLSX.utils.book_append_sheet(wb, ws, t('boothGames.export.sheetWinners'));
 const stuRows = [...students.values()].map(a => ({
   ...a.personal,
-  'Wins 得獎':a.wins.join(' ; '),
-  'Prizes 獎品':[...new Set(a.prizes)].join(' ; '),
+  [t('boothGames.export.colWins')]:a.wins.join(' ; '),
+  [t('boothGames.export.colPrizes')]:[...new Set(a.prizes)].join(' ; '),
   ...a.dtBlock,
   ...a.tail
 }));
 const ws2 = XLSX.utils.json_to_sheet(stuRows);
 ws2['!cols'] = Object.keys(stuRows[0]).map(k => ({
-  wch:/Wins|Prizes|Remarks|Results|Interested|Student|School|Center|subjects|Submitted/.test(k) ? 34 : 14
+  wch:/Wins|Prizes|Remarks|Results|Interested|Student|School|Center|subjects|Submitted|得獎|獎品|備註|成績|興趣|學生|學校|教室|科目|提交/i.test(k) ? 34 : 14
 }));
-XLSX.utils.book_append_sheet(wb, ws2, 'Winner Students');
+XLSX.utils.book_append_sheet(wb, ws2, t('boothGames.export.sheetWinnerStudents'));
 XLSX.writeFile(wb, `BoothWinners_${slugify(config.title || config.titleCn || 'event')}_${localDateStr()}.xlsx`);
-showToast(`🥇 Exported ${winRows.length} winning result(s) · ${students.size} student(s) 已匯出得獎者`, 'success');
+showToast(t('boothGames.results.toasts.exportedWinners', { rows: winRows.length, students: students.size }), 'success');
 }
 (function rtBindWinners() {
 const btn = document.getElementById('rtWinnersBtn');

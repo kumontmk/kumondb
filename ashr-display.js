@@ -3,6 +3,13 @@ import { auth, db } from './auth.js';
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { mountStage, unlockAudio } from './ashr-stage.js';
+import { i18nReady, t as tCore, applyI18n } from './ashr-i18n.js';
+
+const t = (key, fallback) => {
+  const v = tCore(key);
+  return (v && v !== key) ? v : (fallback ?? key);
+};
+await i18nReady.catch(() => {});
 
 const params = new URLSearchParams(location.search);
 const eventId = params.get('e') || localStorage.getItem('ashr_eventId') || '2026';
@@ -11,6 +18,7 @@ const $ = id => document.getElementById(id);
 onAuthStateChanged(auth, (user) => {
   if (!user) { window.location.href = 'index.html'; return; }
 
+  applyI18n();
   const stage = mountStage($('stageHost'));
   stage.apply({ mode: 'backdrop' }); // start clean until first state arrives
 
@@ -38,7 +46,8 @@ onAuthStateChanged(auth, (user) => {
   $('soundBtn').addEventListener('click', () => {
     if (unlockAudio()) {
       const b = $('soundBtn');
-      b.textContent = '🔊 Sound on';
+      b.setAttribute('data-i18n', 'display.soundOn');
+      b.textContent = t('display.soundOn', '🔊 Sound on');
       b.classList.add('armed');
     }
   });

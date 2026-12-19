@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <meta name="theme-color" content="#87CEEB">
-  <title>Employees - Kumon DB</title>
+  <title data-i18n="emp.docTitle">Employees - Kumon DB</title>
   <link rel="stylesheet" href="employees.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14,16 +14,16 @@
 
   <header>
     <nav>
-      <a href="centers.html">← Centers</a>
+      <a href="centers.html" data-i18n="emp.backToCenters">← Centers</a>
     </nav>
-    <h1>👥 Employee Management</h1>
+    <h1 data-i18n="emp.pageTitle">👥 Employee Management</h1>
   </header>
 
   <div id="accessDenied" class="access-denied hidden">
     <div class="access-denied-content">
-      <h2>🔐 Access Restricted</h2>
-      <p>This page is only accessible to Administrators and Managers.</p>
-      <p>Please log in with an authorized account.</p>
+      <h2 data-i18n="emp.access.restrictedTitle">🔐 Access Restricted</h2>
+      <p data-i18n="emp.access.restrictedBody1">This page is only accessible to Administrators and Managers.</p>
+      <p data-i18n="emp.access.restrictedBody2">Please log in with an authorized account.</p>
     </div>
   </div>
 
@@ -31,23 +31,23 @@
 
     <!-- 📊 EXPORT BUTTON -->
     <div class="export-container">
-      <label>📊 Timeclock Export</label>
-      <button id="exportExcelBtn" class="primary">⬇ Export Excel</button>
+      <label data-i18n="emp.exportBar.label">📊 Timeclock Export</label>
+      <button id="exportExcelBtn" class="primary" data-i18n="emp.exportBar.btn">⬇ Export Excel</button>
     </div>
 
     <!-- Main Tabs -->
     <div class="tabs" role="tablist">
       <button class="tab-btn active" data-main-tab="employees">
-        👥 Employees <span id="employeesBadge" class="tab-badge hidden">0</span>
+        <span data-i18n="emp.tabs.employees">👥 Employees</span> <span id="employeesBadge" class="tab-badge hidden">0</span>
       </button>
       <button class="tab-btn" data-main-tab="verifications">
-        ✅ Verifications <span id="verificationsBadge" class="tab-badge hidden">0</span>
+        <span data-i18n="emp.tabs.verifications">✅ Verifications</span> <span id="verificationsBadge" class="tab-badge hidden">0</span>
       </button>
       <button class="tab-btn" data-main-tab="incomplete">
-        ⚠️ Incomplete <span id="incompleteBadge" class="tab-badge hidden">0</span>
+        <span data-i18n="emp.tabs.incomplete">⚠️ Incomplete</span> <span id="incompleteBadge" class="tab-badge hidden">0</span>
       </button>
       <button class="tab-btn" data-main-tab="permissions">
-        🔐 Permissions
+        <span data-i18n="emp.tabs.permissions">🔐 Permissions</span>
         <span id="permissionsTabBadge" class="tab-badge hidden">0</span>
       </button>
     </div>
@@ -55,24 +55,24 @@
     <!-- EMPLOYEES TAB -->
     <div id="main-tab-employees" class="tab-content active">
       <div class="controls">
-        <input type="text" id="searchEmployee" placeholder="🔍 Search by name, email, or position...">
-        <button id="addEmployeeBtn" class="primary">➕ Add Employee</button>
+        <input type="text" id="searchEmployee" data-i18n-placeholder="emp.list.searchPlaceholder" placeholder="🔍 Search by name, email, or position...">
+        <button id="addEmployeeBtn" class="primary" data-i18n="emp.list.addBtn">➕ Add Employee</button>
       </div>
 
       <div class="table-wrapper">
         <table id="employeeTable">
           <thead>
             <tr>
-              <th>English Name</th>
-              <th>Chinese Name</th>
-              <th>Email</th>
-              <th>Position</th>
-              <th>Terms</th>
-              <th>Actions</th>
+              <th data-i18n="emp.list.thEnglishName">English Name</th>
+              <th data-i18n="emp.list.thChineseName">Chinese Name</th>
+              <th data-i18n="emp.list.thEmail">Email</th>
+              <th data-i18n="emp.list.thPosition">Position</th>
+              <th data-i18n="emp.list.thTerms">Terms</th>
+              <th data-i18n="emp.list.thActions">Actions</th>
             </tr>
           </thead>
           <tbody id="employeeTableBody">
-            <tr><td colspan="6" class="empty-state">Loading employees...</td></tr>
+            <tr><td colspan="6" class="empty-state" data-i18n="emp.list.loading">Loading employees...</td></tr>
           </tbody>
         </table>
       </div>
@@ -80,20 +80,20 @@
 
     <!-- VERIFICATIONS TAB -->
     <div id="main-tab-verifications" class="tab-content">
-      <h3 style="margin-bottom:1rem;color:#4682B4;">Pending Account Verifications</h3>
+      <h3 style="margin-bottom:1rem;color:#4682B4;" data-i18n="emp.verifications.heading">Pending Account Verifications</h3>
       <div class="table-wrapper">
         <table>
           <thead>
             <tr>
-              <th>Email</th>
-              <th>English Name</th>
-              <th>Position</th>
-              <th>Date Registered</th>
-              <th>Actions</th>
+              <th data-i18n="emp.verifications.thEmail">Email</th>
+              <th data-i18n="emp.verifications.thEnglishName">English Name</th>
+              <th data-i18n="emp.verifications.thPosition">Position</th>
+              <th data-i18n="emp.verifications.thDateRegistered">Date Registered</th>
+              <th data-i18n="emp.verifications.thActions">Actions</th>
             </tr>
           </thead>
           <tbody id="verificationsTableBody">
-            <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+            <tr><td colspan="5" class="empty-state" data-i18n="emp.verifications.loading">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -101,26 +101,26 @@
 
     <!-- INCOMPLETE TAB -->
     <div id="main-tab-incomplete" class="tab-content">
-      <h3 style="margin-bottom:0.5rem;color:#4682B4;">⚠️ Incomplete Timecards & Verifications</h3>
-      <p style="color:#666;font-size:0.85rem;margin-bottom:1rem;">
+      <h3 style="margin-bottom:0.5rem;color:#4682B4;" data-i18n="emp.incomplete.heading">⚠️ Incomplete Timecards & Verifications</h3>
+      <p style="color:#666;font-size:0.85rem;margin-bottom:1rem;" data-i18n="emp.incomplete.subtitle">
         Shows all unpaired clock-in/out records and employee-submitted verification requests.
       </p>
       <div class="table-wrapper">
         <table id="incompleteTable">
           <thead>
             <tr>
-              <th>Employee</th>
-              <th>Position</th>
-              <th>Terms</th>
-              <th>Date</th>
-              <th>Center</th>
-              <th>Time Details</th>
-              <th>Status</th>
-              <th>Action</th>
+              <th data-i18n="emp.incomplete.thEmployee">Employee</th>
+              <th data-i18n="emp.incomplete.thPosition">Position</th>
+              <th data-i18n="emp.incomplete.thTerms">Terms</th>
+              <th data-i18n="emp.incomplete.thDate">Date</th>
+              <th data-i18n="emp.incomplete.thCenter">Center</th>
+              <th data-i18n="emp.incomplete.thTimeDetails">Time Details</th>
+              <th data-i18n="emp.incomplete.thStatus">Status</th>
+              <th data-i18n="emp.incomplete.thAction">Action</th>
             </tr>
           </thead>
           <tbody id="incompleteTableBody">
-            <tr><td colspan="8" class="empty-state">Loading incomplete records...</td></tr>
+            <tr><td colspan="8" class="empty-state" data-i18n="emp.incomplete.loading">Loading incomplete records...</td></tr>
           </tbody>
         </table>
       </div>
@@ -132,6 +132,7 @@
     <input
       type="text"
       id="permissionsSearch"
+      data-i18n-placeholder="emp.permissionsTab.searchPlaceholder"
       placeholder="🔍 Search name, email, role..."
     >
 
@@ -141,24 +142,24 @@
 
     <label class="perm-filter-toggle">
       <input type="checkbox" id="permissionsOnlyChanged">
-      Only changed
+      <span data-i18n="emp.permissionsTab.onlyChanged">Only changed</span>
     </label>
 
-    <button id="permissionsRefreshBtn" class="secondary" type="button">
+    <button id="permissionsRefreshBtn" class="secondary" type="button" data-i18n="emp.permissionsTab.btnRefresh">
       ↻ Refresh
     </button>
   </div>
 
   <div class="permissions-quick-actions">
-    <button id="permGrantAllVisible" class="secondary" type="button">
+    <button id="permGrantAllVisible" class="secondary" type="button" data-i18n="emp.permissionsTab.btnGrantAllVisible">
       ✅ Grant all visible pages
     </button>
 
-    <button id="permClearAllVisible" class="danger" type="button">
+    <button id="permClearAllVisible" class="danger" type="button" data-i18n="emp.permissionsTab.btnClearAllVisible">
       🧹 Clear all visible pages
     </button>
 
-    <span class="permissions-note">
+    <span class="permissions-note" data-i18n="emp.permissionsTab.tip">
       Tip: use the header checkboxes to toggle a whole column for visible employees.
     </span>
   </div>
@@ -168,21 +169,21 @@
       <thead id="permissionsThead"></thead>
       <tbody id="permissionsTableBody">
         <tr>
-          <td class="empty-state">Loading permissions...</td>
+          <td class="empty-state" data-i18n="emp.permissionsTab.loading">Loading permissions...</td>
         </tr>
       </tbody>
     </table>
   </div>
 
   <div id="permissionsSaveBar" class="permissions-save-bar">
-    <div id="permissionsChangeSummary">No unsaved changes</div>
+    <div id="permissionsChangeSummary" data-i18n="emp.permissionsTab.noUnsaved">No unsaved changes</div>
 
     <div class="permissions-save-actions">
-      <button id="permissionsResetBtn" class="secondary" type="button">
+      <button id="permissionsResetBtn" class="secondary" type="button" data-i18n="emp.permissionsTab.btnReset">
         ↩ Reset changes
       </button>
 
-      <button id="permissionsSaveBtn" class="primary" type="button" disabled>
+      <button id="permissionsSaveBtn" class="primary" type="button" disabled data-i18n="emp.permissionsTab.btnSave">
         💾 Save Permissions
       </button>
     </div>
@@ -193,13 +194,13 @@
   <div id="employeeModal" class="modal hidden">
     <div class="modal-content wide">
       <button class="close-btn" id="closeModal">&times;</button>
-      <h2 id="modalTitle" style="color:#4682B4;margin-bottom:1rem;font-size:1.2rem;">Add Employee</h2>
+      <h2 id="modalTitle" style="color:#4682B4;margin-bottom:1rem;font-size:1.2rem;" data-i18n="emp.modal.titleAdd">Add Employee</h2>
 
       <div class="tabs">
-        <button class="tab-btn active" data-tab="details">📋 Details & QR</button>
-        <button class="tab-btn" data-tab="timeclock">⏰ Timeclock</button>
-        <button class="tab-btn" data-tab="permissions">🔒 Permissions</button>
-        <button class="tab-btn" data-tab="leave">🏖️ Leave</button>
+        <button class="tab-btn active" data-tab="details" data-i18n="emp.modal.tabDetails">📋 Details & QR</button>
+        <button class="tab-btn" data-tab="timeclock" data-i18n="emp.modal.tabTimeclock">⏰ Timeclock</button>
+        <button class="tab-btn" data-tab="permissions" data-i18n="emp.modal.tabPermissions">🔒 Permissions</button>
+        <button class="tab-btn" data-tab="leave" data-i18n="emp.modal.tabLeave">🏖️ Leave</button>
       </div>
 
       <!-- DETAILS TAB -->
@@ -209,57 +210,57 @@
 
           <div class="form-grid">
             <div>
-              <label for="empEnglish">English Name *</label>
+              <label for="empEnglish" data-i18n="emp.modal.lblEnglishName">English Name *</label>
               <input type="text" id="empEnglish" required>
             </div>
             <div>
-              <label for="empChinese">Chinese Name</label>
+              <label for="empChinese" data-i18n="emp.modal.lblChineseName">Chinese Name</label>
               <input type="text" id="empChinese">
             </div>
             <div>
-              <label for="empEmail">Email Address *</label>
+              <label for="empEmail" data-i18n="emp.modal.lblEmail">Email Address *</label>
               <input type="email" id="empEmail" required>
             </div>
             <div>
-              <label for="empNationality">Nationality *</label>
+              <label for="empNationality" data-i18n="emp.modal.lblNationality">Nationality *</label>
               <select id="empNationality" required>
-                <option value="">Select...</option>
-                <option value="Filipino">Filipino</option>
-                <option value="Chinese">Chinese</option>
-                <option value="Portuguese">Portuguese</option>
-                <option value="Others">Others</option>
+                <option value="" data-i18n="emp.nationality.select">Select...</option>
+                <option value="Filipino" data-i18n="emp.nationality.filipino">Filipino</option>
+                <option value="Chinese" data-i18n="emp.nationality.chinese">Chinese</option>
+                <option value="Portuguese" data-i18n="emp.nationality.portuguese">Portuguese</option>
+                <option value="Others" data-i18n="emp.nationality.others">Others</option>
               </select>
-              <input type="text" id="empNationalityOther" class="other-input" placeholder="Specify nationality">
+              <input type="text" id="empNationalityOther" class="other-input" data-i18n-placeholder="emp.nationality.specifyPlaceholder" placeholder="Specify nationality">
             </div>
             <div>
-              <label for="empDate">Employment Date *</label>
+              <label for="empDate" data-i18n="emp.modal.lblEmpDate">Employment Date *</label>
               <input type="date" id="empDate" required>
             </div>
             <div>
-              <label for="empTerms">Employment Terms *</label>
+              <label for="empTerms" data-i18n="emp.modal.lblTerms">Employment Terms *</label>
               <select id="empTerms" required>
-                <option value="Full-time">Full-time</option>
-                <option value="Part-time">Part-time</option>
+                <option value="Full-time" data-i18n="emp.terms.fullTime">Full-time</option>
+                <option value="Part-time" data-i18n="emp.terms.partTime">Part-time</option>
               </select>
             </div>
             <div id="passwordFieldContainer">
-              <label for="empPassword">Initial Password</label>
+              <label for="empPassword" data-i18n="emp.modal.lblInitPassword">Initial Password</label>
               <input type="text" id="empPassword" value="Kumon123">
             </div>
           </div>
 
           <div class="form-grid">
             <div style="grid-column: 1 / -1;">
-              <label>Positions *</label>
+              <label data-i18n="emp.modal.lblPositions">Positions *</label>
               <div class="checkbox-group" id="empPositionsGroup">
-                <label><input type="checkbox" value="English Teacher"> English Teacher</label>
-                <label><input type="checkbox" value="Math Teacher"> Math Teacher</label>
-                <label><input type="checkbox" value="Chinese Teacher"> Chinese Teacher</label>
-                <label><input type="checkbox" value="Tutorial Teacher"> Tutorial Teacher</label>
-                <label><input type="checkbox" value="Admin"> Admin</label>
-                <label><input type="checkbox" value="Manager"> Manager</label>
-                <label><input type="checkbox" value="Master Admin"> Master Admin</label>
-                <label><input type="checkbox" value="Custodian"> Custodian</label>
+                <label><input type="checkbox" value="English Teacher"> <span data-i18n="emp.roles.English Teacher">English Teacher</span></label>
+                <label><input type="checkbox" value="Math Teacher"> <span data-i18n="emp.roles.Math Teacher">Math Teacher</span></label>
+                <label><input type="checkbox" value="Chinese Teacher"> <span data-i18n="emp.roles.Chinese Teacher">Chinese Teacher</span></label>
+                <label><input type="checkbox" value="Tutorial Teacher"> <span data-i18n="emp.roles.Tutorial Teacher">Tutorial Teacher</span></label>
+                <label><input type="checkbox" value="Admin"> <span data-i18n="emp.roles.Admin">Admin</span></label>
+                <label><input type="checkbox" value="Manager"> <span data-i18n="emp.roles.Manager">Manager</span></label>
+                <label><input type="checkbox" value="Master Admin"> <span data-i18n="emp.roles.Master Admin">Master Admin</span></label>
+                <label><input type="checkbox" value="Custodian"> <span data-i18n="emp.roles.Custodian">Custodian</span></label>
               </div>
             </div>
           </div>
@@ -267,100 +268,100 @@
         <!-- ============ 📄 RESIDENCY / EMPLOYER / WORKER DETAILS ============ -->
         <div id="contractExpiryBanner" style="display:none;"></div>
 
-        <h4 class="contract-section-header">🪪 Residency Status</h4>
+        <h4 class="contract-section-header" data-i18n="emp.modal.secResidency">🪪 Residency Status</h4>
         <div class="form-grid">
           <div>
-            <label for="empResidencyStatus">Residency Status *</label>
+            <label for="empResidencyStatus" data-i18n="emp.modal.lblResidency">Residency Status *</label>
             <select id="empResidencyStatus">
-              <option value="">Select...</option>
-              <option value="Resident">Resident</option>
-              <option value="Non-Resident">Non-Resident</option>
+              <option value="" data-i18n="emp.residency.select">Select...</option>
+              <option value="Resident" data-i18n="emp.residency.resident">Resident</option>
+              <option value="Non-Resident" data-i18n="emp.residency.nonResident">Non-Resident</option>
             </select>
           </div>
         </div>
 
-        <h4 class="contract-section-header">🏢 Employer's Information</h4>
+        <h4 class="contract-section-header" data-i18n="emp.modal.secEmployer">🏢 Employer's Information</h4>
         <div class="form-grid">
           <div>
-            <label for="empEmployerName">Employer Name</label>
-            <select id="empEmployerName"><option value="">Select center...</option></select>
+            <label for="empEmployerName" data-i18n="emp.modal.lblEmployerName">Employer Name</label>
+            <select id="empEmployerName"><option value="" data-i18n="emp.modal.selectCenter">Select center...</option></select>
           </div>
           <div>
-            <label for="empEmployerContactNo">Contact No.</label>
-            <input type="tel" id="empEmployerContactNo" placeholder="e.g. 28XX XXXX">
+            <label for="empEmployerContactNo" data-i18n="emp.modal.lblEmployerContact">Contact No.</label>
+            <input type="tel" id="empEmployerContactNo" data-i18n-placeholder="emp.modal.phEmployerContact" placeholder="e.g. 28XX XXXX">
           </div>
           <div style="grid-column:1/-1;">
-            <label for="empEmployerAddress">Office Address (auto-filled from center)</label>
-            <textarea id="empEmployerAddress" rows="3" placeholder="Select a center to auto-fill the address"></textarea>
+            <label for="empEmployerAddress" data-i18n="emp.modal.lblEmployerAddress">Office Address (auto-filled from center)</label>
+            <textarea id="empEmployerAddress" rows="3" data-i18n-placeholder="emp.modal.phEmployerAddress" placeholder="Select a center to auto-fill the address"></textarea>
           </div>
         </div>
 
-        <h4 class="contract-section-header">👤 Worker &amp; Contract Information</h4>
+        <h4 class="contract-section-header" data-i18n="emp.modal.secWorker">👤 Worker &amp; Contract Information</h4>
         <div class="form-grid">
           <div>
-            <label for="empIdentityDocType">Type of Identity Document</label>
+            <label for="empIdentityDocType" data-i18n="emp.modal.lblIdDocType">Type of Identity Document</label>
             <select id="empIdentityDocType">
-              <option value="">Select...</option>
-              <option>Non-Resident Worker's Identification Card</option>
-              <option>Passport</option>
-              <option>Others</option>
+              <option value="" data-i18n="emp.idDoc.select">Select...</option>
+              <option value="Non-Resident Worker's Identification Card" data-i18n="emp.idDoc.nonResidentCard">Non-Resident Worker's Identification Card</option>
+              <option value="Passport" data-i18n="emp.idDoc.passport">Passport</option>
+              <option value="Others" data-i18n="emp.idDoc.others">Others</option>
             </select>
           </div>
           <div>
-            <label for="empIdentityDocNo">No. of Identity Document</label>
-            <input type="text" id="empIdentityDocNo" placeholder="Document number">
+            <label for="empIdentityDocNo" data-i18n="emp.modal.lblIdDocNo">No. of Identity Document</label>
+            <input type="text" id="empIdentityDocNo" data-i18n-placeholder="emp.modal.phIdDocNo" placeholder="Document number">
           </div>
           <div>
-            <label for="empIdentityDocIssueDate">Date of Issue</label>
+            <label for="empIdentityDocIssueDate" data-i18n="emp.modal.lblIdDocIssue">Date of Issue</label>
             <input type="date" id="empIdentityDocIssueDate">
           </div>
 
           <div>
-            <label for="empSsfNo">Social Security Fund Beneficiary No.</label>
-            <input type="text" id="empSsfNo" placeholder="e.g. 1234567890">
+            <label for="empSsfNo" data-i18n="emp.modal.lblSsfNo">Social Security Fund Beneficiary No.</label>
+            <input type="text" id="empSsfNo" data-i18n-placeholder="emp.modal.phSsfNo" placeholder="e.g. 1234567890">
           </div>
           <div>
-            <label for="empTaxpayerNo">Taxpayer No.</label>
-            <input type="text" id="empTaxpayerNo" placeholder="e.g. 12345678">
+            <label for="empTaxpayerNo" data-i18n="emp.modal.lblTaxpayerNo">Taxpayer No.</label>
+            <input type="text" id="empTaxpayerNo" data-i18n-placeholder="emp.modal.phTaxpayerNo" placeholder="e.g. 12345678">
           </div>
 
           <!-- ⬇️ BELOW 3 FIELDS: VISIBLE ONLY FOR NON-RESIDENT WORKERS -->
           <div id="contractTypeGroup" style="display:none;">
-            <label for="empContractType">Contract Type *</label>
+            <label for="empContractType" data-i18n="emp.modal.lblContractType">Contract Type *</label>
             <select id="empContractType">
-              <option value="">Select...</option>
-              <option value="1 Year">1 Year</option>
-              <option value="2 Years">2 Years</option>
+              <option value="" data-i18n="emp.contractType.select">Select...</option>
+              <option value="1 Year" data-i18n="emp.contractType.oneYear">1 Year</option>
+              <option value="2 Years" data-i18n="emp.contractType.twoYears">2 Years</option>
             </select>
           </div>
           <div id="contractStartGroup" style="display:none;">
-            <label for="empContractStartDate">Contract Start Date *</label>
+            <label for="empContractStartDate" data-i18n="emp.modal.lblContractStart">Contract Start Date *</label>
             <input type="date" id="empContractStartDate">
           </div>
           <div id="contractExpirationGroup" style="display:none;">
-            <label for="empContractExpirationDate">Contract Expiration Date *</label>
+            <label for="empContractExpirationDate" data-i18n="emp.modal.lblContractExp">Contract Expiration Date *</label>
             <input type="date" id="empContractExpirationDate">
           </div>
 
           <div>
-            <label for="empEmergencyContactName">Emergency Contact Name</label>
-            <input type="text" id="empEmergencyContactName" placeholder="Contact person">
+            <label for="empEmergencyContactName" data-i18n="emp.modal.lblEmergencyName">Emergency Contact Name</label>
+            <input type="text" id="empEmergencyContactName" data-i18n-placeholder="emp.modal.phEmergencyName" placeholder="Contact person">
           </div>
           <div>
-            <label for="empEmergencyContactNumber">Emergency Contact Number</label>
-            <input type="tel" id="empEmergencyContactNumber" placeholder="Phone number">
+            <label for="empEmergencyContactNumber" data-i18n="emp.modal.lblEmergencyPhone">Emergency Contact Number</label>
+            <input type="tel" id="empEmergencyContactNumber" data-i18n-placeholder="emp.modal.phEmergencyPhone" placeholder="Phone number">
           </div>
           <div style="grid-column:1/-1;">
-            <label for="empWorkerAddress">Worker's Address</label>
-            <textarea id="empWorkerAddress" rows="2" placeholder="Employee home address"></textarea>
+            <label for="empWorkerAddress" data-i18n="emp.modal.lblWorkerAddress">Worker's Address</label>
+            <textarea id="empWorkerAddress" rows="2" data-i18n-placeholder="emp.modal.phWorkerAddress" placeholder="Employee home address"></textarea>
           </div>
         </div>
         <!-- ============ END NEW SECTION ============ -->
 
           <div id="qrContainer">
-            <h4 style="color:#4682B4;margin-bottom:0.75rem;">📱 QR Code</h4>
+            <h4 style="color:#4682B4;margin-bottom:0.75rem;" data-i18n="emp.modal.qrTitle">📱 QR Code</h4>
             <img id="empQrImg" alt="QR Code" style="max-width:180px;margin:0 auto;display:block;">
-            <button type="button" id="downloadQrBtn" class="secondary" style="margin-top:0.75rem;">
+            <button type="button" id="downloadQrBtn" class="secondary" style="margin-top:0.75rem;" data-i18n="emp.modal.btnDownloadQr">
               ⬇ Download QR Code
             </button>
           </div>
@@ -369,18 +370,18 @@
 
       <!-- TIMECLOCK TAB -->
       <div id="tab-timeclock" class="tab-content">
-        <p style="color:#666;font-size:0.85rem;margin-bottom:0.75rem;">
+        <p style="color:#666;font-size:0.85rem;margin-bottom:0.75rem;" data-i18n="emp.timeclock.intro">
           Edit time in/out records manually. Changes apply immediately.
         </p>
         <div class="controls" style="margin-bottom:0.75rem;">
-          <input type="date" id="timeclockDateFilter" placeholder="Filter by date">
-          <button id="clearTimeclockFilter" class="secondary">Show All</button>
+          <input type="date" id="timeclockDateFilter" data-i18n-placeholder="emp.timeclock.filterPlaceholder" placeholder="Filter by date">
+          <button id="clearTimeclockFilter" class="secondary" data-i18n="emp.timeclock.showAll">Show All</button>
         </div>
         <div class="table-wrapper" style="max-height:60vh;">
           <table id="timeclockTable">
             <thead id="timeclockThead"></thead>
             <tbody id="timeclockHistoryBody">
-              <tr><td colspan="9" class="empty-state">No records found</td></tr>
+              <tr><td colspan="9" class="empty-state" data-i18n="emp.timeclock.noRecords">No records found</td></tr>
             </tbody>
           </table>
         </div>
@@ -388,59 +389,59 @@
 
       <!-- PERMISSIONS TAB -->
       <div id="tab-permissions" class="tab-content">
-        <p style="color:#666;font-size:0.85rem;margin-bottom:0.75rem;">
+        <p style="color:#666;font-size:0.85rem;margin-bottom:0.75rem;" data-i18n="emp.permModal.intro">
           Configure access rights for this employee.
         </p>
 
-        <h4>🏢 Center Access</h4>
+        <h4 data-i18n="emp.permModal.centerAccess">🏢 Center Access</h4>
         <div class="form-grid" id="centerPermissions"></div>
 
-        <h4>📊 Dashboard Cards Access</h4>
+        <h4 data-i18n="emp.permModal.dashboardAccess">📊 Dashboard Cards Access</h4>
           <div class="form-grid" id="dashboardPermissions">
-            <label><input type="checkbox" value="studentManagement"> Student Management</label>
-            <label><input type="checkbox" value="newStudent"> New Student</label>
-            <label><input type="checkbox" value="studentList"> Student List</label>
-            <label><input type="checkbox" value="editStudentDetails"> Edit Student Details</label>
-            <label><input type="checkbox" value="changeClasses">Change Classes</label>
-            <label><input type="checkbox" value="timetable"> Timetable</label>
-            <label><input type="checkbox" value="monthlyReports"> Monthly Reports</label>
-            <label><input type="checkbox" value="progressCharts"> Progress Charts</label>
-            <label><input type="checkbox" value="attendance"> Attendance</label>
-            <label><input type="checkbox" value="followUps"> Follow Ups</label>
-            <label><input type="checkbox" value="dropBook"> Drop Book</label>
-            <label><input type="checkbox" value="bulletin"> Centre Bulletin</label>
-            <label><input type="checkbox" value="labelEditor"> Label Editor</label>
+            <label><input type="checkbox" value="studentManagement"> <span data-i18n="emp.pages.studentManagement">Student Management</span></label>
+            <label><input type="checkbox" value="newStudent"> <span data-i18n="emp.pages.newStudent">New Student</span></label>
+            <label><input type="checkbox" value="studentList"> <span data-i18n="emp.pages.studentList">Student List</span></label>
+            <label><input type="checkbox" value="editStudentDetails"> <span data-i18n="emp.pages.editStudentDetails">Edit Student Details</span></label>
+            <label><input type="checkbox" value="changeClasses"> <span data-i18n="emp.pages.changeClasses">Change Classes</span></label>
+            <label><input type="checkbox" value="timetable"> <span data-i18n="emp.pages.timetable">Timetable</span></label>
+            <label><input type="checkbox" value="monthlyReports"> <span data-i18n="emp.pages.monthlyReports">Monthly Reports</span></label>
+            <label><input type="checkbox" value="progressCharts"> <span data-i18n="emp.pages.progressCharts">Progress Charts</span></label>
+            <label><input type="checkbox" value="attendance"> <span data-i18n="emp.pages.attendance">Attendance</span></label>
+            <label><input type="checkbox" value="followUps"> <span data-i18n="emp.pages.followUps">Follow Ups</span></label>
+            <label><input type="checkbox" value="dropBook"> <span data-i18n="emp.pages.dropBook">Drop Book</span></label>
+            <label><input type="checkbox" value="bulletin"> <span data-i18n="emp.pages.bulletin">Centre Bulletin</span></label>
+            <label><input type="checkbox" value="labelEditor"> <span data-i18n="emp.pages.labelEditor">Label Editor</span></label>
           </div>
-        <div id="permissionsLockedMsg" style="display:none;">
+        <div id="permissionsLockedMsg" style="display:none;" data-i18n="emp.permModal.lockedMsg">
           🔒 Only kumonchamps@gmail.com can edit permissions.
         </div>
       </div>
 
       <!-- LEAVE TAB -->
       <div id="tab-leave" class="tab-content">
-        <p style="color:#666;font-size:0.85rem;margin-bottom:1rem;">
+        <p style="color:#666;font-size:0.85rem;margin-bottom:1rem;" data-i18n="emp.leave.intro">
           Manage leave credits for this employee.
         </p>
 
         <div id="fullTimeLeaveSection">
           <div class="leave-credit-card">
             <div class="leave-header">
-              <span class="leave-type">📅 Annual Leave</span>
-              <button type="button" class="edit-entitled-btn secondary" data-leave-type="annual" style="padding:0.4rem 0.8rem;font-size:0.85rem;">
+              <span class="leave-type" data-i18n="emp.leave.annualTitle">📅 Annual Leave</span>
+              <button type="button" class="edit-entitled-btn secondary" data-leave-type="annual" style="padding:0.4rem 0.8rem;font-size:0.85rem;" data-i18n="emp.leave.btnEdit">
                 ✏️ Edit
               </button>
             </div>
             <div class="leave-stats-grid">
               <div class="stat-item">
-                <label>Entitled</label>
+                <label data-i18n="emp.leave.entitled">Entitled</label>
                 <div class="stat-value" id="annualEntitled">0</div>
               </div>
               <div class="stat-item">
-                <label>Used</label>
+                <label data-i18n="emp.leave.used">Used</label>
                 <div class="stat-value" id="annualUsed">0</div>
               </div>
               <div class="stat-item">
-                <label>Balance</label>
+                <label data-i18n="emp.leave.balance">Balance</label>
                 <div class="stat-value" id="annualBalance">0</div>
               </div>
             </div>
@@ -448,22 +449,22 @@
 
           <div class="leave-credit-card">
             <div class="leave-header">
-              <span class="leave-type">🏥 Sick Leave</span>
-              <button type="button" class="edit-entitled-btn secondary" data-leave-type="sick" style="padding:0.4rem 0.8rem;font-size:0.85rem;">
+              <span class="leave-type" data-i18n="emp.leave.sickTitle">🏥 Sick Leave</span>
+              <button type="button" class="edit-entitled-btn secondary" data-leave-type="sick" style="padding:0.4rem 0.8rem;font-size:0.85rem;" data-i18n="emp.leave.btnEdit">
                 ✏️ Edit
               </button>
             </div>
             <div class="leave-stats-grid">
               <div class="stat-item">
-                <label>Entitled</label>
+                <label data-i18n="emp.leave.entitled">Entitled</label>
                 <div class="stat-value" id="sickEntitled">0</div>
               </div>
               <div class="stat-item">
-                <label>Used</label>
+                <label data-i18n="emp.leave.used">Used</label>
                 <div class="stat-value" id="sickUsed">0</div>
               </div>
               <div class="stat-item">
-                <label>Balance</label>
+                <label data-i18n="emp.leave.balance">Balance</label>
                 <div class="stat-value" id="sickBalance">0</div>
               </div>
             </div>
@@ -473,15 +474,15 @@
         <div id="partTimeLeaveSection" style="display:none;">
           <div class="leave-credit-card">
             <div class="leave-header">
-              <span class="leave-type">⏱️ Time Off Credits</span>
+              <span class="leave-type" data-i18n="emp.leave.timeOffTitle">⏱️ Time Off Credits</span>
             </div>
             <div class="leave-stats-grid" style="grid-template-columns:1fr;">
               <div class="stat-item">
-                <label>Used Credits</label>
+                <label data-i18n="emp.leave.usedCredits">Used Credits</label>
                 <div class="stat-value" id="partTimeUsed">0</div>
               </div>
             </div>
-            <p style="margin-top:0.75rem;color:#666;font-size:0.85rem;text-align:center;">
+            <p style="margin-top:0.75rem;color:#666;font-size:0.85rem;text-align:center;" data-i18n="emp.leave.partTimeNote">
               Part-time employees do not have leave entitlement. Time off is tracked separately.
             </p>
           </div>
@@ -489,24 +490,24 @@
 
         <div class="form-grid" style="margin-top:1rem;">
           <div>
-            <label for="empAnnualLeave">Annual Leave Entitled</label>
+            <label for="empAnnualLeave" data-i18n="emp.leave.lblAnnualEntitled">Annual Leave Entitled</label>
             <input type="number" id="empAnnualLeave" min="0">
           </div>
           <div>
-            <label for="empSickLeave">Sick Leave Entitled</label>
+            <label for="empSickLeave" data-i18n="emp.leave.lblSickEntitled">Sick Leave Entitled</label>
             <input type="number" id="empSickLeave" min="0">
           </div>
           <div>
-            <label for="empTimeOff">Time Off Credits</label>
+            <label for="empTimeOff" data-i18n="emp.leave.lblTimeOff">Time Off Credits</label>
             <input type="number" id="empTimeOff" min="0">
           </div>
         </div>
       </div>
 
       <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
-        <button type="button" id="editModeBtn" class="primary" style="display:none;">✏️ Edit Employee</button>
-        <button type="button" id="cancelModal" class="secondary" style="flex:1;min-width:120px;">Cancel</button>
-        <button type="button" id="saveEmployee" class="primary" style="flex:1;min-width:120px;">💾 Save Employee</button>
+        <button type="button" id="editModeBtn" class="primary" style="display:none;" data-i18n="emp.modal.btnEditEmployee">✏️ Edit Employee</button>
+        <button type="button" id="cancelModal" class="secondary" style="flex:1;min-width:120px;" data-i18n="emp.modal.btnCancel">Cancel</button>
+        <button type="button" id="saveEmployee" class="primary" style="flex:1;min-width:120px;" data-i18n="emp.modal.btnSaveEmployee">💾 Save Employee</button>
       </div>
     </div>
   </div>
@@ -515,81 +516,81 @@
 <div id="exportModal" class="modal export-modal" style="display:none;">
   <div class="modal-content export-modal-content">
     <span class="close-btn" id="closeExportModal">&times;</span>
-    <h3 class="export-title">📤 Export Timeclock Records</h3>
-    <p class="export-subtitle">Choose a period and customize what's included in the Excel file.</p>
+    <h3 class="export-title" data-i18n="emp.exportModal.title">📤 Export Timeclock Records</h3>
+    <p class="export-subtitle" data-i18n="emp.exportModal.subtitle">Choose a period and customize what's included in the Excel file.</p>
 
     <!-- 1. PERIOD -->
     <div class="export-section">
-      <div class="export-section-title">📅 Period</div>
+      <div class="export-section-title" data-i18n="emp.exportModal.secPeriod">📅 Period</div>
       <div class="segmented-control" id="exportModeSwitch">
         <label class="segmented-option">
           <input type="radio" name="exportMode" id="exportModeMonth" value="month" checked>
-          <span>🗓️ Month</span>
+          <span data-i18n="emp.exportModal.modeMonth">🗓️ Month</span>
         </label>
         <label class="segmented-option">
           <input type="radio" name="exportMode" id="exportModeRange" value="range">
-          <span>📆 Date Range</span>
+          <span data-i18n="emp.exportModal.modeRange">📆 Date Range</span>
         </label>
         <div class="segmented-thumb"></div>
       </div>
 
       <div class="export-field active" id="exportMonthField">
-        <label for="exportModalMonthPicker" class="mini-label">Select Month</label>
+        <label for="exportModalMonthPicker" class="mini-label" data-i18n="emp.exportModal.lblSelectMonth">Select Month</label>
         <input type="month" id="exportModalMonthPicker">
       </div>
       <div class="export-field" id="exportDateRangeField">
         <div class="range-grid">
           <div>
-            <label for="exportStartDate" class="mini-label">Start Date</label>
+            <label for="exportStartDate" class="mini-label" data-i18n="emp.exportModal.lblStartDate">Start Date</label>
             <input type="date" id="exportStartDate">
           </div>
           <div>
-            <label for="exportEndDate" class="mini-label">End Date</label>
+            <label for="exportEndDate" class="mini-label" data-i18n="emp.exportModal.lblEndDate">End Date</label>
             <input type="date" id="exportEndDate">
           </div>
         </div>
         <div class="preset-chips">
-          <button type="button" class="chip" data-preset="today">Today</button>
-          <button type="button" class="chip" data-preset="week">This Week</button>
-          <button type="button" class="chip" data-preset="last30">Last 30 Days</button>
-          <button type="button" class="chip" data-preset="thisMonth">This Month</button>
-          <button type="button" class="chip" data-preset="lastMonth">Last Month</button>
+          <button type="button" class="chip" data-preset="today" data-i18n="emp.exportModal.presetToday">Today</button>
+          <button type="button" class="chip" data-preset="week" data-i18n="emp.exportModal.presetWeek">This Week</button>
+          <button type="button" class="chip" data-preset="last30" data-i18n="emp.exportModal.presetLast30">Last 30 Days</button>
+          <button type="button" class="chip" data-preset="thisMonth" data-i18n="emp.exportModal.presetThisMonth">This Month</button>
+          <button type="button" class="chip" data-preset="lastMonth" data-i18n="emp.exportModal.presetLastMonth">Last Month</button>
         </div>
       </div>
     </div>
 
     <!-- 2. CONTENT OPTIONS -->
     <div class="export-section">
-      <div class="export-section-title">🧩 Content Options</div>
+      <div class="export-section-title" data-i18n="emp.exportModal.secOptions">🧩 Content Options</div>
 
       <label class="switch-row">
         <span class="switch-text">
-          <strong>Separate Full-time & Part-time</strong>
-          <small>Creates a separate summary sheet for each employment term.</small>
+          <strong data-i18n="emp.exportModal.optSeparateTitle">Separate Full-time & Part-time</strong>
+          <small data-i18n="emp.exportModal.optSeparateDesc">Creates a separate summary sheet for each employment term.</small>
         </span>
         <span class="switch"><input type="checkbox" id="exportSeparateTerms" checked><i></i></span>
       </label>
 
       <label class="switch-row">
         <span class="switch-text">
-          <strong>Count days per center (Part-time)</strong>
-          <small>Adds a "PT Days per Center" sheet with days worked at each center.</small>
+          <strong data-i18n="emp.exportModal.optPtDaysTitle">Count days per center (Part-time)</strong>
+          <small data-i18n="emp.exportModal.optPtDaysDesc">Adds a "PT Days per Center" sheet with days worked at each center.</small>
         </span>
         <span class="switch"><input type="checkbox" id="exportPTDays" checked><i></i></span>
       </label>
 
       <label class="switch-row">
         <span class="switch-text">
-          <strong>Include detail sheets</strong>
-          <small>One sheet per employee/center with in–out cycles. Turn off for faster exports.</small>
+          <strong data-i18n="emp.exportModal.optDetailTitle">Include detail sheets</strong>
+          <small data-i18n="emp.exportModal.optDetailDesc">One sheet per employee/center with in–out cycles. Turn off for faster exports.</small>
         </span>
         <span class="switch"><input type="checkbox" id="exportDetailSheets" checked><i></i></span>
       </label>
 
       <label class="switch-row">
         <span class="switch-text">
-          <strong>Exclude disabled employees</strong>
-          <small>Skip employees marked as disabled.</small>
+          <strong data-i18n="emp.exportModal.optExcludeDisabledTitle">Exclude disabled employees</strong>
+          <small data-i18n="emp.exportModal.optExcludeDisabledDesc">Skip employees marked as disabled.</small>
         </span>
         <span class="switch"><input type="checkbox" id="exportExcludeDisabled" checked><i></i></span>
       </label>
@@ -598,15 +599,16 @@
     <!-- 3. LIVE PREVIEW -->
     <div class="export-preview">
       <span class="preview-dot"></span>
-      <span id="exportPreviewText">Select a period to preview the export.</span>
+      <span id="exportPreviewText" data-i18n="emp.exportModal.previewDefault">Select a period to preview the export.</span>
     </div>
 
     <div class="export-modal-actions">
-      <button class="secondary" id="cancelExportBtn">Cancel</button>
-      <button class="primary export-confirm" id="confirmExportBtn">⬇ Export Excel</button>
+      <button class="secondary" id="cancelExportBtn" data-i18n="emp.modal.btnCancel">Cancel</button>
+      <button class="primary export-confirm" id="confirmExportBtn" data-i18n="emp.exportBar.btn">⬇ Export Excel</button>
     </div>
   </div>
 </div>
+  <script type="module" src="employees-i18n.js"></script>
   <script type="module" src="employees.js"></script>
   <script>
     window.addEventListener('load', () => {

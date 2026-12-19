@@ -6,7 +6,7 @@
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Kumon Manager - Kumon DB</title>
+  <title data-i18n="audioManager.docTitle">My Kumon Manager - Kumon DB</title>
   <link rel="stylesheet" href="audio-manager.css">
 </head>
 <body>
@@ -14,22 +14,22 @@
 
   <div id="accessDenied" class="access-denied hidden">
     <div class="access-denied-content">
-      <h2>🔐 Access Restricted</h2>
-      <p>You do not have permission to manage the My Kumon Student Portal.</p>
-      <a href="dashboard.html" class="am-btn am-btn-primary">← Back to Dashboard</a>
+      <h2 data-i18n="audioManager.accessRestricted">🔐 Access Restricted</h2>
+      <p data-i18n="audioManager.accessDeniedMsg">You do not have permission to manage the My Kumon Student Portal.</p>
+      <a href="dashboard.html" class="am-btn am-btn-primary" data-i18n="audioManager.backToDashboardBtn">← Back to Dashboard</a>
     </div>
   </div>
 
   <div id="mainContent" class="hidden">
     <header>
       <nav>
-        <a href="dashboard.html">← Dashboard</a>
+        <a href="dashboard.html" data-i18n="audioManager.backToDashboard">← Dashboard</a>
       </nav>
-      <h1>🎓 My Kumon Manager</h1>
+      <h1 data-i18n="audioManager.pageTitle">🎓 My Kumon Manager</h1>
       <div class="header-right">
-        <select id="centerSelect" aria-label="Select Center" title="Switch Center"></select>
-        <span id="nasBadge" class="am-hdr-pill am-nas-checking">⏳ Checking Synology…</span>
-        <a href="student.html" target="_blank" rel="noopener">🌐 Open My Kumon ↗</a>
+        <select id="centerSelect" aria-label="Select Center" title="Switch Center" data-i18n-aria-label="audioManager.selectCenterAria" data-i18n-title="audioManager.switchCenterTitle"></select>
+        <span id="nasBadge" class="am-hdr-pill am-nas-checking" data-i18n="audioManager.nasChecking">⏳ Checking Synology…</span>
+        <a href="student.html" target="_blank" rel="noopener" data-i18n="audioManager.openMyKumon">🌐 Open My Kumon ↗</a>
       </div>
     </header>
 
@@ -38,79 +38,79 @@
       <section class="am-kpis">
         <button type="button" class="am-kpi active" data-filter="all">
           <span class="am-kpi-num" id="kpiTotal">0</span>
-          <span class="am-kpi-lbl">Eligible Current Students</span>
+          <span class="am-kpi-lbl" data-i18n="audioManager.kpiTotal">Eligible Current Students</span>
         </button>
         <button type="button" class="am-kpi kpi-green" data-filter="active">
           <span class="am-kpi-num" id="kpiActive">0</span>
-          <span class="am-kpi-lbl">Active &amp; Ready</span>
+          <span class="am-kpi-lbl" data-i18n="audioManager.kpiActive">Active &amp; Ready</span>
         </button>
         <button type="button" class="am-kpi kpi-red" data-filter="missing_email">
           <span class="am-kpi-num" id="kpiMissingEmail">0</span>
-          <span class="am-kpi-lbl">Missing Email (Ask Parent)</span>
+          <span class="am-kpi-lbl" data-i18n="audioManager.kpiMissingEmail">Missing Email (Ask Parent)</span>
         </button>
         <button type="button" class="am-kpi kpi-amber" data-filter="needs_attention">
           <span class="am-kpi-num" id="kpiNeedsAttention">0</span>
-          <span class="am-kpi-lbl">Needs Sync / Phone / Level</span>
+          <span class="am-kpi-lbl" data-i18n="audioManager.kpiNeedsAttention">Needs Sync / Phone / Level</span>
         </button>
         <button type="button" class="am-kpi kpi-sky" data-filter="practiced">
           <span class="am-kpi-num" id="kpiPracticed">0</span>
-          <span class="am-kpi-lbl">Practiced (Last 7 Days)</span>
+          <span class="am-kpi-lbl" data-i18n="audioManager.kpiPracticed">Practiced (Last 7 Days)</span>
         </button>
       </section>
 
       <!-- Section Tabs -->
       <div class="am-tabs">
-        <button type="button" class="am-tab active" data-panel="students">👥 Students &amp; Accounts</button>
-        <button type="button" class="am-tab" data-panel="library">📂 Synology Audio Library</button>
-        <button type="button" class="am-tab" data-panel="setup">⚙️ Connection &amp; Setup</button>
+        <button type="button" class="am-tab active" data-panel="students" data-i18n="audioManager.tabStudents">👥 Students &amp; Accounts</button>
+        <button type="button" class="am-tab" data-panel="library" data-i18n="audioManager.tabLibrary">📂 Synology Audio Library</button>
+        <button type="button" class="am-tab" data-panel="setup" data-i18n="audioManager.tabSetup">⚙️ Connection &amp; Setup</button>
       </div>
 
       <!-- PANEL 1: STUDENTS -->
       <section id="panel-students" class="am-panel active">
         <div class="am-toolbar">
-          <input type="search" id="searchInput" placeholder="🔍 Search student name, ID, email, or phone…">
+          <input type="search" id="searchInput" placeholder="🔍 Search student name, ID, email, or phone…" data-i18n-placeholder="audioManager.searchPlaceholder">
           <select id="subjectFilter">
-            <option value="all">All Current Subjects (Math / EFL / ERP / Chinese)</option>
-            <option value="Math">Math (Profile &amp; Progress)</option>
-            <option value="English EFL">English EFL</option>
-            <option value="English ERP">English ERP</option>
-            <option value="Chinese (Trad)">Chinese (Trad)</option>
-            <option value="Chinese (Simp)">Chinese (Simp)</option>
+            <option value="all" data-i18n="audioManager.subjectAll">All Current Subjects (Math / EFL / ERP / Chinese)</option>
+            <option value="Math" data-i18n="audioManager.subjectMathOpt">Math (Profile &amp; Progress)</option>
+            <option value="English EFL" data-i18n="audioManager.subjectEfl">English EFL</option>
+            <option value="English ERP" data-i18n="audioManager.subjectErp">English ERP</option>
+            <option value="Chinese (Trad)" data-i18n="audioManager.subjectCnTrad">Chinese (Trad)</option>
+            <option value="Chinese (Simp)" data-i18n="audioManager.subjectCnSimp">Chinese (Simp)</option>
           </select>
           <select id="statusFilter">
-            <option value="all">All Statuses</option>
-            <option value="active">✅ Active &amp; Ready</option>
-            <option value="missing_email">📧 Missing Email</option>
-            <option value="needs_attention">⚠️ Needs Sync / Phone / Level</option>
-            <option value="disabled">⏸️ Disabled</option>
-            <option value="practiced">🔥 Practiced (7d)</option>
+            <option value="all" data-i18n="audioManager.statusAll">All Statuses</option>
+            <option value="active" data-i18n="audioManager.statusActive">✅ Active &amp; Ready</option>
+            <option value="missing_email" data-i18n="audioManager.statusMissingEmail">📧 Missing Email</option>
+            <option value="needs_attention" data-i18n="audioManager.statusNeedsAttention">⚠️ Needs Sync / Phone / Level</option>
+            <option value="disabled" data-i18n="audioManager.statusDisabled">⏸️ Disabled</option>
+            <option value="practiced" data-i18n="audioManager.statusPracticed">🔥 Practiced (7d)</option>
           </select>
           <div class="am-toolbar-actions">
-            <button type="button" id="bulkSyncBtn" class="am-btn am-btn-primary">⚡ Sync All Current Students</button>
-            <button type="button" id="exportMissingBtn" class="am-btn am-btn-secondary">📥 Missing Emails CSV</button>
+            <button type="button" id="bulkSyncBtn" class="am-btn am-btn-primary" data-i18n="audioManager.bulkSyncBtn">⚡ Sync All Current Students</button>
+            <button type="button" id="exportMissingBtn" class="am-btn am-btn-secondary" data-i18n="audioManager.exportMissingBtn">📥 Missing Emails CSV</button>
           </div>
         </div>
 
         <div id="bulkProgress" class="am-progress hidden">
           <div class="am-progress-bar"><div id="bulkProgressFill" class="am-progress-fill"></div></div>
-          <span id="bulkProgressText">Syncing…</span>
+          <span id="bulkProgressText" data-i18n="audioManager.syncing">Syncing…</span>
         </div>
 
         <div class="am-table-wrap">
           <table class="am-table">
             <thead>
               <tr>
-                <th>Student</th>
-                <th>Status</th>
-                <th>Login Email</th>
-                <th>Password</th>
-                <th>Audio Subject(s) &amp; Level</th>
-                <th>Listening Activity</th>
-                <th>Actions</th>
+                <th data-i18n="audioManager.thStudent">Student</th>
+                <th data-i18n="audioManager.thStatus">Status</th>
+                <th data-i18n="audioManager.thLoginEmail">Login Email</th>
+                <th data-i18n="audioManager.thPassword">Password</th>
+                <th data-i18n="audioManager.thSubjectsLevel">Audio Subject(s) &amp; Level</th>
+                <th data-i18n="audioManager.thListeningActivity">Listening Activity</th>
+                <th data-i18n="audioManager.thActions">Actions</th>
               </tr>
             </thead>
             <tbody id="studentsTbody">
-              <tr><td colspan="7" class="am-empty">Loading eligible students…</td></tr>
+              <tr><td colspan="7" class="am-empty" data-i18n="audioManager.loadingEligible">Loading eligible students…</td></tr>
             </tbody>
           </table>
         </div>
@@ -121,23 +121,23 @@
         <div class="am-card">
           <div class="am-card-head">
             <div>
-              <h2 style="margin:0;">📂 Live Synology <code>KumonAudio</code> Library</h2>
-              <p class="am-muted" style="margin:0.25rem 0 0;">Scanned live from your DS418. Upload new level folders into File Station → <code>KumonAudio</code> and click Refresh.</p>
+              <h2 style="margin:0;"><span data-i18n="audioManager.libraryTitlePrefix">📂 Live Synology</span> <code>KumonAudio</code> <span data-i18n="audioManager.libraryTitleSuffix">Library</span></h2>
+              <p class="am-muted" style="margin:0.25rem 0 0;"><span data-i18n="audioManager.libraryDescBefore">Scanned live from your DS418. Upload new level folders into File Station →</span> <code>KumonAudio</code> <span data-i18n="audioManager.libraryDescAfter">and click Refresh.</span></p>
             </div>
-            <button type="button" id="refreshLibraryBtn" class="am-btn am-btn-primary">🔄 Refresh Scan</button>
+            <button type="button" id="refreshLibraryBtn" class="am-btn am-btn-primary" data-i18n="audioManager.refreshScanBtn">🔄 Refresh Scan</button>
           </div>
           <div id="libraryBody" class="am-library-grid">
-            <p class="am-muted">Click Refresh Scan or switch here to inspect your Synology audio library.</p>
+            <p class="am-muted" data-i18n="audioManager.libraryPlaceholder">Click Refresh Scan or switch here to inspect your Synology audio library.</p>
           </div>
         </div>
 
         <div id="previewBar" class="am-preview-bar hidden">
           <div class="am-preview-info">
-            <strong id="previewTitle">Preview</strong>
+            <strong id="previewTitle" data-i18n="audioManager.previewTitle">Preview</strong>
             <span id="previewMeta" class="am-muted"></span>
           </div>
           <audio id="previewAudio" controls preload="none"></audio>
-          <button type="button" id="closePreviewBtn" class="am-btn am-btn-secondary">✕</button>
+          <button type="button" id="closePreviewBtn" class="am-btn am-btn-secondary" data-i18n-aria-label="common.close">✕</button>
         </div>
       </section>
 
@@ -145,25 +145,25 @@
       <section id="panel-setup" class="am-panel">
         <div class="am-setup-grid">
           <div class="am-card">
-            <h3>🌐 Synology API Endpoint</h3>
-            <p class="am-muted">Default endpoint points to your Synology DS418 isolated HTTPS portal. Only change this if you move to a custom domain or Cloudflare Tunnel.</p>
+            <h3 data-i18n="audioManager.endpointTitle">🌐 Synology API Endpoint</h3>
+            <p class="am-muted" data-i18n="audioManager.endpointDesc">Default endpoint points to your Synology DS418 isolated HTTPS portal. Only change this if you move to a custom domain or Cloudflare Tunnel.</p>
             <div class="am-form-row">
               <input type="url" id="apiUrlInput" placeholder="https://kumon.synology.me:50195/api.php">
-              <button type="button" id="saveApiUrlBtn" class="am-btn am-btn-primary">Save URL</button>
-              <button type="button" id="testApiBtn" class="am-btn am-btn-secondary">Test Ping</button>
+              <button type="button" id="saveApiUrlBtn" class="am-btn am-btn-primary" data-i18n="audioManager.saveUrlBtn">Save URL</button>
+              <button type="button" id="testApiBtn" class="am-btn am-btn-secondary" data-i18n="audioManager.testPingBtn">Test Ping</button>
             </div>
             <pre id="pingResultBox" class="am-code-box hidden"></pre>
           </div>
 
           <div class="am-card">
-            <h3>🔗 Public My Kumon Link</h3>
-            <p class="am-muted">Share this link with parents and students (they can add it to their iPhone or Android Home Screen as the <strong>My Kumon</strong> app).</p>
+            <h3 data-i18n="audioManager.publicLinkTitle">🔗 Public My Kumon Link</h3>
+            <p class="am-muted"><span data-i18n="audioManager.publicLinkDescBefore">Share this link with parents and students (they can add it to their iPhone or Android Home Screen as the</span> <strong>My Kumon</strong> <span data-i18n="audioManager.publicLinkDescAfter">app).</span></p>
             <div class="am-form-row">
               <input type="text" id="portalUrlReadonly" readonly>
-              <button type="button" id="copyPortalUrlBtn" class="am-btn am-btn-primary">📋 Copy Link</button>
+              <button type="button" id="copyPortalUrlBtn" class="am-btn am-btn-primary" data-i18n="audioManager.copyLinkBtn">📋 Copy Link</button>
             </div>
             <div class="am-info-note">
-              <strong>Sibling Support:</strong> Parents whose children share the same email &amp; phone PIN log in once and tap which child is practicing.
+              <strong data-i18n="audioManager.siblingTitle">Sibling Support:</strong> <span data-i18n="audioManager.siblingDesc">Parents whose children share the same email &amp; phone PIN log in once and tap which child is practicing.</span>
             </div>
           </div>
         </div>
@@ -173,6 +173,7 @@
 
   <div id="toast" class="am-toast hidden"></div>
 
+  <script type="module" src="audio-manager-i18n.js"></script>
   <script type="module" src="audio-manager.js"></script>
 </body>
 </html>

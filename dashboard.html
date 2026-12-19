@@ -40,36 +40,36 @@
     <section class="calendar-section">
         <div class="calendar-header-main">
           <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: wrap; gap: 0.5rem;">
-            <h3>📅 Center Calendar</h3>
+            <h3>📅 <span data-i18n="dashboard.centerCalendar">Center Calendar</span></h3>
             <!-- 📅 NEW: Month Navigation Controls -->
             <div class="calendar-nav-controls">
-              <button id="calPrevBtn" class="cal-nav-btn" title="Previous Month">&lt;</button>
-              <button id="calTodayBtn" class="cal-nav-btn cal-today-btn" title="Jump to Current Month">Today</button>
-              <button id="calNextBtn" class="cal-nav-btn" title="Next Month">&gt;</button>
+              <button id="calPrevBtn" class="cal-nav-btn" title="Previous Month" data-i18n-title="dashboard.calendarNav.prevTip">&lt;</button>
+              <button id="calTodayBtn" class="cal-nav-btn cal-today-btn" title="Jump to Current Month" data-i18n="dashboard.calendarNav.today" data-i18n-title="dashboard.calendarNav.todayTip">Today</button>
+              <button id="calNextBtn" class="cal-nav-btn" title="Next Month" data-i18n-title="dashboard.calendarNav.nextTip">&gt;</button>
 
-              <button id="calReportsBtn" class="cal-nav-btn cal-today-btn" title="DT & PO report for the next 7 days">📊 Reports</button>
+              <button id="calReportsBtn" class="cal-nav-btn cal-today-btn" title="DT & PO report for the next 7 days" data-i18n="dashboard.calendarNav.reports" data-i18n-title="dashboard.calendarNav.reportTip">📊 Reports</button>
 
             </div>
           </div>
             <div class="calendar-legend">
-              <span class="legend-item"><span class="legend-dot blue"></span>Blue = Parent Orientation</span>
+              <span class="legend-item"><span class="legend-dot blue"></span><span data-i18n="dashboard.legend.blue">Blue = Parent Orientation</span></span>
               <span class="legend-separator">|</span>
-              <span class="legend-item"><span class="legend-dot green"></span>Green = Center Holiday</span>
+              <span class="legend-item"><span class="legend-dot green"></span><span data-i18n="dashboard.legend.green">Green = Center Holiday</span></span>
               <span class="legend-separator">|</span>
-              <span class="legend-item"><span class="legend-dot red"></span>Red = Public Holiday</span>
+              <span class="legend-item"><span class="legend-dot red"></span><span data-i18n="dashboard.legend.red">Red = Public Holiday</span></span>
               <span class="legend-separator">|</span>
-              <span class="legend-item"><span class="legend-dot orange"></span>Orange = Diagnostic Test</span>
+              <span class="legend-item"><span class="legend-dot orange"></span><span data-i18n="dashboard.legend.orange">Orange = Diagnostic Test</span></span>
               <span class="legend-separator">|</span>
-              <span class="legend-item"><span class="legend-dot pink"></span>Pink = Other</span>
+              <span class="legend-item"><span class="legend-dot pink"></span><span data-i18n="dashboard.legend.pink">Pink = Other</span></span>
             </div>       
         </div>
       <div class="calendar-wrapper">
         <div class="calendar-month">
-          <h4 id="currentMonthTitle">Current Month</h4>
+          <h4 id="currentMonthTitle" data-i18n="dashboard.currentMonth">Current Month</h4>
           <div id="calendarCurrent" class="calendar-grid"></div>
         </div>
         <div class="calendar-month">
-          <h4 id="nextMonthTitle">Next Month</h4>
+          <h4 id="nextMonthTitle" data-i18n="dashboard.nextMonth">Next Month</h4>
           <div id="calendarNext" class="calendar-grid"></div>
         </div>
       </div>
@@ -283,7 +283,7 @@
   <div id="dtModal" class="modal-overlay hidden">
     <div class="modal-content">
       <span id="closeDtModal" class="close-modal">&times;</span>
-      <h3 id="dtModalDateTitle">Diagnostic Tests</h3>
+      <h3 id="dtModalDateTitle" data-i18n="dashboard.dtModalTitle">Diagnostic Tests</h3>
       <div id="dtStudentList" class="po-student-list"></div>
     </div>
   </div>
@@ -442,7 +442,7 @@
       
       <div class="form-group" style="margin-bottom: 1rem;">
         <label data-i18n="dashboard.followUp.searchStudent">Search Student(s)</label>
-        <input type="text" id="fuStudentSearch" placeholder="🔍 Search name, pinyin, nickname, student no…" autocomplete="off" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+        <input type="text" id="fuStudentSearch" placeholder="🔍 Search name, pinyin, nickname, student no…" data-i18n-placeholder="dashboard.followUp.searchPlaceholder" autocomplete="off" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
         <ul id="fuStudentDropdown" class="search-dropdown hidden" style="position: relative; max-height: 200px; overflow-y: auto; margin-top: 4px; border: 1px solid #ddd; border-radius: 8px; list-style: none; padding: 0; background: white; box-shadow: 0 4px 12px rgba(0,0,0,0.1);"></ul>
         <div id="fuSelectedStudents" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;"></div>
       </div>
@@ -469,11 +469,11 @@
           <div class="form-group" style="margin-bottom: 1rem;">
             <label data-i18n="dashboard.followUp.messageType">Message Type</label>
             <select id="fuMessageType" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-              <option>Progress Message</option>
-              <option>Level-Up Update</option>
-              <option>Short Update Message</option>
-              <option>Reminder</option>
-              <option>Other</option>
+              <option value="Progress Message" data-i18n="dashboard.followUp.msgTypeProgress">Progress Message</option>
+              <option value="Level-Up Update" data-i18n="dashboard.followUp.msgTypeLevelUp">Level-Up Update</option>
+              <option value="Short Update Message" data-i18n="dashboard.followUp.msgTypeShortUpdate">Short Update Message</option>
+              <option value="Reminder" data-i18n="dashboard.followUp.msgTypeReminder">Reminder</option>
+              <option value="Other" data-i18n="dashboard.followUp.msgTypeOther">Other</option>
             </select>
           </div>
           <div class="form-group" style="margin-bottom: 1rem;">
@@ -605,6 +605,7 @@
         id="dashAttendanceManualSearch"
         autocomplete="off"
         placeholder="Search current students..."
+        data-i18n-placeholder="dashboard.attendance.manualPlaceholder"
       >
     </div>
 
@@ -627,15 +628,15 @@
   <div class="modal-content">
     <span class="close-modal" id="closeDashAttendanceConfirmModal">&times;</span>
 
-    <h3 id="dashAttendanceConfirmTitle">✅ Confirm Attendance</h3>
+    <h3 id="dashAttendanceConfirmTitle" data-i18n="dashboard.attendance.confirmTitle">✅ Confirm Attendance</h3>
 
     <div class="dash-attendance-mode-tabs">
       <button type="button" id="dashAttendanceModeAttendanceBtn" class="mode-tab active">
-        ✅ Attendance
+        ✅ <span data-i18n="dashboard.attendance.attendanceMode">Attendance</span>
       </button>
 
       <button type="button" id="dashAttendanceModeAbsenceBtn" class="mode-tab">
-        🔄 Absence (CC/MC)
+        🔄 <span data-i18n="dashboard.attendance.absenceMode">Absence (CC/MC)</span>
       </button>
     </div>
 
@@ -650,14 +651,14 @@
       <div id="dashAbsenceStudentInfo"></div>
 
       <div class="form-group">
-        <label for="dashAbsenceDateInput" id="dashAbsenceDateLabel">Absence date *</label>
+        <label for="dashAbsenceDateInput" id="dashAbsenceDateLabel" data-i18n="dashboard.attendance.absenceDate">Absence date *</label>
         <input type="date" id="dashAbsenceDateInput">
       </div>
 
       <div id="dashAbsenceSubjectRows"></div>
 
       <div class="form-group">
-        <label for="dashAbsenceNote" id="dashAbsenceNoteLabel">Note (optional)</label>
+        <label for="dashAbsenceNote" id="dashAbsenceNoteLabel" data-i18n="dashboard.attendance.absenceNote">Note (optional)</label>
         <textarea id="dashAbsenceNote" rows="2"></textarea>
       </div>
 
@@ -665,8 +666,8 @@
     </div>
 
     <div class="modal-actions">
-      <button id="dashAttendanceCancelBtn" class="secondary">Cancel</button>
-      <button id="dashAttendanceConfirmBtn" class="primary">Confirm Attendance</button>
+      <button id="dashAttendanceCancelBtn" class="secondary" data-i18n="dashboard.attendance.cancel">Cancel</button>
+      <button id="dashAttendanceConfirmBtn" class="primary" data-i18n="dashboard.attendance.confirm">Confirm Attendance</button>
     </div>
   </div>
 </div>
@@ -676,16 +677,16 @@
   <div class="modal-content">
     <span class="close-modal" id="closeDashAttendanceWarningModal">×</span>
 
-    <h3 id="dashAttendanceWarningTitle">⚠️ Duplicate Attendance</h3>
+    <h3 id="dashAttendanceWarningTitle" data-i18n="dashboard.attendance.warningDefaultTitle">⚠️ Duplicate Attendance</h3>
     <p id="dashAttendanceWarningText" style="margin-top: 0.75rem;"></p>
     <div id="dashAttendanceWarningList"></div>
 
     <div class="modal-actions">
-      <button type="button" class="secondary" id="dashAttendanceWarningCancelBtn">
+      <button type="button" class="secondary" id="dashAttendanceWarningCancelBtn" data-i18n="dashboard.attendance.cancel">
         Cancel
       </button>
 
-      <button type="button" class="primary" id="dashAttendanceWarningProceedBtn">
+      <button type="button" class="primary" id="dashAttendanceWarningProceedBtn" data-i18n="dashboard.attendance.proceed">
         Proceed Anyway
       </button>
     </div>
@@ -701,7 +702,7 @@
 
     <div id="dashAttendanceQrReader" style="width:100%; margin-top:1rem;"></div>
 
-    <p id="dashAttendanceScanStatus" class="hint text-center" style="margin-top:1rem;">
+    <p id="dashAttendanceScanStatus" class="hint text-center" style="margin-top:1rem;" data-i18n="dashboard.attendance.scanPrompt">
       Point camera at QR code...
     </p>
   </div>
@@ -714,13 +715,13 @@
     <div class="wr-header">
       <div class="wr-header-icon">📊</div>
       <div>
-        <h3>DT &amp; PO Report</h3>
+        <h3 data-i18n="dashboard.weeklyReport.title">DT &amp; PO Report</h3>
         <p class="wr-range" id="weeklyReportRange"></p>
       </div>
     </div>
     <div id="weeklyReportBody" class="wr-body"></div>
     <div class="modal-actions wr-actions">
-      <button class="wr-copy-btn" id="copyWeeklyReportBtn" type="button">Copy Report</button>
+      <button class="wr-copy-btn" id="copyWeeklyReportBtn" type="button" data-i18n="dashboard.weeklyReport.copyBtn">Copy Report</button>
     </div>
   </div>
 </div>

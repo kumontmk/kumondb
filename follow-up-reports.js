@@ -12,10 +12,35 @@ import { ref, get, update, remove, push, onValue } from "https://www.gstatic.com
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t, applyI18n, currentLanguage } from './follow-up-reports-i18n.js';
 await i18nReady.catch(() => {});
-document.documentElement.lang = currentLanguage;
+document.documentElement.lang = currentLanguage();
 applyI18n();
-const tr = (k, fb) => { try { const v = t(k); return (v && v !== k) ? v : fb; } catch(_) { return fb; } };
-const L2 = (en, zh) => currentLanguage === 'zh-TW' ? zh : en;
+const tr = (k, fb, opts) => { try { const v = t(k, opts); return (v && v !== k) ? v : fb; } catch(_) { return fb; } };
+const isZh = () => currentLanguage() === 'zh-TW';
+const uiLocale = () => isZh() ? 'zh-TW' : 'en-US';
+const subjLabel = n => ({
+  'Math': t('math'),
+  'English ERP': t('englishErp'),
+  'English EFL': t('englishEfl'),
+  'Chinese (Trad)': t('chiTrad'),
+  'Chinese (Simp)': t('chiSimp'),
+  'Chinese': t('chiCombined'),
+  'General': t('subjGeneral')
+}[n] || n || '-');
+const statusLabel = st => ({
+  'Current': t('pshStCurrent'),
+  'Inquiry': t('pshStInquiry'),
+  'Pause': t('pshStPause'),
+  'Drop': t('pshStDrop'),
+  'Completer': t('pshStCompleter')
+}[st] || st || '-');
+const msgTypeLabel = mt => ({
+  'Progress Message': t('tmplProgress'),
+  'Level-Up Update': t('tmplLevelUp'),
+  'Short Update': t('tmplShort'),
+  'Message': t('msgMessage'),
+  'Reminder': t('msgReminder'),
+  'Other': t('msgOther')
+}[mt] || mt || '');
 const SUBJECTS = ['Math', 'English ERP', 'English EFL', 'Chinese (Trad)', 'Chinese (Simp)'];
 // Monthly report only: Chinese (Trad) + Chinese (Simp) combined into one "Chinese" stat.
 const REPORT_SUBJECT_GROUPS = [
@@ -88,10 +113,10 @@ const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, '0');
 const ymKey = (y, m) => `${y}-${pad2(m)}`;
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; };
-const monthLabel = (y, m) => new Date(y, m-1, 1).toLocaleDateString('en-US', { month:'long', year:'numeric' });
+const monthLabel = (y, m) => new Date(y, m-1, 1).toLocaleDateString(uiLocale(), { month:'long', year:'numeric' });
 const isCurrentMonth = (y, m) => { const d = new Date(); return d.getFullYear()===y && d.getMonth()+1===m; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtDate = d => { if(!d) return '-'; const dt = new Date(d+'T00:00:00'); if(isNaN(dt.getTime())) return String(d); return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); };
+const fmtDate = d => { if(!d) return '-'; const dt = new Date(d+'T00:00:00'); if(isNaN(dt.getTime())) return String(d); return dt.toLocaleDateString(isZh() ? 'zh-TW' : 'en-GB',{day:'2-digit',month:'short',year:'numeric'}); };
 const truncate = (s, n=60) => { s = String(s||'').replace(/\s+/g,' ').trim(); return s.length > n ? s.slice(0,n)+'…' : s; };
 const nameOf = s => s.nameCn || s.namePinyin || s.nickname || s.name || s.englishName || '-';
 const searchHay = s => s._search || [s.nameCn,s.namePinyin,s.nickname,s.studentNumber,s.school,s.nameEn,s.englishName,s.name,s.chineseName].filter(Boolean).join(' ').toLowerCase();
@@ -131,7 +156,7 @@ onAuthStateChanged(auth, async (user) => {
   catch(e) {
     console.error('Page init error:', e);
     const pl = $('page-loader'); if(pl) pl.classList.add('hidden');
-    showToast('⚠️ Page failed to load — check console', true);
+    showToast(t('errPageLoad'), true);
   }
 });
 function initializePage() {
@@ -166,7 +191,7 @@ function initializePage() {
       elapsed += 300;
       const s = state.allStudents.find(x => x.id === preId);
       if (s) { addLogStudent(s); clearInterval(chk); }
-      else if (state.dataLoaded || elapsed > PRESELECT_TIMEOUT_MS) { clearInterval(chk); if (!s) showToast('⚠️ Pre-selected student not found', true); }
+      else if (state.dataLoaded || elapsed > PRESELECT_TIMEOUT_MS) { clearInterval(chk); if (!s) showToast(t('errPreselectNotFound'), true); }
     }, 300);
   } else {
     let saved = null; try { saved = sessionStorage.getItem('fuLastTab'); } catch(_) {}
@@ -179,30 +204,30 @@ async function loadTeachers() {
     const emp = await get(ref(db,'employees'));
     if (emp.exists()) Object.entries(emp.val()).forEach(([uid,e]) => {
       if (e.isDisabled) return;
-      const name = e.englishName||e.chineseName||'Unknown';
+      const name = e.englishName||e.chineseName||t('common.unknown');
       state.teachersMap[uid] = name; state.teacherOptions.push({uid,name});
     });
     state.teacherOptions.sort((a,b) => a.name.localeCompare(b.name));
   } catch(e) { console.warn(e); }
   fillTeacherSelect($('teacherSelect')); fillTeacherSelect($('editTeacherSelect'));
   const sel = $('filterTeacher');
-  if (sel) sel.innerHTML = `<option value="">All Teachers</option>` + state.teacherOptions.map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('');
+  if (sel) sel.innerHTML = `<option value="">${esc(t('allTeachers'))}</option>` + state.teacherOptions.map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('');
   const me = state.teacherOptions.find(t => t.uid === state.currentUser?.uid || t.name === state.currentUser?.name);
   if (me) { const ts = $('teacherSelect'); if(ts) ts.value = me.uid; const es = $('editTeacherSelect'); if(es) es.value = me.uid; }
 }
-function fillTeacherSelect(sel) { if(!sel) return; sel.innerHTML = `<option value="">— ${esc(state.currentUser?.name||'Me')} —</option>` + state.teacherOptions.map(t => `<option value="${esc(t.uid)}">${esc(t.name)}</option>`).join(''); }
+function fillTeacherSelect(sel) { if(!sel) return; sel.innerHTML = `<option value="">— ${esc(state.currentUser?.name||t('meLabel'))} —</option>` + state.teacherOptions.map(t => `<option value="${esc(t.uid)}">${esc(t.name)}</option>`).join(''); }
 function renderDataStatus() {
   const chip = $('dataStatus'); if(!chip) return;
-  chip.title = `Reports & stats cover: ${state.centerName||'—'}. Log search sees every student.`;
-  if (state.loadError) { chip.className='status-chip err'; chip.textContent='❌ Load failed — click to retry'; chip.onclick=()=>location.reload(); }
-  else if (!state.dataLoaded) { chip.className='status-chip loading'; chip.textContent='⏳ Loading students…'; chip.onclick=null; }
+  chip.title = t('dataStatusTitle', { center: state.centerName || '—' });
+  if (state.loadError) { chip.className='status-chip err'; chip.textContent=t('loadFailedRetry'); chip.onclick=()=>location.reload(); }
+  else if (!state.dataLoaded) { chip.className='status-chip loading'; chip.textContent=t('loadingStudents'); chip.onclick=null; }
   else {
     const cur = state.allStudents.filter(s=>s.centerId===state.centerId && ROSTER_STATUSES.includes(computeOverallStatus(s))).length;
     chip.className='status-chip ok';
-    chip.textContent=`🏫 ${state.centerName||'—'} · ${cur} current · search: ${state.allStudents.length} in DB`;
+    chip.textContent=t('dataStatusOk', { center: state.centerName || '—', current: cur, total: state.allStudents.length });
     chip.onclick=null;
   }
-  const cl = $('centerLabel'); if(cl) cl.textContent = state.centerName ? `Center: ${state.centerName}` : '';
+  const cl = $('centerLabel'); if(cl) cl.textContent = state.centerName ? t('centerLabelText', { center: state.centerName }) : '';
 }
 function getSubjectsArray(subjects) { if(!subjects) return []; if(Array.isArray(subjects)) return subjects; if(typeof subjects==='object') return Object.values(subjects); return []; }
 function computeOverallStatus(student) {
@@ -345,12 +370,12 @@ function renderStats() {
   const never = r.filter(x => x.status==='never').length, od = r.filter(x => x.status==='overdue60').length;
   const pct = total ? Math.round(followed/total*100) : 0;
   strip.innerHTML = [
-    `<div class="balance-card"><div class="bc-title">Current Students</div><div class="bc-num">${total}</div><div class="bc-sub">${esc(state.centerName||'—')}</div></div>`,
-    `<div class="balance-card bc-good clickable" data-status="followed"><div class="bc-title">Followed Up</div><div class="bc-num">${followed}</div><div class="bc-sub">this month</div></div>`,
-    `<div class="balance-card bc-warn clickable" data-status="not"><div class="bc-title">Not Followed</div><div class="bc-num">${not}</div><div class="bc-sub">need attention</div></div>`,
-    `<div class="balance-card bc-bad clickable" data-status="overdue60"><div class="bc-title">60+ Days</div><div class="bc-num">${od}</div><div class="bc-sub">no contact</div></div>`,
-    `<div class="balance-card bc-bad clickable" data-status="never"><div class="bc-title">Never Contacted</div><div class="bc-num">${never}</div><div class="bc-sub">all time</div></div>`,
-    `<div class="balance-card"><div class="bc-title">Coverage</div><div class="bc-num">${pct}%</div><div class="cov-bar"><div class="cov-fill" style="width:${pct}%"></div></div></div>`
+    `<div class="balance-card"><div class="bc-title">${esc(t('statCurrentStudents'))}</div><div class="bc-num">${total}</div><div class="bc-sub">${esc(state.centerName||'—')}</div></div>`,
+    `<div class="balance-card bc-good clickable" data-status="followed"><div class="bc-title">${esc(t('statFollowedUp'))}</div><div class="bc-num">${followed}</div><div class="bc-sub">${esc(t('statThisMonth'))}</div></div>`,
+    `<div class="balance-card bc-warn clickable" data-status="not"><div class="bc-title">${esc(t('statNotFollowed'))}</div><div class="bc-num">${not}</div><div class="bc-sub">${esc(t('statNeedAttention'))}</div></div>`,
+    `<div class="balance-card bc-bad clickable" data-status="overdue60"><div class="bc-title">${esc(t('stat60Days'))}</div><div class="bc-num">${od}</div><div class="bc-sub">${esc(t('statNoContact'))}</div></div>`,
+    `<div class="balance-card bc-bad clickable" data-status="never"><div class="bc-title">${esc(t('statNeverContacted'))}</div><div class="bc-num">${never}</div><div class="bc-sub">${esc(t('statAllTime'))}</div></div>`,
+    `<div class="balance-card"><div class="bc-title">${esc(t('thCoverage'))}</div><div class="bc-num">${pct}%</div><div class="cov-bar"><div class="cov-fill" style="width:${pct}%"></div></div></div>`
   ].join('');
   strip.querySelectorAll('.clickable').forEach(el => el.onclick = () => { const fs = $('filterStatus'); if(fs) fs.value = el.dataset.status; switchTab('tracker'); state.currentPage = 1; renderTracker(); });
 }
@@ -380,7 +405,7 @@ function renderTracker() {
   const tp = Math.max(1, Math.ceil(f.length/ITEMS_PER_PAGE)); if(state.currentPage > tp) state.currentPage = tp;
   const start = (state.currentPage-1)*ITEMS_PER_PAGE, page = f.slice(start, start+ITEMS_PER_PAGE);
   tb.innerHTML = page.length ? page.map(rowHtml).join('') :
-    `<tr><td colspan="9" class="hint-cell"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">${state.dataLoaded?'No students match your filters':'Loading…'}</div></div></td></tr>`;
+    `<tr><td colspan="9" class="hint-cell"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">${esc(state.dataLoaded?t('noMatchingStudents'):t('common.loading'))}</div></div></td></tr>`;
   renderPagination(f.length, tp); renderBulkBar();
   tb.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
     const e = state.filteredRoster.find(x => x.id===b.dataset.id) || buildRoster(state.viewYear,state.viewMonth).find(x => x.id===b.dataset.id);
@@ -393,47 +418,47 @@ function renderTracker() {
 }
 function rowHtml(x) {
   const ck = state.selectedIds.has(x.id) ? 'checked' : '';
-  const chips = x.subjects.map(s => `<span class="subj-chip ${subjClass(s.name)}" title="${esc(s.schedule||'')}">${esc(s.name)} · <b>${esc(s.level)}</b>${s.effStatus==='paused'?' ⏸':''}</span>`).join('');
+  const chips = x.subjects.map(s => `<span class="subj-chip ${subjClass(s.name)}" title="${esc(s.schedule||'')}">${esc(subjLabel(s.name))} · <b>${esc(s.level)}</b>${s.effStatus==='paused'?' ⏸':''}</span>`).join('');
   const teachers = [...new Set(x.subjects.map(s => assignedTeacherNames(x.student,s.name)).filter(Boolean))].join(', ')||'-';
   const msgs = x.monthRecords.filter(f => f.type==='message').length, calls = x.monthRecords.filter(f => f.type==='call').length;
   const nm = esc(x.nameCn||x.namePinyin||'-');
   const py = (x.nameCn && x.namePinyin) ? `<span class="sub">(${esc(x.namePinyin)})</span>` : '';
   const nk = x.nickname ? `<span class="sub">“${esc(x.nickname)}”</span>` : '';
   const mc = x.monthRecords.length ? `<b>${x.monthRecords.length}</b> <span class="sub">(${msgs}📩 ${calls}📞)</span>` : '<span class="sub">0</span>';
-  return `<tr class="fu-row st-${x.status}"><td data-label="✓"><input type="checkbox" class="row-check" data-id="${x.id}" ${ck}></td><td data-label="Student"><b>${nm}</b>${py}${nk}${centerTag(x.centerName)}<div class="sub">#${esc(x.student?.studentNumber||'-')}</div></td><td data-label="Grade">${esc(x.grade||'-')}</td><td data-label="School">${esc(x.school||'-')}</td><td data-label="Subjects">${chips}</td><td data-label="Teacher">${esc(teachers)}</td><td data-label="Last Follow-Up">${lastContactBadge(x)}</td><td data-label="This Month">${mc}</td><td data-label="" class="actions-cell"><button class="icon-btn" data-action="log" data-id="${x.id}" title="Log">📝</button><button class="icon-btn" data-action="student" data-id="${x.id}" title="Per-student history">👤</button><button class="icon-btn" data-action="history" data-id="${x.id}" title="History">🕓</button></td></tr>`;
+  return `<tr class="fu-row st-${x.status}"><td data-label="✓"><input type="checkbox" class="row-check" data-id="${x.id}" ${ck}></td><td data-label="${esc(t('thStudent'))}"><b>${nm}</b>${py}${nk}${centerTag(x.centerName)}<div class="sub">#${esc(x.student?.studentNumber||'-')}</div></td><td data-label="${esc(t('thGrade'))}">${esc(x.grade||'-')}</td><td data-label="${esc(t('thSchool'))}">${esc(x.school||'-')}</td><td data-label="${esc(t('thSubjects'))}">${chips}</td><td data-label="${esc(t('thTeacher'))}">${esc(teachers)}</td><td data-label="${esc(t('thLastFollowUp'))}">${lastContactBadge(x)}</td><td data-label="${esc(t('thThisMonth'))}">${mc}</td><td data-label="" class="actions-cell"><button class="icon-btn" data-action="log" data-id="${x.id}" title="${esc(t('btnTitleLog'))}">📝</button><button class="icon-btn" data-action="student" data-id="${x.id}" title="${esc(t('btnTitlePerStudent'))}">👤</button><button class="icon-btn" data-action="history" data-id="${x.id}" title="${esc(t('btnTitleHistory'))}">🕓</button></td></tr>`;
 }
 function lastContactBadge(x) {
-  if(!x.lastDate) return `<span class="fu-badge b-never">⛔ Never</span>`;
+  if(!x.lastDate) return `<span class="fu-badge b-never">⛔ ${esc(t('pshStatNever'))}</span>`;
   const d = fmtDate(x.lastDate);
   if(x.status==='followed') return `<span class="fu-badge b-ok">✅ ${d}</span>`;
-  if(x.daysSince >= OVERDUE_SEVERE_DAYS) return `<span class="fu-badge b-bad">🚨 ${x.daysSince}d ago</span>`;
-  if(x.daysSince >= OVERDUE_WARNING_DAYS) return `<span class="fu-badge b-warn">⏳ ${x.daysSince}d ago</span>`;
+  if(x.daysSince >= OVERDUE_SEVERE_DAYS) return `<span class="fu-badge b-bad">🚨 ${esc(t('daysAgo', { days: x.daysSince }))}</span>`;
+  if(x.daysSince >= OVERDUE_WARNING_DAYS) return `<span class="fu-badge b-warn">⏳ ${esc(t('daysAgo', { days: x.daysSince }))}</span>`;
   return `<span class="fu-badge b-neutral">🕓 ${d}</span>`;
 }
 function subjClass(n) { return {'Math':'math','English ERP':'erp','English EFL':'efl','Chinese (Trad)':'chi','Chinese (Simp)':'chi','Chinese':'chi'}[n]||''; }
 function renderPagination(total, tp) {
-  const pi = $('pgInfo'); if(pi) pi.textContent = total===0 ? '0 students' : `${(state.currentPage-1)*ITEMS_PER_PAGE+1}–${Math.min(state.currentPage*ITEMS_PER_PAGE,total)} of ${total}`;
+  const pi = $('pgInfo'); if(pi) pi.textContent = total===0 ? t('zeroStudents') : t('pgRange', { start: (state.currentPage-1)*ITEMS_PER_PAGE+1, end: Math.min(state.currentPage*ITEMS_PER_PAGE,total), total });
   const pf = $('pgFirst'), pp = $('pgPrev'), pn = $('pgNext'), pl = $('pgLast');
   if(pf) pf.disabled = state.currentPage===1; if(pp) pp.disabled = state.currentPage===1;
   if(pn) pn.disabled = state.currentPage>=tp; if(pl) pl.disabled = state.currentPage>=tp;
   const nums = $('pgNumbers'); if(!nums) return; nums.innerHTML = ''; let s = Math.max(1,state.currentPage-3), e = Math.min(tp,s+6); s = Math.max(1,e-6);
   for(let i=s;i<=e;i++) { const b = document.createElement('button'); b.className = 'page-number'+(i===state.currentPage?' active':''); b.textContent = i; b.onclick = () => { state.currentPage = i; renderTracker(); }; nums.appendChild(b); }
 }
-function renderBulkBar() { const bar = $('bulkBar'); if(!bar) return; if(!state.selectedIds.size) { bar.classList.add('hidden'); return; } bar.classList.remove('hidden'); const bc = $('bulkCount'); if(bc) bc.textContent = `${state.selectedIds.size} selected`; }
+function renderBulkBar() { const bar = $('bulkBar'); if(!bar) return; if(!state.selectedIds.size) { bar.classList.add('hidden'); return; } bar.classList.remove('hidden'); const bc = $('bulkCount'); if(bc) bc.textContent = t('selectedCount', { count: state.selectedIds.size }); }
 function renderLogStudentDropdown() {
   const input = $('logStudentSearch'), dd = $('logStudentDropdown'); if(!dd||!input) return;
   const term = (input.value||'').trim().toLowerCase();
-  if(!state.dataLoaded) { dd.innerHTML = `<li class="dd-empty">${state.loadError?'❌ Load failed':'⏳ Loading students…'}</li>`; dd.classList.remove('hidden'); return; }
-  if(!state.allStudents.length) { dd.innerHTML = `<li class="dd-empty">⚠️ No students found.</li>`; dd.classList.remove('hidden'); return; }
+  if(!state.dataLoaded) { dd.innerHTML = `<li class="dd-empty">${esc(state.loadError?t('loadFailedShort'):t('loadingStudents'))}</li>`; dd.classList.remove('hidden'); return; }
+  if(!state.allStudents.length) { dd.innerHTML = `<li class="dd-empty">${esc(t('noStudentsFound'))}</li>`; dd.classList.remove('hidden'); return; }
   const sel = new Set(state.logStudents.map(s => s.id));
   const pool = state.allStudents.filter(s => !sel.has(s.id));
   const matches = term ? pool.filter(s => searchHay(s).includes(term)).slice(0,PICKER_MAX_ROWS) : pool.slice(0,PICKER_MAX_ROWS);
   if(matches.length) {
-    dd.innerHTML = `<li class="dd-empty">${term?'Pick a student:':`Showing first ${matches.length}:`}</li>` +
+    dd.innerHTML = `<li class="dd-empty">${esc(term?t('pickStudent'):t('showingFirstN', { count: matches.length }))}</li>` +
       matches.map(s => { const st = computeOverallStatus(s); const badge = st==='Current'?'b-ok':st==='Drop'?'b-never':'b-neutral';
-        return `<li data-id="${s.id}"><div class="dd-name">${esc(nameOf(s))} <span class="fu-badge ${badge}">${esc(st)}</span>${centerTag(s.centerName)}</div><div class="sub">${esc(s.namePinyin||'')} · Grade ${esc(s.grade||'-')} · #${esc(s.studentNumber||'-')}</div></li>`; }).join('');
+        return `<li data-id="${s.id}"><div class="dd-name">${esc(nameOf(s))} <span class="fu-badge ${badge}">${esc(statusLabel(st))}</span>${centerTag(s.centerName)}</div><div class="sub">${esc(s.namePinyin||'')} · ${esc(t('grade'))} ${esc(s.grade||'-')} · #${esc(s.studentNumber||'-')}</div></li>`; }).join('');
   } else {
-    dd.innerHTML = `<li class="dd-empty">No match for “${esc(term)}”.</li>`;
+    dd.innerHTML = `<li class="dd-empty">${esc(t('noMatchFor', { term }))}</li>`;
   }
   dd.classList.remove('hidden');
   dd.querySelectorAll('li[data-id]').forEach(li => li.onclick = () => { const s = state.allStudents.find(x => x.id===li.dataset.id); if(s) addLogStudent(s); input.value = ''; dd.classList.add('hidden'); });
@@ -459,7 +484,7 @@ function renderSubjectChips() {
   const c = $('subjectChips'); if(!c) return; const counts = {};
   state.logStudents.forEach(s => subjectsForLogging(s).forEach(sub => { counts[sub.name] = (counts[sub.name]||0)+1; }));
   const prev = new Set([...c.querySelectorAll('input:checked')].map(i => i.value)); const names = Object.keys(counts);
-  c.innerHTML = names.length ? names.map(n => `<label class="chip-check"><input type="checkbox" value="${esc(n)}" ${prev.size===0||prev.has(n)?'checked':''}><span class="subj-chip ${subjClass(n)}">${esc(n)} (${counts[n]})</span></label>`).join('') : '<span class="hint-text">No subjects found.</span>';
+  c.innerHTML = names.length ? names.map(n => `<label class="chip-check"><input type="checkbox" value="${esc(n)}" ${prev.size===0||prev.has(n)?'checked':''}><span class="subj-chip ${subjClass(n)}">${esc(subjLabel(n))} (${counts[n]})</span></label>`).join('') : `<span class="hint-text">${esc(t('noSubjectsFound'))}</span>`;
 }
 function currentFuType() { const c = $('fuTypeCall'); return (c && c.checked) ? 'call' : 'message'; }
 function toggleFuTypeFields() { const m = currentFuType()==='message'; const mf = $('messageFields'), cf = $('callFields'); if(mf) mf.classList.toggle('hidden', !m); if(cf) cf.classList.toggle('hidden', m); }
@@ -471,24 +496,24 @@ function applyTemplate() {
   const cn = first?.centerName||'';
   const fill = str => str.split('{name}').join(first?nameOf(first):'').split('{subject}').join(sn).split('{level}').join(lvl).split('{teacher}').join(teacher).split('{center}').join(cn);
   const en = $('msgEn'), zh = $('msgZh'); if(en) en.value = fill(TEMPLATES[k].en); if(zh) zh.value = fill(TEMPLATES[k].zh);
-  showToast('📄 Template applied');
+  showToast(t('toastTemplateApplied'));
 }
 async function saveFollowUp() {
-  if(!state.logStudents.length) return showToast('Select at least one student', true);
-  const cs = [...($('subjectChips')?.querySelectorAll('input:checked')||[])].map(i => i.value); if(!cs.length) return showToast('Select at least one subject', true);
+  if(!state.logStudents.length) return showToast(t('errSelectStudent'), true);
+  const cs = [...($('subjectChips')?.querySelectorAll('input:checked')||[])].map(i => i.value); if(!cs.length) return showToast(t('errSelectSubject'), true);
   const type = currentFuType();
   let dateSent = '', month = '', sent = false;
   if(type==='call') {
     dateSent = $('callDate')?.value||'';
-    if(!dateSent) return showToast('Call date required', true);
+    if(!dateSent) return showToast(t('errCallDateReq'), true);
     month = dateSent.slice(0,7); sent = true;
   } else {
-    if(!$('msgEn')?.value.trim() && !$('msgZh')?.value.trim()) return showToast('Enter the message', true);
+    if(!$('msgEn')?.value.trim() && !$('msgZh')?.value.trim()) return showToast(t('errEnterMessage'), true);
     sent = false; month = ''; dateSent = '';
   }
-  const tu = $('teacherSelect')?.value||''; const tn = tu ? (state.teachersMap[tu]||'Unknown') : (state.currentUser?.name||'Unknown');
+  const tu = $('teacherSelect')?.value||''; const tn = tu ? (state.teachersMap[tu]||t('common.unknown')) : (state.currentUser?.name||t('common.unknown'));
   const now = new Date().toISOString(); const btn = $('saveFollowUpBtn');
-  if(btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  if(btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
   const formArea = $('formArea'); const formInputs = formArea ? [...formArea.querySelectorAll('input, select, textarea, button')] : [];
   formInputs.forEach(el => el.disabled = true);
   let count = 0;
@@ -508,15 +533,15 @@ async function saveFollowUp() {
         })); count++;
       });
     });
-    if(!count) return showToast('No matching subjects', true);
+    if(!count) return showToast(t('errNoMatchingSubjects'), true);
     const results = await Promise.allSettled(jobs);
     const failed = results.filter(r => r.status==='rejected');
-    if(failed.length) showToast(`⚠️ ${failed.length} failed to save`, true);
-    else { showToast(type==='message' ? `✅ Saved ${count} as NOT SENT` : `✅ Saved ${count} records`); resetLogForm(false); }
+    if(failed.length) showToast(t('errSomeFailedSave', { count: failed.length }), true);
+    else { showToast(type==='message' ? t('toastSavedNotSent', { count }) : t('toastSavedRecords', { count })); resetLogForm(false); }
   } catch(err) { console.error(err); showToast('❌ '+err.message, true); }
   finally {
     formInputs.forEach(el => el.disabled = false);
-    if(btn) { btn.disabled = false; btn.textContent = '💾 Save Follow-Up'; }
+    if(btn) { btn.disabled = false; btn.textContent = t('saveFollowUp'); }
   }
 }
 function resetLogForm(clear=true) { if(clear) { state.logStudents = []; renderLogStudents(); } ['msgEn','msgZh','callNotes','solution'].forEach(id => { const el = $(id); if(el) el.value = ''; }); const ts = $('templateSelect'); if(ts) ts.value = ''; const today = todayISO(); ['dateCreated','callDate'].forEach(id => { const el = $(id); if(el) el.value = today; }); }
@@ -543,27 +568,27 @@ function renderRecentLogs() {
   const ci = $('logsCountInfo');
   if(ci) { ci.textContent = isFiltered ? `🔎 ${all.length} / ${monthTotal}` : `🗂️ ${monthTotal}`; }
   const rows = all.slice(0, RECENT_LOGS_LIMIT);
-  if(!rows.length) { tb.innerHTML = `<tr><td colspan="12" class="hint-cell">No records found.</td></tr>`; return; }
+  if(!rows.length) { tb.innerHTML = `<tr><td colspan="12" class="hint-cell">${esc(t('noRecordsFound'))}</td></tr>`; return; }
   tb.innerHTML = rows.map(f => {
-    let det; if(f.type==='message') { det = `<b>${esc(f.messageType||'')}</b>`; if(f.messageEn) det += `<br><span class="sub">EN: ${esc(truncate(f.messageEn))}</span>`; if(f.messageZh) det += `<br><span class="sub">中: ${esc(truncate(f.messageZh))}</span>`; }
+    let det; if(f.type==='message') { det = `<b>${esc(msgTypeLabel(f.messageType))}</b>`; if(f.messageEn) det += `<br><span class="sub">EN: ${esc(truncate(f.messageEn))}</span>`; if(f.messageZh) det += `<br><span class="sub">中: ${esc(truncate(f.messageZh))}</span>`; }
     else { det = esc(truncate(f.callNotes,80)); if(f.solution) det += `<br><span class="sub">✅ ${esc(truncate(f.solution,60))}</span>`; }
-    const badge = f.type==='message' ? `<span class="fu-badge b-msg">📩 Msg</span>` : `<span class="fu-badge b-call">📞 Call</span>`;
+    const badge = f.type==='message' ? `<span class="fu-badge b-msg">${esc(t('badgeMsg'))}</span>` : `<span class="fu-badge b-call">${esc(t('badgeCall'))}</span>`;
     const dateLogged = f.dateCreated||f.dateSent||'';
-    const sentCell = f.type==='call' ? '<span class="sub">—</span>' : (isSent(f) ? `<span class="sent-wrap"><button class="sent-toggle yes" data-senttoggle="${f.id}" title="Mark NOT sent">Yes</button><button class="sent-dateview" data-sentedit="${f.id}">${fmtDate(f.dateSent)} 📅</button></span>` : `<button class="sent-toggle no" data-senttoggle="${f.id}" title="Mark sent">No</button>`);
-    return `<tr><td data-label="Type" class="nw">${badge}</td><td data-label="Date" class="nw">${fmtDate(dateLogged)}</td><td data-label="Sent" class="nw">${sentCell}</td><td data-label="Name"><b>${esc(f.nameCn||f.namePinyin||'-')}</b>${f.nickname?`<span class="sub">“${esc(f.nickname)}”</span>`:''}${centerTag(f.centerName)}</td><td data-label="Grade" class="nw">${esc(f.grade||'-')}</td><td data-label="School" class="school-cell">${esc(f.school||'-')}</td><td data-label="Teacher">${esc(f.teacherName||'-')}</td><td data-label="Subject" class="nw"><span class="subj-chip ${subjClass(f.subject)}">${esc(f.subject||'-')}</span> <span class="level-badge">${esc(f.level||'-')}</span></td><td data-label="Start" class="nw">${fmtDate(f.enrolDate)}</td><td data-label="Schedule"><span class="sub">${esc(f.schedule||'-')}</span></td><td data-label="Details" class="details-cell">${det}</td><td data-label="" class="actions-cell"><button class="icon-btn" data-edit="${f.id}">✏️</button><button class="icon-btn" data-del="${f.id}">🗑️</button></td></tr>`;
+    const sentCell = f.type==='call' ? '<span class="sub">—</span>' : (isSent(f) ? `<span class="sent-wrap"><button class="sent-toggle yes" data-senttoggle="${f.id}" title="${esc(t('markNotSentTitle'))}">${esc(t('yesShort'))}</button><button class="sent-dateview" data-sentedit="${f.id}">${fmtDate(f.dateSent)} 📅</button></span>` : `<button class="sent-toggle no" data-senttoggle="${f.id}" title="${esc(t('markSentTitle'))}">${esc(t('noShort'))}</button>`);
+    return `<tr><td data-label="${esc(t('thType'))}" class="nw">${badge}</td><td data-label="${esc(t('thDate'))}" class="nw">${fmtDate(dateLogged)}</td><td data-label="${esc(t('thSent'))}" class="nw">${sentCell}</td><td data-label="${esc(t('thName'))}"><b>${esc(f.nameCn||f.namePinyin||'-')}</b>${f.nickname?`<span class="sub">“${esc(f.nickname)}”</span>`:''}${centerTag(f.centerName)}</td><td data-label="${esc(t('thGrade'))}" class="nw">${esc(f.grade||'-')}</td><td data-label="${esc(t('thSchool'))}" class="school-cell">${esc(f.school||'-')}</td><td data-label="${esc(t('thTeacher'))}">${esc(f.teacherName||'-')}</td><td data-label="${esc(t('subject'))}" class="nw"><span class="subj-chip ${subjClass(f.subject)}">${esc(subjLabel(f.subject))}</span> <span class="level-badge">${esc(f.level||'-')}</span></td><td data-label="${esc(t('thStartDate'))}" class="nw">${fmtDate(f.enrolDate)}</td><td data-label="${esc(t('thSchedule'))}"><span class="sub">${esc(f.schedule||'-')}</span></td><td data-label="${esc(t('thDetails'))}" class="details-cell">${det}</td><td data-label="" class="actions-cell"><button class="icon-btn" data-edit="${f.id}">✏️</button><button class="icon-btn" data-del="${f.id}">🗑️</button></td></tr>`;
   }).join('');
 }
 async function toggleSent(id) {
   const f = state.followUps.find(x => x.id===id); if(!f) return;
   const nowSent = !isSent(f);
   const d = nowSent ? (f.dateSent||todayISO()) : '';
-  try { await update(ref(db, `centers/${f.centerId}/followUps/${id}`), { sent: nowSent, dateSent: d, month: d?d.slice(0,7):'', updatedAt: new Date().toISOString() }); showToast(nowSent ? `✅ Marked SENT` : '↩ Marked NOT sent'); }
-  catch(e) { console.error(e); showToast('❌ Update failed', true); }
+  try { await update(ref(db, `centers/${f.centerId}/followUps/${id}`), { sent: nowSent, dateSent: d, month: d?d.slice(0,7):'', updatedAt: new Date().toISOString() }); showToast(nowSent ? t('toastMarkedSent') : t('toastMarkedNotSent')); }
+  catch(e) { console.error(e); showToast(t('errUpdateFailed'), true); }
 }
 async function saveSentDate(id, v) {
   const f = state.followUps.find(x => x.id===id); if(!f||!v) return;
-  try { await update(ref(db, `centers/${f.centerId}/followUps/${id}`), { sent: true, dateSent: v, month: v.slice(0,7), updatedAt: new Date().toISOString() }); showToast(`✅ Sent date: ${fmtDate(v)}`); }
-  catch(e) { console.error(e); showToast('❌ Update failed', true); }
+  try { await update(ref(db, `centers/${f.centerId}/followUps/${id}`), { sent: true, dateSent: v, month: v.slice(0,7), updatedAt: new Date().toISOString() }); showToast(t('toastSentDateUpdated', { date: fmtDate(v) })); }
+  catch(e) { console.error(e); showToast(t('errUpdateFailed'), true); }
 }
 function enterSentEdit(id, btn) {
   const f = state.followUps.find(x => x.id===id); if(!f) return;
@@ -574,25 +599,25 @@ function enterSentEdit(id, btn) {
 }
 async function deleteFollowUp(id) {
   const rec = state.followUps.find(f => f.id===id); if(!rec) return;
-  showConfirm(`Delete this follow-up for ${rec.nameCn||rec.namePinyin||'student'}?`, async () => {
-    try { await remove(ref(db, `centers/${rec.centerId}/followUps/${id}`)); showToast('🗑️ Deleted'); $('editModal')?.classList.add('hidden'); $('historyModal')?.classList.add('hidden'); }
-    catch(e) { console.error(e); showToast('❌ Delete failed', true); }
+  showConfirm(t('confirmDeleteMsg', { name: rec.nameCn||rec.namePinyin||t('thStudent') }), async () => {
+    try { await remove(ref(db, `centers/${rec.centerId}/followUps/${id}`)); showToast(t('toastDeleted')); $('editModal')?.classList.add('hidden'); $('historyModal')?.classList.add('hidden'); }
+    catch(e) { console.error(e); showToast(t('errDeleteFailed'), true); }
   });
 }
 // ---------------- 👤 PER-STUDENT HISTORY TAB ----------------
 function timelineItemHtml(f, schoolName) {
   const badge = f.type==='message' ? `<span class="fu-badge b-msg">📩</span>` : `<span class="fu-badge b-call">📞</span>`;
-  const sentInfo = f.type==='message' ? `<span class="fu-badge ${isSent(f)?'b-ok':'b-never'}">${isSent(f)?'Sent '+fmtDate(f.dateSent):'Not sent'}</span>` : '';
+  const sentInfo = f.type==='message' ? `<span class="fu-badge ${isSent(f)?'b-ok':'b-never'}">${isSent(f)?esc(t('sentWithDate', { date: fmtDate(f.dateSent) })):esc(t('notSent'))}</span>` : '';
   let body = '';
   if(f.type==='message') {
     if(f.messageEn) body += `<div class="tl-block"><b>EN:</b><br>${esc(f.messageEn).replace(/\n/g,'<br>')}</div>`;
     if(f.messageZh) body += `<div class="tl-block"><b>中文:</b><br>${esc(f.messageZh).replace(/\n/g,'<br>')}</div>`;
   } else {
-    body += `<div class="tl-block"><b>Notes:</b><br>${esc(f.callNotes||'').replace(/\n/g,'<br>')}</div>`;
-    if(f.solution) body += `<div class="tl-block"><b>Solution:</b><br>${esc(f.solution).replace(/\n/g,'<br>')}</div>`;
+    body += `<div class="tl-block"><b>${esc(t('tlNotes'))}</b><br>${esc(f.callNotes||'').replace(/\n/g,'<br>')}</div>`;
+    if(f.solution) body += `<div class="tl-block"><b>${esc(t('tlSolution'))}</b><br>${esc(f.solution).replace(/\n/g,'<br>')}</div>`;
   }
-  const copyBtn = (f.type==='message' && (f.messageEn||f.messageZh)) ? `<button class="icon-btn" data-copy="${f.id}" title="${t('pshCopy')}">📋</button>` : '';
-  return `<div class="tl-item"><div class="tl-head">${badge}${sentInfo}<span class="subj-chip ${subjClass(f.subject)}">${esc(f.subject||'')} · ${esc(f.level||'-')}</span>${f.messageType?`<span class="sub">${esc(f.messageType)}</span>`:''}<span class="tl-date">${fmtDate(f.dateCreated||f.dateSent)}</span><span class="tl-actions">${copyBtn}<button class="icon-btn" data-edit="${f.id}">✏️</button><button class="icon-btn" data-del="${f.id}">🗑️</button></span></div><div class="sub">Teacher: ${esc(f.teacherName||'-')} · School: ${esc(schoolName||'-')} · Started: ${fmtDate(f.enrolDate)} · Class: ${esc(f.schedule||'-')}</div>${body}</div>`;
+  const copyBtn = (f.type==='message' && (f.messageEn||f.messageZh)) ? `<button class="icon-btn" data-copy="${f.id}" title="${esc(t('pshCopy'))}">📋</button>` : '';
+  return `<div class="tl-item"><div class="tl-head">${badge}${sentInfo}<span class="subj-chip ${subjClass(f.subject)}">${esc(subjLabel(f.subject))} · ${esc(f.level||'-')}</span>${f.messageType?`<span class="sub">${esc(msgTypeLabel(f.messageType))}</span>`:''}<span class="tl-date">${fmtDate(f.dateCreated||f.dateSent)}</span><span class="tl-actions">${copyBtn}<button class="icon-btn" data-edit="${f.id}">✏️</button><button class="icon-btn" data-del="${f.id}">🗑️</button></span></div><div class="sub">${esc(t('metaTeacher'))}: ${esc(f.teacherName||'-')} · ${esc(t('thSchool'))}: ${esc(schoolName||'-')} · ${esc(t('metaStarted'))}: ${fmtDate(f.enrolDate)} · ${esc(t('metaClass'))}: ${esc(f.schedule||'-')}</div>${body}</div>`;
 }
 function fuByStudentMap() {
   if(state._fuByStudent) return state._fuByStudent;
@@ -607,7 +632,7 @@ function monthStripHtml(recs) {
   const out = [], now = new Date();
   for(let i=5;i>=0;i--) { const d = new Date(now.getFullYear(), now.getMonth()-i, 1); const k = ymKey(d.getFullYear(), d.getMonth()+1);
     const hit = recs.some(f => effMonth(f)===k);
-    out.push(`<span class="m-dot ${hit?'on':''}" title="${monthLabel(d.getFullYear(), d.getMonth()+1)}">${d.toLocaleDateString('en-US',{month:'short'})}</span>`); }
+    out.push(`<span class="m-dot ${hit?'on':''}" title="${monthLabel(d.getFullYear(), d.getMonth()+1)}">${d.toLocaleDateString(uiLocale(),{month:'short'})}</span>`); }
   return out.join('');
 }
 // ---------------- 🕓 STUDENT HISTORY MODAL ----------------
@@ -620,32 +645,32 @@ function openStudentHistoryModal(id) {
 function closeStudentHistoryModal() { $('shmOverlay')?.classList.add('hidden'); }
 function shmItemHtml(f, schoolName) {
   const open = state.shm.expandedId === f.id;
-  const badge = f.type==='message' ? `<span class="fu-badge b-msg">📩 Msg</span>` : `<span class="fu-badge b-call">📞 Call</span>`;
-  const sentInfo = f.type==='message' ? `<span class="fu-badge ${isSent(f)?'b-ok':'b-never'}">${isSent(f)?'Sent '+fmtDate(f.dateSent):'Not sent'}</span>` : '';
+  const badge = f.type==='message' ? `<span class="fu-badge b-msg">${esc(t('badgeMsg'))}</span>` : `<span class="fu-badge b-call">${esc(t('badgeCall'))}</span>`;
+  const sentInfo = f.type==='message' ? `<span class="fu-badge ${isSent(f)?'b-ok':'b-never'}">${isSent(f)?esc(t('sentWithDate', { date: fmtDate(f.dateSent) })):esc(t('notSent'))}</span>` : '';
   const dotClass = f.type==='message' ? 'msg' : 'call';
   let body = '';
   if(f.type==='message') {
     if(f.messageEn) body += `<div class="tl-block"><b>EN:</b><br>${esc(f.messageEn).replace(/\n/g,'<br>')}</div>`;
     if(f.messageZh) body += `<div class="tl-block"><b>中文:</b><br>${esc(f.messageZh).replace(/\n/g,'<br>')}</div>`;
   } else {
-    body += `<div class="tl-block"><b>Notes:</b><br>${esc(f.callNotes||'').replace(/\n/g,'<br>')}</div>`;
-    if(f.solution) body += `<div class="tl-block"><b>Solution:</b><br>${esc(f.solution).replace(/\n/g,'<br>')}</div>`;
+    body += `<div class="tl-block"><b>${esc(t('tlNotes'))}</b><br>${esc(f.callNotes||'').replace(/\n/g,'<br>')}</div>`;
+    if(f.solution) body += `<div class="tl-block"><b>${esc(t('tlSolution'))}</b><br>${esc(f.solution).replace(/\n/g,'<br>')}</div>`;
   }
-  const copyBtn = (f.type==='message' && (f.messageEn||f.messageZh)) ? `<button class="icon-btn" data-copy="${f.id}" title="${t('pshCopy')}">📋</button>` : '';
+  const copyBtn = (f.type==='message' && (f.messageEn||f.messageZh)) ? `<button class="icon-btn" data-copy="${f.id}" title="${esc(t('pshCopy'))}">📋</button>` : '';
   return `<div class="shm-item ${open?'open':''}" data-fuid="${f.id}">
     <span class="shm-dot ${dotClass}"></span>
     <div class="shm-card">
       <button class="shm-head" data-toggle="${f.id}" type="button">
         <span class="shm-date">${fmtDate(f.dateCreated||f.dateSent)}</span>
         ${badge}${sentInfo}
-        <span class="subj-chip ${subjClass(f.subject)}">${esc(f.subject||'')} · ${esc(f.level||'-')}</span>
-        ${f.messageType?`<span class="sub">${esc(f.messageType)}</span>`:''}
+        <span class="subj-chip ${subjClass(f.subject)}">${esc(subjLabel(f.subject))} · ${esc(f.level||'-')}</span>
+        ${f.messageType?`<span class="sub">${esc(msgTypeLabel(f.messageType))}</span>`:''}
         <span class="shm-chev">▸</span>
       </button>
       <div class="shm-body">
-        <div class="sub shm-submeta">Teacher: ${esc(f.teacherName||'-')} · School: ${esc(schoolName||'-')} · Started: ${fmtDate(f.enrolDate)} · Class: ${esc(f.schedule||'-')}</div>
+        <div class="sub shm-submeta">${esc(t('metaTeacher'))}: ${esc(f.teacherName||'-')} · ${esc(t('thSchool'))}: ${esc(schoolName||'-')} · ${esc(t('metaStarted'))}: ${fmtDate(f.enrolDate)} · ${esc(t('metaClass'))}: ${esc(f.schedule||'-')}</div>
         ${body}
-        <div class="shm-actions">${copyBtn}<button class="icon-btn" data-edit="${f.id}">✏️ Edit</button><button class="icon-btn" data-del="${f.id}">🗑️ Delete</button></div>
+        <div class="shm-actions">${copyBtn}<button class="icon-btn" data-edit="${f.id}">${esc(t('btnEdit'))}</button><button class="icon-btn" data-del="${f.id}">${esc(t('delete'))}</button></div>
       </div>
     </div>
   </div>`;
@@ -654,9 +679,9 @@ function renderShm() {
   const overlay = $('shmOverlay'); if(!overlay) return;
   const s = state.allStudents.find(x => x.id === state.shm.studentId);
   if(!s) { overlay.classList.add('hidden'); return; }
-  const title = $('shmTitle'); if(title) title.textContent = `🕓 ${nameOf(s)} — Follow-Up History`;
+  const title = $('shmTitle'); if(title) title.textContent = t('shmTitleWithName', { name: nameOf(s) });
   const meta = $('shmMeta');
-  if(meta) meta.innerHTML = `<span class="sub">#${esc(s.studentNumber||'-')}</span><span class="sub">·</span><span class="sub">${t('thGrade')} ${esc(s.grade||'-')}</span><span class="sub">·</span><span class="sub">${esc(s.school||'-')}</span>${centerTag(s.centerName)}<span class="sub">·</span><span class="sub">${esc(s.centerName||'')}</span><button class="primary" id="shmExportBtn" type="button">📤 ${esc(t('pshExport'))}</button>`;
+  if(meta) meta.innerHTML = `<span class="sub">#${esc(s.studentNumber||'-')}</span><span class="sub">·</span><span class="sub">${esc(t('thGrade'))} ${esc(s.grade||'-')}</span><span class="sub">·</span><span class="sub">${esc(s.school||'-')}</span>${centerTag(s.centerName)}<span class="sub">·</span><span class="sub">${esc(s.centerName||'')}</span><button class="primary" id="shmExportBtn" type="button">${esc(t('pshExport'))}</button>`;
   const recs = historyFor(s.id);
   const msgs = recs.filter(f=>f.type==='message').length, calls = recs.filter(f=>f.type==='call').length;
   const sentN = recs.filter(f=>f.type==='message'&&isSent(f)).length;
@@ -665,11 +690,11 @@ function renderShm() {
   if(lastDate) { const d = new Date(lastDate+'T00:00:00'); const now = new Date(); now.setHours(0,0,0,0); if(!isNaN(d.getTime())) daysSince = Math.round((now-d)/86400000); }
   const tone = daysSince===null?'bc-bad':daysSince>=OVERDUE_SEVERE_DAYS?'bc-bad':daysSince>=OVERDUE_WARNING_DAYS?'bc-warn':'bc-good';
   const stats = $('shmStats');
-  if(stats) stats.innerHTML = [sumCard(t('pshStatTotal'),recs.length,'',''),sumCard(t('pshStatMsgs'),msgs,`${sentN}/${msgs} ${t('thSent')}`,''),sumCard(t('pshStatCalls'),calls,'',''),sumCard(t('pshStatLast'), lastDate?fmtDate(lastDate):t('pshStatNever'), daysSince!==null?`${daysSince}d`:'', tone)].join('');
+  if(stats) stats.innerHTML = [sumCard(t('pshStatTotal'),recs.length,'',''),sumCard(t('pshStatMsgs'),msgs,`${sentN}/${msgs} ${t('thSent')}`,''),sumCard(t('pshStatCalls'),calls,'',''),sumCard(t('pshStatLast'), lastDate?fmtDate(lastDate):t('pshStatNever'), daysSince!==null?t('daysShort', { days: daysSince }):'', tone)].join('');
   const months = $('shmMonths');
   if(months) months.innerHTML = `<span class="sub">${t('pshMonths')}:</span> ${monthStripHtml(recs)}`;
   const subs = getSubjectsArray(s.subjects);
-  const chips = subs.length ? `<div class="subject-chips" style="margin:0 0 .6rem">${subs.map(sub=>`<span class="subj-chip ${subjClass(sub.name)}">${esc(sub.name)} · <b>${esc(sub.currentLevel||sub.startLevel||'-')}</b></span>`).join('')}</div>` : '';
+  const chips = subs.length ? `<div class="subject-chips" style="margin:0 0 .6rem">${subs.map(sub=>`<span class="subj-chip ${subjClass(sub.name)}">${esc(subjLabel(sub.name))} · <b>${esc(sub.currentLevel||sub.startLevel||'-')}</b></span>`).join('')}</div>` : '';
   const tl = $('shmTimeline');
   if(tl) tl.innerHTML = chips + (recs.length ? recs.map(f=>shmItemHtml(f, s.school)).join('') : `<p class="hint-cell">${t('pshNoRecords')}</p>`);
 }
@@ -677,14 +702,14 @@ function pshRowHtml(r) {
   const sel = r.s.id===state.psh.selectedId ? ' selected' : '';
   const stB = r.status==='Current'?'b-ok':r.status==='Drop'?'b-never':'b-neutral';
   const last = !r.lastDate ? `<span class="fu-badge b-never">⛔ ${t('pshStatNever')}</span>`
-    : r.daysSince>=OVERDUE_SEVERE_DAYS ? `<span class="fu-badge b-bad">🚨 ${r.daysSince}d</span>`
-    : r.daysSince>=OVERDUE_WARNING_DAYS ? `<span class="fu-badge b-warn">⏳ ${r.daysSince}d</span>`
+    : r.daysSince>=OVERDUE_SEVERE_DAYS ? `<span class="fu-badge b-bad">🚨 ${esc(t('daysShort', { days: r.daysSince }))}</span>`
+    : r.daysSince>=OVERDUE_WARNING_DAYS ? `<span class="fu-badge b-warn">⏳ ${esc(t('daysShort', { days: r.daysSince }))}</span>`
     : `<span class="fu-badge b-ok">✅ ${fmtDate(r.lastDate)}</span>`;
-  return `<tr class="psh-row${sel}" data-sid="${r.s.id}"><td data-label="${t('thStudent')}"><b>${esc(nameOf(r.s))}</b>${(r.s.nameCn&&r.s.namePinyin)?`<span class="sub">(${esc(r.s.namePinyin)})</span>`:''}${centerTag(r.s.centerName)}<div class="sub">#${esc(r.s.studentNumber||'-')}</div></td><td data-label="${t('thGrade')}">${esc(r.s.grade||'-')}</td><td data-label="${t('pshThStatus')}"><span class="fu-badge ${stB}">${esc(r.status)}</span></td><td data-label="${t('pshThTotal')}">${r.total?`<b>${r.total}</b> <span class="sub">(${r.msgs}📩 ${r.calls}📞)</span>`:'<span class="sub">0</span>'}</td><td data-label="${t('pshThLast')}">${last}</td></tr>`;
+  return `<tr class="psh-row${sel}" data-sid="${r.s.id}"><td data-label="${esc(t('thStudent'))}"><b>${esc(nameOf(r.s))}</b>${(r.s.nameCn&&r.s.namePinyin)?`<span class="sub">(${esc(r.s.namePinyin)})</span>`:''}${centerTag(r.s.centerName)}<div class="sub">#${esc(r.s.studentNumber||'-')}</div></td><td data-label="${esc(t('thGrade'))}">${esc(r.s.grade||'-')}</td><td data-label="${esc(t('pshThStatus'))}"><span class="fu-badge ${stB}">${esc(statusLabel(r.status))}</span></td><td data-label="${esc(t('pshThTotal'))}">${r.total?`<b>${r.total}</b> <span class="sub">(${r.msgs}📩 ${r.calls}📞)</span>`:'<span class="sub">0</span>'}</td><td data-label="${esc(t('pshThLast'))}">${last}</td></tr>`;
 }
 function renderStudentHistory() {
   const listBody = $('pshListBody'); if(!listBody) return;
-  if(!state.dataLoaded) { listBody.innerHTML = `<tr><td colspan="5" class="hint-cell">${state.loadError?'❌ Load failed':t('pshLoading')}</td></tr>`; return; }
+  if(!state.dataLoaded) { listBody.innerHTML = `<tr><td colspan="5" class="hint-cell">${esc(state.loadError?t('loadFailedShort'):t('pshLoading'))}</td></tr>`; return; }
   const term = (state.psh.search||'').trim().toLowerCase();
   const note = $('pshScopeNote'); if(note) note.classList.toggle('hidden', !term);
   let pool = term ? state.allStudents.filter(s => searchHay(s).includes(term)) : state.allStudents.filter(s => s.centerId === state.centerId);
@@ -712,28 +737,28 @@ function renderStudentHistory() {
 function exportStudentHistory() {
   if(!exportGuard()) return;
   const id = state.shm.studentId || state.psh.selectedId; const recs = historyFor(id);
-  if(!recs.length) return showToast('No records for this student', true);
+  if(!recs.length) return showToast(t('errNoStudentRecords'), true);
   const s = state.allStudents.find(x=>x.id===id);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Kumon Student Follow-Up History'],['Name', nameOf(s)||''],['StudentNo', s?.studentNumber||''],['Centre', s?.centerName||''],[]]), 'Info');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows(recs)), 'History');
   XLSX.writeFile(wb, `Kumon_Student_History_${String(s?.studentNumber||id).replace(/[^\w-]/g,'')}.xlsx`);
-  showToast('📤 Exported');
+  showToast(t('toastExported'));
 }
 async function copyMessage(id) {
   const f = state.followUps.find(x=>x.id===id); if(!f) return;
   const parts = []; if(f.messageEn) parts.push(f.messageEn); if(f.messageZh) parts.push(f.messageZh);
   const text = parts.join('\n\n');
-  try { await navigator.clipboard.writeText(text); showToast('📋 Copied'); }
+  try { await navigator.clipboard.writeText(text); showToast(t('toastCopied')); }
   catch(_) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); showToast('📋 Copied'); } catch(e) { showToast('❌ Copy failed', true); } ta.remove(); }
+    try { document.execCommand('copy'); showToast(t('toastCopied')); } catch(e) { showToast(t('errCopyFailed'), true); } ta.remove(); }
 }
 function openHistory(entry) {
-  const ht = $('historyTitle'); if(ht) ht.textContent = `🕓 ${entry.nameCn||entry.namePinyin||'Student'} — History`;
+  const ht = $('historyTitle'); if(ht) ht.textContent = t('historyTitleWithName', { name: entry.nameCn||entry.namePinyin||t('thStudent') });
   const hb = $('historyBody'); if(!hb) return;
   const recs = [...entry.records].sort((a,b) => (b.dateSent||b.dateCreated||'').localeCompare(a.dateSent||a.dateCreated||'') || (b.createdAt||'').localeCompare(a.createdAt||''));
   const hm = $('historyModal'); if(hm) hm.dataset.studentId = entry.id;
-  hb.innerHTML = recs.length ? '<div class="timeline">' + recs.map(f => timelineItemHtml(f, entry.school)).join('') + '</div>' : '<p class="hint-cell">No follow-ups recorded yet.</p>';
+  hb.innerHTML = recs.length ? '<div class="timeline">' + recs.map(f => timelineItemHtml(f, entry.school)).join('') + '</div>' : `<p class="hint-cell">${esc(t('noFollowUpsYet'))}</p>`;
   hb.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEdit(b.dataset.edit));
   hb.querySelectorAll('[data-del]').forEach(b => b.onclick = () => deleteFollowUp(b.dataset.del));
   hb.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copyMessage(b.dataset.copy));
@@ -745,13 +770,13 @@ function syncSentSwitch() {
   const on = stg.checked;
   if(ds) ds.disabled = !on;
   if(on && ds && !ds.value) ds.value = todayISO();
-  if(lbl) lbl.textContent = on ? 'Sent' : 'Not sent';
+  if(lbl) lbl.textContent = on ? t('thSent') : t('notSent');
 }
 function openEdit(id) {
   const f = state.followUps.find(x => x.id===id); if(!f) return;
   const set = (eid,val) => { const el = $(eid); if(el) el.value = val; };
   set('editId', id);
-  const lbl = $('editStudentLabel'); if(lbl) lbl.textContent = `${f.nameCn||f.namePinyin||'-'} · ${f.subject||'-'} ${f.level||''} · ${fmtDate(f.dateCreated||f.dateSent)}`;
+  const lbl = $('editStudentLabel'); if(lbl) lbl.textContent = `${f.nameCn||f.namePinyin||'-'} · ${subjLabel(f.subject)} ${f.level||''} · ${fmtDate(f.dateCreated||f.dateSent)}`;
   const etc = $('editTypeCall'), etm = $('editTypeMessage');
   if(f.type==='call') { if(etc) etc.checked = true; } else { if(etm) etm.checked = true; }
   toggleEditTypeFields();
@@ -764,28 +789,28 @@ function openEdit(id) {
 }
 function toggleEditTypeFields() { const etm = $('editTypeMessage'); const m = etm ? etm.checked : true; const emf = $('editMessageFields'), ecf = $('editCallFields'); if(emf) emf.classList.toggle('hidden', !m); if(ecf) ecf.classList.toggle('hidden', m); }
 async function saveEdit() {
-  const id = $('editId')?.value; const f = state.followUps.find(x => x.id===id); const cid = f?.centerId; if(!cid) return showToast('Record has no center', true);
+  const id = $('editId')?.value; const f = state.followUps.find(x => x.id===id); const cid = f?.centerId; if(!cid) return showToast(t('errNoCenter'), true);
   const etm = $('editTypeMessage'); const m = etm ? etm.checked : true;
   let dateSent = '', month = '', sent = false;
   if(m) {
-    if(!$('editMsgEn')?.value.trim() && !$('editMsgZh')?.value.trim()) return showToast('Enter the message', true);
+    if(!$('editMsgEn')?.value.trim() && !$('editMsgZh')?.value.trim()) return showToast(t('errEnterMessage'), true);
     sent = !!$('editSentToggle')?.checked;
-    if(sent) { dateSent = $('editDateSent')?.value||''; if(!dateSent) return showToast('Pick the sent date', true); month = dateSent.slice(0,7); }
+    if(sent) { dateSent = $('editDateSent')?.value||''; if(!dateSent) return showToast(t('errPickSentDate'), true); month = dateSent.slice(0,7); }
   } else {
-    if(!$('editCallNotes')?.value.trim()) return showToast('Call notes required', true);
+    if(!$('editCallNotes')?.value.trim()) return showToast(t('errCallNotesReq'), true);
     dateSent = $('editCallDate')?.value||'';
-    if(!dateSent) return showToast('Date required', true);
+    if(!dateSent) return showToast(t('errDateReq'), true);
     month = dateSent.slice(0,7); sent = true;
   }
-  const tu = $('editTeacherSelect')?.value||''; const tn = tu ? (state.teachersMap[tu]||'Unknown') : (state.currentUser?.name||'Unknown');
+  const tu = $('editTeacherSelect')?.value||''; const tn = tu ? (state.teachersMap[tu]||t('common.unknown')) : (state.currentUser?.name||t('common.unknown'));
   try {
     await update(ref(db, `centers/${cid}/followUps/${id}`), {
       type: m?'message':'call', sent, messageType: m?($('editMessageType')?.value||''):'', messageEn: m?($('editMsgEn')?.value||'').trim():'', messageZh: m?($('editMsgZh')?.value||'').trim():'',
       callNotes: m?'':($('editCallNotes')?.value||'').trim(), solution: m?'':($('editSolution')?.value||'').trim(),
       dateCreated: m?($('editDateCreated')?.value||''):'', dateSent, month, teacherUid: tu, teacherName: tn, updatedAt: new Date().toISOString()
     });
-    showToast('✅ Saved'); $('editModal')?.classList.add('hidden'); $('historyModal')?.classList.add('hidden');
-  } catch(e) { console.error(e); showToast('❌ Save failed', true); }
+    showToast(t('common.saved')); $('editModal')?.classList.add('hidden'); $('historyModal')?.classList.add('hidden');
+  } catch(e) { console.error(e); showToast(t('errSaveFailed'), true); }
 }
 const sumCard = (t,n,s,tone) => `<div class="balance-card ${tone}"><div class="bc-title">${t}</div><div class="bc-num">${n}</div>${s?`<div class="bc-sub">${s}</div>`:''}</div>`;
 const barRow = (l,v,mx,c) => `<div class="bar-row"><span class="bar-label">${l}</span><div class="bar-track"><div class="bar-fill ${c}" style="width:${Math.round(v/mx*100)}%"></div></div><span class="bar-val">${v}</span></div>`;
@@ -795,31 +820,31 @@ function renderReport() {
   const total = roster.length; const fids = new Set(mf.map(f => f.studentId)); const followed = roster.filter(r => fids.has(r.id)).length; const not = total-followed;
   const msgs = mf.filter(f => f.type==='message').length, calls = mf.filter(f => f.type==='call').length; const pct = total ? Math.round(followed/total*100) : 0;
   const activeSubjects = countSystemSubjects(y,m);
-  const sc = $('summaryCards'); if(sc) sc.innerHTML = [sumCard('Current Students',total,esc(state.centerName||'—'),''),sumCard(L2('Active Subjects','活躍科目'),activeSubjects,L2('subject enrollments','科目註冊數'),''),sumCard('Followed Up',followed,pct+'% coverage','bc-good'),sumCard('Not Followed',not,'need attention',not?'bc-warn':'bc-good'),sumCard('Messages Sent',msgs,'',''),sumCard('Calls Made',calls,'',''),sumCard('Follow-Ups / Student',total?(mf.length/total).toFixed(2):'0','ratio','')].join('');
+  const sc = $('summaryCards'); if(sc) sc.innerHTML = [sumCard(t('statCurrentStudents'),total,esc(state.centerName||'—'),''),sumCard(t('statActiveSubjects'),activeSubjects,t('statSubjectEnrollments'),''),sumCard(t('statFollowedUp'),followed,t('statPctCoverage', { pct }),'bc-good'),sumCard(t('statNotFollowed'),not,t('statNeedAttention'),not?'bc-warn':'bc-good'),sumCard(t('statMessagesSent'),msgs,'',''),sumCard(t('statCallsMade'),calls,'',''),sumCard(t('statFuPerStudent'),total?(mf.length/total).toFixed(2):'0',t('statRatio'),'')].join('');
   const bySubject = REPORT_SUBJECT_GROUPS.map(g => ({ name: g.name, ...subjectStatsFor(g.names, roster, mf) })).filter(s => s.students>0||s.messages>0||s.calls>0);
   const scb = $('subjectCoverageBody');
   if(scb) {
     const allTone = pct>=70?'g':pct>=40?'y':'r';
-    const allRow = `<tr class="subj-all-row"><td data-label="Subject"><span class="subj-chip all">📚 ${esc(t('allSubjects'))}</span></td><td data-label="Students"><b>${total}</b></td><td data-label="Followed"><b>${followed}</b></td><td data-label="Not Followed">${not?`<span class="txt-bad">${not}</span>`:0}</td><td data-label="Coverage"><div class="cov-bar wide"><div class="cov-fill ${allTone}" style="width:${pct}%"></div></div> <span class="sub">${pct}%</span></td><td data-label="Msgs"><b>${msgs}</b></td><td data-label="Calls"><b>${calls}</b></td></tr>`;
-    scb.innerHTML = allRow + (bySubject.length ? bySubject.map(s => { const tone = s.coverage>=70?'g':s.coverage>=40?'y':'r'; return `<tr><td data-label="Subject"><span class="subj-chip ${subjClass(s.name)}">${s.name}</span></td><td data-label="Students">${s.students}</td><td data-label="Followed">${s.followed}</td><td data-label="Not Followed">${s.notFollowed?`<span class="txt-bad">${s.notFollowed}</span>`:0}</td><td data-label="Coverage"><div class="cov-bar wide"><div class="cov-fill ${tone}" style="width:${s.coverage}%"></div></div> <span class="sub">${s.coverage}%</span></td><td data-label="Msgs">${s.messages}</td><td data-label="Calls">${s.calls}</td></tr>`; }).join('') : '');
+    const allRow = `<tr class="subj-all-row"><td data-label="${esc(t('subject'))}"><span class="subj-chip all">📚 ${esc(t('allSubjects'))}</span></td><td data-label="${esc(t('thStudents'))}"><b>${total}</b></td><td data-label="${esc(t('thFollowed'))}"><b>${followed}</b></td><td data-label="${esc(t('thNotFollowed'))}">${not?`<span class="txt-bad">${not}</span>`:0}</td><td data-label="${esc(t('thCoverage'))}"><div class="cov-bar wide"><div class="cov-fill ${allTone}" style="width:${pct}%"></div></div> <span class="sub">${pct}%</span></td><td data-label="${esc(t('thMsgs'))}"><b>${msgs}</b></td><td data-label="${esc(t('thCalls'))}"><b>${calls}</b></td></tr>`;
+    scb.innerHTML = allRow + (bySubject.length ? bySubject.map(s => { const tone = s.coverage>=70?'g':s.coverage>=40?'y':'r'; return `<tr><td data-label="${esc(t('subject'))}"><span class="subj-chip ${subjClass(s.name)}">${esc(subjLabel(s.name))}</span></td><td data-label="${esc(t('thStudents'))}">${s.students}</td><td data-label="${esc(t('thFollowed'))}">${s.followed}</td><td data-label="${esc(t('thNotFollowed'))}">${s.notFollowed?`<span class="txt-bad">${s.notFollowed}</span>`:0}</td><td data-label="${esc(t('thCoverage'))}"><div class="cov-bar wide"><div class="cov-fill ${tone}" style="width:${s.coverage}%"></div></div> <span class="sub">${s.coverage}%</span></td><td data-label="${esc(t('thMsgs'))}">${s.messages}</td><td data-label="${esc(t('thCalls'))}">${s.calls}</td></tr>`; }).join('') : '');
   }
   const mx = Math.max(1, ...bySubject.flatMap(s => [s.students,s.messages,s.calls]));
-  const sca = $('subjectChartArea'); if(sca) sca.innerHTML = bySubject.length ? bySubject.map(s => `<div class="bar-group"><div class="bar-group-title">${esc(s.name)}</div>${barRow('Students',s.students,mx,'c-stu')}${barRow('Messages',s.messages,mx,'c-msg')}${barRow('Calls',s.calls,mx,'c-call')}</div>`).join('') : '<p class="hint-cell">No data.</p>';
+  const sca = $('subjectChartArea'); if(sca) sca.innerHTML = bySubject.length ? bySubject.map(s => `<div class="bar-group"><div class="bar-group-title">${esc(subjLabel(s.name))}</div>${barRow(t('thStudents'),s.students,mx,'c-stu')}${barRow(t('pshStatMsgs'),s.messages,mx,'c-msg')}${barRow(t('pshStatCalls'),s.calls,mx,'c-call')}</div>`).join('') : `<p class="hint-cell">${esc(t('noData'))}</p>`;
   const trendKey = `${state.centerId}|${key}`;
   let trend = state.trendCache[trendKey];
   if(!trend) {
     trend = [];
-    for(let i=TREND_MONTHS-1;i>=0;i--) { const d = new Date(y,m-1-i,1); const ty = d.getFullYear(), tm = d.getMonth()+1, tk = ymKey(ty,tm); const tr2 = buildRoster(ty,tm); const tf = centerFollowUps().filter(f => effMonth(f)===tk); const fol = new Set(tf.map(f => f.studentId)).size; trend.push({label:d.toLocaleDateString('en-US',{month:'short'}), students:tr2.length, fus:tf.length, coverage:tr2.length?Math.round(fol/tr2.length*100):0}); }
+    for(let i=TREND_MONTHS-1;i>=0;i--) { const d = new Date(y,m-1-i,1); const ty = d.getFullYear(), tm = d.getMonth()+1, tk = ymKey(ty,tm); const tr2 = buildRoster(ty,tm); const tf = centerFollowUps().filter(f => effMonth(f)===tk); const fol = new Set(tf.map(f => f.studentId)).size; trend.push({label:d.toLocaleDateString(uiLocale(),{month:'short'}), students:tr2.length, fus:tf.length, coverage:tr2.length?Math.round(fol/tr2.length*100):0}); }
     state.trendCache[trendKey] = trend;
   }
   const tmax = Math.max(1, ...trend.flatMap(t => [t.students,t.fus]));
-  const tc = $('trendChart'); if(tc) tc.innerHTML = trend.map(t => `<div class="trend-col"><div class="trend-bars"><div class="trend-bar tb-stu" style="height:${Math.round(t.students/tmax*100)}%" title="${t.students} students"></div><div class="trend-bar tb-fu" style="height:${Math.round(t.fus/tmax*100)}%" title="${t.fus} follow-ups"></div></div><div class="trend-pct">${t.coverage}%</div><div class="trend-label">${t.label}</div></div>`).join('') + '<div class="trend-legend"><span><i class="lg lg-stu"></i>Students</span><span><i class="lg lg-fu"></i>Follow-ups</span></div>';
-  const bt = {}; mf.forEach(f => { const t = f.teacherName||'Unknown'; bt[t] ||= {messages:0,calls:0,students:new Set()}; if(f.type==='message') bt[t].messages++; else bt[t].calls++; bt[t].students.add(f.studentId); });
+  const tc = $('trendChart'); if(tc) tc.innerHTML = trend.map(trItem => `<div class="trend-col"><div class="trend-bars"><div class="trend-bar tb-stu" style="height:${Math.round(trItem.students/tmax*100)}%" title="${esc(t('trendTipStudents', { count: trItem.students }))}"></div><div class="trend-bar tb-fu" style="height:${Math.round(trItem.fus/tmax*100)}%" title="${esc(t('trendTipFollowUps', { count: trItem.fus }))}"></div></div><div class="trend-pct">${trItem.coverage}%</div><div class="trend-label">${trItem.label}</div></div>`).join('') + `<div class="trend-legend"><span><i class="lg lg-stu"></i>${esc(t('thStudents'))}</span><span><i class="lg lg-fu"></i>${esc(t('trendFollowUps'))}</span></div>`;
+  const bt = {}; mf.forEach(f => { const tn = f.teacherName||t('common.unknown'); bt[tn] ||= {messages:0,calls:0,students:new Set()}; if(f.type==='message') bt[tn].messages++; else bt[tn].calls++; bt[tn].students.add(f.studentId); });
   const tr3 = Object.entries(bt).sort((a,b) => (b[1].messages+b[1].calls)-(a[1].messages+a[1].calls));
-  const btb = $('byTeacherBody'); if(btb) btb.innerHTML = tr3.length ? tr3.map(([n,d]) => `<tr><td data-label="Teacher">${esc(n)}</td><td data-label="Msgs">${d.messages}</td><td data-label="Calls">${d.calls}</td><td data-label="Total"><b>${d.messages+d.calls}</b></td><td data-label="Students">${d.students.size}</td></tr>`).join('') : '<tr><td colspan="5" class="hint-cell">No data.</td></tr>';
+  const btb = $('byTeacherBody'); if(btb) btb.innerHTML = tr3.length ? tr3.map(([n,d]) => `<tr><td data-label="${esc(t('thTeacher'))}">${esc(n)}</td><td data-label="${esc(t('thMsgs'))}">${d.messages}</td><td data-label="${esc(t('thCalls'))}">${d.calls}</td><td data-label="${esc(t('thTotal'))}"><b>${d.messages+d.calls}</b></td><td data-label="${esc(t('thStudents'))}">${d.students.size}</td></tr>`).join('') : `<tr><td colspan="5" class="hint-cell">${esc(t('noData'))}</td></tr>`;
   const byType = {}; mf.filter(f => f.type==='message').forEach(f => { byType[f.messageType||'Other'] = (byType[f.messageType||'Other']||0)+1; });
   const tyr = Object.entries(byType).sort((a,b) => b[1]-a[1]);
-  const bmt = $('byMsgTypeBody'); if(bmt) bmt.innerHTML = tyr.length ? tyr.map(([n,c]) => `<tr><td data-label="Type">${esc(n)}</td><td data-label="Count"><b>${c}</b></td><td data-label="Share">${msgs?Math.round(c/msgs*100):0}%</td></tr>`).join('') : '<tr><td colspan="3" class="hint-cell">No messages.</td></tr>';
+  const bmt = $('byMsgTypeBody'); if(bmt) bmt.innerHTML = tyr.length ? tyr.map(([n,c]) => `<tr><td data-label="${esc(t('thType'))}">${esc(msgTypeLabel(n))}</td><td data-label="${esc(t('thCount'))}"><b>${c}</b></td><td data-label="${esc(t('thShare'))}">${msgs?Math.round(c/msgs*100):0}%</td></tr>`).join('') : `<tr><td colspan="3" class="hint-cell">${esc(t('noMessages'))}</td></tr>`;
   renderComboChart();
 }
 // ---------------- 📬 COMBO CHART (VERSION O: + Subjects line) ----------------
@@ -840,7 +865,7 @@ function comboData() {
       if (f.type === 'call') calls++; else msgs++;
       if (f.studentId && rids.has(f.studentId)) fol.add(f.studentId);
     });
-    out.push({ y:ty, m:tm, key:tk, label:d.toLocaleDateString('en-US',{month:'short'}), students:roster.length, subjects:countSystemSubjects(ty,tm), msgs, calls, followed:fol.size, coverage:roster.length?Math.round(fol.size/roster.length*100):0 });
+    out.push({ y:ty, m:tm, key:tk, label:d.toLocaleDateString(uiLocale(),{month:'short'}), students:roster.length, subjects:countSystemSubjects(ty,tm), msgs, calls, followed:fol.size, coverage:roster.length?Math.round(fol.size/roster.length*100):0 });
   }
   state.comboCache[cacheKey] = out;
   return out;
@@ -873,13 +898,13 @@ function renderComboInsights(data) {
   let peak = data[0]; data.forEach(d => { if (peak && d.msgs > peak.msgs) peak = d; });
   const last = data[data.length-1], prev = data[data.length-2];
   const chips = [
-    `<span class="ci-chip ci-msg">📩 ${totM} ${esc(tr('comboSentTotal','sent'))} · ${data.length}mo</span>`,
+    `<span class="ci-chip ci-msg">📩 ${totM} ${esc(tr('comboSentTotal','sent'))} · ${esc(t('comboMonthsShort', { count: data.length }))}</span>`,
     `<span class="ci-chip">📈 ${esc(tr('comboAvgMo','avg/mo'))}: ${avg}</span>`,
     `<span class="ci-chip ci-peak">🏆 ${esc(tr('comboPeak','Peak'))}: ${peak?esc(peak.label):'—'} (${peak?peak.msgs:0})</span>`
   ];
   if (last && prev) {
     const delta = last.coverage - prev.coverage;
-    chips.push(`<span class="ci-chip ${delta>=0?'ci-up':'ci-down'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)} pts ${esc(tr('comboVsPrev','vs prev. month'))}</span>`);
+    chips.push(`<span class="ci-chip ${delta>=0?'ci-up':'ci-down'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)} ${esc(t('comboPts'))} ${esc(tr('comboVsPrev','vs prev. month'))}</span>`);
   }
   el.innerHTML = chips.join('');
 }
@@ -895,7 +920,7 @@ function renderComboChart() {
     lgBtn('msgs','#10b981',`📩 ${tr('comboMsgs','Messages sent')}`,totM,showMsgs,false),
     lgBtn('calls','#f59e0b',`📞 ${tr('comboCalls','Calls')}`,totC,showCalls,false),
     lgBtn('students','#4682B4',`👥 ${tr('comboStudents','Students')}`,data[data.length-1]?.students ?? 0,showStudents,true),
-    lgBtn('subjects','#7c3aed',L2('📚 Subjects','📚 科目數'),data[data.length-1]?.subjects ?? 0,showSubjects,true)
+    lgBtn('subjects','#7c3aed',`📚 ${t('comboSubjects')}`,data[data.length-1]?.subjects ?? 0,showSubjects,true)
   ].join('');
   renderComboInsights(data);
   const note = $('comboNote');
@@ -956,7 +981,7 @@ function renderComboChart() {
     if (i === 0 || d.m === 1) g += `<text x="${cx(i)}" y="${H-8}" text-anchor="middle" font-size="9" fill="#94a3b8">${d.y}</text>`;
   });
   g += `<line id="comboCross" x1="0" y1="${mt}" x2="0" y2="${mt+plotH}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
-  host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" role="img" aria-label="Messages sent versus students and subjects">
+  host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" role="img" aria-label="${esc(t('comboChartAria'))}">
     <defs>
       <linearGradient id="gMsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></linearGradient>
       <linearGradient id="gCall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
@@ -977,7 +1002,7 @@ function comboHover(ev) {
   if (cross) { cross.setAttribute('x1', c); cross.setAttribute('x2', c); cross.setAttribute('opacity','1'); }
   tip.innerHTML = `<div class="ct-title">${monthLabel(d.y,d.m)}${isCurrentMonth(d.y,d.m)?' · …':''}</div>
     <div class="ct-row"><i style="background:#4682B4"></i>${esc(tr('comboStudents','Students'))} <b>${d.students}</b></div>
-    <div class="ct-row"><i style="background:#7c3aed"></i>${esc(L2('Subjects','科目數'))} <b>${d.subjects}</b></div>
+    <div class="ct-row"><i style="background:#7c3aed"></i>${esc(t('comboSubjects'))} <b>${d.subjects}</b></div>
     <div class="ct-row"><i style="background:#10b981"></i>${esc(tr('comboMsgs','Messages sent'))} <b>${d.msgs}</b></div>
     <div class="ct-row"><i style="background:#f59e0b"></i>${esc(tr('comboCalls','Calls'))} <b>${d.calls}</b></div>
     <div class="ct-row ct-cov"><i style="background:#8b5cf6"></i>${esc(tr('comboCoverage','Coverage'))} <b>${d.coverage}%</b></div>`;
@@ -996,11 +1021,11 @@ function downloadSvgFallback(xml, base) {
   const blob = new Blob([xml], { type:'image/svg+xml;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = base + '.svg'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  showToast('📤 Chart exported (SVG)');
+  showToast(t('toastChartSvg'));
 }
 function exportComboChart() {
   const svg = document.querySelector('#comboChart svg');
-  if (!svg) return showToast('Nothing to export', true);
+  if (!svg) return showToast(t('errNothingToExport'), true);
   const base = `Kumon_${getCenterAbbr(state.centerName)||'All'}_Messages_vs_Students_${ymKey(state.viewYear,state.viewMonth)}`;
   try {
     const xml = new XMLSerializer().serializeToString(svg);
@@ -1018,13 +1043,13 @@ function exportComboChart() {
           if (!b) return downloadSvgFallback(xml, base);
           const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = base + '.png'; a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-          showToast('📤 Chart exported');
+          showToast(t('toastChartExported'));
         }, 'image/png');
       } catch(e) { URL.revokeObjectURL(url); downloadSvgFallback(xml, base); }
     };
     img.onerror = () => { URL.revokeObjectURL(url); downloadSvgFallback(xml, base); };
     img.src = url;
-  } catch(e) { console.error(e); showToast('❌ Export failed', true); }
+  } catch(e) { console.error(e); showToast(t('errExportFailed'), true); }
 }
 // ---------------- 📋 COPY MONTHLY SUMMARY ----------------
 async function copyMonthlySummary() {
@@ -1039,29 +1064,29 @@ async function copyMonthlySummary() {
   const never = roster.filter(r => r.status==='never').length, od = roster.filter(r => r.status==='overdue60').length;
   const lines = [
     `📣 Kumon ${state.centerName||''} — ${monthLabel(y,m)}`,
-    `👥 Current students: ${total}`,
-    `📚 Active subjects: ${countSystemSubjects(y,m)}`,
-    `✅ Followed up: ${followed} (${pct}%)`,
-    `❌ Not followed up: ${total-followed}`,
-    `📩 Messages sent: ${msgs} · 📞 Calls: ${calls}`,
-    `⛔ Never contacted: ${never} · 🚨 60+ days: ${od}`,
+    `👥 ${t('statCurrentStudents')}: ${total}`,
+    `📚 ${t('statActiveSubjects')}: ${countSystemSubjects(y,m)}`,
+    `✅ ${t('statFollowedUp')}: ${followed} (${pct}%)`,
+    `❌ ${t('statNotFollowed')}: ${total-followed}`,
+    `📩 ${t('statMessagesSent')}: ${msgs} · 📞 ${t('pshStatCalls')}: ${calls}`,
+    `⛔ ${t('statNeverContacted')}: ${never} · 🚨 ${t('stat60Days')}: ${od}`,
     '',
-    'By subject:'
+    t('summaryBySubject')
   ];
   REPORT_SUBJECT_GROUPS.forEach(g => {
     const s = subjectStatsFor(g.names, roster, mf);
     if (!s.students && !s.messages && !s.calls) return;
-    lines.push(`• ${g.name} — ${s.followed}/${s.students} followed (${s.coverage}%), ${s.messages} msgs / ${s.calls} calls`);
+    lines.push(t('summarySubjectLine', { subject: subjLabel(g.name), followed: s.followed, students: s.students, coverage: s.coverage, messages: s.messages, calls: s.calls }));
   });
   const text = lines.join('\n');
   try { await navigator.clipboard.writeText(text); showToast(tr('summaryCopied','📋 Summary copied')); }
   catch(_) {
     const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); showToast(tr('summaryCopied','📋 Summary copied')); } catch(e) { showToast('❌ Copy failed', true); }
+    try { document.execCommand('copy'); showToast(tr('summaryCopied','📋 Summary copied')); } catch(e) { showToast(t('errCopyFailed'), true); }
     ta.remove();
   }
 }
-function exportGuard() { if(typeof XLSX==='undefined') { showToast('❌ Excel library not loaded', true); return false; } return true; }
+function exportGuard() { if(typeof XLSX==='undefined') { showToast(t('errXlsxNotLoaded'), true); return false; } return true; }
 function logRows(fus) { return fus.map(f => ({
   'Type': f.type==='message'?'Message':'Call', 'Date Logged': fmtDate(f.dateCreated||f.dateSent), 'Sent': f.type==='call'?'—':(isSent(f)?'Yes':'No'), 'Sent Date': (f.type==='message'&&isSent(f))?fmtDate(f.dateSent):'',
   'Name (Chinese)': f.nameCn||'', 'Nickname': f.nickname||'', 'Pinyin': f.namePinyin||'', 'StudentNo': f.studentNumber||'', 'Centre': f.centerName||'', 'Grade': f.grade||'', 'School': f.school||'', 'Teacher': f.teacherName||'',
@@ -1074,12 +1099,12 @@ function exportMonthlyReport() { if(!exportGuard()) return; const y = state.view
   const stu = roster.map(r => ({'StudentNo':r.student?.studentNumber||'','Chinese Name':r.nameCn,'Pinyin':r.namePinyin,'Nickname':r.nickname,'Centre':r.centerName,'Grade':r.grade,'School':r.school,'Subjects':r.subjects.map(s => `${s.name} ${s.level}`).join(', '),'Followed This Month':r.monthRecords.length>0?'YES':'NO','Follow-Ups This Month':r.monthRecords.length,'Last Follow-Up':r.lastDate?fmtDate(r.lastDate):'NEVER','Days Since':r.daysSince??''}));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stu), 'Students');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows(mf)), 'Follow-Up Log');
-  XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_FollowUp_Report_${key}.xlsx`); showToast('📤 Exported');
+  XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_FollowUp_Report_${key}.xlsx`); showToast(t('toastExported'));
 }
 function exportNotFollowed() { if(!exportGuard()) return; const rows = buildRoster(state.viewYear,state.viewMonth).filter(r => r.monthRecords.length===0).map(r => ({'StudentNo':r.student?.studentNumber||'','Chinese Name':r.nameCn,'Pinyin':r.namePinyin,'Nickname':r.nickname,'Centre':r.centerName,'Grade':r.grade,'School':r.school,'Subjects':r.subjects.map(s => `${s.name} ${s.level}`).join(', '),'Phone (Mom)':maskPhone(r.student?.phone?.mom||''),'Phone (Dad)':maskPhone(r.student?.phone?.dad||''),'Last Follow-Up':r.lastDate?fmtDate(r.lastDate):'NEVER','Days Since':r.daysSince??''}));
-  if(!rows.length) return showToast('✅ Everyone followed up this month!'); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Not Followed'); XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_Not_Followed_${ymKey(state.viewYear,state.viewMonth)}.xlsx`); showToast('📤 Exported');
+  if(!rows.length) return showToast(t('toastEveryoneFollowed')); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Not Followed'); XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_Not_Followed_${ymKey(state.viewYear,state.viewMonth)}.xlsx`); showToast(t('toastExported'));
 }
-function exportMonthlyLog() { if(!exportGuard()) return; const key = ymKey(state.viewYear,state.viewMonth); const rows = logRows(centerFollowUps().filter(f => logMonth(f)===key)); if(!rows.length) return showToast('No records this month', true); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Follow-Up Log'); XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_FollowUp_Log_${key}.xlsx`); showToast('📤 Exported'); }
+function exportMonthlyLog() { if(!exportGuard()) return; const key = ymKey(state.viewYear,state.viewMonth); const rows = logRows(centerFollowUps().filter(f => logMonth(f)===key)); if(!rows.length) return showToast(t('errNoRecordsMonth'), true); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Follow-Up Log'); XLSX.writeFile(wb, `Kumon_${getCenterAbbr(state.centerName)||'All'}_FollowUp_Log_${key}.xlsx`); showToast(t('toastExported')); }
 function switchTab(n) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab===n));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id===`tab-${n}`));
@@ -1102,14 +1127,14 @@ function bindEvents() {
     si.addEventListener('input', () => { if(!comp) debouncedTracker(); });
   }
   ['filterSubject','filterTeacher','filterGrade','filterStatus','sortBy'].forEach(id => on(id,'change', () => { state.currentPage = 1; renderTracker(); }));
-  set('clearFiltersBtn', () => { if(si) si.value = ''; ['filterSubject','filterTeacher','filterGrade','filterStatus'].forEach(id => { const el = $(id); if(el) el.value = ''; }); const sb = $('sortBy'); if(sb) sb.value = 'longest'; state.currentPage = 1; renderTracker(); showToast('Filters cleared'); });
+  set('clearFiltersBtn', () => { if(si) si.value = ''; ['filterSubject','filterTeacher','filterGrade','filterStatus'].forEach(id => { const el = $(id); if(el) el.value = ''; }); const sb = $('sortBy'); if(sb) sb.value = 'longest'; state.currentPage = 1; renderTracker(); showToast(t('toastFiltersCleared')); });
   set('pgFirst', () => { state.currentPage = 1; renderTracker(); });
   set('pgPrev', () => { state.currentPage--; renderTracker(); });
   set('pgNext', () => { state.currentPage++; renderTracker(); });
   set('pgLast', () => { state.currentPage = Math.max(1, Math.ceil(state.filteredRoster.length/ITEMS_PER_PAGE)); renderTracker(); });
   on('checkAll','change', e => { const s = (state.currentPage-1)*ITEMS_PER_PAGE; state.filteredRoster.slice(s, s+ITEMS_PER_PAGE).forEach(r => e.target.checked ? state.selectedIds.add(r.id) : state.selectedIds.delete(r.id)); renderTracker(); });
   set('bulkClearBtn', () => { state.selectedIds.clear(); renderTracker(); });
-  set('bulkLogBtn', () => { state.filteredRoster.filter(r => state.selectedIds.has(r.id)).forEach(r => addLogStudent(r.student)); state.selectedIds.clear(); switchTab('log'); renderTracker(); showToast(`${state.logStudents.length} added`); });
+  set('bulkLogBtn', () => { state.filteredRoster.filter(r => state.selectedIds.has(r.id)).forEach(r => addLogStudent(r.student)); state.selectedIds.clear(); switchTab('log'); renderTracker(); showToast(t('toastAddedCount', { count: state.logStudents.length })); });
   const debouncedDropdown = debounce(renderLogStudentDropdown, 250);
   let lc = false; const ls = $('logStudentSearch');
   if(ls) {
@@ -1187,7 +1212,7 @@ function bindEvents() {
     const i = $('logSearchInput'); if(i) i.value = '';
     const s = $('logFilterSubject'); if(s) s.value = '';
     const st = $('logFilterSent'); if(st) st.value = '';
-    renderRecentLogs(); showToast('Filters cleared');
+    renderRecentLogs(); showToast(t('toastFiltersCleared'));
   });
   const debouncedPsh = debounce(() => renderStudentHistory(), 250);
   let pshComp = false; const psi = $('pshSearch');

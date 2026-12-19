@@ -353,6 +353,29 @@ async function initializePage(isAdmin = false) {
         }
     }
 
+    const SUBJECT_KEY_MAP = {
+        'Math': 'students.subjMath',
+        'English ERP': 'students.subjEnglishErp',
+        'English EFL': 'students.subjEnglishEfl',
+        'Chinese (Trad)': 'students.subjChineseTrad',
+        'Chinese (Simp)': 'students.subjChineseSimp'
+    };
+    const STATUS_KEY_MAP = {
+        'current': 'students.current',
+        'inquiry': 'students.inquiry',
+        'pause': 'students.pause',
+        'drop': 'students.drop',
+        'completer': 'students.completer'
+    };
+    function subjectLabel(name) {
+        const key = SUBJECT_KEY_MAP[name];
+        return key ? t(key) : (name || '-');
+    }
+    function statusLabel(st) {
+        const key = STATUS_KEY_MAP[String(st || '').toLowerCase()];
+        return key ? t(key) : (st || '');
+    }
+
     function renderStudentPage(tbody, allData) {
         const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
         const endIndex = startIndex + ITEMS_PER_PAGE;
@@ -371,15 +394,15 @@ async function initializePage(isAdmin = false) {
                 const tr = document.createElement('tr');
                 tr.className = 'student-row';
                 tr.innerHTML = `
-                    <td data-label="Name" class="cell-name">${row.namePinyin || '-'}</td>
-                    <td data-label="Chinese" class="cell-name-cn">${row.nameCn || '-'}</td>
-                    <td data-label="Status"><span class="status-pill ${statusClass}">${status}</span></td>
-                    <td data-label="Subject"><span class="subject-chip">${row.subjectName}</span>${kcBadge}</td>
-                    <td data-label="Level"><span class="level-badge">${row.level}</span></td>
-                    <td data-label="ID">${row.studentNumber || '-'}</td>
-                    <td data-label="Grade">${row.grade || '-'}</td>
-                    <td data-label="DOB">${dobDisplay}</td>
-                    <td data-label="Enrol">${enrolDisplay}</td>
+                    <td data-label="${t('students.thName')}" class="cell-name">${row.namePinyin || '-'}</td>
+                    <td data-label="${t('students.thNameCn')}" class="cell-name-cn">${row.nameCn || '-'}</td>
+                    <td data-label="${t('students.thStatus')}"><span class="status-pill ${statusClass}">${statusLabel(status)}</span></td>
+                    <td data-label="${t('students.thSubject')}"><span class="subject-chip">${subjectLabel(row.subjectName)}</span>${kcBadge}</td>
+                    <td data-label="${t('students.thLevel')}"><span class="level-badge">${row.level}</span></td>
+                    <td data-label="${t('students.thStudentId')}">${row.studentNumber || '-'}</td>
+                    <td data-label="${t('students.thGrade')}">${row.grade || '-'}</td>
+                    <td data-label="${t('students.thDob')}">${dobDisplay}</td>
+                    <td data-label="${t('students.thEnrolDate')}">${enrolDisplay}</td>
                 <td class="actions-cell"><button class="secondary">✏️</button></td>
                 `;
                 tr.style.cursor = 'pointer';
@@ -530,7 +553,7 @@ async function getTeachersMap() {
             const map = {};
             Object.entries(emps).forEach(([uid, emp]) => {
                 // Fallback to UID if no name is found
-                map[uid] = emp.englishName || emp.chineseName || 'Unknown'; 
+                map[uid] = emp.englishName || emp.chineseName || t('common.unknown'); 
             });
             return map;
         }
@@ -875,7 +898,7 @@ async function exportBySubject(subject) {
         );
     } catch (err) {
         console.error('❌ Subject export failed:', err);
-        alert(`Export failed: ${err.message}`);
+        alert(t('students.exportFailed', { message: err.message }));
     }
 }
 
@@ -985,7 +1008,7 @@ async function exportBySubject(subject) {
                             const positions = Array.isArray(emp.positions) ? emp.positions : (emp.position ? [emp.position] : []);
                             return positions.some(p => teachingPositions.includes(p)) && !emp.isDisabled;
                         })
-                        .map(([uid, emp]) => ({ uid, name: emp.englishName || emp.chineseName || 'Unknown' }))
+                        .map(([uid, emp]) => ({ uid, name: emp.englishName || emp.chineseName || t('common.unknown') }))
                         .sort((a, b) => a.name.localeCompare(b.name));
                     teacherSelect.innerHTML = `<option value="">${t('students.selectTeacherOption')}</option>` +
                         teachers.map(t => `<option value="${t.uid}">${t.name}</option>`).join('');

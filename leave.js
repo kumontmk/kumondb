@@ -12,22 +12,8 @@ const AUTHORIZED_EMAIL = 'kumonchamps@gmail.com';
 const MAX_ATTACHMENT_BYTES = 100 * 1024;
 
 await i18nReady.catch(() => {});
-document.documentElement.lang = currentLanguage;
+document.documentElement.lang = currentLanguage();
 applyI18n();
-
-let i18nTimer = null;
-const i18nObserver = new MutationObserver(() => {
-  clearTimeout(i18nTimer);
-  i18nTimer = setTimeout(() => {
-    i18nObserver.disconnect();
-    document.documentElement.lang = currentLanguage;
-    applyI18n();
-    i18nObserver.takeRecords();
-    i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
-  }, 50);
-});
-if (document.body) i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
-else document.addEventListener('DOMContentLoaded', () => i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true }));
 
 let DOW = t('dowShort', { returnObjects: true }) || ['S','M','T','W','T','F','S'];
 let DOW_NAMES = t('dowNames', { returnObjects: true }) || ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -218,11 +204,11 @@ function daysBetweenInclusive(a, b) {
   return Math.round((e - s) / 86400000) + 1;
 }
 function eachDate(from, to, cb) { const d = new Date(from + 'T00:00:00'); const e = new Date(to + 'T00:00:00'); while (d <= e) { cb(d); d.setDate(d.getDate() + 1); } }
-const uiLocale = () => (currentLanguage === 'zh-TW' ? 'zh-TW' : 'en-US');
+const uiLocale = () => (currentLanguage() === 'zh-TW' ? 'zh-TW' : 'en-US');
 function fmtDate(s) { if (!s) return '-'; return new Date(s + 'T00:00:00').toLocaleDateString(uiLocale(), { year: 'numeric', month: 'short', day: 'numeric' }); }
 function fmtDateShort(s) { if (!s) return '-'; return new Date(s + 'T00:00:00').toLocaleDateString(uiLocale(), { month: 'short', day: 'numeric' }); }
 function getDowAbbr(date) {
-  if (currentLanguage === 'zh-TW') return date.toLocaleDateString('zh-TW', { weekday: 'short' });
+  if (currentLanguage() === 'zh-TW') return date.toLocaleDateString('zh-TW', { weekday: 'short' });
   return ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'][date.getDay()];
 }
 function fmtDateWithDow(s) {
@@ -639,7 +625,7 @@ function renderBalanceStrip() {
   let html = '';
   if (currentUser.isAdmin) {
     const pending = Object.values(leaves).filter(l => l.status === 'pending').length;
-    if (pending > 0) html += `<button class="pending-chip" id="pendingChip" type="button">${escapeHtml(t('pendingChip', { count: pending, s: pending > 1 ? 's' : '' }))}</button>`;
+    if (pending > 0) html += `<button class="pending-chip" id="pendingChip" type="button">${escapeHtml(t(pending === 1 ? 'pendingChipOne' : 'pendingChipMany', { count: pending }))}</button>`;
   }
   const emp = (!currentUser.isMaster && currentUser.empId) ? employees[currentUser.empId] : null;
   if (emp) {
@@ -699,7 +685,7 @@ function renderLeaveTable() {
   const admin = currentUser.isAdmin;
   const cols = admin ? 9 : 8;
   const thead = `<thead><tr>${admin ? `<th>${escapeHtml(t('thEmployee'))}</th>` : ''}<th>${escapeHtml(t('thLeaveType'))}</th><th>${escapeHtml(t('thDuration'))}</th><th>${escapeHtml(t('thFrom'))}</th><th>${escapeHtml(t('thTo'))}</th><th>${escapeHtml(t('thReason'))}</th><th>📎</th><th>${escapeHtml(t('thStatus'))}</th><th>${escapeHtml(t('thActions'))}</th></tr></thead>`;
-  if (list.length === 0) { table.innerHTML = thead + `<tbody><tr><td colspan="${cols}" class="empty-state">${escapeHtml(t('noLeaveRecords', { year: monthFilter !== 'all' ? currentYear : 'selected filters' }))}</td></tr></tbody>`; return; }
+  if (list.length === 0) { table.innerHTML = thead + `<tbody><tr><td colspan="${cols}" class="empty-state">${escapeHtml(t('noLeaveRecords', { year: monthFilter !== 'all' ? currentYear : t('selectedFilters') }))}</td></tr></tbody>`; return; }
   const groups = new Map();
   list.forEach(l => { const y = String(l.year || (l.dateFrom || '').slice(0, 4)); if (!groups.has(y)) groups.set(y, []); groups.get(y).push(l); });
   const sortedYears = [...groups.keys()].sort((a, b) => a.localeCompare(b));
@@ -718,7 +704,7 @@ function renderLeaveTable() {
       if (!actions) actions = `<span style="color:#cbd5e1;">—</span>`;
       const canDelAtt = l.attachment && (admin || (l.empId === currentUser.empId && l.status === 'pending'));
       const safeId = escapeHtml(l.id);
-      rows += `<tr> ${admin ? `<td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(l.empName || '-')}${l.empChinese ? `<small>(${escapeHtml(l.empChinese)})</small>` : ''}</td>` : ''} <td data-label="${escapeHtml(t('thLeaveType'))}"><span class="type-dot lv ${meta.cls} approved"></span>${escapeHtml(meta.label)}</td> <td data-label="${escapeHtml(t('thDuration'))}">${durationText(l)}${l.restDaysExcluded ? ` <small style="color:#94a3b8;">${escapeHtml(t('restExcluded'))}</small>` : ''}</td> <td data-label="${escapeHtml(t('thFrom'))}">${fromCell}</td><td data-label="${escapeHtml(t('thTo'))}">${toCell}</td> <td data-label="${escapeHtml(t('thReason'))}" class="reason-cell" title="${escapeHtml(l.reason)}">${escapeHtml(l.reason)}</td> <td data-label="File">${l.attachment ? `<button class="icon-btn" data-action="view-att" data-id="${safeId}" type="button">📎</button>` : '-'}${canDelAtt ? `<button class="icon-btn danger-ico" data-action="del-att" data-id="${safeId}" type="button">🗑</button>` : ''}</td> <td data-label="${escapeHtml(t('thStatus'))}"><span class="status-badge ${l.status}">${escapeHtml(statusLabel(l.status))}</span></td> <td data-label="${escapeHtml(t('thActions'))}"><div class="leave-table-actions">${actions}</div></td> </tr>`;
+      rows += `<tr> ${admin ? `<td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(l.empName || '-')}${l.empChinese ? `<small>(${escapeHtml(l.empChinese)})</small>` : ''}</td>` : ''} <td data-label="${escapeHtml(t('thLeaveType'))}"><span class="type-dot lv ${meta.cls} approved"></span>${escapeHtml(meta.label)}</td> <td data-label="${escapeHtml(t('thDuration'))}">${durationText(l)}${l.restDaysExcluded ? ` <small style="color:#94a3b8;">${escapeHtml(t('restExcluded'))}</small>` : ''}</td> <td data-label="${escapeHtml(t('thFrom'))}">${fromCell}</td><td data-label="${escapeHtml(t('thTo'))}">${toCell}</td> <td data-label="${escapeHtml(t('thReason'))}" class="reason-cell" title="${escapeHtml(l.reason)}">${escapeHtml(l.reason)}</td> <td data-label="${escapeHtml(t('thFile'))}">${l.attachment ? `<button class="icon-btn" data-action="view-att" data-id="${safeId}" type="button">📎</button>` : '-'}${canDelAtt ? `<button class="icon-btn danger-ico" data-action="del-att" data-id="${safeId}" type="button">🗑</button>` : ''}</td> <td data-label="${escapeHtml(t('thStatus'))}"><span class="status-badge ${l.status}">${escapeHtml(statusLabel(l.status))}</span></td> <td data-label="${escapeHtml(t('thActions'))}"><div class="leave-table-actions">${actions}</div></td> </tr>`;
     });
   });
   table.innerHTML = thead + `<tbody>${rows}</tbody>`;
@@ -817,7 +803,7 @@ async function refreshRelieverOverlapNote(relieverDiv) {
   if (!rid || !isValidTimeString(start) || !isValidTimeString(end) || timeToMinutes(end) <= timeToMinutes(start)) { note.innerHTML = ''; return; }
   const sched = await getEmpScheduleForDate(rid, relieverDiv.closest('tr')?.dataset.date);
   const hits = (sched.shifts || []).filter(s => (s.type || 'work') === 'work' && timeRangesOverlap(start, end, s.start, s.end));
-  note.innerHTML = hits.length ? '⚠️ ' + hits.map(s => { const parts = trimShiftAround(s, { start, end }); return `${getCenterAbbr(s._center || s.center)} ${s.start}–${s.end} → ${parts.length ? parts.map(p => `${p.start}–${p.end}`).join(' + ') : 'removed'}`; }).join('<br>⚠️ ') : '';
+  note.innerHTML = hits.length ? '⚠️ ' + hits.map(s => { const parts = trimShiftAround(s, { start, end }); return `${getCenterAbbr(s._center || s.center)} ${s.start}–${s.end} → ${parts.length ? parts.map(p => `${p.start}–${p.end}`).join(' + ') : t('shiftRemoved')}`; }).join('<br>⚠️ ') : '';
 }
 async function confirmApproval() {
   const l = currentApproveLeave;
@@ -1227,7 +1213,7 @@ async function openEmpScheduleModal(empId) {
   const emp = employees[empId]; if (!emp) return;
   const y = viewDate.getFullYear(), m = viewDate.getMonth();
   const monthLabel = viewDate.toLocaleDateString(uiLocale(), { month: 'long', year: 'numeric' });
-  setText('empScheduleModalTitle', `${emp.englishName || emp.chineseName || 'Employee'} — ${monthLabel}`);
+  setText('empScheduleModalTitle', `${emp.englishName || emp.chineseName || t('employee')} — ${monthLabel}`);
   const grid = $('empScheduleCalGrid');
   grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-light);">${escapeHtml(t('loadingSchedules'))}</div>`;
   openModal('empScheduleModal');
@@ -1257,7 +1243,7 @@ async function openEmpScheduleModal(empId) {
         if (shift.type === 'break') html += `<div class="emp-schedule-shift" style="color:#999;font-style:italic;">☕ ${shift.start}-${shift.end}</div>`;
         else { const abbr = getCenterAbbr(shift._center || shift.center); html += `<div class="emp-schedule-shift">${shift.start}-${shift.end} <span class="emp-schedule-center c-${abbr}">${abbr}</span></div>`; }
       });
-    } else if (sched && sched.status === 'off') html += `<div style="color:#999;font-weight:600;font-size:0.75rem;">OFF</div>`;
+    } else if (sched && sched.status === 'off') html += `<div style="color:#999;font-weight:600;font-size:0.75rem;">${escapeHtml(t('off'))}</div>`;
     else html += `<div style="color:#ccc;">—</div>`;
     if (holiday) html += `<div class="emp-schedule-holiday">🎌 ${escapeHtml(holiday.name || L('publicHoliday', {}, 'Public holiday'))}</div>`;
     html += `</div>`;
@@ -1642,7 +1628,9 @@ function renderEntitlementsTab() {
     const unpaidTotal = formatUnpaidTotal(getUnpaidTotalsForYear(empId, year));
     let extraWarn = '';
     if (b.extra.expiringSoon.length) { const tip = b.extra.expiringSoon.map(x => `${fmtDate(x.expiresAt)} · ${x.amount} ${t('dayUnit')}`).join('\n'); extraWarn = ` <span class="xc-warn" title="${escapeHtml(tip)}">⚠️</span>`; }
-    html += `<tr><td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(emp.englishName || '-')} ${emp.chineseName ? `<small>(${escapeHtml(emp.chineseName)})</small>` : ''}</td><td data-label="Annual Ent">${b.annual.entitled}</td><td data-label="Annual Used">${b.annual.used}</td><td data-label="Annual Bal"><strong>${b.annual.balance}</strong></td><td data-label="Sick Ent">${b.sick.entitled}</td><td data-label="Sick Used">${b.sick.used}</td><td data-label="Sick Bal"><strong>${b.sick.balance}</strong></td><td data-label="PT Ent">${b.timeOff.entitled}</td><td data-label="PT Used">${b.timeOff.used}</td><td data-label="PT Bal"><strong>${b.timeOff.balance}</strong></td><td data-label="Extra Ent">${b.extra.entitled}</td><td data-label="Extra Used">${b.extra.used}</td><td data-label="Extra Bal"><strong>${b.extra.balance}</strong>${extraWarn}</td><td data-label="${escapeHtml(t('thEntUnpaid'))}">${unpaidTotal}</td><td data-label="${escapeHtml(t('thActions'))}"><button class="icon-btn" data-action="edit-ent" data-id="${empId}" type="button">✏️ ${escapeHtml(t('editEntitlement'))}</button> <button class="icon-btn" data-action="manage-credits" data-id="${empId}" type="button">🎁 ${escapeHtml(t('btnCredits'))}</button></td></tr>`;
+    const dlA = escapeHtml(t('thAnnual')), dlS = escapeHtml(t('thSick')), dlP = escapeHtml(t('thPT')), dlX = escapeHtml(t('thEntExtraCol'));
+    const dlEnt = escapeHtml(t('thEnt')), dlUsed = escapeHtml(t('thUsed')), dlBal = escapeHtml(t('thBal'));
+    html += `<tr><td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(emp.englishName || '-')} ${emp.chineseName ? `<small>(${escapeHtml(emp.chineseName)})</small>` : ''}</td><td data-label="${dlA} ${dlEnt}">${b.annual.entitled}</td><td data-label="${dlA} ${dlUsed}">${b.annual.used}</td><td data-label="${dlA} ${dlBal}"><strong>${b.annual.balance}</strong></td><td data-label="${dlS} ${dlEnt}">${b.sick.entitled}</td><td data-label="${dlS} ${dlUsed}">${b.sick.used}</td><td data-label="${dlS} ${dlBal}"><strong>${b.sick.balance}</strong></td><td data-label="${dlP} ${dlEnt}">${b.timeOff.entitled}</td><td data-label="${dlP} ${dlUsed}">${b.timeOff.used}</td><td data-label="${dlP} ${dlBal}"><strong>${b.timeOff.balance}</strong></td><td data-label="${dlX} ${dlEnt}">${b.extra.entitled}</td><td data-label="${dlX} ${dlUsed}">${b.extra.used}</td><td data-label="${dlX} ${dlBal}"><strong>${b.extra.balance}</strong>${extraWarn}</td><td data-label="${escapeHtml(t('thEntUnpaid'))}">${unpaidTotal}</td><td data-label="${escapeHtml(t('thActions'))}"><button class="icon-btn" data-action="edit-ent" data-id="${empId}" type="button">✏️ ${escapeHtml(t('editEntitlement'))}</button> <button class="icon-btn" data-action="manage-credits" data-id="${empId}" type="button">🎁 ${escapeHtml(t('btnCredits'))}</button></td></tr>`;
   }
   table.innerHTML = thead + `<tbody>${html}</tbody>`;
 }
@@ -2237,7 +2225,7 @@ function openCxReviewModal(leaveId) {
   const rows = (req.dates || []).map(ds => `<div class="cx-day-row static"><span class="cx-day-date">${fmtDateWithDow(ds)}</span>${plan[ds] ? `<span class="cx-day-shift">${escapeHtml(plan[ds])}</span>` : ''}</div>`).join('');
   const refund = l.type === 'unpaid' ? cxT('noBalanceUnpaid', {}, 'Unpaid leave — no balance restored.') : cxT('willRestore', { amt: l.durationType === 'hours' ? `${l.amount} ${cxT('hrs', {}, 'hr(s)')}` : `${req.dates.length} ${cxT('daysUnit', {}, 'day(s)')}`, label: meta.label }, '{{amt}} of {{label}} will be restored.');
   const relievers = cxAffectedRelievers(l, req.dates);
-  $('cxReviewBody').innerHTML = `<div class="cx-review-grid"> <div><label>${escapeHtml(t('thEmployee'))}</label><strong>${escapeHtml(l.empName || '-')}</strong></div> <div><label>${escapeHtml(t('thLeaveType'))}</label><strong>${escapeHtml(meta.label)}</strong></div> <div><label>${escapeHtml(t('thFrom'))} → ${escapeHtml(t('thTo'))}</label>${fmtDateWithDow(l.dateFrom)} → ${fmtDateWithDow(l.dateTo)} · ${durationText(l)}</div> <div><label>${escapeHtml(cxT('requestedBy', {}, 'Requested by'))}</label>${escapeHtml(req.requestedByName || '-')} · ${req.requestedAt ? new Date(req.requestedAt).toLocaleString() : ''}</div> <div class="full"><label>${escapeHtml(t('thReason'))}</label>${escapeHtml(req.reason || '')}</div> </div> <div class="cx-impact"><strong>${req.scope === 'full' ? escapeHtml(cxT('fullScope', {}, 'FULL cancellation')) : escapeHtml(cxT('partialScope', {}, 'PARTIAL cancellation'))}</strong> — ${escapeHtml(cxScopeText(l, req))} (${(req.dates || []).length} of ${working.length})<br>${escapeHtml(refund)}${relievers.length ? '<br>👥 ' + escapeHtml(cxT('relieversAffected', { names: relievers.join(', ') }, 'Reliever(s) affected: {{names}}')) : ''}</div> <div class="cx-days-list" style="margin-top:0.75rem;">${rows}</div>`;
+  $('cxReviewBody').innerHTML = `<div class="cx-review-grid"> <div><label>${escapeHtml(t('thEmployee'))}</label><strong>${escapeHtml(l.empName || '-')}</strong></div> <div><label>${escapeHtml(t('thLeaveType'))}</label><strong>${escapeHtml(meta.label)}</strong></div> <div><label>${escapeHtml(t('thFrom'))} → ${escapeHtml(t('thTo'))}</label>${fmtDateWithDow(l.dateFrom)} → ${fmtDateWithDow(l.dateTo)} · ${durationText(l)}</div> <div><label>${escapeHtml(cxT('requestedBy', {}, 'Requested by'))}</label>${escapeHtml(req.requestedByName || '-')} · ${req.requestedAt ? new Date(req.requestedAt).toLocaleString() : ''}</div> <div class="full"><label>${escapeHtml(t('thReason'))}</label>${escapeHtml(req.reason || '')}</div> </div> <div class="cx-impact"><strong>${req.scope === 'full' ? escapeHtml(cxT('fullScope', {}, 'FULL cancellation')) : escapeHtml(cxT('partialScope', {}, 'PARTIAL cancellation'))}</strong> — ${escapeHtml(cxScopeText(l, req))} (${escapeHtml(cxT('ofDays', { n: (req.dates || []).length, total: working.length }, '{{n}} of {{total}}'))})<br>${escapeHtml(refund)}${relievers.length ? '<br>👥 ' + escapeHtml(cxT('relieversAffected', { names: relievers.join(', ') }, 'Reliever(s) affected: {{names}}')) : ''}</div> <div class="cx-days-list" style="margin-top:0.75rem;">${rows}</div>`;
   $('cxReviewNote').value = '';
   $('cxApproveBtn').disabled = false; $('cxRejectBtn').disabled = false;
   $('cxApproveBtn').textContent = cxT('approveBtn', {}, '✅ Approve & cancel leave');

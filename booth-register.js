@@ -11,15 +11,27 @@ import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/1
 import {
   GRADES, GRADE_CN, gradeLabel, gradeInRange, rangeLabel,
   INTERESTS, interestLabel, PALETTE, bannerCss, FIREBASE_CONFIG,
-  escapeHtml, randomCode, localDateStr, calcAge, ageText, fmtDate, fmtDateShort, slotLabel, slotFullLabel,
+  escapeHtml, randomCode, localDateStr, calcAge, fmtDate, fmtDateShort, slotLabel, slotFullLabel,
   slotsOverlap, windowState, validPhone, normalizePhone, copyText, renderQrCanvas,
   normalizeEventConfig, normalizeGames, eventRangeLabel
 } from './booth-shared.js';
+import { i18nReady, t, currentLanguage, applyI18n, setLanguage } from './booth-register-i18n.js';
+
+await i18nReady.catch(() => {});
 
 const app = initializeApp(FIREBASE_CONFIG, 'booth-register');
 const db = getDatabase(app);
 const auth = getAuth(app);
 const $ = id => document.getElementById(id);
+
+const lang = () => currentLanguage();
+const isZh = () => String(currentLanguage() || '').toLowerCase().startsWith('zh');
+const gameTitle = g => isZh() ? (g?.nameCn || g?.name || '') : (g?.name || g?.nameCn || '');
+const gameSubTitle = g => (g?.name && g?.nameCn) ? (isZh() ? g.name : g.nameCn) : '';
+const selGameName = sel => {
+  const g = games[sel?.gameId];
+  return g ? gameTitle(g) : (sel?.gameName || '');
+};
 
 const params = new URLSearchParams(location.search);
 const shortCode = (params.get('f') || '').trim().toUpperCase();
@@ -32,6 +44,12 @@ let submitting = false;
 let confettiRaf = null;
 let toastTimer = null;
 let gameDates = {};
+let activeScreen = 'screenLoading';
+let uiBuilt = false;
+let invalidState = null;
+let beforeState = null;
+let closedState = null;
+let lastSubmittedReg = null;
 
 const answers = {
   studentName: '', grade: '', school: '', birthday: '', parentPhone: '',
@@ -54,29 +72,108 @@ const REQUIRED_IDS = [
   'successSummary', 'againBtn', 'toast', 'toastMsg'
 ];
 
-function fatal(msg) {
+function fatal(msg, i18nSpec = null) {
+  invalidState = i18nSpec || { raw: msg };
   const reason = $('invalidReason');
-  if (reason) reason.textContent = msg;
+  if (reason) reason.textContent = i18nSpec ? t(i18nSpec.key, i18nSpec.params) : msg;
   $('pubHeader')?.classList.add('hidden');
   ['screenLoading', 'screenBefore', 'screenClosed', 'screenMain', 'screenSuccess']
     .forEach(id => $(id)?.classList.add('hidden'));
   $('screenInvalid')?.classList.remove('hidden');
+  activeScreen = 'screenInvalid';
 }
 
 window.addEventListener('error', e => {
   const l = $('screenLoading');
-  if (l && !l.classList.contains('hidden')) fatal(`Page error 頁面錯誤: ${e.message || 'unknown'}`);
+  if (l && !l.classList.contains('hidden')) {
+    const spec = { key: 'register.errors.pageError', params: { message: e.message || t('common.unknown') } };
+    fatal(t(spec.key, spec.params), spec);
+  }
 });
 window.addEventListener('unhandledrejection', e => {
   const l = $('screenLoading');
-  if (l && !l.classList.contains('hidden')) fatal(`Page error 頁面錯誤: ${e.reason?.message || e.reason || 'unknown'}`);
+  if (l && !l.classList.contains('hidden')) {
+    const spec = { key: 'register.errors.pageError', params: { message: e.reason?.message || e.reason || t('common.unknown') } };
+    fatal(t(spec.key, spec.params), spec);
+  }
 });
 
 const missingIds = REQUIRED_IDS.filter(id => !$(id));
 if (missingIds.length) {
-  fatal(`This page's HTML is out of date. Missing element(s): ${missingIds.join(', ')}. 請更新 booth-register.html。`);
+  const spec = { key: 'register.errors.missingIds', params: { ids: missingIds.join(', ') } };
+  fatal(t(spec.key, spec.params), spec);
   throw new Error('booth-register.html missing IDs: ' + missingIds.join(', '));
 }
+
+// ============================================
+// LIVE LANGUAGE TOGGLE (no page reload — preserves form state)
+// ============================================
+function syncLangButtons() {
+  const zh = isZh();
+  const enBtn = $('langEn');
+  const zhBtn = $('langZh');
+  if (enBtn) { enBtn.classList.toggle('active', !zh); enBtn.setAttribute('aria-pressed', String(!zh)); }
+  if (zhBtn) { zhBtn.classList.toggle('active', zh); zhBtn.setAttribute('aria-pressed', String(zh)); }
+}
+function renderInvalidState() {
+  if (!invalidState) return;
+  $('invalidReason').textContent = invalidState.key ? t(invalidState.key, invalidState.params) : (invalidState.raw || '');
+}
+function renderBeforeState() {
+  if (!beforeState) return;
+  $('beforeInfo').textContent = t('register.screens.beforeInfo', {
+    date: fmtDate(beforeState.regStart, true, lang()),
+    days: beforeState.days
+  });
+}
+function renderClosedState() {
+  if (!closedState) return;
+  const { reason, regEnd } = closedState;
+  if (reason === 'after') {
+    $('closedTitle').textContent = t('register.screens.closedTitle');
+    $('closedInfo').textContent = t('register.screens.closedAfterInfo', { date: fmtDate(regEnd, true, lang()) });
+  } else if (reason === 'paused') {
+    $('closedTitle').textContent = t('register.screens.pausedTitle');
+    $('closedInfo').textContent = t('register.screens.closedPausedInfo');
+  } else if (reason === 'liveAfter') {
+    $('closedTitle').textContent = t('register.screens.closedTitle');
+    $('closedInfo').textContent = t('register.screens.closedLiveInfo');
+  } else {
+    $('closedTitle').textContent = t('register.screens.pausedTitle');
+    $('closedInfo').textContent = t('register.screens.closedLiveInfo');
+  }
+}
+function refreshLocalizedUI() {
+  syncLangButtons();
+  applyI18n();
+  if (activeScreen === 'screenInvalid') renderInvalidState();
+  if (activeScreen === 'screenBefore') renderBeforeState();
+  if (activeScreen === 'screenClosed') renderClosedState();
+  if (uiBuilt) {
+    renderHero();
+    renderGradeGrid();
+    renderBirthdayOptions();
+    updateAgePill();
+    renderInterests();
+    updateWizardNavLabels();
+    if (step === 3 && activeScreen === 'screenMain') renderGames();
+    if (step === 4 && activeScreen === 'screenMain') renderReview();
+  }
+  if (lastSubmittedReg && activeScreen === 'screenSuccess') {
+    renderSuccessSummary(lastSubmittedReg);
+  }
+}
+async function switchLanguage(nextLang) {
+  if (nextLang === currentLanguage()) return;
+  await setLanguage(nextLang);
+  refreshLocalizedUI();
+}
+function bindLangToggle() {
+  syncLangButtons();
+  $('langEn')?.addEventListener('click', () => switchLanguage('en'));
+  $('langZh')?.addEventListener('click', () => switchLanguage('zh-TW'));
+}
+bindLangToggle();
 
 // ============================================
 // SESSION RESILIENCE
@@ -173,10 +270,13 @@ function startAuthKeepalive() {
 // ============================================
 // INIT
 // ============================================
-init().catch(err => fatal(`Init failed 初始化失敗: ${err.message || err}`));
+init().catch(err => {
+  const spec = { key: 'register.errors.initFailed', params: { message: err.message || err } };
+  fatal(t(spec.key, spec.params), spec);
+});
 
 async function init() {
-  if (!shortCode && !directEvent) return showInvalid('Missing ?f= code in the link. 連結缺少報名代碼。');
+  if (!shortCode && !directEvent) return showInvalidKey('register.errors.missingCode');
   try {
     await signInAnonymously(auth);
     if (auth.currentUser) await auth.currentUser.getIdToken();
@@ -184,14 +284,14 @@ async function init() {
   } catch (err) {
     const code = String(err?.code || err?.message || err);
     if (code.includes('operation-not-allowed') || code.includes('admin-restricted-operation')) {
-      return showInvalid('Anonymous sign-in is disabled. Enable it in Firebase Console → Authentication → Sign-in method → Anonymous. 請於 Firebase 控制台啟用匿名登入。');
+      return showInvalidKey('register.errors.anonDisabled');
     }
-    return showInvalid(`Sign-in failed 登入失敗: ${code}`);
+    return showInvalidKey('register.errors.signInFailed', { code });
   }
   try {
     if (shortCode) {
       const snap = await withRetry('Link lookup', () => get(ref(db, `boothCodes/${shortCode}`)));
-      if (!snap.exists()) return showInvalid('This registration link does not exist (any more). 此報名連結不存在或已失效。');
+      if (!snap.exists()) return showInvalidKey('register.errors.linkNotFound');
       eventId = snap.val().eventId;
     } else eventId = directEvent;
     const [cfgSnap, gSnap, cSnap] = await withRetry('Event load', () => Promise.all([
@@ -199,28 +299,31 @@ async function init() {
       get(ref(db, `boothEvents/${eventId}/games`)),
       get(ref(db, `boothEvents/${eventId}/counts`))
     ]));
-    if (!cfgSnap.exists()) return showInvalid('Event not found. 找不到此活動。');
+    if (!cfgSnap.exists()) return showInvalidKey('register.errors.eventNotFound');
     config = normalizeEventConfig(cfgSnap.val() || {});
     games = normalizeGames(gSnap.val() || {}, config);
     counts = cSnap.val() || {};
   } catch (err) {
-    return showInvalid(`Database error 資料庫錯誤: ${err.code || err.message}`);
+    return showInvalidKey('register.errors.dbError', { code: err.code || err.message });
   }
   const ws = windowState(config);
   if (ws.state === 'before') {
-    $('beforeInfo').textContent = `Opens 開始日期: ${fmtDate(config.regStart)} — ${ws.days} day(s) to go 尚餘 ${ws.days} 日`;
+    beforeState = { regStart: config.regStart, days: ws.days };
+    renderBeforeState();
     return showScreen('screenBefore');
   }
   if (ws.state === 'after') {
-    $('closedInfo').textContent = `Registration ended on 報名已於 ${fmtDate(config.regEnd)} 結束。`;
+    closedState = { reason: 'after', regEnd: config.regEnd };
+    renderClosedState();
     return showScreen('screenClosed');
   }
   if (ws.state === 'paused' || ws.state === 'invalid') {
-    $('closedTitle').textContent = 'Registration paused 報名暫停';
-    $('closedInfo').textContent = 'This form is temporarily not accepting registrations. 此表單暫時停止接受報名。';
+    closedState = { reason: 'paused', regEnd: config.regEnd };
+    renderClosedState();
     return showScreen('screenClosed');
   }
   buildStaticUI();
+  uiBuilt = true;
   renderHero();
   $('pubHeader').classList.remove('hidden');
   showScreen('screenMain');
@@ -234,7 +337,7 @@ async function init() {
         const cap = Number(games[gid]?.slots?.[sid]?.capacity) || 0;
         if (cap && (Number(counts[gid]?.[sid]) || 0) >= cap) { delete answers.selections[gid]; dropped = true; }
       });
-      if (dropped) showToast('A selected slot just filled up — please pick another. 所選場次剛已額滿，請另選。', 'error');
+      if (dropped) showToast(t('register.validation.slotJustFilledLive'), 'error');
     }
     if (step === 3 && !$('screenMain').classList.contains('hidden')) renderGames();
     if (step === 4 && !$('screenMain').classList.contains('hidden')) renderReview();
@@ -254,8 +357,8 @@ async function init() {
     games = normalizeGames(games, config);
     const s = windowState(config).state;
     if (s !== 'open' && !submitting && !$('screenMain').classList.contains('hidden')) {
-      $('closedTitle').textContent = s === 'after' ? 'Registration closed 報名已結束' : 'Registration paused 報名暫停';
-      $('closedInfo').textContent = 'This form is no longer accepting registrations. 此表單已停止接受報名。';
+      closedState = { reason: s === 'after' ? 'liveAfter' : 'livePaused', regEnd: config.regEnd };
+      renderClosedState();
       $('pubHeader').classList.add('hidden');
       showScreen('screenClosed');
       return;
@@ -268,12 +371,14 @@ async function init() {
 // SCREENS / HERO
 // ============================================
 function showScreen(id) {
+  activeScreen = id;
   ['screenLoading', 'screenInvalid', 'screenBefore', 'screenClosed', 'screenMain', 'screenSuccess'].forEach(s => $(s).classList.add('hidden'));
   $(id).classList.remove('hidden');
   window.scrollTo({ top: 0 });
 }
-function showInvalid(reason) {
-  $('invalidReason').textContent = reason;
+function showInvalidKey(key, params = {}) {
+  invalidState = { key, params };
+  renderInvalidState();
   $('pubHeader').classList.add('hidden');
   showScreen('screenInvalid');
 }
@@ -287,45 +392,58 @@ function renderHero() {
     $('heroImg').classList.add('hidden');
     hero.style.background = bannerCss(config.bannerPreset);
   }
-  $('evTitle').textContent = config.title || config.titleCn || 'Booth Games 攤位遊戲';
-  $('evTitleCn').textContent = config.title && config.titleCn ? config.titleCn : '';
+  const zh = isZh();
+  const primaryTitle = zh
+    ? (config.titleCn || config.title || t('register.defaultTitle'))
+    : (config.title || config.titleCn || t('register.defaultTitle'));
+  const secondaryTitle = (config.title && config.titleCn)
+    ? (zh ? config.title : config.titleCn)
+    : '';
+  $('evTitle').textContent = primaryTitle;
+  $('evTitleCn').textContent = secondaryTitle;
   $('evDesc').textContent = config.description || '';
-  $('hdrTitle').textContent = config.title || config.titleCn || '';
+  $('hdrTitle').textContent = primaryTitle;
   const chips = [];
-  const range = eventRangeLabel(config);
+  const range = eventRangeLabel(config, lang());
   if (range) chips.push('📅 ' + range);
   if (config.timeText) chips.push('⏰ ' + config.timeText);
   if (config.regStart || config.regEnd) {
-    chips.push('📝 Reg 報名: ' + (config.regStart ? fmtDate(config.regStart, false) : '…') + ' → ' + (config.regEnd ? fmtDate(config.regEnd, false) : '…'));
+    chips.push(t('register.hero.regWindow', {
+      start: config.regStart ? fmtDate(config.regStart, false, lang()) : '…',
+      end: config.regEnd ? fmtDate(config.regEnd, false, lang()) : '…'
+    }));
   }
   let meta = chips.map(c => '<span class="meta-chip">' + escapeHtml(c) + '</span>').join('');
-  if (config.venueEn || config.venueCn) {
+  const vPrimary = zh ? (config.venueCn || config.venueEn) : (config.venueEn || config.venueCn);
+  const vSecondary = (config.venueEn && config.venueCn) ? (zh ? config.venueEn : config.venueCn) : '';
+  if (vPrimary) {
     meta += '<div class="hero-venue">' +
-      (config.venueEn ? '<span>📍 ' + escapeHtml(config.venueEn) + '</span>' : '') +
-      (config.venueCn ? '<span>' + escapeHtml(config.venueCn) + '</span>' : '') +
+      '<span>📍 ' + escapeHtml(vPrimary) + '</span>' +
+      (vSecondary ? '<span>' + escapeHtml(vSecondary) + '</span>' : '') +
       '</div>';
   }
   $('evMeta').innerHTML = meta;
-  $('evDeadline').textContent = config.regEnd ? `⏰ Register by 報名截止: ${fmtDate(config.regEnd, false)}` : '';
-  document.title = `${config.title || 'Booth Games'} · 攤位遊戲報名`;
+  $('evDeadline').textContent = config.regEnd ? t('register.hero.deadline', { date: fmtDate(config.regEnd, false, lang()) }) : '';
+  document.title = t('register.pageTitleWithEvent', { title: primaryTitle });
 }
 
 // ============================================
 // STATIC UI
 // ============================================
-function buildStaticUI() {
+function renderGradeGrid() {
   const grid = $('gradeGrid');
   grid.innerHTML = '';
-  [['K', 'Kindergarten 幼兒'], ['P', 'Primary 小學'], ['F', 'Secondary 中學']].forEach(([band, label]) => {
+  const zh = isZh();
+  ['K', 'P', 'F'].forEach(band => {
     const row = document.createElement('div');
     row.className = 'band-row';
-    row.innerHTML = '<span class="band-label">' + label + '</span>';
+    row.innerHTML = '<span class="band-label">' + escapeHtml(t(`register.step1.bands.${band}`)) + '</span>';
     GRADES.filter(g => g[0] === band).forEach(g => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'grade-chip-btn';
+      b.className = 'grade-chip-btn' + (answers.grade === g ? ' selected' : '');
       b.dataset.grade = g;
-      b.innerHTML = '<span class="g">' + g + '</span><span class="gc">' + GRADE_CN[g] + '</span>';
+      b.innerHTML = '<span class="g">' + g + '</span>' + (zh ? '<span class="gc">' + GRADE_CN[g] + '</span>' : '');
       b.addEventListener('click', () => {
         answers.grade = g;
         grid.querySelectorAll('.grade-chip-btn').forEach(x => x.classList.toggle('selected', x.dataset.grade === g));
@@ -338,14 +456,50 @@ function buildStaticUI() {
     });
     grid.appendChild(row);
   });
+}
+function updateAgePill() {
+  const pill = $('agePill');
+  const a = calcAge(answers.birthday);
+  if (a) {
+    pill.textContent = '🎂 ' + t('register.step1.ageValue', { years: a.years, months: a.months });
+    pill.classList.add('has-age');
+  } else {
+    pill.textContent = t('register.step1.ageAuto');
+    pill.classList.remove('has-age');
+  }
+}
+function renderInterests() {
+  const list = $('interestList');
+  const exclusiveIds = INTERESTS.filter(o => o.exclusive).map(o => o.id);
+  const zh = isZh();
+  list.innerHTML = '';
+  INTERESTS.forEach(o => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'interest-card' + (o.exclusive ? ' exclusive' : '') + (answers.interests.has(o.id) ? ' selected' : '');
+    card.dataset.id = o.id;
+    card.innerHTML = '<span class="box">✓</span><span><span class="i-cn">' + escapeHtml(zh ? o.cn : o.en) + '</span></span>';
+    card.addEventListener('click', () => {
+      if (o.exclusive) {
+        if (answers.interests.has(o.id)) answers.interests.delete(o.id);
+        else { answers.interests.clear(); answers.interests.add(o.id); }
+      } else {
+        exclusiveIds.forEach(id => answers.interests.delete(id));
+        if (answers.interests.has(o.id)) answers.interests.delete(o.id);
+        else answers.interests.add(o.id);
+      }
+      list.querySelectorAll('.interest-card').forEach(c => c.classList.toggle('selected', answers.interests.has(c.dataset.id)));
+    });
+    list.appendChild(card);
+  });
+}
+function buildStaticUI() {
+  renderGradeGrid();
   initBirthdayPicker();
   $('fBirth').addEventListener('input', e => {
     answers.birthday = e.target.value;
     $('bdayPicker').classList.remove('invalid');
-    const pill = $('agePill');
-    const a = calcAge(answers.birthday);
-    if (a) { pill.textContent = '🎂 ' + ageText(answers.birthday); pill.classList.add('has-age'); }
-    else { pill.textContent = 'Age will be calculated automatically 年齡將自動計算'; pill.classList.remove('has-age'); }
+    updateAgePill();
   });
   $('fName').addEventListener('input', e => { answers.studentName = e.target.value; clearInvalid(e.target); });
   $('fSchool').addEventListener('input', e => { answers.school = e.target.value; clearInvalid(e.target); });
@@ -370,29 +524,7 @@ function buildStaticUI() {
   };
   $('curYes').addEventListener('click', () => setCurrent('yes'));
   $('curNo').addEventListener('click', () => setCurrent('no'));
-  // Interest cards — both "None" options are exclusive.
-  const list = $('interestList');
-  const exclusiveIds = INTERESTS.filter(o => o.exclusive).map(o => o.id);
-  list.innerHTML = '';
-  INTERESTS.forEach(o => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'interest-card' + (o.exclusive ? ' exclusive' : '');
-    card.dataset.id = o.id;
-    card.innerHTML = '<span class="box">✓</span><span><span class="i-cn">' + escapeHtml(o.cn) + '</span><span class="i-en">' + escapeHtml(o.en) + '</span></span>';
-    card.addEventListener('click', () => {
-      if (o.exclusive) {
-        if (answers.interests.has(o.id)) answers.interests.delete(o.id);
-        else { answers.interests.clear(); answers.interests.add(o.id); }
-      } else {
-        exclusiveIds.forEach(id => answers.interests.delete(id));
-        if (answers.interests.has(o.id)) answers.interests.delete(o.id);
-        else answers.interests.add(o.id);
-      }
-      list.querySelectorAll('.interest-card').forEach(c => c.classList.toggle('selected', answers.interests.has(c.dataset.id)));
-    });
-    list.appendChild(card);
-  });
+  renderInterests();
   $('backBtn').addEventListener('click', () => showStep(step - 1));
   $('nextBtn').addEventListener('click', () => { if (validateStep(step)) showStep(step + 1); });
   $('submitBtn').addEventListener('click', submitRegistration);
@@ -408,24 +540,34 @@ function markInvalid(el, msg) {
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   setTimeout(() => el.focus({ preventScroll: true }), 300);
 }
-function initBirthdayPicker() {
+function renderBirthdayOptions() {
   const day = $('fBirthDay'), month = $('fBirthMonth'), year = $('fBirthYear');
+  const curD = day.value, curM = month.value, curY = year.value;
   const maxYear = new Date().getFullYear();
   const minYear = maxYear - 25;
-  day.innerHTML = '<option value="">Day 日</option>' + Array.from({ length: 31 }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('');
-  const months = ['Jan 1月', 'Feb 2月', 'Mar 3月', 'Apr 4月', 'May 5月', 'Jun 6月', 'Jul 7月', 'Aug 8月', 'Sep 9月', 'Oct 10月', 'Nov 11月', 'Dec 12月'];
-  month.innerHTML = '<option value="">Month 月</option>' + months.map((m, i) => '<option value="' + (i + 1) + '">' + m + '</option>').join('');
-  let yOpts = '<option value="">Year 年</option>';
+  const mVal = parseInt(curM, 10), yVal = parseInt(curY, 10);
+  const daysInMonth = (mVal && yVal) ? new Date(yVal, mVal, 0).getDate() : 31;
+  day.innerHTML = '<option value="">' + escapeHtml(t('register.step1.day')) + '</option>'
+    + Array.from({ length: daysInMonth }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('');
+  month.innerHTML = '<option value="">' + escapeHtml(t('register.step1.month')) + '</option>'
+    + Array.from({ length: 12 }, (_, i) => '<option value="' + (i + 1) + '">' + escapeHtml(t(`register.step1.months.m${i + 1}`)) + '</option>').join('');
+  let yOpts = '<option value="">' + escapeHtml(t('register.step1.year')) + '</option>';
   for (let y = maxYear; y >= minYear; y--) yOpts += '<option value="' + y + '">' + y + '</option>';
   year.innerHTML = yOpts;
-  [day, month, year].forEach(sel => sel.addEventListener('change', () => { clampBirthdayDay(); syncBirthday(); }));
+  if (curY) year.value = curY;
+  if (curM) month.value = curM;
+  if (curD) day.value = String(Math.min(parseInt(curD, 10), daysInMonth));
+}
+function initBirthdayPicker() {
+  renderBirthdayOptions();
+  [$('fBirthDay'), $('fBirthMonth'), $('fBirthYear')].forEach(sel => sel.addEventListener('change', () => { clampBirthdayDay(); syncBirthday(); }));
 }
 function clampBirthdayDay() {
   const day = $('fBirthDay'), month = $('fBirthMonth'), year = $('fBirthYear');
   const m = parseInt(month.value, 10), y = parseInt(year.value, 10);
   const daysInMonth = (m && y) ? new Date(y, m, 0).getDate() : 31;
   const cur = parseInt(day.value, 10) || 0;
-  let html = '<option value="">Day 日</option>';
+  let html = '<option value="">' + escapeHtml(t('register.step1.day')) + '</option>';
   for (let d = 1; d <= daysInMonth; d++) html += '<option value="' + d + '">' + d + '</option>';
   day.innerHTML = html;
   if (cur) day.value = String(Math.min(cur, daysInMonth));
@@ -451,6 +593,11 @@ function resetBirthdayPicker() {
 // ============================================
 // STEP NAVIGATION
 // ============================================
+function updateWizardNavLabels() {
+  $('backBtn').textContent = t('register.nav.back');
+  $('nextBtn').textContent = step === 3 ? t('register.nav.review') : t('register.nav.next');
+  $('submitBtn').textContent = submitting ? t('register.nav.submitting') : t('register.nav.submit');
+}
 function showStep(n, scroll = true) {
   step = Math.min(4, Math.max(1, n));
   document.querySelectorAll('.step-panel').forEach(p => p.classList.toggle('active', Number(p.dataset.step) === step));
@@ -463,7 +610,7 @@ function showStep(n, scroll = true) {
   $('backBtn').classList.toggle('hidden', step === 1);
   $('nextBtn').classList.toggle('hidden', step === 4);
   $('submitBtn').classList.toggle('hidden', step !== 4);
-  $('nextBtn').textContent = step === 3 ? 'Review 確認 →' : 'Next 下一步 →';
+  updateWizardNavLabels();
   if (step === 3) renderGames();
   if (step === 4) renderReview();
   const h = document.querySelector(`.step-panel[data-step="${step}"] h2`);
@@ -472,44 +619,44 @@ function showStep(n, scroll = true) {
 }
 function validateStep(n) {
   if (n === 1) {
-    if (!answers.studentName.trim()) { markInvalid($('fName'), 'Please enter the student name 請填寫學生姓名'); return false; }
-    if (!answers.grade) { showToast('Please choose the grade 請選擇年級', 'error'); $('gradeGrid').scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
+    if (!answers.studentName.trim()) { markInvalid($('fName'), t('register.validation.nameRequired')); return false; }
+    if (!answers.grade) { showToast(t('register.validation.gradeRequired'), 'error'); $('gradeGrid').scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
     const a = calcAge(answers.birthday);
     if (!a || a.years > 25) {
       $('bdayPicker').classList.add('invalid');
-      showToast('Please enter a valid birthday 請填寫有效出生日期', 'error');
+      showToast(t('register.validation.birthdayInvalid'), 'error');
       $('bdayPicker').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
-    if (!validPhone(answers.parentPhone)) { markInvalid($('fPhone'), 'Please enter a valid phone number 請填寫有效電話號碼'); return false; }
-    if (!answers.apps.wechat && !answers.apps.whatsapp) { showToast('Choose at least one contact app 請選擇至少一種聯絡方式', 'error'); return false; }
+    if (!validPhone(answers.parentPhone)) { markInvalid($('fPhone'), t('register.validation.phoneInvalid')); return false; }
+    if (!answers.apps.wechat && !answers.apps.whatsapp) { showToast(t('register.validation.appRequired'), 'error'); return false; }
     return true;
   }
   if (n === 2) {
-    if (!answers.current) { showToast('Please tell us if you are a current Kumon student 請選擇是否現讀公文式', 'error'); return false; }
+    if (!answers.current) { showToast(t('register.validation.currentRequired'), 'error'); return false; }
     if (answers.current === 'yes') {
-      if (!answers.currentCenter.trim()) { markInvalid($('fCenter'), 'Please enter the center 請填寫教室'); return false; }
-      if (!answers.currentSubjects.trim()) { markInvalid($('fCurSubjects'), 'Please enter the subject(s) 請填寫科目'); return false; }
+      if (!answers.currentCenter.trim()) { markInvalid($('fCenter'), t('register.validation.centerRequired')); return false; }
+      if (!answers.currentSubjects.trim()) { markInvalid($('fCurSubjects'), t('register.validation.subjectsRequired')); return false; }
     }
-    if (!answers.interests.size) { showToast('Pick at least one subject of interest 請選擇至少一項想了解的科目', 'error'); return false; }
+    if (!answers.interests.size) { showToast(t('register.validation.interestRequired'), 'error'); return false; }
     return true;
   }
   if (n === 3) {
     const list = selectedSlotsList();
-    if (!list.length) { showToast('Pick at least one game & time slot 請選擇至少一項遊戲及時段', 'error'); return false; }
+    if (!list.length) { showToast(t('register.validation.gameRequired'), 'error'); return false; }
     for (const { gid, sid, g, s } of list) {
       if (!gradeInRange(answers.grade, g.minGrade, g.maxGrade)) {
-        showToast(`"${g.name || g.nameCn}" is not open to grade ${answers.grade}. 此遊戲不接受目前年級。`, 'error');
+        showToast(t('register.validation.gradeNotEligible', { game: gameTitle(g), grade: gradeLabel(answers.grade, lang()) }), 'error');
         return false;
       }
       const cap = Number(s.capacity) || 0;
       if (cap && (Number(counts[gid]?.[sid]) || 0) >= cap) {
-        showToast('A selected slot is full — please choose another. 所選場次已額滿，請另選。', 'error');
+        showToast(t('register.validation.slotFull'), 'error');
         renderGames();
         return false;
       }
     }
-    if (findOverlaps().length) { showToast('Two selected slots overlap in time. 所選時段時間重疊。', 'error'); return false; }
+    if (findOverlaps().length) { showToast(t('register.validation.slotOverlap'), 'error'); return false; }
     return true;
   }
   return true;
@@ -536,6 +683,7 @@ function renderGames() {
   const wrap = $('gamesWrap');
   wrap.innerHTML = '';
   const hasGrade = !!answers.grade;
+  const curLang = lang();
   $('gradeReminder').classList.toggle('hidden', hasGrade);
   Object.entries(games).forEach(function (entry) {
     const gid = entry[0];
@@ -548,8 +696,8 @@ function renderGames() {
     let body = '';
     if (!eligible) {
       const msg = !hasGrade
-        ? '🔒 Choose the grade in step 1 first 請先於第一步選擇年級'
-        : '🔒 Only 只限 ' + rangeLabel(g.minGrade, g.maxGrade);
+        ? t('register.step3.lockNoGrade')
+        : t('register.step3.lockRange', { range: rangeLabel(g.minGrade, g.maxGrade, curLang) });
       body = '<div class="lock-reason">' + escapeHtml(msg) + '</div>';
     } else {
       const slots = Object.entries(g.slots || {}).sort(function (a, b) {
@@ -557,7 +705,7 @@ function renderGames() {
                String(a[1].start).localeCompare(String(b[1].start));
       });
       if (!slots.length) {
-        body = '<div class="game-slots"><p class="f-hint">No time slots yet. 尚未新增時段。</p></div>';
+        body = '<div class="game-slots"><p class="f-hint">' + escapeHtml(t('register.step3.noSlots')) + '</p></div>';
       } else {
         const byDate = {};
         slots.forEach(function (se) {
@@ -574,21 +722,21 @@ function renderGames() {
           else activeDate = null;
         }
         if (activeDate !== null) gameDates[gid] = activeDate; else delete gameDates[gid];
-        let datesHtml = '<div class="game-dates" role="tablist" aria-label="Choose a date 選擇日期">';
+        let datesHtml = '<div class="game-dates" role="tablist" aria-label="' + escapeHtml(t('register.step3.chooseDateAria')) + '">';
         dates.forEach(function (d) {
           const isSel = d === activeDate;
           const isBooked = selDate === d;
           datesHtml += '<button type="button" class="date-chip' + (isSel ? ' selected' : '') + '" data-date="' + escapeHtml(d) + '" role="tab" aria-selected="' + (isSel ? 'true' : 'false') + '">'
-            + '<span class="dc-cal">📅</span><span>' + escapeHtml(d ? fmtDate(d) : 'Date TBD 日期待定') + '</span>'
-            + (isBooked ? '<span class="dc-check" title="Selected 已選">✓</span>' : '')
+            + '<span class="dc-cal">📅</span><span>' + escapeHtml(d ? fmtDate(d, true, curLang) : t('register.step3.dateTbd')) + '</span>'
+            + (isBooked ? '<span class="dc-check" title="' + escapeHtml(t('register.step3.selectedTitle')) + '">✓</span>' : '')
             + '</button>';
         });
         datesHtml += '</div>';
         let inner = '';
         if (activeDate === null) {
-          inner = '<div class="pick-date-hint">👆 Choose a date above to see its time slots. 請先選擇上方日期，再選擇時段。</div>';
+          inner = '<div class="pick-date-hint">' + escapeHtml(t('register.step3.pickDateHint')) + '</div>';
         } else {
-          inner = '<div class="slot-date-head">📅 ' + escapeHtml(activeDate ? fmtDate(activeDate) : 'Date TBD 日期待定') + '</div>';
+          inner = '<div class="slot-date-head">📅 ' + escapeHtml(activeDate ? fmtDate(activeDate, true, curLang) : t('register.step3.dateTbd')) + '</div>';
           byDate[activeDate].forEach(function (se) {
             const sid = se[0];
             const s = se[1];
@@ -598,9 +746,9 @@ function renderGames() {
             const selected = answers.selections[gid] === sid;
             const full = left <= 0 && !selected;
             let seats;
-            if (full) seats = '<span class="full-badge">FULL 額滿</span>';
-            else if (left <= 3) seats = '<span style="color:#b45309">' + left + ' left 尚餘 ' + left + ' 位</span>';
-            else seats = '<span>' + left + ' left 尚餘 ' + left + ' 位</span>';
+            if (full) seats = '<span class="full-badge">' + escapeHtml(t('register.step3.fullBadge')) + '</span>';
+            else if (left <= 3) seats = '<span style="color:#b45309">' + escapeHtml(t('register.step3.seatsLeft', { count: left })) + '</span>';
+            else seats = '<span>' + escapeHtml(t('register.step3.seatsLeft', { count: left })) + '</span>';
             let cls = 'slot-ticket';
             if (selected) cls += ' selected';
             const dis = full ? ' disabled' : '';
@@ -615,10 +763,13 @@ function renderGames() {
         body = datesHtml + '<div class="game-slots" role="tabpanel">' + inner + '</div>';
       }
     }
+    const gPrimary = gameTitle(g);
+    const gSub = gameSubTitle(g);
     card.innerHTML =
       '<div class="game-head"><div class="game-emoji">' + (g.emoji || '🎮') + '</div>'
-      + '<div class="game-names"><div class="g-en">' + escapeHtml(g.name || '') + '</div><div class="g-cn">' + escapeHtml(g.nameCn || '') + '</div></div>'
-      + '<span class="game-range">' + escapeHtml(rangeLabel(g.minGrade, g.maxGrade)) + '</span></div>'
+      + '<div class="game-names"><div class="g-en">' + escapeHtml(gPrimary) + '</div>'
+      + (gSub ? '<div class="g-cn">' + escapeHtml(gSub) + '</div>' : '') + '</div>'
+      + '<span class="game-range">' + escapeHtml(rangeLabel(g.minGrade, g.maxGrade, curLang)) + '</span></div>'
       + body;
     wrap.appendChild(card);
     card.querySelectorAll('.date-chip').forEach(function (btn) {
@@ -629,7 +780,7 @@ function renderGames() {
     });
   });
   if (!Object.keys(games).length) {
-    wrap.innerHTML = '<p class="f-hint">No games have been added yet. 尚未新增遊戲。</p>';
+    wrap.innerHTML = '<p class="f-hint">' + escapeHtml(t('register.step3.noGames')) + '</p>';
   }
   wrap.querySelectorAll('.slot-ticket').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -645,13 +796,14 @@ function renderGames() {
 }
 function renderSelectionSummary() {
   const wrap = $('selSummary');
+  const curLang = lang();
   let html = '';
   selectedSlotsList().forEach(function (item) {
     const gid = item.gid, g = item.g, s = item.s;
     html += '<span class="sel-chip" style="--gc:' + (g.color || PALETTE[0]) + '">'
-      + (g.emoji || '🎮') + ' ' + escapeHtml(g.name || g.nameCn || '') + ' · '
-      + escapeHtml(fmtDateShort(s.date)) + ' ' + escapeHtml(s.start) + '–' + escapeHtml(s.end)
-      + ' <button type="button" data-clear="' + escapeHtml(gid) + '" aria-label="Remove">×</button></span>';
+      + (g.emoji || '🎮') + ' ' + escapeHtml(gameTitle(g)) + ' · '
+      + escapeHtml(fmtDateShort(s.date, curLang)) + ' ' + escapeHtml(s.start) + '–' + escapeHtml(s.end)
+      + ' <button type="button" data-clear="' + escapeHtml(gid) + '" aria-label="' + escapeHtml(t('register.step3.removeAria')) + '">×</button></span>';
   });
   wrap.innerHTML = html;
   wrap.querySelectorAll('[data-clear]').forEach(function (b) {
@@ -666,13 +818,14 @@ function renderOverlapWarn() {
   const el = $('overlapWarn');
   el.classList.toggle('hidden', !overlaps.length);
   if (!overlaps.length) { el.innerHTML = ''; return; }
-  let html = '⚠️ Time conflict 時間衝突：<br>';
+  const curLang = lang();
+  let html = escapeHtml(t('register.step3.overlapHeading')) + '<br>';
   html += overlaps.map(function (pair) {
     const a = pair[0], b = pair[1];
-    return (a.g.emoji || '🎮') + ' ' + escapeHtml(a.g.name || '') + ' ' + escapeHtml(fmtDateShort(a.s.date)) + ' ' + escapeHtml(a.s.start) + '–' + escapeHtml(a.s.end)
-      + ' ↔ ' + (b.g.emoji || '🎮') + ' ' + escapeHtml(b.g.name || '') + ' ' + escapeHtml(fmtDateShort(b.s.date)) + ' ' + escapeHtml(b.s.start) + '–' + escapeHtml(b.s.end);
+    return (a.g.emoji || '🎮') + ' ' + escapeHtml(gameTitle(a.g)) + ' ' + escapeHtml(fmtDateShort(a.s.date, curLang)) + ' ' + escapeHtml(a.s.start) + '–' + escapeHtml(a.s.end)
+      + ' ↔ ' + (b.g.emoji || '🎮') + ' ' + escapeHtml(gameTitle(b.g)) + ' ' + escapeHtml(fmtDateShort(b.s.date, curLang)) + ' ' + escapeHtml(b.s.start) + '–' + escapeHtml(b.s.end);
   }).join('<br>');
-  html += '<br>Please adjust your choices. 請調整所選時段。';
+  html += '<br>' + escapeHtml(t('register.step3.overlapHint'));
   el.innerHTML = html;
 }
 
@@ -680,10 +833,15 @@ function renderOverlapWarn() {
 // REVIEW
 // ============================================
 function renderReview() {
+  const curLang = lang();
+  const zh = isZh();
   const a = calcAge(answers.birthday);
-  const apps = [answers.apps.wechat ? '💬 WeChat' : '', answers.apps.whatsapp ? '📱 WhatsApp' : ''].filter(Boolean).join(' · ');
+  const apps = [
+    answers.apps.wechat ? '💬 ' + t('register.step1.wechat') : '',
+    answers.apps.whatsapp ? '📱 ' + t('register.step1.whatsapp') : ''
+  ].filter(Boolean).join(' · ');
   function rv(label, value) {
-    return '<div class="rv-row"><span class="rv-l">' + label + '</span><span class="rv-v">' + (value || '—') + '</span></div>';
+    return '<div class="rv-row"><span class="rv-l">' + escapeHtml(label) + '</span><span class="rv-v">' + (value || '—') + '</span></div>';
   }
   let gamesHtml = '';
   selectedSlotsList()
@@ -692,38 +850,40 @@ function renderReview() {
     })
     .forEach(function (item) {
       const g = item.g, s = item.s;
-      gamesHtml += rv((g.emoji || '🎮') + ' ' + escapeHtml(g.name || g.nameCn || ''), escapeHtml(slotFullLabel(s)));
+      gamesHtml += '<div class="rv-row"><span class="rv-l">' + (g.emoji || '🎮') + ' ' + escapeHtml(gameTitle(g)) + '</span><span class="rv-v">' + escapeHtml(slotFullLabel(s, curLang)) + '</span></div>';
     });
+  const editTxt = escapeHtml(t('register.step4.edit'));
   let html = '';
-  html += '<div class="rv-section"><div class="rv-head"><h4>🧒 Child 小朋友</h4><button type="button" class="rv-edit" data-goto="1">Edit 修改</button></div>';
-  html += rv('Name 姓名', escapeHtml(answers.studentName));
-  html += rv('Grade 年級', escapeHtml(gradeLabel(answers.grade)));
-  html += rv('School 學校', escapeHtml(answers.school));
-  html += rv('Birthday 生日', answers.birthday ? escapeHtml(fmtDate(answers.birthday, false)) : '');
-  html += rv('Age 年齡', a ? (a.years + 'y ' + a.months + 'm · ' + a.years + '歲' + a.months + '個月') : '');
-  html += rv('Phone 電話', escapeHtml(answers.parentPhone));
-  html += rv('Contact 聯絡', escapeHtml(apps) + (answers.apps.wechat && answers.wechatId ? ' · ID: ' + escapeHtml(answers.wechatId) : ''));
+  html += '<div class="rv-section"><div class="rv-head"><h4>' + escapeHtml(t('register.step4.sectionChild')) + '</h4><button type="button" class="rv-edit" data-goto="1">' + editTxt + '</button></div>';
+  html += rv(t('register.step4.name'), escapeHtml(answers.studentName));
+  html += rv(t('register.step4.grade'), escapeHtml(gradeLabel(answers.grade, curLang)));
+  html += rv(t('register.step4.school'), escapeHtml(answers.school));
+  html += rv(t('register.step4.birthday'), answers.birthday ? escapeHtml(fmtDate(answers.birthday, false, curLang)) : '');
+  html += rv(t('register.step4.age'), a ? escapeHtml(t('register.step1.ageValue', { years: a.years, months: a.months })) : '');
+  html += rv(t('register.step4.phone'), escapeHtml(answers.parentPhone));
+  html += rv(t('register.step4.contact'), escapeHtml(apps) + (answers.apps.wechat && answers.wechatId ? ' · ' + escapeHtml(t('register.step4.wechatIdPrefix', { id: answers.wechatId })) : ''));
   html += '</div>';
-  html += '<div class="rv-section"><div class="rv-head"><h4>📚 Kumon 公文式</h4><button type="button" class="rv-edit" data-goto="2">Edit 修改</button></div>';
-  html += rv('Current student 現讀', answers.current === 'yes' ? '✅ Yes 是' : '🆕 No 否');
+  html += '<div class="rv-section"><div class="rv-head"><h4>' + escapeHtml(t('register.step4.sectionKumon')) + '</h4><button type="button" class="rv-edit" data-goto="2">' + editTxt + '</button></div>';
+  html += rv(t('register.step4.currentStudent'), escapeHtml(answers.current === 'yes' ? t('register.step4.yesValue') : t('register.step4.noValue')));
   if (answers.current === 'yes') {
-    html += rv('Center 教室', escapeHtml(answers.currentCenter));
-    html += rv('Subjects 科目', escapeHtml(answers.currentSubjects));
+    html += rv(t('register.step4.center'), escapeHtml(answers.currentCenter));
+    html += rv(t('register.step4.subjects'), escapeHtml(answers.currentSubjects));
   }
-  html += rv('Interested 興趣', Array.from(answers.interests).map(function (i) { return escapeHtml(interestLabel(i)); }).join('<br>'));
+  html += rv(t('register.step4.interested'), Array.from(answers.interests).map(function (i) { return escapeHtml(interestLabel(i, curLang)); }).join('<br>'));
   html += '</div>';
-  html += '<div class="rv-section"><div class="rv-head"><h4>🎪 Games 遊戲</h4><button type="button" class="rv-edit" data-goto="3">Edit 修改</button></div>';
-  html += gamesHtml || rv('Games 遊戲', '—');
+  html += '<div class="rv-section"><div class="rv-head"><h4>' + escapeHtml(t('register.step4.sectionGames')) + '</h4><button type="button" class="rv-edit" data-goto="3">' + editTxt + '</button></div>';
+  html += gamesHtml || rv(t('register.step4.games'), '—');
   html += '</div>';
   $('reviewWrap').innerHTML = html;
   $('reviewWrap').querySelectorAll('[data-goto]').forEach(function (b) {
     b.addEventListener('click', function () { showStep(Number(b.dataset.goto)); });
   });
-  let note = '📅 ' + eventRangeLabel(config);
+  const venue = zh ? (config.venueCn || config.venueEn) : (config.venueEn || config.venueCn);
+  let note = '📅 ' + eventRangeLabel(config, curLang);
   if (config.timeText) note += ' · ⏰ ' + config.timeText;
-  if (config.venueEn) note += ' · 📍 ' + config.venueEn;
-  note += ' · ' + selectedSlotsList().length + ' game(s) 項遊戲';
-  if (config.regEnd) note += ' · ⏰ Deadline 截止: ' + fmtDate(config.regEnd, false);
+  if (venue) note += ' · 📍 ' + venue;
+  note += ' · ' + t('register.step4.gamesCount', { count: selectedSlotsList().length });
+  if (config.regEnd) note += ' · ' + t('register.step4.deadlineNote', { date: fmtDate(config.regEnd, false, curLang) });
   $('submitNote').textContent = note;
 }
 
@@ -772,7 +932,7 @@ async function attemptSubmit(regRef) {
       const ok = await bumpCount(gid, sid, +1, Number(s.capacity) || 0);
       if (!ok) {
         await rollback(done);
-        showToast(`"${g.name || g.nameCn}" ${slotFullLabel(s)} just filled up — please pick another slot. 場次剛已額滿，請另選。`, 'error');
+        showToast(t('register.validation.slotJustFilledSubmit', { game: gameTitle(g), slot: slotFullLabel(s, lang()) }), 'error');
         showStep(3);
         return null;
       }
@@ -781,7 +941,7 @@ async function attemptSubmit(regRef) {
     const seq = await claimSeq();
     if (!seq) {
       await rollback(done);
-      showToast('This event has reached its 999-registration limit. 此活動已達 999 個報名上限。', 'error');
+      showToast(t('register.validation.limitReached'), 'error');
       return null;
     }
     const a = calcAge(answers.birthday) || { years: 0, months: 0 };
@@ -823,20 +983,20 @@ async function submitRegistration() {
   if (!validateStep(3)) { showStep(3); return; }
   const ws = windowState(config);
   if (ws.state !== 'open') {
-    $('closedTitle').textContent = ws.state === 'after' ? 'Registration closed 報名已結束' : 'Registration paused 報名暫停';
-    $('closedInfo').textContent = 'This form is no longer accepting registrations. 此表單已停止接受報名。';
+    closedState = { reason: ws.state === 'after' ? 'liveAfter' : 'livePaused', regEnd: config.regEnd };
+    renderClosedState();
     $('pubHeader').classList.add('hidden');
     showScreen('screenClosed');
     return;
   }
   if (navigator.onLine === false) {
-    showToast('📴 You seem to be offline — reconnect and press Submit again. 似乎已離線 — 請重新連線後再按提交。', 'error');
+    showToast(t('register.validation.offline'), 'error');
     return;
   }
   submitting = true;
   const btn = $('submitBtn');
   btn.disabled = true;
-  btn.textContent = 'Submitting… 提交中…';
+  btn.textContent = t('register.nav.submitting');
   try {
     // Force a fresh token right before writing, so a form that sat
     // open for an hour never submits on a stale session.
@@ -849,44 +1009,52 @@ async function submitRegistration() {
   } catch (err) {
     console.error('Submit failed:', err);
     if (isPermissionError(err)) {
-      showToast('⚠️ Your sign-in session had expired — it has been refreshed. Please press Submit again. 登入已過期並已更新 — 請再按一次提交。', 'error');
+      showToast(t('register.validation.sessionExpired'), 'error');
     } else if (isTransientError(err)) {
-      showToast('📶 The connection was interrupted. Please press Submit again. 連線中斷 — 請再按一次提交。', 'error');
+      showToast(t('register.validation.connectionInterrupted'), 'error');
     } else {
-      showToast(`Submit failed 提交失敗: ${err.code || err.message}`, 'error');
+      showToast(t('register.validation.submitFailed', { error: err.code || err.message }), 'error');
     }
   } finally {
     submitting = false;
     btn.disabled = false;
-    btn.textContent = '🎉 Submit registration 提交報名';
+    btn.textContent = t('register.nav.submit');
   }
 }
 
 // ============================================
 // SUCCESS
 // ============================================
+function renderSuccessSummary(reg) {
+  const curLang = lang();
+  const zh = isZh();
+  let html = '';
+  html += '<div class="ss-row">🧒 ' + escapeHtml(reg.studentName) + ' · ' + escapeHtml(gradeLabel(reg.grade, curLang)) + '</div>';
+  if (reg.school) html += '<div class="ss-row">🏫 ' + escapeHtml(reg.school) + '</div>';
+  reg.selections.forEach(function (s) {
+    const emoji = (games[s.gameId] || {}).emoji || '🎟';
+    html += '<div class="ss-row">' + emoji + ' ' + escapeHtml(selGameName(s)) + ' · ' + escapeHtml(slotFullLabel(s, curLang)) + '</div>';
+  });
+  html += '<div class="ss-row">📅 ' + escapeHtml(eventRangeLabel(config, curLang)) + (config.timeText ? ' · ' + escapeHtml(config.timeText) : '') + '</div>';
+  const vPrimary = zh ? (config.venueCn || config.venueEn) : (config.venueEn || config.venueCn);
+  const vSecondary = (config.venueEn && config.venueCn) ? (zh ? config.venueEn : config.venueCn) : '';
+  if (vPrimary) html += '<div class="ss-row">📍 ' + escapeHtml(vPrimary) + '</div>';
+  if (vSecondary) html += '<div class="ss-row">📍 ' + escapeHtml(vSecondary) + '</div>';
+  $('successSummary').innerHTML = html;
+}
 function showSuccess(reg) {
+  lastSubmittedReg = reg;
   $('pubHeader').classList.add('hidden');
   const qrWrap = $('successQr');
   qrWrap.innerHTML = '';
   const c = renderQrCanvas(reg.code, 320);
   if (c) qrWrap.appendChild(c);
-  let html = '';
-  html += '<div class="ss-row">🧒 ' + escapeHtml(reg.studentName) + ' · ' + escapeHtml(gradeLabel(reg.grade)) + '</div>';
-  if (reg.school) html += '<div class="ss-row">🏫 ' + escapeHtml(reg.school) + '</div>';
-  reg.selections.forEach(function (s) {
-    const emoji = (games[s.gameId] || {}).emoji || '🎟';
-    html += '<div class="ss-row">' + emoji + ' ' + escapeHtml(s.gameName) + ' · ' + escapeHtml(slotFullLabel(s)) + '</div>';
-  });
-  html += '<div class="ss-row">📅 ' + escapeHtml(eventRangeLabel(config)) + (config.timeText ? ' · ' + escapeHtml(config.timeText) : '') + '</div>';
-  if (config.venueEn) html += '<div class="ss-row">📍 ' + escapeHtml(config.venueEn) + '</div>';
-  if (config.venueCn) html += '<div class="ss-row">📍 ' + escapeHtml(config.venueCn) + '</div>';
-  $('successSummary').innerHTML = html;
+  renderSuccessSummary(reg);
   // Screenshot instruction on top (right under the heading), compact party emoji.
   const card = document.querySelector('#screenSuccess .success-card') || $('screenSuccess');
   if (card) {
     const h2 = card.querySelector('h2');
-    const hint = Array.from(card.querySelectorAll('p, .state-hint, .hint')).find(el =>
+    const hint = $('screenshotHint') || Array.from(card.querySelectorAll('p, .state-hint, .hint')).find(el =>
       /screen\s*shot|截圖/i.test(el.textContent || ''));
     if (hint && h2) {
       hint.classList.add('screenshot-top-hint');
@@ -897,20 +1065,20 @@ function showSuccess(reg) {
   }
   showScreen('screenSuccess');
   burstConfetti();
-  showToast('🎉 Registration submitted! 報名成功！', 'success');
+  showToast(t('register.success.submittedToast'), 'success');
 }
 function registerAnother() {
+  lastSubmittedReg = null;
   answers.studentName = ''; answers.grade = ''; answers.school = ''; answers.birthday = '';
   answers.interests = new Set(); answers.selections = {}; answers.remarks = '';
   $('fName').value = ''; $('fSchool').value = ''; resetBirthdayPicker(); $('fRemarks').value = '';
-  $('agePill').textContent = 'Age will be calculated automatically 年齡將自動計算';
-  $('agePill').classList.remove('has-age');
+  updateAgePill();
   document.querySelectorAll('.grade-chip-btn').forEach(x => x.classList.remove('selected'));
   document.querySelectorAll('.interest-card').forEach(x => x.classList.remove('selected'));
   $('pubHeader').classList.remove('hidden');
   showScreen('screenMain');
   showStep(1, false);
-  showToast('Parent details kept — add the next child. 已保留家長資料，請填寫下一位小朋友。', 'success');
+  showToast(t('register.success.anotherToast'), 'success');
 }
 function burstConfetti() {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

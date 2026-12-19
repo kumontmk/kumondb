@@ -2,6 +2,18 @@
 import { auth, requireAuth, db } from './auth.js';
 import { ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { OVER_F6 } from './grade-rollover.js';
+import { i18nReady, t, currentLanguage, applyI18n } from './center-stats-i18n.js';
+
+await i18nReady.catch(() => {});
+
+const isZh = () => String(currentLanguage() || '').toLowerCase().startsWith('zh');
+const dateLocale = () => isZh() ? 'zh-TW' : 'en-US';
+const subjLabel = s => t(`cs.subjects.${s}`, { defaultValue: s });
+const subjShort = s => t(`cs.subjectsShort.${s}`, { defaultValue: SUBJ_SHORT[s] || s });
+const modeWord = m => t(m === 'drop' ? 'cs.common.dropWord' : 'cs.common.pauseWord');
+const modesWord = m => t(m === 'drop' ? 'cs.common.dropsWord' : 'cs.common.pausesWord');
+const modeCap = m => t(m === 'drop' ? 'cs.common.dropCap' : 'cs.common.pauseCap');
+const modesCap = m => t(m === 'drop' ? 'cs.common.dropsCap' : 'cs.common.pausesCap');
 
 const $ = id => document.getElementById(id);
 const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -82,7 +94,7 @@ const state = {
 };
 
 let RAW = [], RAW_COUNT = 0, FU = [];
-let CENTER_NAME = 'Center';
+let CENTER_NAME = t('cs.header.centerFallback');
 let M = null, C = {};
 let schoolSort = { key: 'current', dir: -1 };
 let schoolQuery = '';
@@ -111,10 +123,12 @@ const miFromISO = s => {
   return (y && m) ? miOf(y, m) : null;
 };
 const miISO = mi => `${Math.floor(mi / 12)}-${pad2(mi % 12 + 1)}-01`;
-const miLabel = mi => new Date(Math.floor(mi / 12), mi % 12, 1)
-  .toLocaleDateString('en-US', { month: 'short' }) + ' ’' + String(Math.floor(mi / 12)).slice(2);
-const miLabelLong = mi => new Date(Math.floor(mi / 12), mi % 12, 1)
-  .toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+const miLabel = mi => isZh()
+  ? `${Math.floor(mi / 12)}/${pad2(mi % 12 + 1)}`
+  : new Date(Math.floor(mi / 12), mi % 12, 1).toLocaleDateString('en-US', { month: 'short' }) + ' ’' + String(Math.floor(mi / 12)).slice(2);
+const miLabelLong = mi => isZh()
+  ? `${Math.floor(mi / 12)}年${mi % 12 + 1}月`
+  : new Date(Math.floor(mi / 12), mi % 12, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 const diffDays = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
 const median = a => {
   if (!a.length) return null;
@@ -150,7 +164,7 @@ const normKey = l => readLevel(l);
 
 const displayName = s => s.nameCn
   ? `${s.nameCn}${s.namePinyin ? ' (' + s.namePinyin + ')' : ''}`
-  : (s.namePinyin || s.nickname || 'Unknown');
+  : (s.namePinyin || s.nickname || t('cs.common.unknown'));
 const hasCurrent = s => s.subjects.some(x => x.status === 'current');
 const everEnrolled = s => s.subjects.some(x => x.enrolDate);
 const hasDrop = s => s.subjects.some(x => x.status === 'drop');
@@ -198,7 +212,7 @@ function downloadCSV(name, rows) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('⬇ ' + name + ' downloaded');
+  toast(t('cs.toast.csvDownloaded', { name }));
 }
 
 function animateNumber(el, to, { dec = 0, suffix = '' } = {}) {
@@ -210,8 +224,8 @@ function animateNumber(el, to, { dec = 0, suffix = '' } = {}) {
     return;
   }
   const t0 = performance.now(), dur = 550;
-  const step = t => {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+  const step = ts => {
+    const k = Math.min(1, (ts - t0) / dur), e = 1 - Math.pow(1 - k, 3);
     el.textContent = (from + (to - from) * e).toFixed(dec) + suffix;
     if (k < 1) requestAnimationFrame(step);
   };
@@ -222,12 +236,14 @@ function setDelta(el, diff, invert = false) {
   if (!el) return;
   if (diff === 0) {
     el.className = 'kpi-delta flat';
-    el.textContent = '– same as last month';
+    el.textContent = t('cs.delta.sameLastMonth');
     return;
   }
   const good = invert ? diff < 0 : diff > 0;
   el.className = 'kpi-delta ' + (good ? 'up' : 'down');
-  el.textContent = (diff > 0 ? '▲ +' : '▼ ') + diff + ' vs last month';
+  el.textContent = diff > 0
+    ? t('cs.delta.upLastMonth', { diff })
+    : t('cs.delta.downLastMonth', { diff });
 }
 
 /* ---------------- permission gate ---------------- */
@@ -269,7 +285,7 @@ async function fetchReal() {
     get(ref(db, `centers/${centerId}/students`)),
     get(ref(db, `centers/${centerId}/followUps`)).catch(() => null)
   ]);
-  CENTER_NAME = nameSnap.val() || altSnap.val() || 'Center';
+  CENTER_NAME = nameSnap.val() || altSnap.val() || t('cs.header.centerFallback');
   const raw = stuSnap.val() || {};
   RAW_COUNT = Object.keys(raw).length;
   RAW = normalizeStudents(raw);
@@ -614,7 +630,7 @@ function genDemo() {
   RAW_COUNT = Object.keys(students).length;
   RAW = normalizeStudents(students);
   FU = normalizeFollowUps(fus);
-  CENTER_NAME = 'Sample Center (demo)';
+  CENTER_NAME = t('cs.header.sampleCenterName');
 }
 
 /* ---------------- subject month state ----------------
@@ -927,14 +943,14 @@ function computeModel() {
   }));
 
   const events = state.dropScope === 'all' ? allEvents : allEvents.filter(e => e.mi >= start && e.mi <= end);
-  const scopeText = state.dropScope === 'all' ? 'all time' : `${miLabelLong(start)} – ${miLabelLong(end)}`;
+  const scopeText = state.dropScope === 'all' ? t('cs.common.allTimeLower') : `${miLabelLong(start)} – ${miLabelLong(end)}`;
 
   const audit = allEvents.map(e => {
     const flags = [];
-    if (!e.sub.enrolDate) flags.push('No enrol date');
-    if (!e.sub.currentLevel) flags.push('Start level only');
-    if (!e.reason) flags.push('No reason');
-    if (!e.sub.dropBook) flags.push('No Drop Book');
+    if (!e.sub.enrolDate) flags.push(t('cs.drops.auditFlagNoEnrol'));
+    if (!e.sub.currentLevel) flags.push(t('cs.drops.auditFlagStartOnly'));
+    if (!e.reason) flags.push(t('cs.drops.auditFlagNoReason'));
+    if (!e.sub.dropBook) flags.push(t('cs.drops.auditFlagNoDropBook'));
     return {
       id: e.st.id,
       name: displayName(e.st),
@@ -964,7 +980,7 @@ function computeModel() {
     const fam = familyOf(e.sub.name);
     if (e.level && fam) evByLevelBySubj[fam][e.level] = (evByLevelBySubj[fam][e.level] || 0) + 1;
     if (e.mi != null && e.mi >= start && e.mi <= end) evByMonth[e.mi - start]++;
-    const rk = e.reason || 'Not recorded';
+    const rk = e.reason || t('cs.common.notRecorded');
     const key = rk.toLowerCase();
     reasons[key] = reasons[key] || { label: rk, count: 0 };
     reasons[key].count++;
@@ -987,7 +1003,7 @@ function computeModel() {
     const vals = lbls.map(l => counts[l]);
     const otherN = unknown.slice(5).reduce((n, l) => n + counts[l], 0);
     if (otherN > 0) {
-      lbls.push('Other');
+      lbls.push(t('cs.common.other'));
       vals.push(otherN);
     }
     return { labels: lbls, vals };
@@ -1052,7 +1068,7 @@ function computeModel() {
     exit: { called: calledN, confirmed: confirmedN, autopay: autopayN, contact: contactN, dated: datedN },
     saved, winbacks, undated,
     peakMonth: Math.max(...monthAgg) > 0
-      ? new Date(2000, peakMi, 1).toLocaleDateString('en-US', { month: 'long' })
+      ? new Date(2000, peakMi, 1).toLocaleDateString(dateLocale(), { month: 'long' })
       : null
   };
 
@@ -1095,13 +1111,13 @@ function computeModel() {
     avgAge: ages.length ? ages.reduce((a, b) => a + b, 0) / ages.length : null,
     medAge: median(ages),
     avgGrade: gIdxN ? GRADE_ORDER[Math.max(0, Math.min(GRADE_ORDER.length - 1, Math.round(gIdxSum / gIdxN)))] : null,
-    split: gf ? `${Math.round(pct(mCount, gf))}% M · ${Math.round(pct(fCount, gf))}% F` : '—'
+    split: gf ? t('cs.gender.splitFmt', { male: Math.round(pct(mCount, gf)), female: Math.round(pct(fCount, gf)) }) : '—'
   };
 
   // ---- schools ----
   const schoolMap = new Map();
   S.forEach(st => {
-    const key = String(st.school || '').trim() || 'Not recorded';
+    const key = String(st.school || '').trim() || t('cs.common.notRecorded');
     const row = schoolMap.get(key) || { school: key, current: 0, ever: 0, dropped: 0, rate: 0, math: 0, efl: 0, erp: 0, cht: 0, chis: 0 };
     if (hasCurrent(st)) row.current++;
     if (everEnrolled(st)) row.ever++;
@@ -1184,7 +1200,13 @@ function computeModel() {
     const topSub = Object.entries(drops.bySubj).sort((a, b) => b[1] - a[1])[0];
     insights.push({
       ico: '🎯',
-      txt: `Most ${mode === 'drop' ? 'drops' : 'pauses'} in ${scopeText} cluster at level ${drops.topLevel[0]} (${drops.topLevel[1]} records)${topSub && topSub[1] > 0 ? `, led by ${topSub[0]}` : ''}.`,
+      txt: t('cs.insights.topLevelCluster', {
+        events: modesWord(mode),
+        scope: scopeText,
+        level: drops.topLevel[0],
+        count: drops.topLevel[1],
+        ledBy: topSub && topSub[1] > 0 ? t('cs.insights.ledBySuffix', { subject: subjLabel(topSub[0]) }) : ''
+      }),
       go: 'drops'
     });
   }
@@ -1192,14 +1214,14 @@ function computeModel() {
     const out = drops.allTotal - drops.total;
     insights.push({
       ico: '🗓',
-      txt: `${out} older ${mode} record${out === 1 ? '' : 's'} sit outside the selected range — switch the panel to “∞ All time” to include them, or see them in the audit table below.`,
+      txt: t('cs.insights.olderOutside', { count: out, mode: modeWord(mode) }),
       go: 'drops'
     });
   }
   if (drops.undated > 0) {
     insights.push({
       ico: '🧹',
-      txt: `${drops.undated} ${mode} record${drops.undated === 1 ? '' : 's'} have no ${mode} month on file and are excluded from these charts (the Drop Book hides them too). Add a ${mode} month on the student form to include them.`,
+      txt: t('cs.insights.undatedExcluded', { count: drops.undated, mode: modeWord(mode) }),
       go: 'drops'
     });
   }
@@ -1208,7 +1230,10 @@ function computeModel() {
     const peakBand = TENURE_BUCKETS[drops.tenureBuckets.indexOf(peakN)];
     insights.push({
       ico: '⏱',
-      txt: `The median student ${mode === 'drop' ? 'leaves' : 'pauses'} after ${drops.medianTenure} month${drops.medianTenure === 1 ? '' : 's'} enrolled${peakN > 0 ? ` — most ${mode} events (${peakN}) happen in the ${peakBand} month band` : ''}.`,
+      txt: t(mode === 'drop' ? 'cs.insights.medianTenureDrop' : 'cs.insights.medianTenurePause', {
+        months: drops.medianTenure,
+        peakSuffix: peakN > 0 ? t('cs.insights.tenurePeakSuffix', { mode: modeWord(mode), count: peakN, band: peakBand }) : ''
+      }),
       go: 'drops'
     });
   }
@@ -1216,7 +1241,11 @@ function computeModel() {
     const cp = Math.round(pct(drops.exit.contact, drops.exit.dated));
     insights.push({
       ico: cp < 50 ? '📵' : '📞',
-      txt: `${cp}% of ${mode} events had a follow-up logged within 90 days before them${cp < 50 ? ' — earlier contact could save some of these' : ''}.`,
+      txt: t('cs.insights.followupRate', {
+        pct: cp,
+        mode: modeWord(mode),
+        hint: cp < 50 ? t('cs.insights.followupHint') : ''
+      }),
       go: 'drops'
     });
   }
@@ -1225,7 +1254,7 @@ function computeModel() {
     if (un > 0) {
       insights.push({
         ico: '🗂',
-        txt: `${un} current drop/pause record${un === 1 ? '' : 's'} still have no parent call in the Drop Book.`,
+        txt: t('cs.insights.uncalledDropBook', { count: un }),
         go: 'actions'
       });
     }
@@ -1233,28 +1262,33 @@ function computeModel() {
   if (drops.peakMonth) {
     insights.push({
       ico: '📅',
-      txt: `${drops.peakMonth} is the peak ${mode} month in the last two years — plan retention outreach before it.`,
+      txt: t('cs.insights.peakMonth', { month: drops.peakMonth, mode: modeWord(mode) }),
       go: 'drops'
     });
   }
   if (dt.pairs > 0) {
     insights.push({
       ico: '🧪',
-      txt: `${Math.round(dt.rate)}% of tested students enroll${dt.medianDays != null ? `, typically within ${Math.round(dt.medianDays)} days of the DT` : ''}. ${dt.pending.length} need a follow-up${dt.noResults > 0 ? `; ${dt.noResults} past DTs have no results recorded` : ''}.`,
+      txt: t('cs.insights.dtSummary', {
+        rate: Math.round(dt.rate),
+        medianSuffix: dt.medianDays != null ? t('cs.insights.dtMedianSuffix', { days: Math.round(dt.medianDays) }) : '',
+        pending: dt.pending.length,
+        noResultsSuffix: dt.noResults > 0 ? t('cs.insights.dtNoResultsSuffix', { count: dt.noResults }) : ''
+      }),
       go: 'dt'
     });
   }
   if (dt.suggest.n >= 5) {
     insights.push({
       ico: '🎯',
-      txt: `Suggested start level matched the actual start in ${Math.round(dt.suggest.pct)}% of ${dt.suggest.n} assessed DTs.`,
+      txt: t('cs.insights.dtSuggestMatch', { pct: Math.round(dt.suggest.pct), total: dt.suggest.n }),
       go: 'dt'
     });
   }
   if (drops.saved + drops.winbacks > 0) {
     insights.push({
       ico: '🛟',
-      txt: `Retention wins: ${drops.saved} request${drops.saved === 1 ? '' : 's'} cancelled and ${drops.winbacks} student${drops.winbacks === 1 ? '' : 's'} resumed after leaving.`,
+      txt: t('cs.insights.retentionWins', { saved: drops.saved, winbacks: drops.winbacks }),
       go: 'drops'
     });
   }
@@ -1262,21 +1296,27 @@ function computeModel() {
   if (topSchool && kpi.active > 0) {
     insights.push({
       ico: '🏫',
-      txt: `${topSchool.school} supplies ${Math.round(pct(topSchool.current, kpi.active))}% of current students (${topSchool.current}).`,
+      txt: t('cs.insights.topSchool', { school: topSchool.school, pct: Math.round(pct(topSchool.current, kpi.active)), count: topSchool.current }),
       go: 'schools'
     });
   }
   if (returning.length > 0) {
     insights.push({
       ico: '🔜',
-      txt: `${returning.length} paused subject${returning.length === 1 ? '' : 's'} return within 2 months — confirm schedules with parents now.`,
+      txt: t('cs.insights.returningSoon', { count: returning.length }),
       go: 'actions'
     });
   }
   const net = newArr.reduce((a, b) => a + b, 0) - dropArr.reduce((a, b) => a + b, 0);
   insights.push({
     ico: net >= 0 ? '📈' : '📉',
-    txt: `Net subject change over ${state.range} months: ${net >= 0 ? '+' : ''}${net} (${newArr.reduce((a, b) => a + b, 0)} enrolled, ${dropArr.reduce((a, b) => a + b, 0)} dropped, ${completesArr.reduce((a, b) => a + b, 0)} completed).`,
+    txt: t('cs.insights.netChange', {
+      range: state.range,
+      net: `${net >= 0 ? '+' : ''}${net}`,
+      enrolled: newArr.reduce((a, b) => a + b, 0),
+      dropped: dropArr.reduce((a, b) => a + b, 0),
+      completed: completesArr.reduce((a, b) => a + b, 0)
+    }),
     go: 'growth'
   });
 
@@ -1396,7 +1436,7 @@ function baseOpts(extra = {}) {
 
 const rateAfterLabel = ctx => {
   const e = ctx.chart.$extra?.[ctx.dataIndex];
-  return e ? `${e.d} of ${e.n} students` : '';
+  return e ? t('cs.drops.rateTooltip', { d: e.d, n: e.n }) : '';
 };
 
 function mkBar(id, labels, color, opts = {}) {
@@ -1477,7 +1517,7 @@ const legendBottom = () => ({
 function createCharts() {
   if (!window.Chart) {
     document.querySelectorAll('.chart-box').forEach(b => {
-      b.innerHTML = '<div class="chart-fallback">📉 Charts could not load (offline?). All numbers, tables and insights still work.</div>';
+      b.innerHTML = `<div class="chart-fallback">${esc(t('cs.empty.chartsOffline'))}</div>`;
     });
     document.querySelectorAll('.spark-box').forEach(b => b.style.display = 'none');
     return;
@@ -1487,18 +1527,18 @@ function createCharts() {
   Chart.defaults.color = '#64748b';
 
   C.progress = mkDoughnut('statusChart',
-    ['New <2 mo', 'On pace ≤2 mo', 'Slowing 3–5 mo', 'Stalled 6+ mo', 'No reports'],
-    ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#94a3b8'], 'on pace');
+    [t('cs.overview.phNew'), t('cs.overview.phOnPace'), t('cs.overview.phSlowing'), t('cs.overview.phStalled'), t('cs.overview.phNoReports')],
+    ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#94a3b8'], t('cs.overview.phCenterOnPace'));
   if (C.progress) {
     C.progress.options.plugins.tooltip.callbacks = {
       label: ctx => {
         const tot = ctx.dataset.data.reduce((a, b) => a + (+b || 0), 0);
-        return ` ${ctx.label}: ${ctx.parsed} subject${ctx.parsed === 1 ? '' : 's'} · ${tot > 0 ? Math.round(pct(ctx.parsed, tot)) : 0}%`;
+        return t('cs.overview.phTooltip', { label: ctx.label, count: ctx.parsed, pct: tot > 0 ? Math.round(pct(ctx.parsed, tot)) : 0 });
       }
     };
   }
-  C.subject = mkDoughnut('subjectChart', SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => SUBJ_COLOR[s]), 'active');
-  C.mode = mkDoughnut('modeChart', ['Paper', 'Kumon Connect'], ['#4682B4', '#0d9488'], 'active');
+  C.subject = mkDoughnut('subjectChart', SUBJECTS.map(s => subjShort(s)), SUBJECTS.map(s => SUBJ_COLOR[s]), t('cs.overview.activeNote'));
+  C.mode = mkDoughnut('modeChart', [t('cs.mode.paper'), t('cs.mode.kc')], ['#4682B4', '#0d9488'], t('cs.overview.activeNote'));
 
   const hc = $('headcountChart');
   if (hc) {
@@ -1507,9 +1547,9 @@ function createCharts() {
       data: {
         labels: [],
         datasets: [
-          { label: 'Total', data: [], borderColor: '#0f2740', borderWidth: 3, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#0f2740', .16) },
+          { _key: 'Total', label: t('cs.growth.dsTotal'), data: [], borderColor: '#0f2740', borderWidth: 3, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#0f2740', .16) },
           ...SUBJECTS.map(s => ({
-            label: s, data: [], borderColor: SUBJ_COLOR[s], borderWidth: 2, pointRadius: 0,
+            _key: s, label: subjLabel(s), data: [], borderColor: SUBJ_COLOR[s], borderWidth: 2, pointRadius: 0,
             tension: .35, fill: false, backgroundColor: areaFill(SUBJ_COLOR[s], .25)
           }))
         ]
@@ -1530,11 +1570,11 @@ function createCharts() {
       data: {
         labels: [],
         datasets: [
-          { label: 'New subjects', data: [], backgroundColor: '#16a34a', borderRadius: 5, maxBarThickness: 18 },
-          { label: 'Drops', data: [], backgroundColor: '#dc2626', borderRadius: 5, maxBarThickness: 18 },
-          { label: 'Pause starts', data: [], backgroundColor: '#d97706', borderRadius: 5, maxBarThickness: 18 },
-          { label: 'Completes', data: [], backgroundColor: '#6d28d9', borderRadius: 5, maxBarThickness: 18 },
-          { label: 'Net (new − drops)', data: [], type: 'line', borderColor: '#0f2740', borderWidth: 2, pointRadius: 2, tension: .35 }
+          { label: t('cs.growth.dsNewSubjects'), data: [], backgroundColor: '#16a34a', borderRadius: 5, maxBarThickness: 18 },
+          { label: t('cs.growth.dsDrops'), data: [], backgroundColor: '#dc2626', borderRadius: 5, maxBarThickness: 18 },
+          { label: t('cs.growth.dsPauseStarts'), data: [], backgroundColor: '#d97706', borderRadius: 5, maxBarThickness: 18 },
+          { label: t('cs.growth.dsCompletes'), data: [], backgroundColor: '#6d28d9', borderRadius: 5, maxBarThickness: 18 },
+          { label: t('cs.growth.dsNet'), data: [], type: 'line', borderColor: '#0f2740', borderWidth: 2, pointRadius: 2, tension: .35 }
         ]
       },
       options: (() => {
@@ -1554,8 +1594,8 @@ function createCharts() {
       data: {
         labels: [],
         datasets: [
-          { label: 'Level-ups', data: [], backgroundColor: '#0d9488', borderRadius: 5, maxBarThickness: 22 },
-          { label: 'ATs recorded', data: [], type: 'line', borderColor: '#2563eb', borderWidth: 2.5, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#2563eb', .15) }
+          { label: t('cs.growth.dsLevelUps'), data: [], backgroundColor: '#0d9488', borderRadius: 5, maxBarThickness: 22 },
+          { label: t('cs.growth.dsAts'), data: [], type: 'line', borderColor: '#2563eb', borderWidth: 2.5, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#2563eb', .15) }
         ]
       },
       options: (() => {
@@ -1567,11 +1607,11 @@ function createCharts() {
     });
   }
 
-  C.dtSubject = mkBar('dtSubjectChart', SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => SUBJ_COLOR[s]), { horizontal: true, suffix: '%' });
+  C.dtSubject = mkBar('dtSubjectChart', SUBJECTS.map(s => subjShort(s)), SUBJECTS.map(s => SUBJ_COLOR[s]), { horizontal: true, suffix: '%' });
   if (C.dtSubject) {
     C.dtSubject.options.plugins.tooltip.callbacks.afterLabel = ctx => {
       const e = C.dtSubject.$extra?.[ctx.dataIndex];
-      return e ? `${e.conv} of ${e.pairs} tested enrolled` : '';
+      return e ? t('cs.dt.bySubjectTooltip', { conv: e.conv, pairs: e.pairs }) : '';
     };
   }
 
@@ -1582,8 +1622,8 @@ function createCharts() {
       data: {
         labels: [],
         datasets: [
-          { label: 'Past DTs', data: [], backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 22 },
-          { label: 'New enrollments', data: [], type: 'line', borderColor: '#16a34a', borderWidth: 2.5, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#16a34a', .18) }
+          { label: t('cs.dt.dsPastDts'), data: [], backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 22 },
+          { label: t('cs.dt.dsNewEnrollments'), data: [], type: 'line', borderColor: '#16a34a', borderWidth: 2.5, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#16a34a', .18) }
         ]
       },
       options: (() => {
@@ -1595,15 +1635,15 @@ function createCharts() {
     });
   }
 
-  C.dropSubject = mkBar('dropSubjectChart', SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => SUBJ_COLOR[s]));
+  C.dropSubject = mkBar('dropSubjectChart', SUBJECTS.map(s => subjShort(s)), SUBJECTS.map(s => SUBJ_COLOR[s]));
   C.dropLevel = mkBar('dropLevelChart', [], '#dc2626');
   C.dropTrend = mkBar('dropTrendChart', [], '#dc2626');
   C.dropReason = mkBar('dropReasonChart', [], '#be185d', { horizontal: true });
   C.dropTenure = mkBar('dropTenureChart', TENURE_BUCKETS, '#0d9488');
-  C.dropGender = mkBar('dropGenderChart', ['Male', 'Female'], GENDER_COLORS.slice(0, 2), { suffix: '%', rate: true });
+  C.dropGender = mkBar('dropGenderChart', [t('cs.gender.male'), t('cs.gender.female')], GENDER_COLORS.slice(0, 2), { suffix: '%', rate: true });
   C.dropGrade = mkBar('dropGradeChart', [], '#4682B4', { suffix: '%', rate: true });
   C.dropAge = mkBar('dropAgeChart', AGE_BANDS, '#7c3aed', { suffix: '%', rate: true });
-  C.gender = mkDoughnut('genderChart', ['Male', 'Female', 'Not set'], GENDER_COLORS, 'students');
+  C.gender = mkDoughnut('genderChart', [t('cs.gender.male'), t('cs.gender.female'), t('cs.gender.notSet')], GENDER_COLORS, t('cs.demo.genderCenter'));
   C.age = mkBar('ageChart', AGE_BANDS, '#0d9488');
   C.grade = mkBar('gradeChart', GRADE_ORDER, '#2563eb');
   C.school = mkBar('schoolChart', [], CYCLE[0], { horizontal: true });
@@ -1615,8 +1655,8 @@ function createCharts() {
       data: {
         labels: GRADE_ORDER,
         datasets: [
-          { label: 'Current students', data: [], backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 26, yAxisID: 'y' },
-          { label: 'Drop rate %', data: [], type: 'line', borderColor: '#dc2626', borderWidth: 2.5, pointRadius: 3, pointBackgroundColor: '#dc2626', tension: .3, yAxisID: 'y2' }
+          { label: t('cs.schools.dsCurrentStudents'), data: [], backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 26, yAxisID: 'y' },
+          { label: t('cs.schools.dsDropRate'), data: [], type: 'line', borderColor: '#dc2626', borderWidth: 2.5, pointRadius: 3, pointBackgroundColor: '#dc2626', tension: .3, yAxisID: 'y2' }
         ]
       },
       options: (() => {
@@ -1687,18 +1727,18 @@ function renderAll() {
   const phVals = [ph.new, ph.onPace, ph.slowing, ph.stalled, ph.noReports];
   const phJudged = ph.onPace + ph.slowing + ph.stalled;
   if (C.progress) {
-    C.progress.options.plugins.centerText.sub = phJudged > 0 ? 'on pace' : 'subjects';
+    C.progress.options.plugins.centerText.sub = phJudged > 0 ? t('cs.overview.phCenterOnPace') : t('cs.overview.phCenterSubjects');
     setDoughnut(C.progress, phVals, phJudged > 0 ? Math.round(pct(ph.onPace, phJudged)) + '%' : String(phVals.reduce((a, b) => a + b, 0)));
   }
   const phNote = $('progressNote');
   if (phNote) {
     phNote.textContent = ph.stalled > 0
-      ? `⚠️ ${ph.stalled} subject${ph.stalled === 1 ? '' : 's'} stalled 6+ months — review pace or workload with parents.`
+      ? t('cs.overview.phNoteStalled', { count: ph.stalled })
       : ph.slowing > 0
-        ? `👀 ${ph.slowing} subject${ph.slowing === 1 ? '' : 's'} slowing — 3–5 months since their last level-up.`
+        ? t('cs.overview.phNoteSlowing', { count: ph.slowing })
         : phJudged > 0
-          ? '🎉 Every established subject levelled up within the last 2 months.'
-          : 'Log monthly reports on the student form to unlock progress tracking.';
+          ? t('cs.overview.phNoteGood')
+          : t('cs.overview.phNoteEmpty');
   }
 
   setDoughnut(C.subject, SUBJECTS.map(s => m.currentSubj[s]), Object.values(m.currentSubj).reduce((a, b) => a + b, 0));
@@ -1712,14 +1752,15 @@ function renderAll() {
     const stacked = state.trendMode === 'stacked';
     C.headcount.data.labels = m.labels;
     C.headcount.data.datasets.forEach(ds => {
-      if (ds.label === 'Total') {
+      const k = ds._key || ds.label;
+      if (k === 'Total') {
         ds.data = m.total;
         ds.hidden = stacked;
       } else {
-        ds.data = m.perSubj[ds.label];
-        ds.hidden = state.subject !== 'all' && ds.label !== state.subject;
+        ds.data = m.perSubj[k];
+        ds.hidden = state.subject !== 'all' && k !== state.subject;
         ds.fill = stacked ? 'origin' : false;
-        ds.backgroundColor = stacked ? hexRgba(SUBJ_COLOR[ds.label], .55) : areaFill(SUBJ_COLOR[ds.label], .25);
+        ds.backgroundColor = stacked ? hexRgba(SUBJ_COLOR[k], .55) : areaFill(SUBJ_COLOR[k], .25);
       }
     });
     C.headcount.options.scales.y.stacked = stacked;
@@ -1748,17 +1789,17 @@ function renderAll() {
   // DT
   const fMax = Math.max(m.dt.inquiriesEver, 1);
   const steps = [
-    ['f1', 'Inquiries / interest', m.dt.inquiriesEver],
-    ['f2', 'DT taken (unique student·subject)', m.dt.pairs],
-    ['f3', 'Enrolled after DT', m.dt.converted]
+    ['f1', t('cs.dt.funnelInquiries'), m.dt.inquiriesEver],
+    ['f2', t('cs.dt.funnelTaken'), m.dt.pairs],
+    ['f3', t('cs.dt.funnelEnrolled'), m.dt.converted]
   ];
   let fh = '';
   steps.forEach(([cls, label, val], i) => {
     if (i > 0) {
       const prev = steps[i - 1][2];
-      fh += `<div class="funnel-arrow">↳ ${prev > 0 ? Math.round(pct(val, prev)) : 0}% proceed</div>`;
+      fh += `<div class="funnel-arrow">${esc(t('cs.dt.funnelProceed', { pct: prev > 0 ? Math.round(pct(val, prev)) : 0 }))}</div>`;
     }
-    fh += `<div class="funnel-step ${cls}" style="width:${Math.max(22, pct(val, fMax))}%"><span>${label}</span><b>${val}</b></div>`;
+    fh += `<div class="funnel-step ${cls}" style="width:${Math.max(22, pct(val, fMax))}%"><span>${esc(label)}</span><b>${val}</b></div>`;
   });
   $('dtFunnel').innerHTML = fh;
 
@@ -1767,12 +1808,12 @@ function renderAll() {
   animateNumber($('dtNoResults'), m.dt.noResults);
   animateNumber($('dtConverted'), m.dt.converted);
   $('dtConvRate').textContent = Math.round(m.dt.rate) + '%';
-  $('dtMedianDays').textContent = m.dt.medianDays != null ? Math.round(m.dt.medianDays) + 'd' : '—';
+  $('dtMedianDays').textContent = m.dt.medianDays != null ? t('cs.common.daysShort', { n: Math.round(m.dt.medianDays) }) : '—';
   $('dtSuggest').textContent = m.dt.suggest.n > 0 ? Math.round(m.dt.suggest.pct) + '%' : '—';
 
   if (C.dtSubject) {
     C.dtSubject.$extra = SUBJECTS.map(s => ({ pairs: m.dt.bySubj[s].pairs, conv: m.dt.bySubj[s].conv }));
-    setBar(C.dtSubject, SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => Math.round(pct(m.dt.bySubj[s].conv, m.dt.bySubj[s].pairs))));
+    setBar(C.dtSubject, SUBJECTS.map(s => subjShort(s)), SUBJECTS.map(s => Math.round(pct(m.dt.bySubj[s].conv, m.dt.bySubj[s].pairs))));
   }
   if (C.dtMonthly) {
     C.dtMonthly.data.labels = m.labels;
@@ -1785,24 +1826,34 @@ function renderAll() {
   // drops
   const d = m.drops, modeColor = d.mode === 'drop' ? '#dc2626' : '#d97706';
   syncDropScopeSeg();
-  $('dTotalLbl').textContent = d.mode === 'drop' ? 'Dropped subjects' : 'Pause events';
+  $('dTotalLbl').textContent = d.mode === 'drop' ? t('cs.drops.kpiDroppedSubjects') : t('cs.drops.kpiPauseEvents');
   animateNumber($('dTotal'), d.total);
   $('dRate').textContent = Math.round(d.rate) + '%';
-  $('dTenure').textContent = d.medianTenure != null ? d.medianTenure + ' mo' : '—';
+  $('dTenure').textContent = d.medianTenure != null ? t('cs.common.monthsShort', { n: d.medianTenure }) : '—';
   $('dTopLevel').textContent = d.topLevel ? `${d.topLevel[0]} (${d.topLevel[1]})` : '—';
   $('dCalled').textContent = d.total > 0 ? Math.round(pct(d.exit.called, d.total)) + '%' : '—';
   $('dContact').textContent = d.exit.dated > 0 ? Math.round(pct(d.exit.contact, d.exit.dated)) + '%' : '—';
 
   const topReason = d.reasons[0];
-  const undatedNote = d.undated > 0 ? ` ${d.undated} undated record${d.undated === 1 ? '' : 's'} excluded (no ${d.mode} month on file).` : '';
+  const undatedNote = d.undated > 0 ? t('cs.drops.insightUndated', { count: d.undated, mode: modeWord(d.mode) }) : '';
   const olderNote = (state.dropScope === 'range' && d.allTotal > d.total)
-    ? ` ${d.allTotal - d.total} older record${d.allTotal - d.total === 1 ? '' : 's'} outside this range.`
+    ? t('cs.drops.insightOlder', { count: d.allTotal - d.total })
     : '';
   $('dropInsight').innerHTML = d.total === 0
-    ? `No ${d.mode} records in ${d.scopeText}.${undatedNote}${olderNote}`
-    : `📌 <span>${d.total} ${d.mode} record${d.total === 1 ? '' : 's'} (${d.scopeText})${state.subject !== 'all' ? ' for ' + esc(state.subject) : ''}. ${d.topLevel ? `Level <span class="level-badge">${esc(d.topLevel[0])}</span> leads with ${d.topLevel[1]}.` : ''} ${topReason ? `Top reason: “${esc(topReason.label)}” (${topReason.count}).` : ''} ${d.peakMonth ? `Peak month: ${d.peakMonth}.` : ''}${undatedNote}${olderNote}</span>`;
+    ? esc(t('cs.drops.insightEmpty', { mode: modeWord(d.mode), scope: d.scopeText, undated: undatedNote, older: olderNote }))
+    : `📌 <span>${t('cs.drops.insightSummary', {
+        total: d.total,
+        mode: modeWord(d.mode),
+        scope: esc(d.scopeText),
+        forSubject: state.subject !== 'all' ? esc(t('cs.drops.insightForSubject', { subject: subjLabel(state.subject) })) : '',
+        topLevel: d.topLevel ? t('cs.drops.insightTopLevel', { badge: `<span class="level-badge">${esc(d.topLevel[0])}</span>`, count: d.topLevel[1] }) : '',
+        topReason: topReason ? esc(t('cs.drops.insightTopReason', { reason: topReason.label, count: topReason.count })) : '',
+        peakMonth: d.peakMonth ? esc(t('cs.drops.insightPeakMonth', { month: d.peakMonth })) : '',
+        undated: esc(undatedNote),
+        older: esc(olderNote)
+      })}</span>`;
 
-  setBar(C.dropSubject, SUBJECTS.map(s => SUBJ_SHORT[s]), SUBJECTS.map(s => d.bySubj[s] || 0));
+  setBar(C.dropSubject, SUBJECTS.map(s => subjShort(s)), SUBJECTS.map(s => d.bySubj[s] || 0));
   renderLevelChart();
   setBar(C.dropTrend, m.labels, d.monthly, modeColor);
   const top8 = d.reasons.slice(0, 8);
@@ -1810,7 +1861,7 @@ function renderAll() {
   setBar(C.dropTenure, TENURE_BUCKETS, d.tenureBuckets);
   if (C.dropGender) {
     C.dropGender.$extra = d.genderRate;
-    setBar(C.dropGender, ['Male', 'Female'], d.genderRate.map(x => +x.rate.toFixed(1)));
+    setBar(C.dropGender, [t('cs.gender.male'), t('cs.gender.female')], d.genderRate.map(x => +x.rate.toFixed(1)));
   }
   if (C.dropGrade) {
     C.dropGrade.$extra = d.gradeRate;
@@ -1822,17 +1873,17 @@ function renderAll() {
   }
   $('reasonList').innerHTML = d.reasons.length
     ? d.reasons.map(r => `<li><span>${esc(r.label)}</span><span>${r.count} · ${Math.round(pct(r.count, d.total))}%</span></li>`).join('')
-    : '<li><span>No reasons recorded</span><span>0</span></li>';
+    : `<li><span>${esc(t('cs.drops.noReasonsRecorded'))}</span><span>0</span></li>`;
   renderExitBars();
   renderDropAudit();
 
   // demographics
   const g = m.demo;
   $('demoNote').textContent = state.scope === 'current'
-    ? 'Averages across current students (at least one active subject).'
+    ? t('cs.demo.subCurrent')
     : state.scope === 'dropped'
-      ? 'Dropped students only — age is measured at their earliest drop month.'
-      : 'All students ever enrolled, including those who later dropped (subject records required).';
+      ? t('cs.demo.subDropped')
+      : t('cs.demo.subAll');
   $('gAvgAge').textContent = g.avgAge != null ? g.avgAge.toFixed(1) : '—';
   $('gMedAge').textContent = g.medAge != null ? g.medAge.toFixed(1) : '—';
   $('gAvgGrade').textContent = g.avgGrade ?? '—';
@@ -1860,16 +1911,21 @@ function renderAll() {
   }
   renderActions();
 
-  $('dataNote').textContent = `Source: centers/${centerId || '(none)'}/students + followUps · ${RAW_COUNT} records, ${m.recordCount} with subjects${state.demo ? ' · SAMPLE DATA' : ''}`;
-  $('genTime').textContent = 'Generated ' + new Date().toLocaleString();
+  $('dataNote').textContent = t('cs.footer.dataNote', {
+    center: centerId || t('cs.common.none'),
+    raw: RAW_COUNT,
+    withSubj: m.recordCount,
+    sample: state.demo ? t('cs.common.sampleDataTag') : ''
+  });
+  $('genTime').textContent = t('cs.footer.generated', { time: new Date().toLocaleString(dateLocale()) });
 }
 
 function renderMonthlyTable() {
   const m = M;
   if (!m) return;
-  let h = '<thead><tr><th>Month</th><th class="num">Total</th>' +
-    SUBJECTS.map(s => `<th class="num">${SUBJ_SHORT[s]}</th>`).join('') +
-    '<th class="num">Paused</th><th class="num">New</th><th class="num">Drops</th><th class="num">Completes</th></tr></thead><tbody>';
+  let h = `<thead><tr><th>${esc(t('cs.growth.thMonth'))}</th><th class="num">${esc(t('cs.growth.thTotal'))}</th>` +
+    SUBJECTS.map(s => `<th class="num">${esc(subjShort(s))}</th>`).join('') +
+    `<th class="num">${esc(t('cs.growth.thPaused'))}</th><th class="num">${esc(t('cs.growth.thNew'))}</th><th class="num">${esc(t('cs.growth.thDrops'))}</th><th class="num">${esc(t('cs.growth.thCompletes'))}</th></tr></thead><tbody>`;
   for (let i = m.labels.length - 1; i >= 0; i--) {
     h += `<tr><td>${m.labels[i]}</td><td class="num">${m.total[i]}</td>` +
       SUBJECTS.map(s => `<td class="num">${m.perSubj[s][i]}</td>`).join('') +
@@ -1884,7 +1940,7 @@ function renderConvCard() {
   const sel = $('convMonthSelect');
   const keys = m.dt.monthKeys;
   if (sel) {
-    const html = '<option value="all">All time</option>' + keys.map(mi => `<option value="${mi}">${miLabel(mi)}</option>`).join('');
+    const html = `<option value="all">${esc(t('cs.common.allTime'))}</option>` + keys.map(mi => `<option value="${mi}">${miLabel(mi)}</option>`).join('');
     if (sel.innerHTML !== html) sel.innerHTML = html;
     if (state.convMonth !== 'all' && !keys.includes(+state.convMonth)) state.convMonth = 'all';
     sel.value = state.convMonth;
@@ -1899,7 +1955,7 @@ function renderConvCard() {
     valEl.dataset.v = '0';
     valEl.textContent = '—';
   }
-  $('kConvSub').textContent = `${bucket.conv}/${bucket.pairs} tested · ${isAll ? 'all time' : miLabelLong(mi)}`;
+  $('kConvSub').textContent = t('cs.overview.convSub', { conv: bucket.conv, pairs: bucket.pairs, period: isAll ? t('cs.common.allTimeLower') : miLabelLong(mi) });
   const order = ['all', ...keys];
   const pos = order.indexOf(isAll ? 'all' : mi);
   const prev = $('convPrevBtn'), next = $('convNextBtn');
@@ -1933,40 +1989,40 @@ function renderPending() {
   const rows = M.dt.pending, body = $('dtPendingBody');
   $('dtPendingEmpty').classList.toggle('hidden', rows.length > 0);
   body.innerHTML = rows.slice(0, 12).map(p => {
-    const link = state.demo ? '' : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(p.student.id)}&returnUrl=center-stats.html">Open →</a>`;
+    const link = state.demo ? '' : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(p.student.id)}&returnUrl=center-stats.html">${esc(t('cs.common.openLink'))}</a>`;
     const chip = p.hasResults
-      ? '<span class="type-chip tested">🧪 Tested</span>'
-      : '<span class="type-chip noresults">📝 No results</span>';
-    return `<tr><td>${esc(displayName(p.student))}</td><td><span class="subject-chip">${esc(SUBJ_SHORT[p.subject] || p.subject)}</span></td><td>${p.lastDT}</td><td>${chip}</td><td class="num">${p.wait}d</td><td>${link}</td></tr>`;
+      ? `<span class="type-chip tested">${esc(t('cs.dt.chipTested'))}</span>`
+      : `<span class="type-chip noresults">${esc(t('cs.dt.chipNoResults'))}</span>`;
+    return `<tr><td>${esc(displayName(p.student))}</td><td><span class="subject-chip">${esc(subjShort(p.subject))}</span></td><td>${p.lastDT}</td><td>${chip}</td><td class="num">${esc(t('cs.common.daysShort', { n: p.wait }))}</td><td>${link}</td></tr>`;
   }).join('');
-  $('dtPendingMore').textContent = rows.length > 12 ? `+ ${rows.length - 12} more waiting inquiries not shown.` : '';
+  $('dtPendingMore').textContent = rows.length > 12 ? t('cs.dt.pendingMore', { count: rows.length - 12 }) : '';
 }
 
 function renderExitBars() {
   const d = M.drops, n = d.total;
   const rows = [
-    ['Parents called', d.exit.called, 'called'],
-    ['Confirmed in Drop Book', d.exit.confirmed, 'confirmed'],
-    ['Autopay exit form', d.exit.autopay, 'autopay']
+    [t('cs.drops.exitCalled'), d.exit.called, 'called'],
+    [t('cs.drops.exitConfirmed'), d.exit.confirmed, 'confirmed'],
+    [t('cs.drops.exitAutopay'), d.exit.autopay, 'autopay']
   ];
   $('exitBars').innerHTML = rows.map(([label, v, cls]) => {
     const p = n > 0 ? Math.round(pct(v, n)) : 0;
-    return `<div class="exit-row"><span class="ex-label">${label}</span><span class="exit-track"><span class="exit-fill ${cls}" style="width:${p}%"></span></span><span class="ex-val">${v}/${n} · ${p}%</span></div>`;
+    return `<div class="exit-row"><span class="ex-label">${esc(label)}</span><span class="exit-track"><span class="exit-fill ${cls}" style="width:${p}%"></span></span><span class="ex-val">${v}/${n} · ${p}%</span></div>`;
   }).join('');
-  $('retentionWins').innerHTML = `🛟 Retention wins: <b>${d.saved}</b> cancelled request${d.saved === 1 ? '' : 's'} (saved) · <b>${d.winbacks}</b> resumed student${d.winbacks === 1 ? '' : 's'} (win-backs)`;
+  $('retentionWins').innerHTML = t('cs.drops.retentionWinsHtml', { saved: d.saved, winbacks: d.winbacks });
 }
 
 function renderHeatmap() {
   const top = [...M.schools].sort((a, b) => b.current - a.current).slice(0, 12);
   const keys = ['math', 'efl', 'erp', 'cht', 'chis'];
   const max = Math.max(1, ...top.flatMap(r => keys.map(k => r[k])));
-  let h = '<table class="heat"><thead><tr><th>School</th>' + SUBJECTS.map(s => `<th>${SUBJ_SHORT[s]}</th>`).join('') + '</tr></thead><tbody>';
+  let h = `<table class="heat"><thead><tr><th>${esc(t('cs.schools.th_school'))}</th>` + SUBJECTS.map(s => `<th>${esc(subjShort(s))}</th>`).join('') + '</tr></thead><tbody>';
   top.forEach(r => {
     h += `<tr><td title="${esc(r.school)}">${esc(r.school)}</td>` + keys.map((k, i) => {
       const v = r[k], a = v / max;
       const bg = hexRgba(SUBJ_COLOR[SUBJECTS[i]], .06 + .8 * a);
       const col = a > .55 ? '#fff' : '#0f2740';
-      return `<td style="background:${bg};color:${col}" title="${esc(r.school)} — ${SUBJECTS[i]}: ${v}">${v || '·'}</td>`;
+      return `<td style="background:${bg};color:${col}" title="${esc(r.school)} — ${esc(subjLabel(SUBJECTS[i]))}: ${v}">${v || '·'}</td>`;
     }).join('') + '</tr>';
   });
   $('schoolHeatmap').innerHTML = h + '</tbody></table>';
@@ -1981,38 +2037,38 @@ function renderSchoolTable() {
     `<tr><td>${esc(r.school)}</td><td class="num">${r.current}</td><td class="num">${r.ever}</td><td class="num">${r.dropped}</td>` +
     `<td class="num"><span class="rate-cell"><span class="rate-bar"><i style="width:${Math.min(100, r.rate)}%"></i></span>${Math.round(r.rate)}%</span></td>` +
     `<td class="num">${r.math}</td><td class="num">${r.efl}</td><td class="num">${r.erp}</td><td class="num">${r.cht}</td><td class="num">${r.chis}</td></tr>`
-  ).join('') || '<tr><td colspan="10" style="text-align:center;color:#64748b;padding:1rem">No schools match your search.</td></tr>';
+  ).join('') || `<tr><td colspan="10" style="text-align:center;color:#64748b;padding:1rem">${esc(t('cs.schools.tableEmpty'))}</td></tr>`;
   document.querySelectorAll('#schoolTable th[data-key]').forEach(th => {
-    const base = th.textContent.replace(/ [▲▼]$/, '');
+    const base = t(`cs.schools.th_${th.dataset.key}`, { defaultValue: th.textContent.replace(/ [▲▼]$/, '') });
     th.textContent = base + (th.dataset.key === key ? (dir < 0 ? ' ▼' : ' ▲') : '');
   });
 }
 
 function renderActions() {
-  const linkFor = st => state.demo ? '' : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(st.id)}&returnUrl=center-stats.html">Open →</a>`;
-  const chip = sub => `<span class="subject-chip">${esc(SUBJ_SHORT[sub.name] || sub.name)}</span><span class="level-badge">${esc(sub.currentLevel || sub.startLevel || '—')}</span>`;
+  const linkFor = st => state.demo ? '' : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(st.id)}&returnUrl=center-stats.html">${esc(t('cs.common.openLink'))}</a>`;
+  const chip = sub => `<span class="subject-chip">${esc(subjShort(sub.name))}</span><span class="level-badge">${esc(sub.currentLevel || sub.startLevel || '—')}</span>`;
   const mk = (items, whenFn) => items.slice(0, 12).map(x =>
-    `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}<span class="a-when">${whenFn(x)}</span>${linkFor(x.st)}</li>`
+    `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}<span class="a-when">${esc(whenFn(x))}</span>${linkFor(x.st)}</li>`
   ).join('');
 
   $('returningList').innerHTML = mk(M.returning, x => miLabelLong(x.to));
   $('returningEmpty').classList.toggle('hidden', M.returning.length > 0);
-  $('stalledList').innerHTML = mk(M.stalled, x => x.months + ' mo paused');
+  $('stalledList').innerHTML = mk(M.stalled, x => t('cs.actions.stalledMonths', { months: x.months }));
   $('stalledEmpty').classList.toggle('hidden', M.stalled.length > 0);
 
   $('uncalledList').innerHTML = M.uncalled.slice(0, 12).map(x =>
     `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}
-      <span class="type-chip ${x.type}">${x.type === 'drop' ? 'Drop' : 'Pause'}</span>
-      <span class="a-reason" title="${esc(x.reason || '')}">${esc(x.reason || 'No reason')}</span>
-      <span class="a-when bad">${x.mi != null ? miLabelLong(x.mi) : 'Undated'}</span>${linkFor(x.st)}</li>`
+      <span class="type-chip ${x.type}">${esc(modeCap(x.type))}</span>
+      <span class="a-reason" title="${esc(x.reason || '')}">${esc(x.reason || t('cs.common.noReason'))}</span>
+      <span class="a-when bad">${x.mi != null ? miLabelLong(x.mi) : esc(t('cs.common.undated'))}</span>${linkFor(x.st)}</li>`
   ).join('');
   $('uncalledEmpty').classList.toggle('hidden', M.uncalled.length > 0);
 
   $('upcomingList').innerHTML = M.upcomingReq.slice(0, 12).map(x =>
     `<li><span class="a-name">${esc(displayName(x.st))}</span>${chip(x.sub)}
-      <span class="type-chip ${x.due ? 'due' : x.type}">${x.due ? 'Due now' : x.type === 'drop' ? 'Drop' : 'Pause'}</span>
-      <span class="a-reason" title="${esc(x.reason)}">${esc(x.reason || 'No reason')}</span>
-      <span class="a-when ${x.called ? 'ok' : ''}">${miLabelLong(x.mi)} · ${x.called ? '📞 called' : '✖ not called'}</span>${linkFor(x.st)}</li>`
+      <span class="type-chip ${x.due ? 'due' : x.type}">${esc(x.due ? t('cs.actions.chipDueNow') : modeCap(x.type))}</span>
+      <span class="a-reason" title="${esc(x.reason)}">${esc(x.reason || t('cs.common.noReason'))}</span>
+      <span class="a-when ${x.called ? 'ok' : ''}">${miLabelLong(x.mi)} · ${esc(x.called ? t('cs.actions.calledTag') : t('cs.actions.notCalledTag'))}</span>${linkFor(x.st)}</li>`
   ).join('');
   $('upcomingEmpty').classList.toggle('hidden', M.upcomingReq.length > 0);
 }
@@ -2031,7 +2087,7 @@ function syncLevelSubjectSeg() {
   if (!segEl) return;
   const locked = state.subject !== 'all' ? familyOf(state.subject) : null;
   const eff = effectiveLevelSubject();
-  segEl.title = locked ? 'Scope follows the Subject filter in the toolbar' : '';
+  segEl.title = locked ? t('cs.drops.levelLockTitle') : '';
   segEl.querySelectorAll('button').forEach(b => {
     const k = b.dataset.subj;
     b.classList.toggle('active', k === eff);
@@ -2047,13 +2103,14 @@ function buildLevelSplit(d) {
   const letter = { 'Math': 'M', 'English EFL': 'F', 'English ERP': 'E', 'Chinese': 'C' };
   const tot = o => Object.values(o).reduce((a, b) => a + b, 0);
   const counts = new Map();
+  const otherLabel = t('cs.common.other');
 
   fams.forEach(f => {
     const v = d.levelBySubject[f];
     if (!v) return;
     v.labels.forEach((l, i) => {
       const n = v.vals[i] || 0;
-      if (!n || l === 'Other') return;
+      if (!n || l === 'Other' || l === otherLabel) return;
       if (!counts.has(l)) counts.set(l, {});
       counts.get(l)[f] = n;
     });
@@ -2090,8 +2147,8 @@ function renderLevelChart() {
   const key = effectiveLevelSubject();
   const isAll = key === 'all';
   const view = isAll ? buildLevelSplit(d) : (d.levelBySubject[key] || d.levelBySubject.all);
-  const famLabel = isAll ? '' : (LEVEL_SUBJECTS.find(s => s.key === key)?.label || key);
-  const famName = f => (LEVEL_SUBJECTS.find(s => s.key === f)?.label || f);
+  const famLabel = isAll ? '' : subjShort(key);
+  const famName = f => subjShort(f);
   const labels = view.labels, vals = view.vals, meta = view.meta || null;
   const colors = isAll ? view.colors : (FAMILY_COLOR[key] || '#dc2626');
 
@@ -2105,13 +2162,13 @@ function renderLevelChart() {
 
   if (box) box.style.display = empty ? 'none' : '';
   if (note) {
-    note.textContent = empty ? `No ${famLabel ? famLabel + ' ' : ''}${d.mode} events in the current filter.` : '';
+    note.textContent = empty ? t('cs.drops.levelEmpty', { subject: famLabel ? famLabel + ' ' : '', mode: modeWord(d.mode) }) : '';
     note.classList.toggle('hidden', !empty);
   }
   if (legend) legend.classList.toggle('hidden', !isAll || empty);
   if (topNote) {
     topNote.textContent = isAll && view.levelCount
-      ? `Top ${view.levelCount} of ${view.totalLevels} levels · biggest first`
+      ? t('cs.drops.levelTopNote', { shown: view.levelCount, total: view.totalLevels })
       : '';
   }
 
@@ -2142,8 +2199,8 @@ function renderLevelChart() {
       const v = vals[ctx.dataIndex] || 0;
       if (tot <= 0) return '';
       const m = meta ? meta[ctx.dataIndex] : null;
-      if (m) return `${famName(m.fam)} · ${Math.round(pct(v, tot))}% of all ${d.mode} events`;
-      return `${Math.round(pct(v, tot))}% of ${famLabel || 'all'} ${d.mode} events`;
+      if (m) return t('cs.drops.levelTooltipAll', { subject: famName(m.fam), pct: Math.round(pct(v, tot)), mode: modeWord(d.mode) });
+      return t('cs.drops.levelTooltipSingle', { pct: Math.round(pct(v, tot)), subject: famLabel || subjShort('all'), mode: modeWord(d.mode) });
     };
     setBar(C.dropLevel, labels, vals, colors);
     C.dropLevel.resize();
@@ -2195,9 +2252,9 @@ function initLevelSubjectControl() {
     b.type = 'button';
     b.className = btnClass;
     b.dataset.subj = s.key;
-    b.textContent = s.label;
-    if (s.key === 'Chinese') b.title = 'Chinese (Trad) + Chinese (Simp) combined';
-    if (s.key === 'all') b.title = `Top ${TOP_LEVELS} levels, split per subject`;
+    b.textContent = subjShort(s.key);
+    if (s.key === 'Chinese') b.title = t('cs.drops.levelChineseTitle');
+    if (s.key === 'all') b.title = t('cs.drops.levelAllTitle', { count: TOP_LEVELS });
     b.addEventListener('click', () => {
       if (b.disabled) return;
       state.levelSubject = s.key;
@@ -2214,8 +2271,8 @@ function initLevelSubjectControl() {
   const legend = document.createElement('div');
   legend.id = 'levelSubjectLegend';
   legend.style.cssText = 'display:flex; flex-wrap:wrap; gap:.9rem; align-items:center; font-size:.75rem; font-weight:700; color:#475569; margin:0 0 .5rem;';
-  legend.innerHTML = [['M', 'Math', '#2563eb'], ['F', 'EFL', '#ea580c'], ['E', 'ERP', '#dc2626'], ['C', 'Chinese', '#16a34a']]
-    .map(([L, name, c]) => `<span style="display:inline-flex;align-items:center;gap:.35rem;"><i style="width:10px;height:10px;border-radius:3px;background:${c};display:inline-block;"></i>${L} · ${name}</span>`)
+  legend.innerHTML = [['M', 'Math', '#2563eb'], ['F', 'English EFL', '#ea580c'], ['E', 'English ERP', '#dc2626'], ['C', 'Chinese', '#16a34a']]
+    .map(([L, key, c]) => `<span style="display:inline-flex;align-items:center;gap:.35rem;"><i style="width:10px;height:10px;border-radius:3px;background:${c};display:inline-block;"></i>${L} · ${esc(subjShort(key))}</span>`)
     .join('');
   const topNote = document.createElement('span');
   topNote.id = 'levelTopNote';
@@ -2251,13 +2308,13 @@ function ensureExcelLib() {
     s.onload = () => res();
     s.onerror = () => {
       ensureExcelLib._p = null;
-      rej(new Error('Excel library could not load (offline?)'));
+      rej(new Error(t('cs.toast.excelLibOffline')));
     };
     document.head.appendChild(s);
     setTimeout(() => {
       if (!window.ExcelJS) {
         ensureExcelLib._p = null;
-        rej(new Error('Excel library timed out'));
+        rej(new Error(t('cs.toast.excelLibTimeout')));
       }
     }, 15000);
   });
@@ -2313,7 +2370,12 @@ function xlSheet(wb, name, title, sub) {
 
   ws.mergeCells(3, 1, 3, 12);
   const s3 = ws.getCell(3, 1);
-  s3.value = `Generated ${new Date().toLocaleString()} · Range ${state.range} months · Subject ${state.subject === 'all' ? 'All subjects' : state.subject}${state.demo ? ' · SAMPLE DATA' : ''}`;
+  s3.value = t('cs.excel.metaLine', {
+    time: new Date().toLocaleString(dateLocale()),
+    range: state.range,
+    subject: state.subject === 'all' ? t('cs.toolbar.allSubjects') : subjLabel(state.subject),
+    sample: state.demo ? t('cs.common.sampleDataTag') : ''
+  });
   s3.font = { size: 9, italic: true, color: { argb: XL.sub } };
   s3.alignment = { indent: 1 };
   return ws;
@@ -2430,7 +2492,7 @@ function xlChartRow(ws, row, specs) {
 function xlHeatmap(ws, row, schools) {
   const keys = ['math', 'efl', 'erp', 'cht', 'chis'];
   const max = Math.max(1, ...schools.flatMap(r => keys.map(k => r[k])));
-  xlTable(ws, row, ['School', ...SUBJECTS.map(s => SUBJ_SHORT[s])], []);
+  xlTable(ws, row, [t('cs.schools.th_school'), ...SUBJECTS.map(s => subjShort(s))], []);
   let r = row + 1;
   schools.forEach((rec, ri) => {
     const sc = ws.getCell(r, 1);
@@ -2462,231 +2524,232 @@ function initExcelExport() {
   b.id = 'excelBtn';
   b.type = 'button';
   b.className = anchor ? anchor.className : 'btn';
-  b.textContent = '📗 Excel';
-  b.title = 'Export all tabs to a formatted Excel workbook';
+  b.textContent = t('cs.header.excelBtn');
+  b.title = t('cs.header.excelBtnTitle');
   if (anchor) anchor.parentElement.insertBefore(b, anchor.nextSibling);
   else $('csToolbar')?.appendChild(b);
   b.addEventListener('click', exportExcel);
 }
 
 async function exportExcel() {
-  if (!M) { toast('Load data before exporting.', true); return; }
+  if (!M) { toast(t('cs.toast.loadBeforeExport'), true); return; }
   const b = $('excelBtn');
   const orig = b ? b.textContent : '';
-  if (b) { b.disabled = true; b.textContent = '⏳ Exporting…'; }
+  if (b) { b.disabled = true; b.textContent = t('cs.header.excelExporting'); }
   try {
     await ensureExcelLib();
     const m = M;
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'Kumon DB — Center Statistics';
+    wb.creator = t('cs.excel.creator');
     wb.created = new Date();
     const pctSpec = v => ({ value: +(+v).toFixed(1), numFmt: '0.0"%"', bold: true });
 
     // ---- Overview ----
-    let ws = xlSheet(wb, 'Overview', 'Overview', 'Current students first — drop, pause and completer history included.');
+    let ws = xlSheet(wb, t('cs.excel.shOverview'), t('cs.overview.title'), t('cs.excel.shOverviewSub'));
     let r = 5;
     r = xlKpis(ws, r, [
-      { label: 'ACTIVE STUDENTS', value: m.kpi.active },
-      { label: 'ACTIVE SUBJECTS', value: m.kpi.subjects },
-      { label: 'NEW THIS MONTH', value: m.kpi.newM, color: XL.green },
-      { label: 'DROPS THIS MONTH', value: m.kpi.dropsM, color: XL.red },
-      { label: 'PAUSED SUBJECTS', value: m.kpi.paused, color: XL.amber },
-      { label: 'DT → ENROL RATE', value: Math.round(m.dt.rate) + '%', color: XL.violet }
+      { label: t('cs.excel.kpiActiveStudents'), value: m.kpi.active },
+      { label: t('cs.excel.kpiActiveSubjects'), value: m.kpi.subjects },
+      { label: t('cs.excel.kpiNewMonth'), value: m.kpi.newM, color: XL.green },
+      { label: t('cs.excel.kpiDropsMonth'), value: m.kpi.dropsM, color: XL.red },
+      { label: t('cs.excel.kpiPausedSubjects'), value: m.kpi.paused, color: XL.amber },
+      { label: t('cs.excel.kpiDtRate'), value: Math.round(m.dt.rate) + '%', color: XL.violet }
     ]);
-    r = xlSection(ws, r, 'Progress health · active subjects', XL.teal);
+    r = xlSection(ws, r, t('cs.excel.secProgressHealth'), XL.teal);
     r = xlChartRow(ws, r, [{ chart: C.progress, col: 0, w: 470, h: 300 }]);
-    r = xlTable(ws, r, ['Progress health', 'Subjects'], [
-      ['New <2 mo', m.progressHealth.new],
-      ['On pace ≤2 mo', m.progressHealth.onPace],
-      ['Slowing 3–5 mo', m.progressHealth.slowing],
-      ['Stalled 6+ mo', m.progressHealth.stalled],
-      ['No reports', m.progressHealth.noReports]
+    r = xlTable(ws, r, [t('cs.overview.progressHealth'), t('cs.excel.colSubjects')], [
+      [t('cs.overview.phNew'), m.progressHealth.new],
+      [t('cs.overview.phOnPace'), m.progressHealth.onPace],
+      [t('cs.overview.phSlowing'), m.progressHealth.slowing],
+      [t('cs.overview.phStalled'), m.progressHealth.stalled],
+      [t('cs.overview.phNoReports'), m.progressHealth.noReports]
     ], { spans: [8, 4] });
-    r = xlSection(ws, r, 'Current subject mix & worksheet mode', XL.blue);
+    r = xlSection(ws, r, t('cs.excel.secMixMode'), XL.blue);
     r = xlChartRow(ws, r, [{ chart: C.subject, col: 0, w: 470, h: 300 }, { chart: C.mode, col: 6, w: 470, h: 300 }]);
-    r = xlTable(ws, r, ['Subject', 'Active'], SUBJECTS.map(s => [s, m.currentSubj[s]]), { spans: [8, 4] });
-    r = xlTable(ws, r, ['Worksheet mode', 'Active'], [['Paper', m.modeCounts['Paper']], ['Kumon Connect', m.modeCounts['Kumon Connect']]], { spans: [8, 4] });
-    r = xlSection(ws, r, 'Auto insights', XL.violet);
-    r = xlTable(ws, r, ['', 'Insight'], m.insights.map(i => [i.ico, i.txt]), { spans: [1, 11] });
+    r = xlTable(ws, r, [t('cs.toolbar.subjectLabel'), t('cs.excel.colActive')], SUBJECTS.map(s => [subjLabel(s), m.currentSubj[s]]), { spans: [8, 4] });
+    r = xlTable(ws, r, [t('cs.overview.worksheetMode'), t('cs.excel.colActive')], [[t('cs.mode.paper'), m.modeCounts['Paper']], [t('cs.mode.kc'), m.modeCounts['Kumon Connect']]], { spans: [8, 4] });
+    r = xlSection(ws, r, t('cs.excel.secInsights'), XL.violet);
+    r = xlTable(ws, r, ['', t('cs.excel.colInsight')], m.insights.map(i => [i.ico, i.txt]), { spans: [1, 11] });
 
     // ---- Growth ----
-    ws = xlSheet(wb, 'Growth', 'Growth & headcount', 'Monthly active students per subject, reconstructed from enrol / drop / pause / completer dates.');
+    ws = xlSheet(wb, t('cs.excel.shGrowth'), t('cs.growth.title'), t('cs.excel.shGrowthSub'));
     r = 5;
-    r = xlSection(ws, r, 'Active students & subjects per month', XL.blue);
+    r = xlSection(ws, r, t('cs.growth.headcountTitle'), XL.blue);
     r = xlChartRow(ws, r, [{ chart: C.headcount, col: 0, w: 960, h: 340 }]);
-    r = xlSection(ws, r, 'Monthly intake vs exits', XL.green);
+    r = xlSection(ws, r, t('cs.growth.intakeTitle'), XL.green);
     r = xlChartRow(ws, r, [{ chart: C.intake, col: 0, w: 960, h: 340 }]);
-    r = xlSection(ws, r, 'Level-ups & ATs per month', XL.teal);
+    r = xlSection(ws, r, t('cs.growth.levelUpTitle'), XL.teal);
     r = xlChartRow(ws, r, [{ chart: C.levelUp, col: 0, w: 960, h: 340 }]);
-    r = xlSection(ws, r, 'Monthly breakdown', XL.navy);
+    r = xlSection(ws, r, t('cs.excel.secBreakdown'), XL.navy);
     r = xlTable(ws, r,
-      ['Month', 'Total', ...SUBJECTS.map(s => SUBJ_SHORT[s]), 'Paused', 'New', 'Drops', 'Completes'],
+      [t('cs.growth.thMonth'), t('cs.growth.thTotal'), ...SUBJECTS.map(s => subjShort(s)), t('cs.growth.thPaused'), t('cs.growth.thNew'), t('cs.growth.thDrops'), t('cs.growth.thCompletes')],
       m.labels.map((l, i) => [l, m.total[i], ...SUBJECTS.map(s => m.perSubj[s][i]), m.pausedArr[i], m.newArr[i], m.dropArr[i], m.completesArr[i]]).reverse(),
       { filter: true });
 
     // ---- DT ----
-    ws = xlSheet(wb, 'DT to Enrollment', 'DT → Enrollment', 'Diagnostic tests matched to each student\'s subject enrollment.');
+    ws = xlSheet(wb, t('cs.excel.shDt'), t('cs.dt.title'), t('cs.excel.shDtSub'));
     r = 5;
     r = xlKpis(ws, r, [
-      { label: 'DTS CONDUCTED', value: m.dt.conducted },
-      { label: 'UPCOMING DTS', value: m.dt.upcoming, color: XL.blue },
-      { label: 'PAST, NO RESULTS', value: m.dt.noResults, color: XL.amber },
-      { label: 'ENROLLED AFTER DT', value: m.dt.converted, color: XL.green },
-      { label: 'CONVERSION', value: Math.round(m.dt.rate) + '%', color: XL.violet },
-      { label: 'MEDIAN DAYS TO ENROL', value: m.dt.medianDays != null ? Math.round(m.dt.medianDays) + 'd' : '—' }
+      { label: t('cs.excel.kpiDtsConducted'), value: m.dt.conducted },
+      { label: t('cs.excel.kpiUpcomingDts'), value: m.dt.upcoming, color: XL.blue },
+      { label: t('cs.excel.kpiPastNoResults'), value: m.dt.noResults, color: XL.amber },
+      { label: t('cs.excel.kpiEnrolledAfterDt'), value: m.dt.converted, color: XL.green },
+      { label: t('cs.excel.kpiConversion'), value: Math.round(m.dt.rate) + '%', color: XL.violet },
+      { label: t('cs.excel.kpiMedianDays'), value: m.dt.medianDays != null ? t('cs.common.daysShort', { n: Math.round(m.dt.medianDays) }) : '—' }
     ]);
-    r = xlSection(ws, r, 'Funnel', XL.violet);
-    r = xlTable(ws, r, ['Stage', 'Count', 'Proceed %'], [
-      ['Inquiries / interest', m.dt.inquiriesEver, ''],
-      ['DT taken (unique student·subject)', m.dt.pairs, pctSpec(pct(m.dt.pairs, m.dt.inquiriesEver))],
-      ['Enrolled after DT', m.dt.converted, pctSpec(pct(m.dt.converted, m.dt.pairs))]
+    r = xlSection(ws, r, t('cs.excel.secFunnel'), XL.violet);
+    r = xlTable(ws, r, [t('cs.excel.colStage'), t('cs.drops.csvCount'), t('cs.excel.colProceedPct')], [
+      [t('cs.dt.funnelInquiries'), m.dt.inquiriesEver, ''],
+      [t('cs.dt.funnelTaken'), m.dt.pairs, pctSpec(pct(m.dt.pairs, m.dt.inquiriesEver))],
+      [t('cs.dt.funnelEnrolled'), m.dt.converted, pctSpec(pct(m.dt.converted, m.dt.pairs))]
     ], { spans: [7, 3, 2] });
-    r = xlSection(ws, r, 'Conversion by subject', XL.blue);
+    r = xlSection(ws, r, t('cs.dt.bySubjectTitle'), XL.blue);
     r = xlChartRow(ws, r, [{ chart: C.dtSubject, col: 0, w: 470, h: 300 }]);
-    r = xlTable(ws, r, ['Subject', 'Tested', 'Enrolled', 'Rate %'],
-      SUBJECTS.map(s => [s, m.dt.bySubj[s].pairs, m.dt.bySubj[s].conv, pctSpec(pct(m.dt.bySubj[s].conv, m.dt.bySubj[s].pairs))]),
+    r = xlTable(ws, r, [t('cs.toolbar.subjectLabel'), t('cs.excel.colTested'), t('cs.excel.colEnrolled'), t('cs.excel.colRatePct')],
+      SUBJECTS.map(s => [subjLabel(s), m.dt.bySubj[s].pairs, m.dt.bySubj[s].conv, pctSpec(pct(m.dt.bySubj[s].conv, m.dt.bySubj[s].pairs))]),
       { spans: [5, 3, 2, 2] });
-    r = xlSection(ws, r, 'Past DTs vs new enrollments per month', XL.green);
+    r = xlSection(ws, r, t('cs.dt.monthlyTitle'), XL.green);
     r = xlChartRow(ws, r, [{ chart: C.dtMonthly, col: 0, w: 960, h: 340 }]);
-    r = xlSection(ws, r, 'Needs a follow-up', XL.amber);
-    r = xlTable(ws, r, ['Student', 'Subject', 'Last DT', 'Type', 'Waiting (days)'],
-      m.dt.pending.map(p => [displayName(p.student), SUBJ_SHORT[p.subject] || p.subject, p.lastDT, p.hasResults ? 'Tested' : 'No results', p.wait]),
+    r = xlSection(ws, r, t('cs.dt.followupTitle'), XL.amber);
+    r = xlTable(ws, r, [t('cs.dt.thStudent'), t('cs.dt.thSubject'), t('cs.dt.thLastDt'), t('cs.dt.thType'), t('cs.excel.colWaitingDays')],
+      m.dt.pending.map(p => [displayName(p.student), subjShort(p.subject), p.lastDT, p.hasResults ? t('cs.dt.plainTested') : t('cs.dt.plainNoResults'), p.wait]),
       { spans: [4, 2, 2, 2, 2], filter: true });
 
     // ---- Drop & Pause ----
     const d = m.drops;
     const lvKey = effectiveLevelSubject();
     const lvView = lvKey === 'all' ? buildLevelSplit(d) : (d.levelBySubject[lvKey] || d.levelBySubject.all);
-    const lvLabel = lvKey === 'all' ? `Top ${TOP_LEVELS} levels` : (LEVEL_SUBJECTS.find(s => s.key === lvKey)?.label || lvKey);
+    const lvLabel = lvKey === 'all' ? t('cs.excel.topLevelsLabel', { count: TOP_LEVELS }) : subjShort(lvKey);
     const lvRows = lvView.labels.map((l, i) => [
       Array.isArray(l) ? `${l[0]} · ${l[1]}` : l,
       lvView.vals[i],
       pctSpec(pct(lvView.vals[i], d.total))
     ]);
-    ws = xlSheet(wb, 'Drop & Pause', `Drop & Pause — ${d.mode === 'drop' ? 'Drops' : 'Pauses'}`,
-      `Scope: ${d.scopeText}. Subjects, levels, tenure, reasons, demographics and the Drop Book exit process.`);
+    ws = xlSheet(wb, t('cs.excel.shDrops'), t('cs.excel.shDropsTitle', { mode: modesCap(d.mode) }),
+      t('cs.excel.shDropsSub', { scope: d.scopeText }));
     r = 5;
     r = xlKpis(ws, r, [
-      { label: d.mode === 'drop' ? 'DROPPED SUBJECTS' : 'PAUSE EVENTS', value: d.total, color: XL.red },
-      { label: 'OF ENROLLED SUBJECTS', value: Math.round(d.rate) + '%' },
-      { label: 'MEDIAN MONTHS BEFORE', value: d.medianTenure != null ? d.medianTenure + ' mo' : '—' },
-      { label: 'MOST COMMON LEVEL', value: d.topLevel ? `${d.topLevel[0]} (${d.topLevel[1]})` : '—' },
-      { label: 'PARENTS CALLED', value: d.total > 0 ? Math.round(pct(d.exit.called, d.total)) + '%' : '—', color: XL.green },
-      { label: 'CONTACT ≤90D BEFORE', value: d.exit.dated > 0 ? Math.round(pct(d.exit.contact, d.exit.dated)) + '%' : '—', color: XL.teal }
+      { label: d.mode === 'drop' ? t('cs.excel.kpiDroppedSubjects') : t('cs.excel.kpiPauseEvents'), value: d.total, color: XL.red },
+      { label: t('cs.excel.kpiOfEnrolled'), value: Math.round(d.rate) + '%' },
+      { label: t('cs.excel.kpiMedianMonthsBefore'), value: d.medianTenure != null ? t('cs.common.monthsShort', { n: d.medianTenure }) : '—' },
+      { label: t('cs.excel.kpiMostCommonLevel'), value: d.topLevel ? `${d.topLevel[0]} (${d.topLevel[1]})` : '—' },
+      { label: t('cs.excel.kpiParentsCalled'), value: d.total > 0 ? Math.round(pct(d.exit.called, d.total)) + '%' : '—', color: XL.green },
+      { label: t('cs.excel.kpiContact90'), value: d.exit.dated > 0 ? Math.round(pct(d.exit.contact, d.exit.dated)) + '%' : '—', color: XL.teal }
     ]);
-    r = xlSection(ws, r, 'By subject & by level at event', XL.red);
+    r = xlSection(ws, r, t('cs.excel.secBySubjLevel'), XL.red);
     r = xlChartRow(ws, r, [{ chart: C.dropSubject, col: 0, w: 470, h: 300 }, { chart: C.dropLevel, col: 6, w: 470, h: 300 }]);
-    r = xlTable(ws, r, [`Level at event — ${lvLabel}`, 'Events', 'Share %'], lvRows, { spans: [6, 3, 3] });
-    r = xlSection(ws, r, 'Events per month', XL.red);
+    r = xlTable(ws, r, [t('cs.excel.colLevelAtEvent', { label: lvLabel }), t('cs.excel.colEvents'), t('cs.drops.csvSharePct')], lvRows, { spans: [6, 3, 3] });
+    r = xlSection(ws, r, t('cs.drops.eventsPerMonthTitle'), XL.red);
     r = xlChartRow(ws, r, [{ chart: C.dropTrend, col: 0, w: 960, h: 320 }]);
-    r = xlSection(ws, r, 'Reasons', XL.pink);
+    r = xlSection(ws, r, t('cs.drops.reasonsTitle'), XL.pink);
     r = xlChartRow(ws, r, [{ chart: C.dropReason, col: 0, w: 470, h: 320 }]);
-    r = xlTable(ws, r, ['Reason', 'Count', 'Share %'],
+    r = xlTable(ws, r, [t('cs.drops.auditThReason'), t('cs.drops.csvCount'), t('cs.drops.csvSharePct')],
       d.reasons.map(x => [x.label, x.count, pctSpec(pct(x.count, d.total))]),
       { spans: [8, 2, 2], filter: true });
-    r = xlSection(ws, r, 'Months enrolled before event & exit process', XL.teal);
+    r = xlSection(ws, r, t('cs.excel.secTenureExit'), XL.teal);
     r = xlChartRow(ws, r, [{ chart: C.dropTenure, col: 0, w: 470, h: 300 }]);
-    r = xlTable(ws, r, ['Exit process', 'Count', 'Of events', 'Share %'], [
-      ['Parents called', d.exit.called, d.total, pctSpec(pct(d.exit.called, d.total))],
-      ['Confirmed in Drop Book', d.exit.confirmed, d.total, pctSpec(pct(d.exit.confirmed, d.total))],
-      ['Autopay exit form', d.exit.autopay, d.total, pctSpec(pct(d.exit.autopay, d.total))],
-      ['Contact ≤90d before', d.exit.contact, d.exit.dated, pctSpec(pct(d.exit.contact, d.exit.dated))]
+    r = xlTable(ws, r, [t('cs.excel.colExitProcess'), t('cs.drops.csvCount'), t('cs.excel.colOfEvents'), t('cs.drops.csvSharePct')], [
+      [t('cs.drops.exitCalled'), d.exit.called, d.total, pctSpec(pct(d.exit.called, d.total))],
+      [t('cs.drops.exitConfirmed'), d.exit.confirmed, d.total, pctSpec(pct(d.exit.confirmed, d.total))],
+      [t('cs.drops.exitAutopay'), d.exit.autopay, d.total, pctSpec(pct(d.exit.autopay, d.total))],
+      [t('cs.drops.exitContact90'), d.exit.contact, d.exit.dated, pctSpec(pct(d.exit.contact, d.exit.dated))]
     ], { spans: [6, 2, 2, 2] });
-    r = xlTable(ws, r, ['Retention wins', 'Count'],
-      [['Cancelled requests (saved)', d.saved], ['Resumed students (win-backs)', d.winbacks]],
+    r = xlTable(ws, r, [t('cs.excel.colRetentionWins'), t('cs.drops.csvCount')],
+      [[t('cs.excel.rowSaved'), d.saved], [t('cs.excel.rowWinbacks'), d.winbacks]],
       { spans: [8, 4] });
-    r = xlSection(ws, r, 'Event rate by gender, grade & age band', XL.violet);
+    r = xlSection(ws, r, t('cs.excel.secRateDemographics'), XL.violet);
     r = xlChartRow(ws, r, [
       { chart: C.dropGender, col: 0, w: 310, h: 260 },
       { chart: C.dropGrade, col: 4, w: 310, h: 260 },
       { chart: C.dropAge, col: 8, w: 310, h: 260 }
     ]);
-    r = xlTable(ws, r, ['Gender', 'Cohort', 'Events', 'Rate %'],
-      d.genderRate.map((x, i) => [['Male', 'Female'][i], x.n, x.d, pctSpec(x.rate)]),
+    r = xlTable(ws, r, [t('cs.demo.genderTitle'), t('cs.excel.colCohort'), t('cs.excel.colEvents'), t('cs.excel.colRatePct')],
+      d.genderRate.map((x, i) => [[t('cs.gender.male'), t('cs.gender.female')][i], x.n, x.d, pctSpec(x.rate)]),
       { spans: [4, 3, 3, 2] });
-    r = xlTable(ws, r, ['Age band', 'Cohort', 'Events', 'Rate %'],
+    r = xlTable(ws, r, [t('cs.excel.colAgeBand'), t('cs.excel.colCohort'), t('cs.excel.colEvents'), t('cs.excel.colRatePct')],
       d.ageRate.map((x, i) => [AGE_BANDS[i], x.n, x.d, pctSpec(x.rate)]),
       { spans: [4, 3, 3, 2] });
-    r = xlTable(ws, r, ['Grade', 'Cohort', 'Events', 'Rate %'],
+    r = xlTable(ws, r, [t('cs.schools.csvGrade'), t('cs.excel.colCohort'), t('cs.excel.colEvents'), t('cs.excel.colRatePct')],
       d.gradeRate.map((x, i) => [d.gradeRateKeys[i], x.n, x.d, pctSpec(x.rate)]),
       { spans: [4, 3, 3, 2], filter: true });
 
     // ---- Demographics ----
     const g = m.demo;
-    ws = xlSheet(wb, 'Demographics', 'Demographics',
-      state.scope === 'current' ? 'Current students.' : state.scope === 'dropped' ? 'Dropped students only.' : 'All students ever enrolled.');
+    ws = xlSheet(wb, t('cs.excel.shDemo'), t('cs.demo.title'),
+      state.scope === 'current' ? t('cs.excel.shDemoCurrent') : state.scope === 'dropped' ? t('cs.excel.shDemoDropped') : t('cs.excel.shDemoAll'));
     r = 5;
     r = xlKpis(ws, r, [
-      { label: 'STUDENTS IN SCOPE', value: g.count },
-      { label: 'AVERAGE AGE', value: g.avgAge != null ? +g.avgAge.toFixed(1) : '—' },
-      { label: 'MEDIAN AGE', value: g.medAge != null ? +g.medAge.toFixed(1) : '—' },
-      { label: 'AVERAGE GRADE', value: g.avgGrade ?? '—' },
-      { label: 'GENDER SPLIT', value: g.split }
+      { label: t('cs.excel.kpiStudentsInScope'), value: g.count },
+      { label: t('cs.excel.kpiAvgAge'), value: g.avgAge != null ? +g.avgAge.toFixed(1) : '—' },
+      { label: t('cs.excel.kpiMedAge'), value: g.medAge != null ? +g.medAge.toFixed(1) : '—' },
+      { label: t('cs.excel.kpiAvgGrade'), value: g.avgGrade ?? '—' },
+      { label: t('cs.excel.kpiGenderSplit'), value: g.split }
     ]);
-    r = xlSection(ws, r, 'Gender', XL.blue);
+    r = xlSection(ws, r, t('cs.demo.genderTitle'), XL.blue);
     r = xlChartRow(ws, r, [{ chart: C.gender, col: 0, w: 470, h: 300 }]);
-    r = xlTable(ws, r, ['Gender', 'Students'],
-      [['Male', g.gCounts.Male], ['Female', g.gCounts.Female], ['Not set', g.gCounts['Not set']]],
+    r = xlTable(ws, r, [t('cs.demo.genderTitle'), t('cs.excel.colStudents')],
+      [[t('cs.gender.male'), g.gCounts.Male], [t('cs.gender.female'), g.gCounts.Female], [t('cs.gender.notSet'), g.gCounts['Not set']]],
       { spans: [8, 4] });
-    r = xlSection(ws, r, 'Age distribution', XL.teal);
+    r = xlSection(ws, r, t('cs.demo.ageTitle'), XL.teal);
     r = xlChartRow(ws, r, [{ chart: C.age, col: 0, w: 470, h: 300 }]);
     const bandVals = AGE_BANDS.map(() => 0);
     g.ages.forEach(a => bandVals[ageBand(a)]++);
-    r = xlTable(ws, r, ['Age band', 'Students'], AGE_BANDS.map((b, i) => [b, bandVals[i]]), { spans: [8, 4] });
-    r = xlSection(ws, r, 'Grade distribution', XL.blue);
+    r = xlTable(ws, r, [t('cs.excel.colAgeBand'), t('cs.excel.colStudents')], AGE_BANDS.map((b, i) => [b, bandVals[i]]), { spans: [8, 4] });
+    r = xlSection(ws, r, t('cs.demo.gradeTitle'), XL.blue);
     r = xlChartRow(ws, r, [{ chart: C.grade, col: 0, w: 960, h: 320 }]);
-    r = xlTable(ws, r, ['Grade', 'Students'], GRADE_ORDER.map((gr, i) => [gr, g.gradeCounts[i]]), { spans: [6, 6], filter: true });
+    r = xlTable(ws, r, [t('cs.schools.csvGrade'), t('cs.excel.colStudents')], GRADE_ORDER.map((gr, i) => [gr, g.gradeCounts[i]]), { spans: [6, 6], filter: true });
 
     // ---- Schools & Grades ----
-    ws = xlSheet(wb, 'Schools & Grades', 'Schools & Grades', 'Feeder schools, subject heat-map and drop rate by grade.');
+    ws = xlSheet(wb, t('cs.excel.shSchools'), t('cs.schools.title'), t('cs.schools.sub'));
     r = 5;
-    r = xlSection(ws, r, 'Top schools by current students', XL.blue);
+    r = xlSection(ws, r, t('cs.schools.topSchoolsTitle'), XL.blue);
     r = xlChartRow(ws, r, [{ chart: C.school, col: 0, w: 960, h: 340 }]);
-    r = xlSection(ws, r, 'School × subject heat-map (current enrollments)', XL.teal);
+    r = xlSection(ws, r, t('cs.excel.secHeatmapCurrent'), XL.teal);
     r = xlHeatmap(ws, r, [...m.schools].sort((a, b) => b.current - a.current).slice(0, 12));
-    r = xlSection(ws, r, 'School table', XL.navy);
+    r = xlSection(ws, r, t('cs.schools.tableTitle'), XL.navy);
     const q = schoolQuery.toLowerCase();
     let srows = m.schools.filter(x => !q || x.school.toLowerCase().includes(q));
     const { key: sKey, dir: sDir } = schoolSort;
     srows.sort((a, b) => sKey === 'school' ? sDir * a.school.localeCompare(b.school) : sDir * ((a[sKey] || 0) - (b[sKey] || 0)));
     r = xlTable(ws, r,
-      ['School', 'Current', 'Ever', 'Dropped', 'Drop rate %', 'Math', 'EFL', 'ERP', 'Chi(T)', 'Chi(S)'],
+      [t('cs.schools.th_school'), t('cs.schools.th_current'), t('cs.schools.th_ever'), t('cs.schools.th_dropped'), t('cs.schools.csvDropRatePct'),
+        t('cs.schools.th_math'), t('cs.schools.th_efl'), t('cs.schools.th_erp'), t('cs.schools.th_cht'), t('cs.schools.th_chis')],
       srows.map(x => [x.school, x.current, x.ever, x.dropped, pctSpec(x.rate), x.math, x.efl, x.erp, x.cht, x.chis]),
       { spans: [3, 1, 1, 1, 1, 1, 1, 1, 1, 1], filter: true });
-    r = xlSection(ws, r, 'Students per grade & drop rate', XL.red);
+    r = xlSection(ws, r, t('cs.schools.gradeRateTitle'), XL.red);
     r = xlChartRow(ws, r, [{ chart: C.gradeRate, col: 0, w: 960, h: 320 }]);
-    r = xlTable(ws, r, ['Grade', 'Current', 'Ever', 'Dropped', 'Drop rate %'],
+    r = xlTable(ws, r, [t('cs.schools.csvGrade'), t('cs.schools.th_current'), t('cs.schools.th_ever'), t('cs.schools.th_dropped'), t('cs.schools.csvDropRatePct')],
       GRADE_ORDER.map((gr, i) => [gr, m.gradeModel.cur[i], m.gradeModel.ever[i], m.gradeModel.drop[i], pctSpec(m.gradeModel.rate[i])]),
       { spans: [4, 2, 2, 2, 2] });
 
     // ---- Action List ----
-    ws = xlSheet(wb, 'Action List', 'Action List', 'Touch points from pause windows, Drop Book call status and pending requests.');
+    ws = xlSheet(wb, t('cs.excel.shActions'), t('cs.actions.title'), t('cs.excel.shActionsSub'));
     r = 5;
     const nameOf = x => displayName(x.st);
     const lvlOf = x => x.sub.currentLevel || x.sub.startLevel || '—';
-    r = xlSection(ws, r, 'Returning within 2 months', XL.green);
-    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Returns'],
+    r = xlSection(ws, r, t('cs.actions.returningTitle'), XL.green);
+    r = xlTable(ws, r, [t('cs.dt.thStudent'), t('cs.dt.thSubject'), t('cs.drops.auditThLevel'), t('cs.excel.colReturns')],
       m.returning.length
-        ? m.returning.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), miLabelLong(x.to)])
-        : [['None scheduled', '—', '—', '—']],
+        ? m.returning.map(x => [nameOf(x), subjShort(x.sub.name), lvlOf(x), miLabelLong(x.to)])
+        : [[t('cs.excel.noneScheduled'), '—', '—', '—']],
       { spans: [4, 3, 2, 3] });
-    r = xlSection(ws, r, 'Paused 3+ months, no return date', XL.amber);
-    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Months paused'],
+    r = xlSection(ws, r, t('cs.actions.stalledTitle'), XL.amber);
+    r = xlTable(ws, r, [t('cs.dt.thStudent'), t('cs.dt.thSubject'), t('cs.drops.auditThLevel'), t('cs.excel.colMonthsPaused')],
       m.stalled.length
-        ? m.stalled.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), x.months])
-        : [['None — all pauses have return dates', '—', '—', '—']],
+        ? m.stalled.map(x => [nameOf(x), subjShort(x.sub.name), lvlOf(x), x.months])
+        : [[t('cs.excel.noneOpenPauses'), '—', '—', '—']],
       { spans: [4, 3, 2, 3] });
-    r = xlSection(ws, r, 'Exits not called yet (Drop Book)', XL.red);
-    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Type', 'Reason', 'Event month'],
+    r = xlSection(ws, r, t('cs.excel.secUncalled'), XL.red);
+    r = xlTable(ws, r, [t('cs.dt.thStudent'), t('cs.dt.thSubject'), t('cs.drops.auditThLevel'), t('cs.dt.thType'), t('cs.drops.auditThReason'), t('cs.excel.colEventMonth')],
       m.uncalled.length
-        ? m.uncalled.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), x.type === 'drop' ? 'Drop' : 'Pause', x.reason || 'No reason', x.mi != null ? miLabelLong(x.mi) : 'Undated'])
-        : [['Every exit has a parent call logged', '—', '—', '—', '—', '—']],
+        ? m.uncalled.map(x => [nameOf(x), subjShort(x.sub.name), lvlOf(x), modeCap(x.type), x.reason || t('cs.common.noReason'), x.mi != null ? miLabelLong(x.mi) : t('cs.common.undated')])
+        : [[t('cs.excel.allExitsCalled'), '—', '—', '—', '—', '—']],
       { spans: [3, 2, 1, 2, 3, 1], filter: true });
-    r = xlSection(ws, r, 'Upcoming pending requests', XL.violet);
-    r = xlTable(ws, r, ['Student', 'Subject', 'Level', 'Type', 'Reason', 'Scheduled', 'Status'],
+    r = xlSection(ws, r, t('cs.actions.upcomingTitle'), XL.violet);
+    r = xlTable(ws, r, [t('cs.dt.thStudent'), t('cs.dt.thSubject'), t('cs.drops.auditThLevel'), t('cs.dt.thType'), t('cs.drops.auditThReason'), t('cs.excel.colScheduled'), t('cs.excel.colStatus')],
       m.upcomingReq.length
-        ? m.upcomingReq.map(x => [nameOf(x), SUBJ_SHORT[x.sub.name] || x.sub.name, lvlOf(x), x.due ? 'Due now' : (x.type === 'drop' ? 'Drop' : 'Pause'), x.reason || 'No reason', miLabelLong(x.mi), x.called ? 'Called' : 'Not called'])
-        : [['No pending requests', '—', '—', '—', '—', '—', '—']],
+        ? m.upcomingReq.map(x => [nameOf(x), subjShort(x.sub.name), lvlOf(x), x.due ? t('cs.actions.chipDueNow') : modeCap(x.type), x.reason || t('cs.common.noReason'), miLabelLong(x.mi), x.called ? t('cs.actions.plainCalled') : t('cs.actions.plainNotCalled')])
+        : [[t('cs.excel.noPendingReq'), '—', '—', '—', '—', '—', '—']],
       { spans: [3, 2, 1, 2, 2, 1, 1] });
 
     // ---- download ----
@@ -2699,10 +2762,10 @@ async function exportExcel() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('📗 Excel workbook downloaded');
+    toast(t('cs.toast.excelDownloaded'));
   } catch (err) {
     console.error('Excel export failed:', err);
-    toast('❌ Excel export failed: ' + (err.message || err), true);
+    toast(t('cs.toast.excelFailed', { message: err.message || err }), true);
   } finally {
     if (b) { b.disabled = false; b.textContent = orig; }
   }
@@ -2724,8 +2787,8 @@ function initDropScopeControl() {
   const segEl = document.createElement('div');
   segEl.id = 'dropScopeSeg';
   segEl.className = anchor.className;
-  segEl.title = 'Whether the Drop & Pause panel counts only the selected Range or the whole history';
-  [['range', '🗓 Range'], ['all', '∞ All time']].forEach(([val, label]) => {
+  segEl.title = t('cs.drops.scopeTitle');
+  [['range', t('cs.drops.scopeRange')], ['all', t('cs.drops.scopeAll')]].forEach(([val, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = String(anchor.querySelector('button')?.className || '').replace(/\bactive\b/g, '').trim();
@@ -2747,24 +2810,24 @@ function initDropAuditCard() {
   card.style.cssText = 'background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:1.1rem 1.2rem;margin-top:1rem;box-shadow:0 6px 18px rgba(15,39,64,.06);min-width:0;';
   card.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:.4rem;">
-      <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#0f2740;">🔎 Drop records audit</h3>
+      <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#0f2740;">${esc(t('cs.drops.auditTitle'))}</h3>
       <span id="dropAuditCount" style="font-size:.78rem;font-weight:700;color:#475569;background:#f1f5f9;border-radius:999px;padding:.2rem .6rem;"></span>
       <span style="flex:1;"></span>
-      <input id="dropAuditSearch" type="search" placeholder="Search name, subject, level, reason…" style="padding:.4rem .7rem;border:1px solid #e2e8f0;border-radius:8px;font-size:.85rem;min-width:200px;">
-      <button id="dropAuditCsv" type="button" class="secondary" style="width:auto;padding:.4rem .8rem;font-size:.85rem;">⬇ CSV</button>
+      <input id="dropAuditSearch" type="search" placeholder="${esc(t('cs.drops.auditSearchPh'))}" style="padding:.4rem .7rem;border:1px solid #e2e8f0;border-radius:8px;font-size:.85rem;min-width:200px;">
+      <button id="dropAuditCsv" type="button" class="secondary" style="width:auto;padding:.4rem .8rem;font-size:.85rem;">${esc(t('cs.common.csvBtn'))}</button>
     </div>
-    <p style="margin:.2rem 0 .7rem;font-size:.8rem;color:#64748b;">Every dated record behind this panel, newest first. “Older” rows sit outside the selected Range. Warning flags mark incomplete records; click a name to open the student form.</p>
+    <p style="margin:.2rem 0 .7rem;font-size:.8rem;color:#64748b;">${esc(t('cs.drops.auditSub'))}</p>
     <div style="overflow-x:auto;">
       <table style="width:100%;border-collapse:collapse;font-size:.84rem;">
         <thead><tr>
-          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Student</th>
-          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Subject</th>
-          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Level</th>
-          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Month</th>
-          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Reason</th>
-          <th style="text-align:center;padding:.5rem;background:#f1f5f9;color:#475569;">Call</th>
-          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Scope</th>
-          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">Flags</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThStudent'))}</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThSubject'))}</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThLevel'))}</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThMonth'))}</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThReason'))}</th>
+          <th style="text-align:center;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThCall'))}</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThScope'))}</th>
+          <th style="text-align:left;padding:.5rem;background:#f1f5f9;color:#475569;">${esc(t('cs.drops.auditThFlags'))}</th>
         </tr></thead>
         <tbody id="dropAuditBody"></tbody>
       </table>
@@ -2778,10 +2841,10 @@ function initDropAuditCard() {
   });
   $('dropAuditCsv').addEventListener('click', () => {
     if (!M) return;
-    const rows = [['Student', 'Subject', 'Level', 'Month', 'Reason', 'Called', 'In current range', 'Flags', 'Student ID']];
+    const rows = [[t('cs.drops.auditThStudent'), t('cs.drops.auditThSubject'), t('cs.drops.auditThLevel'), t('cs.drops.auditThMonth'), t('cs.drops.auditThReason'), t('cs.drops.auditCsvCalled'), t('cs.drops.auditCsvInRange'), t('cs.drops.auditThFlags'), t('cs.drops.auditCsvStudentId')]];
     M.drops.audit.forEach(r => rows.push([
-      r.name, r.subject, r.level, r.mi != null ? miLabelLong(r.mi) : '', r.reason || '',
-      r.called ? 'Yes' : 'No', r.inRange ? 'Yes' : 'No', r.flags.join('; '), r.id
+      r.name, subjLabel(r.subject), r.level, r.mi != null ? miLabelLong(r.mi) : '', r.reason || '',
+      r.called ? t('cs.common.yes') : t('cs.common.no'), r.inRange ? t('cs.common.yes') : t('cs.common.no'), r.flags.join('; '), r.id
     ]));
     downloadCSV(`center-${state.dropMode}-audit.csv`, rows);
   });
@@ -2792,11 +2855,11 @@ function renderDropAudit() {
   if (!body || !M) return;
   const all = M.drops.audit || [];
   const rows = dropAuditQuery
-    ? all.filter(r => [r.name, r.subject, r.level, r.reason, r.flags.join(' ')].join(' ').toLowerCase().includes(dropAuditQuery))
+    ? all.filter(r => [r.name, r.subject, subjLabel(r.subject), r.level, r.reason, r.flags.join(' ')].join(' ').toLowerCase().includes(dropAuditQuery))
     : all;
   const inRange = all.filter(r => r.inRange).length;
   const count = $('dropAuditCount');
-  if (count) count.textContent = `${rows.length} shown · ${all.length} total · ${inRange} in current range`;
+  if (count) count.textContent = t('cs.drops.auditCount', { shown: rows.length, total: all.length, inRange });
   const chip = (txt, bg, col) => `<span style="display:inline-block;background:${bg};color:${col};border-radius:999px;padding:.1rem .5rem;font-size:.72rem;font-weight:700;margin:.1rem .15rem .1rem 0;">${esc(txt)}</span>`;
   const shown = rows.slice(0, 150);
   body.innerHTML = shown.map(r => {
@@ -2805,32 +2868,32 @@ function renderDropAudit() {
       : `<a class="a-link" href="student-form.html?id=${encodeURIComponent(r.id)}&returnUrl=center-stats.html">${esc(r.name)} ↗</a>`;
     return `<tr style="${r.inRange ? '' : 'opacity:.55;'}">
       <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;font-weight:600;">${link}</td>
-      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;"><span class="subject-chip">${esc(SUBJ_SHORT[r.subject] || r.subject)}</span></td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;"><span class="subject-chip">${esc(subjShort(r.subject))}</span></td>
       <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;"><span class="level-badge">${esc(r.level)}</span></td>
       <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;white-space:nowrap;">${r.mi != null ? miLabelLong(r.mi) : '—'}</td>
       <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;">${esc(r.reason || '—')}</td>
       <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;text-align:center;font-weight:800;color:${r.called ? '#16a34a' : '#dc2626'};">${r.called ? '✔' : '✖'}</td>
-      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;">${r.inRange ? chip('in range', '#dcfce7', '#166534') : chip('older', '#f1f5f9', '#64748b')}${r.winback ? chip('win-back', '#ede9fe', '#6d28d9') : ''}</td>
+      <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;">${r.inRange ? chip(t('cs.drops.auditChipInRange'), '#dcfce7', '#166534') : chip(t('cs.drops.auditChipOlder'), '#f1f5f9', '#64748b')}${r.winback ? chip(t('cs.drops.auditChipWinback'), '#ede9fe', '#6d28d9') : ''}</td>
       <td style="padding:.45rem .5rem;border-top:1px solid #eef2f7;">${r.flags.length ? r.flags.map(f => chip(f, '#fef3c7', '#92400e')).join('') : '—'}</td>
     </tr>`;
-  }).join('') || '<tr><td colspan="8" style="padding:1rem;text-align:center;color:#64748b;">No records match your search.</td></tr>';
+  }).join('') || `<tr><td colspan="8" style="padding:1rem;text-align:center;color:#64748b;">${esc(t('cs.drops.auditEmpty'))}</td></tr>`;
   const more = $('dropAuditMore');
   if (more) {
     more.textContent = rows.length > 150
-      ? `Showing the 150 newest of ${rows.length} matches — use the search or the CSV for the full list.`
+      ? t('cs.drops.auditMore', { count: rows.length })
       : '';
   }
 }
 
 /* ---------------- PDF export (matches the on-screen report) ---------------- */
 const PDF_SECTIONS = [
-  { id: 'overview', title: 'Overview', icon: '📊' },
-  { id: 'growth', title: 'Growth & headcount', icon: '📈' },
-  { id: 'dt', title: 'DT → Enrollment', icon: '🧪' },
-  { id: 'drops', title: 'Drop & Pause', icon: '📉' },
-  { id: 'demographics', title: 'Demographics', icon: '👥' },
-  { id: 'schools', title: 'Schools & Grades', icon: '🏫' },
-  { id: 'actions', title: 'Action List', icon: '✅' }
+  { id: 'overview', titleKey: 'cs.nav.overview', icon: '📊' },
+  { id: 'growth', titleKey: 'cs.growth.title', icon: '📈' },
+  { id: 'dt', titleKey: 'cs.nav.dt', icon: '🧪' },
+  { id: 'drops', titleKey: 'cs.nav.drops', icon: '📉' },
+  { id: 'demographics', titleKey: 'cs.nav.demographics', icon: '👥' },
+  { id: 'schools', titleKey: 'cs.nav.schools', icon: '🏫' },
+  { id: 'actions', titleKey: 'cs.nav.actions', icon: '✅' }
 ];
 let pdfSectionPick = Object.fromEntries(PDF_SECTIONS.map(s => [s.id, true]));
 let pdfModalPrevFocus = null;
@@ -2842,7 +2905,7 @@ function ensurePdfLibs() {
     const s = document.createElement('script');
     s.src = src;
     s.onload = res;
-    s.onerror = () => rej(new Error('PDF library failed to load (offline?)'));
+    s.onerror = () => rej(new Error(t('cs.toast.pdfLibOffline')));
     document.head.appendChild(s);
   });
   ensurePdfLibs._p = (async () => {
@@ -2872,18 +2935,18 @@ function initPdfExport() {
   b.id = 'pdfBtn';
   b.type = 'button';
   b.className = anchor ? anchor.className : 'btn';
-  b.textContent = '📄 PDF';
-  b.title = 'Review your filters, then export a formatted PDF';
+  b.textContent = t('cs.header.pdfBtn');
+  b.title = t('cs.header.pdfBtnTitle');
   if (anchor) anchor.parentElement.insertBefore(b, anchor.nextSibling);
   else $('csToolbar')?.appendChild(b);
   b.addEventListener('click', openPdfExportModal);
 }
 
 async function exportPDF(sectionIds) {
-  if (!M) { toast('Load data before exporting.', true); return; }
+  if (!M) { toast(t('cs.toast.loadBeforeExport'), true); return; }
   const b = $('pdfBtn');
   const orig = b ? b.textContent : '';
-  if (b) { b.disabled = true; b.textContent = '⏳ PDF…'; }
+  if (b) { b.disabled = true; b.textContent = t('cs.header.pdfExporting'); }
   const style = document.createElement('style');
   style.textContent = '.pdf-capturing *{transition:none!important;animation:none!important;scroll-behavior:auto!important;}';
   document.head.appendChild(style);
@@ -2976,7 +3039,7 @@ async function exportPDF(sectionIds) {
       if (!el) continue;
       const nodes = [...el.children].filter(bl => bl.offsetHeight > 0 && !bl.classList.contains('hidden'));
       if (!nodes.length) continue;
-      curTitle = sec.title;
+      curTitle = t(sec.titleKey);
       const blocks = [];
       for (const node of nodes) {
         const canvas = await capture(node);
@@ -3018,7 +3081,7 @@ async function exportPDF(sectionIds) {
       }
     }
 
-    if (!pdf) throw new Error('Nothing to export.');
+    if (!pdf) throw new Error(t('cs.toast.pdfNothing'));
     const n = pdf.getNumberOfPages();
     for (let i = 1; i <= n; i++) {
       pdf.setPage(i);
@@ -3028,10 +3091,10 @@ async function exportPDF(sectionIds) {
       pdf.text(`Page ${i} / ${n}`, pw - margin, ph - 4, { align: 'right' });
     }
     pdf.save(`center-stats-${xlSlug(CENTER_NAME)}-${isoLocal()}.pdf`);
-    toast('📄 PDF downloaded');
+    toast(t('cs.toast.pdfDownloaded'));
   } catch (err) {
     console.error('PDF export failed:', err);
-    toast('❌ PDF export failed: ' + (err.message || err), true);
+    toast(t('cs.toast.pdfFailed', { message: err.message || err }), true);
   } finally {
     document.body.classList.remove('pdf-capturing');
     style.remove();
@@ -3114,17 +3177,17 @@ function buildPdfExportModal() {
     <div class="csx-modal" role="dialog" aria-modal="true" aria-labelledby="csxPdfTitle">
       <div class="csx-head">
         <div>
-          <h3 id="csxPdfTitle">📄 Export PDF — confirm your selections</h3>
+          <h3 id="csxPdfTitle">${esc(t('cs.pdfModal.title'))}</h3>
           <p id="csxPdfSub"></p>
         </div>
-        <button type="button" class="csx-x" id="csxPdfClose" aria-label="Close">×</button>
+        <button type="button" class="csx-x" id="csxPdfClose" aria-label="${esc(t('cs.pdfModal.closeAria'))}">×</button>
       </div>
       <div class="csx-body" id="csxPdfBody"></div>
       <div class="csx-foot">
         <span class="csx-note" id="csxPdfCount"></span>
         <span style="flex:1"></span>
-        <button type="button" class="csx-btn ghost" id="csxPdfCancel">Cancel</button>
-        <button type="button" class="csx-btn primary" id="csxPdfGo">📄 Export PDF</button>
+        <button type="button" class="csx-btn ghost" id="csxPdfCancel">${esc(t('cs.pdfModal.cancelBtn'))}</button>
+        <button type="button" class="csx-btn primary" id="csxPdfGo">${esc(t('cs.pdfModal.goBtn'))}</button>
       </div>
     </div>`;
   document.body.appendChild(scrim);
@@ -3151,47 +3214,51 @@ function renderPdfExportBody() {
   const group = (icon, title, color, rows) => `<div class="csx-group" style="border-left-color:${color}"><div class="csx-group-head"><span>${icon}</span><span>${esc(title)}</span></div>${rows}</div>`;
   const input = (key, value, ph) => `<input type="search" class="csx-input" data-csx="${key}" value="${esc(value)}" placeholder="${esc(ph)}">`;
   const locked = state.subject !== 'all';
-  const sortLabels = { school: 'School', current: 'Current', ever: 'Ever enrolled', dropped: 'Dropped', rate: 'Drop rate', math: 'Math', efl: 'EFL', erp: 'ERP', cht: 'Chi(T)', chis: 'Chi(S)' };
-  const convOpts = [['all', 'All time'], ...m.dt.monthKeys.map(mi => [String(mi), miLabelLong(mi)])];
+  const sortLabels = {
+    school: t('cs.schools.th_school'), current: t('cs.schools.th_current'), ever: t('cs.schools.csvEverEnrolled'),
+    dropped: t('cs.schools.th_dropped'), rate: t('cs.schools.th_rate'), math: t('cs.schools.th_math'),
+    efl: t('cs.schools.th_efl'), erp: t('cs.schools.th_erp'), cht: t('cs.schools.th_cht'), chis: t('cs.schools.th_chis')
+  };
+  const convOpts = [['all', t('cs.common.allTime')], ...m.dt.monthKeys.map(mi => [String(mi), miLabelLong(mi)])];
 
   let html = '';
   if (state.demo) {
-    html += `<div class="csx-warn">🧪 Sample data is ON — the PDF will contain generated preview records, not your center's students.</div>`;
+    html += `<div class="csx-warn">${esc(t('cs.pdfModal.demoWarn'))}</div>`;
   }
-  html += group('🧭', 'Whole report', '#0f2740',
-    row('Center', val('csxCenter', CENTER_NAME)) +
-    row('Data source', val('csxSource', state.demo ? 'Sample data' : 'Live data')) +
-    row('Student records', val('csxRecords', '')) +
-    row('Range', select('range', [[6, '6 months'], [12, '12 months'], [24, '24 months'], [36, '36 months']], state.range), 'Toolbar range — drives every monthly chart') +
-    row('Subject', select('subject', [['all', 'All subjects'], ...SUBJECTS.map(s => [s, s])], state.subject), 'Toolbar subject filter') +
-    row('Window', val('csxWindow', ''))
+  html += group('🧭', t('cs.pdfModal.grpWholeReport'), '#0f2740',
+    row(t('cs.pdfModal.lblCenter'), val('csxCenter', CENTER_NAME)) +
+    row(t('cs.pdfModal.lblDataSource'), val('csxSource', state.demo ? t('cs.pdfModal.srcSample') : t('cs.pdfModal.srcLive'))) +
+    row(t('cs.pdfModal.lblStudentRecords'), val('csxRecords', '')) +
+    row(t('cs.pdfModal.lblRange'), select('range', [[6, t('cs.toolbar.months6')], [12, t('cs.toolbar.months12')], [24, t('cs.toolbar.months24')], [36, t('cs.toolbar.months36')]], state.range), t('cs.pdfModal.noteRange')) +
+    row(t('cs.pdfModal.lblSubject'), select('subject', [['all', t('cs.toolbar.allSubjects')], ...SUBJECTS.map(s => [s, subjLabel(s)])], state.subject), t('cs.pdfModal.noteSubject')) +
+    row(t('cs.pdfModal.lblWindow'), val('csxWindow', ''))
   );
-  html += group('📊', 'Overview', '#7c3aed',
-    row('DT → enrol month', select('convMonth', convOpts, state.convMonth), 'Conversion card selector') +
-    row('Conversion', val('csxConvSummary', ''))
+  html += group('📊', t('cs.overview.title'), '#7c3aed',
+    row(t('cs.pdfModal.lblConvMonth'), select('convMonth', convOpts, state.convMonth), t('cs.pdfModal.noteConvMonth')) +
+    row(t('cs.pdfModal.lblConversion'), val('csxConvSummary', ''))
   );
-  html += group('📈', 'Growth & headcount', '#2563eb',
-    row('Headcount trend', seg('trendMode', [['lines', 'Lines'], ['stacked', 'Stacked']], state.trendMode))
+  html += group('📈', t('cs.growth.title'), '#2563eb',
+    row(t('cs.pdfModal.lblHeadcountTrend'), seg('trendMode', [['lines', t('cs.growth.modeLines')], ['stacked', t('cs.growth.modeStacked')]], state.trendMode))
   );
-  html += group('📉', 'Drop & Pause', '#dc2626',
-    row('Event type', seg('dropMode', [['drop', '📉 Drops'], ['pause', '⏸ Pauses']], state.dropMode)) +
-    row('Count window', seg('dropScope', [['range', '🗓 Range'], ['all', '∞ All time']], state.dropScope)) +
-    row('Counting', val('csxDropWindow', '')) +
-    row('Records', val('csxDropTotal', '')) +
-    row('Level chart subject', select('levelSubject', LEVEL_SUBJECTS.map(s => [s.key, s.label]), effectiveLevelSubject(), locked), locked ? 'Locked by the toolbar Subject filter' : `All shows the top ${TOP_LEVELS} levels`) +
-    row('Audit search', input('auditQuery', $('dropAuditSearch')?.value || '', 'Filter audit rows…')) +
-    row('Audit rows', val('csxAuditCount', ''))
+  html += group('📉', t('cs.nav.drops'), '#dc2626',
+    row(t('cs.pdfModal.lblEventType'), seg('dropMode', [['drop', t('cs.drops.btnDrops')], ['pause', t('cs.drops.btnPauses')]], state.dropMode)) +
+    row(t('cs.pdfModal.lblCountWindow'), seg('dropScope', [['range', t('cs.drops.scopeRange')], ['all', t('cs.drops.scopeAll')]], state.dropScope)) +
+    row(t('cs.pdfModal.lblCounting'), val('csxDropWindow', '')) +
+    row(t('cs.pdfModal.lblRecords'), val('csxDropTotal', '')) +
+    row(t('cs.pdfModal.lblLevelSubject'), select('levelSubject', LEVEL_SUBJECTS.map(s => [s.key, subjShort(s.key)]), effectiveLevelSubject(), locked), locked ? t('cs.pdfModal.noteLevelLocked') : t('cs.pdfModal.noteLevelAll', { count: TOP_LEVELS })) +
+    row(t('cs.pdfModal.lblAuditSearch'), input('auditQuery', $('dropAuditSearch')?.value || '', t('cs.pdfModal.phAuditSearch'))) +
+    row(t('cs.pdfModal.lblAuditRows'), val('csxAuditCount', ''))
   );
-  html += group('👥', 'Demographics', '#0d9488',
-    row('Cohort', seg('scope', [['current', 'Current'], ['all', 'All enrolled'], ['dropped', 'Dropped']], state.scope))
+  html += group('👥', t('cs.demo.title'), '#0d9488',
+    row(t('cs.pdfModal.lblCohort'), seg('scope', [['current', t('cs.demo.scopeCurrent')], ['all', t('cs.demo.scopeAll')], ['dropped', t('cs.demo.scopeDropped')]], state.scope))
   );
-  html += group('🏫', 'Schools & Grades', '#d97706',
-    row('School search', input('schoolQuery', $('schoolSearch')?.value || schoolQuery, 'Filter schools…')) +
-    row('Matching', val('csxSchoolCount', '')) +
-    row('Sort', val('csxSort', `${sortLabels[schoolSort.key] || schoolSort.key} ${schoolSort.dir < 0 ? '▼ high → low' : '▲ low → high'}`))
+  html += group('🏫', t('cs.nav.schools'), '#d97706',
+    row(t('cs.pdfModal.lblSchoolSearch'), input('schoolQuery', $('schoolSearch')?.value || schoolQuery, t('cs.pdfModal.phSchoolSearch'))) +
+    row(t('cs.pdfModal.lblMatching'), val('csxSchoolCount', '')) +
+    row(t('cs.pdfModal.lblSort'), val('csxSort', `${sortLabels[schoolSort.key] || schoolSort.key} ${schoolSort.dir < 0 ? t('cs.pdfModal.sortHighLow') : t('cs.pdfModal.sortLowHigh')}`))
   );
-  html += group('🗂', 'Sections to include', '#16a34a',
-    `<div class="csx-secs">${PDF_SECTIONS.map(s => `<label class="csx-sec${pdfSectionPick[s.id] ? ' is-on' : ''}"><input type="checkbox" data-csx-sec="${s.id}" ${pdfSectionPick[s.id] ? 'checked' : ''}><span>${s.icon} ${esc(s.title)}</span></label>`).join('')}</div>`
+  html += group('🗂', t('cs.pdfModal.grpSections'), '#16a34a',
+    `<div class="csx-secs">${PDF_SECTIONS.map(s => `<label class="csx-sec${pdfSectionPick[s.id] ? ' is-on' : ''}"><input type="checkbox" data-csx-sec="${s.id}" ${pdfSectionPick[s.id] ? 'checked' : ''}><span>${s.icon} ${esc(t(s.titleKey))}</span></label>`).join('')}</div>`
   );
 
   body.innerHTML = html;
@@ -3258,20 +3325,24 @@ function refreshCsxDynamic() {
   const m = M, d = m.drops;
   const set = (id, txt) => { const el = $(id); if (el) el.textContent = txt; };
   set('csxCenter', CENTER_NAME);
-  set('csxSource', state.demo ? 'Sample data' : 'Live data');
-  set('csxRecords', `${m.recordCount} with subjects · ${RAW_COUNT} records`);
+  set('csxSource', state.demo ? t('cs.pdfModal.srcSample') : t('cs.pdfModal.srcLive'));
+  set('csxRecords', t('cs.pdfModal.valRecords', { withSubj: m.recordCount, raw: RAW_COUNT }));
   set('csxWindow', `${miLabelLong(m.start)} – ${miLabelLong(m.end)}`);
-  set('csxConvSummary', `${m.dt.converted}/${m.dt.pairs} tested · ${Math.round(m.dt.rate)}%`);
+  set('csxConvSummary', t('cs.pdfModal.valConvSummary', { conv: m.dt.converted, pairs: m.dt.pairs, rate: Math.round(m.dt.rate) }));
   set('csxDropWindow', d.scopeText);
-  set('csxDropTotal', `${d.total} ${d.mode} record${d.total === 1 ? '' : 's'}${d.allTotal > d.total ? ` · ${d.allTotal - d.total} older excluded` : ''}`);
+  set('csxDropTotal', t('cs.pdfModal.valDropTotal', {
+    total: d.total,
+    mode: modeWord(d.mode),
+    excluded: d.allTotal > d.total ? t('cs.pdfModal.valOlderExcluded', { count: d.allTotal - d.total }) : ''
+  }));
   const q = schoolQuery.toLowerCase();
-  set('csxSchoolCount', `${m.schools.filter(r => !q || r.school.toLowerCase().includes(q)).length} of ${m.schools.length} schools`);
+  set('csxSchoolCount', t('cs.pdfModal.valSchoolCount', { shown: m.schools.filter(r => !q || r.school.toLowerCase().includes(q)).length, total: m.schools.length }));
   const audit = d.audit || [];
-  set('csxAuditCount', `${audit.filter(r => !dropAuditQuery || [r.name, r.subject, r.level, r.reason, r.flags.join(' ')].join(' ').toLowerCase().includes(dropAuditQuery)).length} of ${audit.length} rows`);
+  set('csxAuditCount', t('cs.pdfModal.valAuditCount', { shown: audit.filter(r => !dropAuditQuery || [r.name, r.subject, subjLabel(r.subject), r.level, r.reason, r.flags.join(' ')].join(' ').toLowerCase().includes(dropAuditQuery)).length, total: audit.length }));
 
   const convSel = body.querySelector('[data-csx="convMonth"]');
   if (convSel) {
-    const opts = [['all', 'All time'], ...m.dt.monthKeys.map(mi => [String(mi), miLabelLong(mi)])];
+    const opts = [['all', t('cs.common.allTime')], ...m.dt.monthKeys.map(mi => [String(mi), miLabelLong(mi)])];
     const sig = opts.map(o => o[0]).join('|');
     if (convSel.dataset.sig !== sig) {
       convSel.innerHTML = opts.map(([v, l]) => `<option value="${esc(String(v))}">${esc(l)}</option>`).join('');
@@ -3302,7 +3373,7 @@ function refreshCsxDynamic() {
 function updateCsxFoot() {
   const n = PDF_SECTIONS.filter(s => pdfSectionPick[s.id]).length;
   const c = $('csxPdfCount');
-  if (c) c.textContent = `${n} of ${PDF_SECTIONS.length} sections selected`;
+  if (c) c.textContent = t('cs.pdfModal.sectionsSelected', { selected: n, total: PDF_SECTIONS.length });
   const go = $('csxPdfGo');
   if (go) {
     go.disabled = n === 0;
@@ -3312,11 +3383,11 @@ function updateCsxFoot() {
 }
 
 function openPdfExportModal() {
-  if (!M) { toast('Load data before exporting.', true); return; }
+  if (!M) { toast(t('cs.toast.loadBeforeExport'), true); return; }
   const scrim = buildPdfExportModal();
   pdfModalPrevFocus = document.activeElement;
   const sub = $('csxPdfSub');
-  if (sub) sub.textContent = `${CENTER_NAME} · ${new Date().toLocaleString()}`;
+  if (sub) sub.textContent = `${CENTER_NAME} · ${new Date().toLocaleString(dateLocale())}`;
   renderPdfExportBody();
   scrim.classList.remove('csx-hidden');
   document.body.style.overflow = 'hidden';
@@ -3341,13 +3412,13 @@ async function loadAndRender() {
       genDemo();
     } else {
       if (!centerId) {
-        showEmpty('No center selected', 'Pick a center from the Centers page first, or preview with sample data.');
+        showEmpty(t('cs.empty.noCenterTitle'), t('cs.empty.noCenterText'));
         return;
       }
       await fetchReal();
     }
     if (RAW.length === 0) {
-      showEmpty('No student records yet', 'Add or import students on the Students page, or preview this dashboard with sample data.');
+      showEmpty(t('cs.empty.noStudentsTitle'), t('cs.empty.noStudentsText'));
       return;
     }
     $('emptyState').classList.add('hidden');
@@ -3357,13 +3428,13 @@ async function loadAndRender() {
     M = computeModel();
     renderAll();
     measureStack();
-    $('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    $('lastUpdated').textContent = t('cs.toolbar.updatedAt', { time: new Date().toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) });
     const first = $('overview');
     if (first) first.classList.add('in');
   } catch (err) {
     console.error('Center Statistics load failed:', err);
-    toast('❌ Could not load data: ' + (err.message || err), true);
-    showEmpty('Could not load data', 'Check your connection and press ⟳ to retry, or preview with sample data.');
+    toast(t('cs.toast.loadFailed', { message: err.message || err }), true);
+    showEmpty(t('cs.empty.loadErrTitle'), t('cs.empty.loadErrText'));
   }
 }
 
@@ -3459,7 +3530,7 @@ function wireEvents() {
     state.demo = !state.demo;
     $('demoToggle').setAttribute('aria-pressed', String(state.demo));
     loadAndRender();
-    toast(state.demo ? '🧪 Sample data on' : '📡 Back to live data');
+    toast(state.demo ? t('cs.toast.demoOn') : t('cs.toast.demoOff'));
   };
   on('demoToggle', 'click', flipDemo);
   on('emptyDemoBtn', 'click', () => { if (!state.demo) flipDemo(); });
@@ -3469,7 +3540,7 @@ function wireEvents() {
     b.classList.add('spinning');
     await loadAndRender();
     setTimeout(() => b.classList.remove('spinning'), 700);
-    toast('⟳ Data refreshed');
+    toast(t('cs.toast.refreshed'));
   });
   on('printBtn', 'click', () => window.print());
 
@@ -3480,7 +3551,7 @@ function wireEvents() {
 
   on('growthCsv', 'click', () => {
     if (!M) return;
-    const rows = [['Month', 'Total students', ...SUBJECTS, 'Paused subjects', 'New subjects', 'Drops', 'Completes', 'Level-ups', 'ATs']];
+    const rows = [[t('cs.growth.thMonth'), t('cs.growth.csvTotalStudents'), ...SUBJECTS.map(s => subjLabel(s)), t('cs.growth.csvPausedSubjects'), t('cs.growth.csvNewSubjects'), t('cs.growth.thDrops'), t('cs.growth.thCompletes'), t('cs.growth.csvLevelUps'), t('cs.growth.csvAts')]];
     M.labels.forEach((l, i) => rows.push([
       l, M.total[i], ...SUBJECTS.map(s => M.perSubj[s][i]),
       M.pausedArr[i], M.newArr[i], M.dropArr[i], M.completesArr[i], M.levelUps[i], M.atsArr[i]
@@ -3489,14 +3560,14 @@ function wireEvents() {
   });
   on('schoolCsv', 'click', () => {
     if (!M) return;
-    const rows = [['School', 'Current', 'Ever enrolled', 'Dropped', 'Drop rate %', 'Math', 'EFL', 'ERP', 'Chinese (Trad)', 'Chinese (Simp)']];
+    const rows = [[t('cs.schools.th_school'), t('cs.schools.th_current'), t('cs.schools.csvEverEnrolled'), t('cs.schools.th_dropped'), t('cs.schools.csvDropRatePct'), ...SUBJECTS.map(s => subjLabel(s))]];
     [...M.schools].sort((a, b) => b.current - a.current).forEach(r =>
       rows.push([r.school, r.current, r.ever, r.dropped, r.rate.toFixed(1), r.math, r.efl, r.erp, r.cht, r.chis]));
     downloadCSV('center-schools.csv', rows);
   });
   on('gradeCsv', 'click', () => {
     if (!M) return;
-    const rows = [['Grade', 'Current', 'Ever enrolled', 'Dropped', 'Drop rate %']];
+    const rows = [[t('cs.schools.csvGrade'), t('cs.schools.th_current'), t('cs.schools.csvEverEnrolled'), t('cs.schools.th_dropped'), t('cs.schools.csvDropRatePct')]];
     GRADE_ORDER.forEach((g, i) => rows.push([
       g, M.gradeModel.cur[i], M.gradeModel.ever[i], M.gradeModel.drop[i], M.gradeModel.rate[i].toFixed(1)
     ]));
@@ -3504,7 +3575,7 @@ function wireEvents() {
   });
   on('reasonCsv', 'click', () => {
     if (!M) return;
-    const rows = [[state.dropMode === 'drop' ? 'Drop reason' : 'Pause reason', 'Count', 'Share %']];
+    const rows = [[state.dropMode === 'drop' ? t('cs.drops.csvDropReason') : t('cs.drops.csvPauseReason'), t('cs.drops.csvCount'), t('cs.drops.csvSharePct')]];
     M.drops.reasons.forEach(r => rows.push([r.label, r.count, pct(r.count, M.drops.total).toFixed(1)]));
     downloadCSV(`center-${state.dropMode}-reasons.csv`, rows);
   });
@@ -3549,16 +3620,16 @@ const card = anchor ? anchor.closest('.kpi') : null;
 if (!card || card.dataset.pdDual) return;
 card.dataset.pdDual = '1';
 card.classList.add('kpi-pause-dual');
-card.title = 'Exact number of new pauses recorded in each month (pause start dates), each compared with its previous month.';
+card.title = t('cs.overview.kpiPausesDualTitle');
 card.innerHTML = `
-<span class="kpi-label">Pauses</span>
+<span class="kpi-label">${esc(t('cs.overview.kpiPausesDual'))}</span>
 <div class="pd-block">
-<span class="pd-month"><i class="pd-dot now"></i>This month <em id="pdNowMi"></em></span>
+<span class="pd-month"><i class="pd-dot now"></i>${esc(t('cs.overview.thisMonth'))} <em id="pdNowMi"></em></span>
 <span class="pd-line"><span class="kpi-value" id="pdNowVal">0</span><span class="kpi-delta flat" id="pdNowD"></span></span>
 </div>
 <div class="pd-sep"></div>
 <div class="pd-block pd-prev">
-<span class="pd-month"><i class="pd-dot prev"></i>Last month <em id="pdPrevMi"></em></span>
+<span class="pd-month"><i class="pd-dot prev"></i>${esc(t('cs.overview.lastMonth'))} <em id="pdPrevMi"></em></span>
 <span class="pd-line"><span class="pd-prev-val" id="pdPrevVal">0</span><span class="kpi-delta flat pd-sm" id="pdPrevD"></span></span>
 </div>`;
 }
@@ -3567,17 +3638,19 @@ if (!el) return;
 const base = 'kpi-delta' + (small ? ' pd-sm' : '');
 if (diff == null) {
 el.className = base + ' flat';
-el.textContent = '– no earlier month';
+el.textContent = t('cs.delta.noEarlierMonth');
 return;
 }
 if (diff === 0) {
 el.className = base + ' flat';
-el.textContent = '– same as ' + refLabel;
+el.textContent = t('cs.delta.sameRef', { ref: refLabel });
 return;
 }
 const good = diff < 0; // fewer pauses is good, mirrors the drops card
 el.className = base + ' ' + (good ? 'up' : 'down');
-el.textContent = (diff > 0 ? '▲ +' : '▼ ') + diff + ' vs ' + refLabel;
+el.textContent = diff > 0
+  ? t('cs.delta.upRef', { diff, ref: refLabel })
+  : t('cs.delta.downRef', { diff, ref: refLabel });
 }
 function renderPauseDual() {
 if (!M) return;
@@ -3592,7 +3665,7 @@ setTxt('pdNowMi', miLabel(M.end));
 setTxt('pdPrevMi', miLabel(M.end - 1));
 animateNumber($('pdNowVal'), nowV);
 animateNumber($('pdPrevVal'), prevV);
-pdSetDelta($('pdNowD'), n >= 2 ? nowV - prevV : null, 'last month', false);
+pdSetDelta($('pdNowD'), n >= 2 ? nowV - prevV : null, t('cs.delta.lastMonthRef'), false);
 pdSetDelta($('pdPrevD'), n >= 3 ? prevV - a[n - 3] : null, miLabel(M.end - 2), true);
 }
 // Wrap the existing render pass. The rebuilt card no longer contains
@@ -3617,8 +3690,8 @@ renderPauseDual();
 
   const CFG = {
     buttonId:     'cs-copy-text',
-    buttonLabel:  'Copy as Text',
-    title:        'KUMON - CENTER STATS',
+    buttonLabel:  t('cs.textExport.buttonLabel'),
+    title:        t('cs.textExport.title'),
     previewFirst: false,
     maxColWidth:  28,
     gutter:       '  ',
@@ -3751,8 +3824,8 @@ renderPauseDual();
     const els = [...root.querySelectorAll('div, li, article, section, span, p, dl')].filter(el =>
       shown(el) && !el.closest('nav, header, footer, button, a, table, canvas, select, label, ' + CFG.ignoreSel));
     const rich = els.filter(el => {
-      const t = clean(el.textContent);
-      return t.length > 1 && t.length <= 80 && /\d/.test(t) && /[A-Za-z]{3,}/.test(t);
+      const txt = clean(el.textContent);
+      return txt.length > 1 && txt.length <= 80 && /\d/.test(txt) && /[A-Za-z]{3,}|[\u4e00-\u9fff]{2,}/.test(txt);
     });
     const tiles = rich.filter(el => !rich.some(o => o !== el && el.contains(o)));
     const pairs = [], seen = new Set();
@@ -3763,16 +3836,16 @@ renderPauseDual();
         const vi = lines.findIndex(l => numLike(l));
         if (vi >= 0) { value = lines[vi]; label = lines.filter((_, i) => i !== vi).join(' '); }
       } else if (lines.length === 1) {
-        const t = lines[0];
-        const colon = t.match(/^(.+?)\s*[:\-]\s*(.+)$/);
-        const lead  = t.match(/^([\d.,]+%?)\s+(.{3,})$/);
-        const trail = t.match(/^(.{3,}?)\s+([\d.,]+%?)$/);
+        const txt = lines[0];
+        const colon = txt.match(/^(.+?)\s*[:\-]\s*(.+)$/);
+        const lead  = txt.match(/^([\d.,]+%?)\s+(.{3,})$/);
+        const trail = txt.match(/^(.{3,}?)\s+([\d.,]+%?)$/);
         if (colon && numLike(colon[2])) { label = colon[1]; value = colon[2]; }
         else if (lead && numLike(lead[1])) { value = lead[1]; label = lead[2]; }
         else if (trail && numLike(trail[2])) { label = trail[1]; value = trail[2]; }
       }
       label = clean(label); value = clean(value);
-      if (!label || !numLike(value) || !/[A-Za-z]{3,}/.test(label) || label.length > 48) return;
+      if (!label || !numLike(value) || !/[A-Za-z]{3,}|[\u4e00-\u9fff]{2,}/.test(label) || label.length > 48) return;
       const k = label.toLowerCase() + '|' + value;
       if (seen.has(k)) return;
       seen.add(k);
@@ -3788,8 +3861,8 @@ renderPauseDual();
       if (!datasets.length) return;
       const n = Math.max(labels.length, ...datasets.map(d => d.data.length), 0);
       if (!n) return;
-      const header = ['Label', ...datasets.map((d, i) =>
-        d.label || (datasets.length === 1 ? 'Value' : 'Series ' + (i + 1)))];
+      const header = [t('cs.textExport.colLabel'), ...datasets.map((d, i) =>
+        d.label || (datasets.length === 1 ? t('cs.textExport.colValue') : t('cs.textExport.seriesN', { n: i + 1 })))];
       const rows = [];
       const lim = Math.min(n, 300);
       for (let i = 0; i < lim; i++) {
@@ -3797,9 +3870,9 @@ renderPauseDual();
           : (datasets[0].data[i] && typeof datasets[0].data[i] === 'object' ? datasets[0].data[i].x : i + 1);
         rows.push([fmtVal(lab), ...datasets.map(d => fmtVal(d.data[i]))]);
       }
-      if (n > lim) rows.push({ span: true, text: '... first ' + lim + ' of ' + n + ' points shown' });
+      if (n > lim) rows.push({ span: true, text: t('cs.textExport.pointsTruncated', { shown: lim, total: n }) });
       const m = renderMatrix(header, rows);
-      if (m) blocks.push({ title: headingFor(el, root) || 'Chart', text: m.text, width: m.width });
+      if (m) blocks.push({ title: headingFor(el, root) || t('cs.textExport.chartFallback'), text: m.text, width: m.width });
     };
 
     const C = window.Chart;
@@ -3873,11 +3946,11 @@ renderPauseDual();
 
   function readTables(root) {
     const blocks = [];
-    [...root.querySelectorAll('table')].filter(t => shown(t) && !t.closest('table')).forEach(t => {
-      const data = readTable(t);
+    [...root.querySelectorAll('table')].filter(tbl => shown(tbl) && !tbl.closest('table')).forEach(tbl => {
+      const data = readTable(tbl);
       if (!data) return;
       const m = renderMatrix(data.header, data.rows, data.foot);
-      if (m) blocks.push({ title: clean(t.dataset.title) || headingFor(t, root) || 'Table', text: m.text, width: m.width });
+      if (m) blocks.push({ title: clean(tbl.dataset.title) || headingFor(tbl, root) || t('cs.textExport.tableFallback'), text: m.text, width: m.width });
     });
     return blocks;
   }
@@ -3892,7 +3965,7 @@ renderPauseDual();
           .map(c => clean(c.textContent)));
       if (rows.length < 2) return;
       const m = renderMatrix(rows[0], rows.slice(1));
-      if (m) blocks.push({ title: headingFor(g, root) || 'Data grid', text: m.text, width: m.width });
+      if (m) blocks.push({ title: headingFor(g, root) || t('cs.textExport.gridFallback'), text: m.text, width: m.width });
     });
     return blocks;
   }
@@ -3914,9 +3987,9 @@ renderPauseDual();
         }));
         if (keys.length < 2) return;
         const rows = objs.slice(0, 400).map(o => keys.map(k => fmtVal(o[k])));
-        if (objs.length > 400) rows.push({ span: true, text: '... first 400 of ' + objs.length + ' records shown' });
+        if (objs.length > 400) rows.push({ span: true, text: t('cs.textExport.recordsTruncated', { shown: 400, total: objs.length }) });
         const m = renderMatrix(keys.map(humanize), rows);
-        if (m) blocks.push({ title: humanize(name).toUpperCase() + ' (' + objs.length + ' RECORDS)', text: m.text, width: m.width });
+        if (m) blocks.push({ title: humanize(name).toUpperCase() + t('cs.textExport.recordsSuffix', { count: objs.length }), text: m.text, width: m.width });
       } else {
         if (val instanceof Node || val instanceof Window) return;
         const entries = Object.entries(val).filter(([, v]) => v != null && typeof v !== 'object');
@@ -3969,7 +4042,7 @@ renderPauseDual();
     let p = f.previousElementSibling;
     while (p && !clean(p.textContent)) p = p.previousElementSibling;
     if (p && clean(p.textContent).length <= 40) return clean(p.textContent);
-    return humanize(f.name || f.id || 'Filter');
+    return humanize(f.name || f.id || t('cs.textExport.filterFallback'));
   }
 
   function readFilters(root) {
@@ -3984,7 +4057,7 @@ renderPauseDual();
       out.push([label, value]);
     });
     const tab = root.querySelector('[role="tab"][aria-selected="true"]');
-    if (tab && clean(tab.textContent)) out.push(['View', clean(tab.textContent)]);
+    if (tab && clean(tab.textContent)) out.push([t('cs.textExport.viewLabel'), clean(tab.textContent)]);
     return out;
   }
 
@@ -4002,17 +4075,17 @@ renderPauseDual();
     const merged = [];
     for (let i = 0; i < lines.length; i++) {
       const a = lines[i], b = lines[i + 1];
-      if (b && numLike(b) && /[A-Za-z]{3,}/.test(a) && !numLike(a) && a.length <= 40) { merged.push([a, b]); i++; }
+      if (b && numLike(b) && /[A-Za-z]{3,}|[\u4e00-\u9fff]{2,}/.test(a) && !numLike(a) && a.length <= 40) { merged.push([a, b]); i++; }
       else merged.push(a);
     }
     const pairs = merged.filter(Array.isArray);
     const texts = merged.filter(x => !Array.isArray(x));
     const blocks = [];
-    if (pairs.length) { const p = renderPairs(pairs); blocks.push({ title: 'SUMMARY', text: p.text, width: p.width }); }
+    if (pairs.length) { const p = renderPairs(pairs); blocks.push({ title: t('cs.textExport.summaryTitle'), text: p.text, width: p.width }); }
     if (texts.length) blocks.push({
-      title: 'PAGE CONTENT',
-      text: texts.map(t => wrapCell(t, 72).join('\n')).join('\n'),
-      width: Math.min(72, Math.max(...texts.map(t => Math.min(t.length, 72)), 10))
+      title: t('cs.textExport.pageContentTitle'),
+      text: texts.map(txt => wrapCell(txt, 72).join('\n')).join('\n'),
+      width: Math.min(72, Math.max(...texts.map(txt => Math.min(txt.length, 72)), 10))
     });
     return blocks;
   }
@@ -4032,28 +4105,28 @@ renderPauseDual();
           else if (s && s.rows) { const m = renderMatrix(s.header || null, s.rows, s.foot); if (m) blocks.push({ title: s.title || '', text: m.text, width: m.width }); }
           else if (s && s.pairs) { const p = renderPairs(s.pairs); blocks.push({ title: s.title || '', text: p.text, width: p.width }); }
         });
-        if (secs.length) counts.push(secs.length + ' data sections');
+        if (secs.length) counts.push(t('cs.textExport.srcDataSections', { count: secs.length }));
       } catch (e) { console.warn('Text export data hook failed:', e); }
     }
 
     const tiles = readTiles(root);
     if (tiles.length) {
       const p = renderPairs(tiles);
-      blocks.push({ title: 'SUMMARY', text: p.text, width: p.width });
-      counts.push(tiles.length + ' stats');
+      blocks.push({ title: t('cs.textExport.summaryTitle'), text: p.text, width: p.width });
+      counts.push(t('cs.textExport.srcStats', { count: tiles.length }));
     }
     const charts = readCharts(root);
     charts.forEach(b => blocks.push(b));
-    if (charts.length) counts.push(charts.length + ' charts');
+    if (charts.length) counts.push(t('cs.textExport.srcCharts', { count: charts.length }));
     const tables = readTables(root);
     tables.forEach(b => blocks.push(b));
-    if (tables.length) counts.push(tables.length + ' tables');
+    if (tables.length) counts.push(t('cs.textExport.srcTables', { count: tables.length }));
     const grids = readGrids(root);
     grids.forEach(b => blocks.push(b));
-    if (grids.length) counts.push(grids.length + ' grids');
+    if (grids.length) counts.push(t('cs.textExport.srcGrids', { count: grids.length }));
     const saved = readSavedData();
     saved.forEach(b => blocks.push(b));
-    if (saved.length) counts.push(saved.length + ' saved lists');
+    if (saved.length) counts.push(t('cs.textExport.srcSavedLists', { count: saved.length }));
 
     extraSections.forEach(fn => {
       try {
@@ -4066,7 +4139,7 @@ renderPauseDual();
 
     if (!blocks.length) {
       visibleFallback(root).forEach(b => blocks.push(b));
-      counts.push('visible page text');
+      counts.push(t('cs.textExport.srcVisibleText'));
     }
 
     let width = 44;
@@ -4074,7 +4147,7 @@ renderPauseDual();
     width = clamp(width, 44, 140);
 
     const out = [CFG.title, '='.repeat(width)];
-    out.push('Generated: ' + new Date().toLocaleString('en-US',
+    out.push(t('cs.textExport.generatedPrefix') + new Date().toLocaleString(dateLocale(),
       { year: 'numeric', month: 'short', day: '2-digit', hour: 'numeric', minute: '2-digit' }));
     readFilters(root).forEach(([k, v]) => out.push(k + ': ' + v));
 
@@ -4083,9 +4156,9 @@ renderPauseDual();
       if (b.title) out.push(b.title.toUpperCase(), '-'.repeat(width));
       out.push(b.text);
     });
-    if (!blocks.length) out.push('', 'Nothing visible to export.');
+    if (!blocks.length) out.push('', t('cs.textExport.nothingVisible'));
 
-    out.push('', '-'.repeat(width), 'Sources: ' + (counts.join(', ') || 'none'));
+    out.push('', '-'.repeat(width), t('cs.textExport.sourcesPrefix') + (counts.join(', ') || t('cs.textExport.sourcesNone')));
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 
@@ -4127,15 +4200,15 @@ renderPauseDual();
     wrap.className = 'cs-txt-overlay';
     wrap.hidden = true;
     wrap.innerHTML =
-      '<div class="cs-txt-dialog" role="dialog" aria-modal="true" aria-label="Plain text report">' +
-        '<div class="cs-txt-head"><span>Plain text report</span>' +
-          '<button type="button" class="cs-txt-x" data-cs-close aria-label="Close">&times;</button></div>' +
+      `<div class="cs-txt-dialog" role="dialog" aria-modal="true" aria-label="${esc(t('cs.textExport.dialogTitle'))}">` +
+        `<div class="cs-txt-head"><span>${esc(t('cs.textExport.dialogTitle'))}</span>` +
+          `<button type="button" class="cs-txt-x" data-cs-close aria-label="${esc(t('cs.textExport.btnClose'))}">&times;</button></div>` +
         '<textarea class="cs-txt-area" readonly spellcheck="false"></textarea>' +
-        '<div class="cs-txt-foot"><span class="cs-txt-hint">Select all, then copy.</span>' +
+        `<div class="cs-txt-foot"><span class="cs-txt-hint">${esc(t('cs.textExport.dialogHint'))}</span>` +
           '<span class="cs-txt-btns">' +
-            '<button type="button" class="cs-txt-btn" data-cs-select>Select all</button>' +
-            '<button type="button" class="cs-txt-btn cs-txt-primary" data-cs-copy>Copy</button>' +
-            '<button type="button" class="cs-txt-btn" data-cs-close>Close</button>' +
+            `<button type="button" class="cs-txt-btn" data-cs-select>${esc(t('cs.textExport.btnSelectAll'))}</button>` +
+            `<button type="button" class="cs-txt-btn cs-txt-primary" data-cs-copy>${esc(t('cs.textExport.btnCopy'))}</button>` +
+            `<button type="button" class="cs-txt-btn" data-cs-close>${esc(t('cs.textExport.btnClose'))}</button>` +
           '</span></div>' +
       '</div>';
     document.body.appendChild(wrap);
@@ -4152,7 +4225,7 @@ renderPauseDual();
       const b = ev.currentTarget, was = b.textContent;
       area.focus(); area.select();
       const ok = await copyText(area.value);
-      b.textContent = ok ? 'Copied!' : 'Press Ctrl+C';
+      b.textContent = ok ? t('cs.textExport.copied') : t('cs.textExport.pressCtrlC');
       setTimeout(() => { b.textContent = was; }, 1600);
     });
     dlg = {
@@ -4196,7 +4269,7 @@ renderPauseDual();
       const text = buildReport();
       if (CFG.previewFirst) { dialog().open(text); return; }
       const ok = await copyText(text);
-      if (ok) flash(b, 'Copied!');
+      if (ok) flash(b, t('cs.textExport.copied'));
       else dialog().open(text);
     });
   }
@@ -4204,8 +4277,8 @@ renderPauseDual();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();
 
-  let t;
-  new MutationObserver(() => { clearTimeout(t); t = setTimeout(mount, 250); })
+  let mountTimer;
+  new MutationObserver(() => { clearTimeout(mountTimer); mountTimer = setTimeout(mount, 250); })
     .observe(document.documentElement, { childList: true, subtree: true });
 
   window.csTextExport = {

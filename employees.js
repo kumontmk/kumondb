@@ -3,6 +3,50 @@ import { ref, set, get, update, onValue, push, query, orderByKey, startAt, endAt
 import { getAuth, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth as getSecondaryAuth, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { i18nReady, t, currentLanguage } from './employees-i18n.js';
+
+await i18nReady.catch(() => {});
+
+const KNOWN_ROLES = new Set([
+  'English Teacher',
+  'Math Teacher',
+  'Chinese Teacher',
+  'Tutorial Teacher',
+  'Admin',
+  'Manager',
+  'Master Admin',
+  'Custodian'
+]);
+
+function translateRole(role) {
+  const r = String(role || '').trim();
+  if (!r) return '';
+  return KNOWN_ROLES.has(r) ? t(`emp.roles.${r}`) : r;
+}
+
+function formatRolesDisplay(roles) {
+  const list = Array.isArray(roles)
+    ? roles
+    : String(roles || '').split(',').map(s => s.trim()).filter(Boolean);
+  return list.map(translateRole).filter(Boolean).join(', ');
+}
+
+function translateTerms(terms) {
+  if (terms === 'Full-time') return t('emp.terms.fullTime');
+  if (terms === 'Part-time') return t('emp.terms.partTime');
+  return terms || '';
+}
+
+function getPageLabel(key) {
+  return t(`emp.pages.${key}`, { defaultValue: key });
+}
+
+function formatCycleLabel(index, type) {
+  const n = index + 1;
+  const suffix = n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
+  const ordinal = currentLanguage() === 'zh-TW' ? String(n) : `${n}${suffix}`;
+  return t(type === 'in' ? 'emp.timeclock.thCycleIn' : 'emp.timeclock.thCycleOut', { ordinal });
+}
 
 const secondaryApp = initializeApp(firebaseConfig, 'SecondaryApp');
 const secondaryAuth = getSecondaryAuth(secondaryApp);
@@ -122,7 +166,7 @@ function getEmpPositions(emp) {
 
 async function checkAuthorization(user) {
   if (!user) {
-    showAccessDenied('🔐 Please log in first', 'No user session found.');
+    showAccessDenied(t('emp.access.loginFirstTitle'), `<p>${t('emp.access.noSession')}</p>`);
     return false;
   }
   const actualEmail = user.email?.toLowerCase() || '';
@@ -160,7 +204,10 @@ async function checkAuthorization(user) {
     console.error('❌ Error checking user role:', err);
   }
 
-  showAccessDenied(' Access Restricted', `<p><strong>${user.email || 'Not available'} is not authorized to access this page.</strong></p>`);
+  showAccessDenied(
+    t('emp.access.notAuthorizedTitle'),
+    `<p><strong>${t('emp.access.notAuthorizedBody', { email: user.email || t('emp.access.notAvailable') })}</strong></p>`
+  );
   return false;
 }
 
@@ -179,7 +226,7 @@ function showAccessDenied(title, messageHtml) {
     accessDenied.classList.remove('hidden');
     const content = accessDenied.querySelector('.access-denied-content');
     if (content) {
-      content.innerHTML = `<h2>${title}</h2>${messageHtml}<button id="backToDashboard" class="primary" style="margin-top:1rem">← Back to Centers</button>`;
+      content.innerHTML = `<h2>${title}</h2>${messageHtml}<button id="backToDashboard" class="primary" style="margin-top:1rem">${t('emp.access.backToCentersBtn')}</button>`;
     }
   }
   document.getElementById('backToDashboard')?.addEventListener('click', () => {
@@ -223,7 +270,7 @@ function setVal(id, v) { const el = document.getElementById(id); if (el) el.valu
 function populateEmployerOptions() {
   const sel = document.getElementById('empEmployerName');
   if (!sel) return;
-  sel.innerHTML = '<option value="">Select center...</option>' +
+  sel.innerHTML = `<option value="">${t('emp.modal.selectCenter')}</option>` +
     Object.keys(EMPLOYER_CENTERS).map(n => `<option value="${n}">${n}</option>`).join('');
 }
 
@@ -235,7 +282,7 @@ function onEmployerChange(e) {
     addr.value = [info.chinese, info.english].filter(Boolean).join('\n');
   } else if (e.target.value) {
     addr.value = '';
-    addr.placeholder = 'Address not on file — enter manually';
+    addr.placeholder = t('emp.modal.phAddressManual');
   }
 }
 
@@ -266,11 +313,11 @@ function updateContractExpiryBadge() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Math.ceil((new Date(exp + 'T00:00:00') - today) / 86400000);
   banner.style.display = 'block';
-  if (days < 0)        { banner.className = 'expired'; banner.textContent = `⛔ Contract EXPIRED ${Math.abs(days)} day(s) ago (${exp})`; }
-  else if (days === 0) { banner.className = 'expired'; banner.textContent = `⛔ Contract expires TODAY (${exp})`; }
-  else if (days <= 30) { banner.className = 'urgent';  banner.textContent = `⏰ Contract expires in ${days} day(s) (${exp})`; }
-  else if (days <= 90) { banner.className = 'warn';    banner.textContent = `⏳ Contract expires in ${days} day(s) (${exp})`; }
-  else                 { banner.className = 'ok';      banner.textContent = `✅ Contract valid — expires ${exp} (${days} days)`; }
+  if (days < 0)        { banner.className = 'expired'; banner.textContent = t('emp.contract.expiredBanner', { days: Math.abs(days), date: exp }); }
+  else if (days === 0) { banner.className = 'expired'; banner.textContent = t('emp.contract.expiresTodayBanner', { date: exp }); }
+  else if (days <= 30) { banner.className = 'urgent';  banner.textContent = t('emp.contract.urgentBanner', { days, date: exp }); }
+  else if (days <= 90) { banner.className = 'warn';    banner.textContent = t('emp.contract.warnBanner', { days, date: exp }); }
+  else                 { banner.className = 'ok';      banner.textContent = t('emp.contract.validBanner', { date: exp, days }); }
 }
 
 // 🏷️ Small badge shown next to the name in the employee list
@@ -280,9 +327,9 @@ function getContractExpiryBadge(emp) {
   if (!exp) return '';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Math.ceil((new Date(exp + 'T00:00:00') - today) / 86400000);
-  if (days < 0)   return `<span class="contract-badge expired" title="Expired ${exp}">⛔ Expired</span>`;
-  if (days <= 30) return `<span class="contract-badge urgent" title="Expires ${exp}">⏰ ${days}d</span>`;
-  if (days <= 90) return `<span class="contract-badge warn" title="Expires ${exp}">⏳ ${days}d</span>`;
+  if (days < 0)   return `<span class="contract-badge expired" title="${t('emp.contract.badgeExpiredTitle', { date: exp })}">${t('emp.contract.badgeExpired')}</span>`;
+  if (days <= 30) return `<span class="contract-badge urgent" title="${t('emp.contract.badgeExpiresTitle', { date: exp })}">⏰ ${t('emp.contract.badgeDays', { days })}</span>`;
+  if (days <= 90) return `<span class="contract-badge warn" title="${t('emp.contract.badgeExpiresTitle', { date: exp })}">⏳ ${t('emp.contract.badgeDays', { days })}</span>`;
   return '';
 }
 
@@ -328,10 +375,10 @@ function applyModalMode() {
 
   if (editBtn) editBtn.style.display = isView ? 'inline-flex' : 'none';
   if (saveBtnEl) saveBtnEl.style.display = isView ? 'none' : 'inline-flex';
-  if (cancelBtnEl) cancelBtnEl.textContent = isView ? 'Close' : 'Cancel';
+  if (cancelBtnEl) cancelBtnEl.textContent = isView ? t('emp.modal.btnClose') : t('emp.modal.btnCancel');
   if (title) {
     const empId = document.getElementById('empId')?.value;
-    title.textContent = isView ? 'View Employee' : (empId ? 'Edit Employee' : 'Add Employee');
+    title.textContent = isView ? t('emp.modal.titleView') : (empId ? t('emp.modal.titleEdit') : t('emp.modal.titleAdd'));
   }
 
   // Lock / unlock form fields
@@ -545,18 +592,18 @@ function populatePermissionFilters() {
   const roleFilter = document.getElementById('permissionsRoleFilter');
   if (roleFilter && roleFilter.options.length === 0) {
     roleFilter.innerHTML =
-      '<option value="all">All roles</option>' +
+      `<option value="all">${permEscapeHtml(t('emp.permissionsTab.allRoles'))}</option>` +
       PERMISSION_ROLES
-        .map(role => `<option value="${permEscapeHtml(role)}">${permEscapeHtml(role)}</option>`)
+        .map(role => `<option value="${permEscapeHtml(role)}">${permEscapeHtml(translateRole(role))}</option>`)
         .join('');
   }
 
   const pageFilter = document.getElementById('permissionsPageFilter');
   if (pageFilter && pageFilter.options.length === 0) {
     pageFilter.innerHTML =
-      '<option value="all">All pages</option>' +
+      `<option value="all">${permEscapeHtml(t('emp.permissionsTab.allPages'))}</option>` +
       PERMISSION_PAGE_LIST
-        .map(page => `<option value="${permEscapeHtml(page.key)}">${permEscapeHtml(page.label)}</option>`)
+        .map(page => `<option value="${permEscapeHtml(page.key)}">${permEscapeHtml(getPageLabel(page.key))}</option>`)
         .join('');
   }
 }
@@ -571,7 +618,11 @@ function getFilteredPermissionEmployees() {
     const draft = ensurePermissionDraft(empId);
     if (!draft) return false;
 
-    const positionsText = getDraftPositionsArray(draft).join(' ').toLowerCase();
+    const draftRoles = getDraftPositionsArray(draft);
+    const positionsText = [
+      draftRoles.join(' '),
+      formatRolesDisplay(draftRoles)
+    ].join(' ').toLowerCase();
 
     const searchText = [
       emp.englishName || '',
@@ -597,32 +648,34 @@ function buildPermissionsHead() {
   if (!thead) return;
 
   const roleColumns = PERMISSION_ROLES.map(role => {
+    const roleLabel = translateRole(role);
     return `
       <th class="perm-role-th">
-        <label class="perm-th-label" title="${permEscapeHtml(role)}">
+        <label class="perm-th-label" title="${permEscapeHtml(roleLabel)}">
           <input
             type="checkbox"
             class="perm-col-toggle"
             data-col-type="role"
             data-col-value="${permEscapeHtml(role)}"
           >
-          <span>${permEscapeHtml(role)}</span>
+          <span>${permEscapeHtml(roleLabel)}</span>
         </label>
       </th>
     `;
   }).join('');
 
   const pageColumns = PERMISSION_PAGE_LIST.map(page => {
+    const pageLabel = getPageLabel(page.key);
     return `
       <th class="perm-page-th">
-        <label class="perm-th-label" title="${permEscapeHtml(page.label)}">
+        <label class="perm-th-label" title="${permEscapeHtml(pageLabel)}">
           <input
             type="checkbox"
             class="perm-col-toggle"
             data-col-type="page"
             data-col-value="${permEscapeHtml(page.key)}"
           >
-          <span>${permEscapeHtml(page.label)}</span>
+          <span>${permEscapeHtml(pageLabel)}</span>
         </label>
       </th>
     `;
@@ -630,7 +683,7 @@ function buildPermissionsHead() {
 
   thead.innerHTML = `
     <tr>
-      <th class="perm-employee-th">Employee</th>
+      <th class="perm-employee-th">${permEscapeHtml(t('emp.permissionsTab.thEmployee'))}</th>
       ${roleColumns}
       ${pageColumns}
     </tr>
@@ -661,7 +714,7 @@ function updatePermissionRowChangedState(empId) {
 
   const rolesLine = row.querySelector('.perm-emp-roles');
   if (rolesLine) {
-    rolesLine.textContent = getDraftPositionsArray(draft).join(', ') || 'No roles';
+    rolesLine.textContent = formatRolesDisplay(getDraftPositionsArray(draft)) || t('emp.permissionsTab.noRoles');
   }
 }
 
@@ -676,7 +729,7 @@ function renderPermissionRows() {
     tbody.innerHTML = `
       <tr>
         <td colspan="${totalColumns}" class="empty-state">
-          No employees match the current filter.
+          ${permEscapeHtml(t('emp.permissionsTab.emptyFiltered'))}
         </td>
       </tr>
     `;
@@ -688,43 +741,45 @@ function renderPermissionRows() {
     const changed = isPermissionEmployeeChanged(empId);
 
     const statusBadge = emp.isDisabled === true
-      ? '<span class="status-badge disabled">Disabled</span>'
-      : '<span class="status-badge active">Active</span>';
+      ? `<span class="status-badge disabled">${permEscapeHtml(t('emp.list.statusDisabled'))}</span>`
+      : `<span class="status-badge active">${permEscapeHtml(t('emp.list.statusActive'))}</span>`;
 
     const changedBadge = `
       <span
         class="status-badge perm-emp-changed-badge"
         style="background:#fef3c7;color:#92400e;${changed ? '' : 'display:none;'}"
       >
-        Changed
+        ${permEscapeHtml(t('emp.permissionsTab.badgeChanged'))}
       </span>
     `;
 
     const roleCells = PERMISSION_ROLES.map(role => {
+      const roleLabel = translateRole(role);
       return `
-        <td class="perm-cell" data-label="${permEscapeHtml(role)}">
+        <td class="perm-cell" data-label="${permEscapeHtml(roleLabel)}">
           <input
             type="checkbox"
             class="perm-role"
             data-emp-id="${permEscapeHtml(empId)}"
             data-role="${permEscapeHtml(role)}"
             ${draft.positions.has(role) ? 'checked' : ''}
-            aria-label="${permEscapeHtml(role)}"
+            aria-label="${permEscapeHtml(roleLabel)}"
           >
         </td>
       `;
     }).join('');
 
     const pageCells = PERMISSION_PAGE_LIST.map(page => {
+      const pageLabel = getPageLabel(page.key);
       return `
-        <td class="perm-cell" data-label="${permEscapeHtml(page.label)}">
+        <td class="perm-cell" data-label="${permEscapeHtml(pageLabel)}">
           <input
             type="checkbox"
             class="perm-page"
             data-emp-id="${permEscapeHtml(empId)}"
             data-page="${permEscapeHtml(page.key)}"
             ${draft.pages[page.key] ? 'checked' : ''}
-            aria-label="${permEscapeHtml(page.label)}"
+            aria-label="${permEscapeHtml(pageLabel)}"
           >
         </td>
       `;
@@ -732,7 +787,7 @@ function renderPermissionRows() {
 
     return `
       <tr data-emp-id="${permEscapeHtml(empId)}" class="${changed ? 'perm-changed' : ''}">
-        <td class="perm-employee-cell" data-label="Employee">
+        <td class="perm-employee-cell" data-label="${permEscapeHtml(t('emp.permissionsTab.thEmployee'))}">
           <div class="perm-emp-name">
             ${permEscapeHtml(emp.englishName || '-')}
             ${statusBadge}
@@ -740,7 +795,7 @@ function renderPermissionRows() {
           </div>
           <div class="perm-emp-email">${permEscapeHtml(emp.email || '-')}</div>
           <div class="perm-emp-roles">
-            ${permEscapeHtml(getDraftPositionsArray(draft).join(', ') || 'No roles')}
+            ${permEscapeHtml(formatRolesDisplay(getDraftPositionsArray(draft)) || t('emp.permissionsTab.noRoles'))}
           </div>
         </td>
         ${roleCells}
@@ -862,13 +917,12 @@ function bulkSetVisiblePages(value) {
   );
 
   if (!rows.length) {
-    alert('No visible employees to update.');
+    alert(t('emp.permissionsTab.alertNoVisible'));
     return;
   }
 
-  const action = value ? 'grant' : 'clear';
   const confirmed = confirm(
-    `Are you sure you want to ${action} all page permissions for the ${rows.length} visible employee(s)?`
+    t(value ? 'emp.permissionsTab.confirmGrantAll' : 'emp.permissionsTab.confirmClearAll', { count: rows.length })
   );
 
   if (!confirmed) return;
@@ -898,8 +952,8 @@ function updatePermissionSaveBar() {
 
   if (summary) {
     summary.textContent = changedIds.length
-      ? `${changedIds.length} employee(s) with unsaved changes`
-      : 'No unsaved changes';
+      ? t('emp.permissionsTab.unsavedCount', { count: changedIds.length })
+      : t('emp.permissionsTab.noUnsaved');
   }
 
   if (saveBtn) {
@@ -918,11 +972,11 @@ function updatePermissionSaveBar() {
 
 function resetPermissionsTab() {
   if (!hasPermissionChanges()) {
-    alert('No permission changes to reset.');
+    alert(t('emp.permissionsTab.alertNoReset'));
     return;
   }
 
-  if (!confirm('Reset all unsaved permission changes?')) return;
+  if (!confirm(t('emp.permissionsTab.confirmReset'))) return;
 
   buildPermissionDraftsFromEmployees();
   renderPermissionsTab();
@@ -932,7 +986,7 @@ async function savePermissionsTab() {
   const changedIds = getPermissionChangedIds();
 
   if (!changedIds.length) {
-    alert('No changes to save.');
+    alert(t('emp.permissionsTab.alertNoSave'));
     return;
   }
 
@@ -945,18 +999,18 @@ async function savePermissionsTab() {
       .map(empId => employees[empId]?.englishName || empId)
       .join(', ');
 
-    alert(`Please select at least one role for: ${names}`);
+    alert(t('emp.permissionsTab.alertSelectRole', { names }));
     return;
   }
 
   const saveBtn = document.getElementById('permissionsSaveBtn');
-  const originalButtonText = saveBtn?.textContent || 'Save Permissions';
+  const originalButtonText = saveBtn?.textContent || t('emp.permissionsTab.btnSave');
 
   permissionsSaving = true;
 
   if (saveBtn) {
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Saving...';
+    saveBtn.textContent = t('emp.permissionsTab.btnSaving');
   }
 
   try {
@@ -1023,10 +1077,10 @@ async function savePermissionsTab() {
     buildPermissionDraftsFromEmployees();
     renderPermissionsTab();
 
-    alert('✅ Permissions saved successfully.');
+    alert(t('emp.permissionsTab.saveSuccess'));
   } catch (err) {
     console.error('Error saving permissions:', err);
-    alert('❌ Failed to save permissions: ' + err.message);
+    alert(t('emp.permissionsTab.saveFailed', { message: err.message }));
   } finally {
     permissionsSaving = false;
 
@@ -1145,17 +1199,17 @@ window.addEventListener('beforeunload', (e) => {
   });
 
   window.resetPassword = async (email) => {
-    if (!confirm(`Send a password reset email to ${email}?`)) return;
+    if (!confirm(t('emp.list.confirmResetPw', { email }))) return;
     try {
       await sendPasswordResetEmail(auth, email);
-      alert('✅ Password reset email sent successfully!');
+      alert(t('emp.list.resetPwSuccess'));
     } catch (err) {
-      alert('❌ Failed to send reset email: ' + err.message);
+      alert(t('emp.list.resetPwFailed', { message: err.message }));
     }
   };
 
   window.verifyUser = async (uid, isVerified) => {
-    if (!confirm(`Are you sure you want to ${isVerified ? 'verify' : 'reject'} this account?`)) return;
+    if (!confirm(t(isVerified ? 'emp.verifications.confirmVerify' : 'emp.verifications.confirmReject'))) return;
     try {
       if (isVerified) {
         const userSnap = await get(ref(db, `users/${uid}`));
@@ -1183,29 +1237,28 @@ window.addEventListener('beforeunload', (e) => {
             await set(ref(db, `employees/${uid}`), empData);
           }
         }
-        alert('✅ Account verified successfully and added to the employee list!');
+        alert(t('emp.verifications.verifySuccess'));
       } else {
         await update(ref(db, `users/${uid}`), { isVerified: false, status: 'rejected' });
-        alert('❌ Account rejected.');
+        alert(t('emp.verifications.rejectSuccess'));
       }
     } catch (err) {
       console.error(err);
-      alert('Failed to update user status.');
+      alert(t('emp.verifications.updateFailed'));
     }
   };
 
   window.toggleEmpStatus = async (uid, disable) => {
     const emp = employees[uid];
-    const name = emp?.englishName || 'this employee';
-    const action = disable ? 'disable' : 'enable';
-    if (!confirm(`Are you sure you want to ${action} ${name}?`)) return;
+    const name = emp?.englishName || t('emp.list.thisEmployee');
+    if (!confirm(t(disable ? 'emp.list.confirmDisable' : 'emp.list.confirmEnable', { name }))) return;
     try {
       await update(ref(db, `employees/${uid}`), { isDisabled: disable });
       await update(ref(db, `users/${uid}`), { isDisabled: disable });
-      alert(`✅ ${name} has been successfully ${action}d.`);
+      alert(t(disable ? 'emp.list.disabledSuccess' : 'emp.list.enabledSuccess', { name }));
     } catch (err) {
       console.error('Toggle error:', err);
-      alert('❌ Failed to update employee status.');
+      alert(t('emp.list.toggleStatusFailed'));
     }
   };
 
@@ -1290,21 +1343,21 @@ window.addEventListener('beforeunload', (e) => {
         }
       }
       if (pending.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No pending verifications.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${permEscapeHtml(t('emp.verifications.empty'))}</td></tr>`;
         return;
       }
       pending.forEach(([uid, u]) => {
         const row = document.createElement('tr');
-        const userPositions = getEmpPositions(u).join(', ') || '-';
+        const userPositions = formatRolesDisplay(getEmpPositions(u)) || '-';
         row.innerHTML = `
-          <td data-label="Email">${u.email || '-'}</td>
-          <td data-label="Name">${u.englishName || '-'}</td>
-          <td data-label="Position">${userPositions}</td>
-          <td data-label="Registered">${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '-'}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlEmail'))}">${u.email || '-'}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlName'))}">${u.englishName || '-'}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlPosition'))}">${userPositions}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlRegistered'))}">${u.createdAt ? new Date(u.createdAt).toLocaleDateString(currentLanguage()) : '-'}</td>
           <td data-label="">
             <div class="student-actions">
-              <button class="primary" onclick="window.verifyUser('${uid}', true)">✅ Verify</button>
-              <button class="danger" onclick="window.verifyUser('${uid}', false)">❌ Reject</button>
+              <button class="primary" onclick="window.verifyUser('${uid}', true)">${t('emp.verifications.btnVerify')}</button>
+              <button class="danger" onclick="window.verifyUser('${uid}', false)">${t('emp.verifications.btnReject')}</button>
             </div>
           </td>
         `;
@@ -1348,7 +1401,8 @@ window.addEventListener('beforeunload', (e) => {
 function renderTable(filter = '') {
   const lower = filter.toLowerCase();
   const filtered = Object.entries(employees).filter(([_, e]) => {
-    const positionsStr = getEmpPositions(e).join(' ').toLowerCase();
+    const rawPos = getEmpPositions(e);
+    const positionsStr = [rawPos.join(' '), formatRolesDisplay(rawPos)].join(' ').toLowerCase();
     return e.englishName?.toLowerCase().includes(lower) ||
       (e.chineseName || '').toLowerCase().includes(lower) ||
       positionsStr.includes(lower) ||
@@ -1356,31 +1410,32 @@ function renderTable(filter = '') {
   });
 
   tableBody.innerHTML = filtered.length === 0
-    ? '<tr><td colspan="6" class="empty-state">No employees found</td></tr>'
+    ? `<tr><td colspan="6" class="empty-state">${permEscapeHtml(t('emp.list.empty'))}</td></tr>`
     : '';
 
   filtered.forEach(([id, e]) => {
     const isDisabled = e.isDisabled === true;
     const rowClass = isDisabled ? 'disabled-row' : '';
     const statusBadge = isDisabled
-      ? `<span class="status-badge disabled">Disabled</span>`
-      : `<span class="status-badge active">Active</span>`;
-    const toggleBtnText = isDisabled ? 'Enable' : 'Disable';
+      ? `<span class="status-badge disabled">${permEscapeHtml(t('emp.list.statusDisabled'))}</span>`
+      : `<span class="status-badge active">${permEscapeHtml(t('emp.list.statusActive'))}</span>`;
+    const toggleBtnText = isDisabled ? t('emp.list.btnEnable') : t('emp.list.btnDisable');
     const toggleBtnClass = isDisabled ? 'secondary' : 'danger';
-    const positionsText = getEmpPositions(e).join(', ') || '-';
+    const positionsText = formatRolesDisplay(getEmpPositions(e)) || '-';
+    const termsText = translateTerms(e.terms || '');
     const expiryBadge = getContractExpiryBadge(e);
     const row = document.createElement('tr');
     row.className = rowClass;
     row.innerHTML = `
-      <td data-label="Name">${e.englishName || ''} ${statusBadge}${expiryBadge}</td>
-      <td data-label="Chinese">${e.chineseName || '-'}</td>
-      <td data-label="Email">${e.email || '-'}</td>
-      <td data-label="Position">${positionsText}</td>
-      <td data-label="Terms">${e.terms || ''}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlName'))}">${e.englishName || ''} ${statusBadge}${expiryBadge}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlChinese'))}">${e.chineseName || '-'}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlEmail'))}">${e.email || '-'}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlPosition'))}">${positionsText}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlTerms'))}">${termsText}</td>
       <td data-label="">
         <div class="student-actions">
-          <button class="secondary" onclick="window.viewEmp('${id}')">👁️ View</button>
-          <button class="secondary" onclick="window.resetPassword('${e.email}')" title="Send Password Reset Email" style="background:#f8f9fa;color:#4682B4;border:1px solid #cbd5e1;">🔑 Reset</button>
+          <button class="secondary" onclick="window.viewEmp('${id}')">${t('emp.list.btnView')}</button>
+          <button class="secondary" onclick="window.resetPassword('${e.email}')" title="${permEscapeHtml(t('emp.list.btnResetTitle'))}" style="background:#f8f9fa;color:#4682B4;border:1px solid #cbd5e1;">${t('emp.list.btnReset')}</button>
           <button class="${toggleBtnClass}" onclick="window.toggleEmpStatus('${id}', ${!isDisabled})">${toggleBtnText}</button>
         </div>
       </td>
@@ -1392,7 +1447,7 @@ function renderTable(filter = '') {
   async function openEmployeeModal(id, startInEditMode = false) {
     modalMode = startInEditMode ? 'edit' : (id ? 'view' : 'edit');
     openModal('employeeModal');
-    document.getElementById('modalTitle').textContent = id ? 'Edit Employee' : 'Add Employee';
+    document.getElementById('modalTitle').textContent = id ? t('emp.modal.titleEdit') : t('emp.modal.titleAdd');
     document.querySelectorAll('#employeeModal .tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('#employeeModal .tab-content').forEach(c => c.classList.remove('active'));
     document.querySelector('#employeeModal .tab-btn[data-tab="details"]').classList.add('active');
@@ -1523,7 +1578,7 @@ function renderTable(filter = '') {
     const qrImg = document.getElementById('empQrImg');
     if (!qrImg || !text) return;
     qrImg.style.opacity = '0.5';
-    qrImg.alt = 'Generating...';
+    qrImg.alt = t('emp.modal.qrGenerating');
     qrImg.src = '';
     if (typeof window.QRCode === 'undefined') return;
     try {
@@ -1536,7 +1591,7 @@ function renderTable(filter = '') {
         if (generated) {
           qrImg.src = generated.tagName === 'CANVAS' ? generated.toDataURL('image/png') : generated.src;
           qrImg.style.opacity = '1';
-          qrImg.alt = 'Employee QR Code';
+          qrImg.alt = t('emp.modal.qrAltReady');
         }
         tempDiv.remove();
       }, 100);
@@ -1556,7 +1611,7 @@ function renderTable(filter = '') {
         link.click();
         return;
       }
-      return alert('QR not ready yet.');
+      return alert(t('emp.modal.errQrNotReady'));
     }
     const link = document.createElement('a');
     link.download = `qr_${currentQrData}.png`;
@@ -1638,7 +1693,7 @@ function renderTable(filter = '') {
 
     const positions = [];
     document.querySelectorAll('#empPositionsGroup input:checked').forEach(cb => positions.push(cb.value));
-    if (positions.length === 0) return alert('Please select at least one position.');
+    if (positions.length === 0) return alert(t('emp.modal.errSelectPosition'));
     const position = positions[0];
 
     const employmentDate = document.getElementById('empDate')?.value;
@@ -1646,7 +1701,7 @@ function renderTable(filter = '') {
     const initialPassword = document.getElementById('empPassword')?.value || 'Kumon123';
 
     if (!englishName || !nationality || positions.length === 0 || !employmentDate || !email) {
-      return alert('Please fill in all required fields.');
+      return alert(t('emp.modal.errRequiredFields'));
     }
 
     // Preserve existing permission keys that may not be present in the form
@@ -1705,9 +1760,9 @@ function renderTable(filter = '') {
       workerAddress: document.getElementById('empWorkerAddress')?.value.trim() || ''
     };
     if (residencyStatus === 'Non-Resident') {
-      if (!contract.contractType) return alert('⚠️ Please select the Contract Type (1 Year or 2 Years) for this Non-Resident worker.');
-      if (!contract.contractStartDate) return alert('⚠️ Please enter the Contract Start Date for this Non-Resident worker.');
-      if (!contract.contractExpirationDate) return alert('⚠️ Please enter the Contract Expiration Date for this Non-Resident worker.');
+      if (!contract.contractType) return alert(t('emp.modal.errContractType'));
+      if (!contract.contractStartDate) return alert(t('emp.modal.errContractStart'));
+      if (!contract.contractExpirationDate) return alert(t('emp.modal.errContractExp'));
     }
 
     const employeeData = {
@@ -1731,7 +1786,7 @@ function renderTable(filter = '') {
       let saveId = empId;
       if (!empId) {
         saveBtn.disabled = true;
-        saveBtn.textContent = 'Creating Account...';
+        saveBtn.textContent = t('emp.modal.btnCreatingAccount');
         try {
           const userCred = await createUserWithEmailAndPassword(secondaryAuth, email, initialPassword);
           const newUid = userCred.user.uid;
@@ -1745,8 +1800,8 @@ function renderTable(filter = '') {
           employeeData.authUid = newUid;
         } catch (authErr) {
           saveBtn.disabled = false;
-          saveBtn.textContent = 'Save Employee';
-          if (authErr.code === 'auth/email-already-in-use') return alert('❌ This email is already registered.');
+          saveBtn.textContent = t('emp.modal.btnSaveEmployee');
+          if (authErr.code === 'auth/email-already-in-use') return alert(t('emp.modal.errEmailInUse'));
           throw authErr;
         }
       }
@@ -1768,13 +1823,13 @@ function renderTable(filter = '') {
       employees[saveId] = { ...employeeData, id: saveId };
       renderTable(searchInput?.value || '');
       closeModal('employeeModal');
-      alert(`✅ Employee ${empId ? 'updated' : 'added'} successfully!${!empId ? '\n\nDefault password: Kumon123' : ''}`);
+      alert(empId ? t('emp.modal.saveUpdatedSuccess') : t('emp.modal.saveAddedSuccess', { password: initialPassword }));
     } catch (err) {
       console.error('Save error:', err);
-      alert('❌ Failed to save employee: ' + err.message);
+      alert(t('emp.modal.saveFailed', { message: err.message }));
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Save Employee';
+      saveBtn.textContent = t('emp.modal.btnSaveEmployee');
     }
   }
 
@@ -1802,9 +1857,9 @@ function renderTable(filter = '') {
     if (minutes === null || minutes < 0) return '-';
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
-    if (h === 0) return `${m} mins`;
-    if (m === 0) return `${h}h`;
-    return `${h}h ${m}m`;
+    if (h === 0) return t('emp.timeclock.durationMins', { m });
+    if (m === 0) return t('emp.timeclock.durationHours', { h });
+    return t('emp.timeclock.durationHoursMins', { h, m });
   }
 
   function autoFixLogs(logs, terms = 'Full-time') {
@@ -1957,50 +2012,51 @@ function renderTable(filter = '') {
       records.sort((a, b) => b.date.localeCompare(a.date));
       
       if (records.length === 0) {
-        timeclockBody.innerHTML = `<tr><td colspan="9" class="empty-state">No records found</td></tr>`;
+        timeclockBody.innerHTML = `<tr><td colspan="9" class="empty-state">${permEscapeHtml(t('emp.timeclock.noRecords'))}</td></tr>`;
         return;
       }
       
       // Simple flat header - no rowspan/colspan
       const table = timeclockBody.parentElement;
-      let theadHtml = `<thead id="timeclockThead"><tr><th>Date</th>`;
+      let theadHtml = `<thead id="timeclockThead"><tr><th>${permEscapeHtml(t('emp.timeclock.thDate'))}</th>`;
       for (let i = 0; i < maxCycles; i++) {
-        const ordinal = i + 1;
-        const suffix = ordinal === 1 ? 'st' : ordinal === 2 ? 'nd' : ordinal === 3 ? 'rd' : 'th';
-        theadHtml += `<th>${ordinal}${suffix} In</th><th>${ordinal}${suffix} Out</th>`;
+        theadHtml += `<th>${permEscapeHtml(formatCycleLabel(i, 'in'))}</th><th>${permEscapeHtml(formatCycleLabel(i, 'out'))}</th>`;
       }
-      theadHtml += `<th>Total Hours</th><th>Action</th></tr></thead>`;
+      theadHtml += `<th>${permEscapeHtml(t('emp.timeclock.thTotalHours'))}</th><th>${permEscapeHtml(t('emp.timeclock.thAction'))}</th></tr></thead>`;
       
       const existingThead = table.querySelector('thead');
       if (existingThead) existingThead.outerHTML = theadHtml;
       else table.insertAdjacentHTML('afterbegin', theadHtml);
       
+      const delTitle = permEscapeHtml(t('emp.timeclock.btnDeleteTitle'));
       records.forEach(r => {
         const row = document.createElement('tr');
         row.dataset.editing = 'false';
         row.dataset.date = r.date;
         
-        let rowHtml = `<td data-label="Date">${r.date}</td>`;
+        let rowHtml = `<td data-label="${permEscapeHtml(t('emp.timeclock.thDate'))}">${r.date}</td>`;
         
         for (let i = 0; i < maxCycles; i++) {
           const cycle = r.rows[i] || { inTime: '', inIndex: -1, outTime: '', outIndex: -1, inLocation: '' };
           const inLoc = cycle.inLocation || '';
+          const inLabel = permEscapeHtml(formatCycleLabel(i, 'in'));
+          const outLabel = permEscapeHtml(formatCycleLabel(i, 'out'));
           
           if (cycle.inTime === '' && cycle.outTime === '') {
-            rowHtml += `<td data-label="${i+1}${['st','nd','rd','th','th'][i]} In" style="color:#cbd5e1; text-align:center;">-</td>`;
-            rowHtml += `<td data-label="${i+1}${['st','nd','rd','th','th'][i]} Out" style="color:#cbd5e1; text-align:center;">-</td>`;
+            rowHtml += `<td data-label="${inLabel}" style="color:#cbd5e1; text-align:center;">-</td>`;
+            rowHtml += `<td data-label="${outLabel}" style="color:#cbd5e1; text-align:center;">-</td>`;
           } else {
             rowHtml += `
-              <td data-label="${i+1}${['st','nd','rd','th','th'][i]} In">
+              <td data-label="${inLabel}">
                 <div class="time-cell">
                   <input type="time" value="${cycle.inTime}" disabled class="tc-input" data-type="in" data-location="${inLoc}">
-                  ${cycle.inTime ? `<button class="delete-log-btn" data-type="in" data-time="${cycle.inTime}" data-idx="${cycle.inIndex}" title="Delete">🗑️</button>` : ''}
+                  ${cycle.inTime ? `<button class="delete-log-btn" data-type="in" data-time="${cycle.inTime}" data-idx="${cycle.inIndex}" title="${delTitle}">🗑️</button>` : ''}
                 </div>
               </td>
-              <td data-label="${i+1}${['st','nd','rd','th','th'][i]} Out">
+              <td data-label="${outLabel}">
                 <div class="time-cell">
                   <input type="time" value="${cycle.outTime}" disabled class="tc-input" data-type="out" data-location="${cycle.outLocation || inLoc}">
-                  ${cycle.outTime ? `<button class="delete-log-btn" data-type="out" data-time="${cycle.outTime}" data-idx="${cycle.outIndex}" title="Delete">️</button>` : ''}
+                  ${cycle.outTime ? `<button class="delete-log-btn" data-type="out" data-time="${cycle.outTime}" data-idx="${cycle.outIndex}" title="${delTitle}">🗑️</button>` : ''}
                 </div>
               </td>
             `;
@@ -2008,11 +2064,11 @@ function renderTable(filter = '') {
         }
         
         rowHtml += `
-          <td data-label="Total" class="total-hours-cell">${r.durationText}</td>
+          <td data-label="${permEscapeHtml(t('emp.timeclock.dlTotal'))}" class="total-hours-cell">${r.durationText}</td>
           <td data-label="">
             <div class="action-buttons-container">
-              <button class="edit-log-btn secondary" data-date="${r.date}">Edit</button>
-              <button class="add-log-btn" data-date="${r.date}">+ Add</button>
+              <button class="edit-log-btn secondary" data-date="${r.date}">${permEscapeHtml(t('emp.timeclock.btnEdit'))}</button>
+              <button class="add-log-btn" data-date="${r.date}">${permEscapeHtml(t('emp.timeclock.btnAdd'))}</button>
             </div>
           </td>
         `;
@@ -2036,7 +2092,7 @@ function renderTable(filter = '') {
               input.disabled = false;
               input.style.borderColor = '#4682B4';
             });
-            btn.textContent = 'Save';
+            btn.textContent = t('emp.timeclock.btnSave');
             btn.classList.remove('secondary');
             btn.classList.add('primary');
             
@@ -2047,17 +2103,17 @@ function renderTable(filter = '') {
               dropdownContainer.className = 'center-selector-container';
               dropdownContainer.style.cssText = 'margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px; border: 1px solid #e2e8f0;';
               dropdownContainer.innerHTML = `
-                <label style="font-size: 0.9rem; font-weight: 600; color: #4682B4; display: block; margin-bottom: 0.5rem;">📍 Center for New Entries:</label>
+                <label style="font-size: 0.9rem; font-weight: 600; color: #4682B4; display: block; margin-bottom: 0.5rem;">${permEscapeHtml(t('emp.timeclock.newEntryCenterLabel'))}</label>
                 <select id="newEntryCenter" style="width: 100%; max-width: 400px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; background: white;">
-                  <option value="auto">🔍 Auto-detect (from nearby logs)</option>
+                  <option value="auto">${permEscapeHtml(t('emp.timeclock.autoDetectNearby'))}</option>
                   ${availableCenters.map(c => `<option value="${c.name}">${c.name}</option>`).join('')}
                 </select>
-                <small style="font-size: 0.8rem; color: #666; display: block; margin-top: 0.5rem;">Only applies to newly added time entries</small>
+                <small style="font-size: 0.8rem; color: #666; display: block; margin-top: 0.5rem;">${permEscapeHtml(t('emp.timeclock.newEntryCenterHint'))}</small>
               `;
               if (modalContent) modalContent.appendChild(dropdownContainer);
             }
           } else {
-            btn.textContent = 'Saving...';
+            btn.textContent = t('emp.timeclock.btnSaving');
             btn.disabled = true;
             try {
               const newLogs = [];
@@ -2082,7 +2138,7 @@ function renderTable(filter = '') {
               const dropdown = document.querySelector('#employeeModal .modal-content .center-selector-container');
               if (dropdown) dropdown.remove();
               
-              btn.textContent = 'Edit';
+              btn.textContent = t('emp.timeclock.btnEdit');
               btn.classList.remove('primary');
               btn.classList.add('secondary');
               btn.disabled = false;
@@ -2090,8 +2146,8 @@ function renderTable(filter = '') {
               loadTimeclock(empId, timeclockDateFilter?.value || null);
             } catch (err) {
               console.error("Error saving timeclock:", err);
-              alert("Failed to save. Check console.");
-              btn.textContent = 'Save';
+              alert(t('emp.timeclock.errSaveFailed'));
+              btn.textContent = t('emp.timeclock.btnSave');
               btn.disabled = false;
             }
           }
@@ -2126,7 +2182,7 @@ function renderTable(filter = '') {
       }
     }).catch(err => {
       console.error("Error loading timeclock:", err);
-      timeclockBody.innerHTML = '<tr><td colspan="9" class="empty-state">Error loading records</td></tr>';
+      timeclockBody.innerHTML = `<tr><td colspan="9" class="empty-state">${permEscapeHtml(t('emp.timeclock.loadError'))}</td></tr>`;
     });
   }
 
@@ -2139,28 +2195,28 @@ function renderTable(filter = '') {
       <div id="addEntryModal" class="confirmation-modal" style="display: flex;">
         <div class="modal-content">
           <span class="close-btn" onclick="closeAddEntryModal()">&times;</span>
-          <h3>Add Time Entry</h3>
-          <p>Add a new clock-in or clock-out record for ${date}</p>
+          <h3>${permEscapeHtml(t('emp.timeclock.addModalTitle'))}</h3>
+          <p>${permEscapeHtml(t('emp.timeclock.addModalSubtitle', { date }))}</p>
           <div class="add-entry-form">
             <div class="time-type-selector">
-              <label><input type="radio" name="entryType" value="in" checked> Clock In</label>
-              <label><input type="radio" name="entryType" value="out"> Clock Out</label>
+              <label><input type="radio" name="entryType" value="in" checked> ${permEscapeHtml(t('emp.timeclock.clockIn'))}</label>
+              <label><input type="radio" name="entryType" value="out"> ${permEscapeHtml(t('emp.timeclock.clockOut'))}</label>
             </div>
             <div class="form-group">
-              <label for="newEntryTime">Time</label>
+              <label for="newEntryTime">${permEscapeHtml(t('emp.timeclock.lblTime'))}</label>
               <input type="time" id="newEntryTime" required>
             </div>
             <div class="form-group">
-              <label for="newEntryLocation">Location</label>
+              <label for="newEntryLocation">${permEscapeHtml(t('emp.timeclock.lblLocation'))}</label>
               <select id="newEntryLocation">
-                <option value="auto">Auto-detect from nearby logs</option>
+                <option value="auto">${permEscapeHtml(t('emp.timeclock.autoDetectPlain'))}</option>
                 ${availableCenters.map(c => `<option value="${c.name}">${c.name}</option>`).join('')}
               </select>
             </div>
           </div>
           <div class="modal-actions">
-            <button class="secondary" onclick="closeAddEntryModal()">Cancel</button>
-            <button class="primary" onclick="confirmAddEntry('${date}', '${empId}')">Add Entry</button>
+            <button class="secondary" onclick="closeAddEntryModal()">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
+            <button class="primary" onclick="confirmAddEntry('${date}', '${empId}')">${permEscapeHtml(t('emp.timeclock.btnAddEntry'))}</button>
           </div>
         </div>
       </div>
@@ -2180,7 +2236,7 @@ function renderTable(filter = '') {
     const newTime = document.getElementById('newEntryTime').value;
     const locationSelect = document.getElementById('newEntryLocation').value;
 
-    if (!newTime) { alert('Please enter a time'); return; }
+    if (!newTime) { alert(t('emp.timeclock.errEnterTime')); return; }
 
     try {
       const daySnap = await get(ref(db, `timecards/${date}/${empId}`));
@@ -2213,26 +2269,26 @@ function renderTable(filter = '') {
       await update(ref(db, `timecards/${date}/${empId}`), { logs: currentLogs });
       closeAddEntryModal();
       loadTimeclock(empId, timeclockDateFilter?.value || null);
-      alert('✅ Time entry added successfully');
+      alert(t('emp.timeclock.addSuccess'));
     } catch (err) {
       console.error('Error adding entry:', err);
-      alert('❌ Failed to add entry');
+      alert(t('emp.timeclock.addFailed'));
     }
   };
 
   function showDeleteConfirmation(date, empId, type, time, idx) {
-    const typeLabel = type === 'in' ? 'Clock In' : 'Clock Out';
+    const typeLabel = type === 'in' ? t('emp.timeclock.clockIn') : t('emp.timeclock.clockOut');
     const modalHtml = `
       <div id="deleteConfirmationModal" class="confirmation-modal" style="display: flex;">
         <div class="modal-content">
           <span class="close-btn" onclick="closeDeleteConfirmation()">&times;</span>
-          <h3>Delete Time Entry</h3>
-          <p>Are you sure you want to delete this ${typeLabel} entry?</p>
+          <h3>${permEscapeHtml(t('emp.timeclock.delModalTitle'))}</h3>
+          <p>${permEscapeHtml(t('emp.timeclock.delModalConfirm', { type: typeLabel }))}</p>
           <p style="font-weight: 600; color: #4682B4; font-size: 1.1rem;">${time}</p>
-          <p style="font-size: 0.9rem; color: #999;">Date: ${date}</p>
+          <p style="font-size: 0.9rem; color: #999;">${permEscapeHtml(t('emp.timeclock.delModalDate', { date }))}</p>
           <div class="modal-actions">
-            <button class="secondary" onclick="closeDeleteConfirmation()">Cancel</button>
-            <button class="danger" onclick="confirmDeleteEntry('${date}', '${empId}', '${type}', '${time}', ${idx})">Delete</button>
+            <button class="secondary" onclick="closeDeleteConfirmation()">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
+            <button class="danger" onclick="confirmDeleteEntry('${date}', '${empId}', '${type}', '${time}', ${idx})">${permEscapeHtml(t('emp.timeclock.btnDelete'))}</button>
           </div>
         </div>
       </div>
@@ -2271,10 +2327,10 @@ function renderTable(filter = '') {
       
       closeDeleteConfirmation();
       loadTimeclock(empId, timeclockDateFilter?.value || null);
-      alert('✅ Time entry deleted successfully');
+      alert(t('emp.timeclock.delSuccess'));
     } catch (err) {
       console.error('Error deleting entry:', err);
-      alert('❌ Failed to delete entry');
+      alert(t('emp.timeclock.delFailed'));
     }
   };
 
@@ -2356,8 +2412,8 @@ function currentExportDateMatcher() {
 async function updateExportPreview() {
   if (!exportPreviewText) return;
   const matcher = currentExportDateMatcher();
-  if (!matcher) { exportPreviewText.textContent = 'Select a period to preview the export.'; return; }
-  exportPreviewText.textContent = 'Scanning records…';
+  if (!matcher) { exportPreviewText.textContent = t('emp.exportModal.previewDefault'); return; }
+  exportPreviewText.textContent = t('emp.exportModal.previewScanning');
   try {
     const timecards = await getTimecardsCached();
     let dayCount = 0, logCount = 0;
@@ -2370,8 +2426,8 @@ async function updateExportPreview() {
         if (n) { empSet.add(empId); logCount += n; }
       });
     });
-    exportPreviewText.textContent = `${dayCount} day(s) • ${logCount} clock logs • ${empSet.size} employee(s) in the selected period`;
-  } catch (err) { console.error('Preview error:', err); exportPreviewText.textContent = 'Preview unavailable.'; }
+    exportPreviewText.textContent = t('emp.exportModal.previewResult', { days: dayCount, logs: logCount, employees: empSet.size });
+  } catch (err) { console.error('Preview error:', err); exportPreviewText.textContent = t('emp.exportModal.previewUnavailable'); }
 }
 
 // ---------- Remember last settings ----------
@@ -2403,13 +2459,13 @@ function handleExportConfirm() {
   const isRangeMode = exportModeRange?.checked;
   if (!isRangeMode) {
     const selectedMonth = exportModalMonthPicker?.value;
-    if (!selectedMonth) return alert('⚠️ Please select a month to export.');
+    if (!selectedMonth) return alert(t('emp.exportModal.errSelectMonth'));
     saveExportSettings(); closeExportModal();
     exportToExcel({ mode: 'month', month: selectedMonth });
   } else {
     const start = exportStartDate?.value, end = exportEndDate?.value;
-    if (!start || !end) return alert('⚠️ Please select both start and end dates.');
-    if (start > end) return alert('⚠️ Start date must be before or equal to end date.');
+    if (!start || !end) return alert(t('emp.exportModal.errSelectBothDates'));
+    if (start > end) return alert(t('emp.exportModal.errStartAfterEnd'));
     saveExportSettings(); closeExportModal();
     exportToExcel({ mode: 'range', start, end });
   }
@@ -2430,21 +2486,21 @@ exportModal?.addEventListener('click', (e) => { if (e.target === exportModal) cl
 
 // ---------- EXPORT ENGINE v2 ----------
 async function exportToExcel(options = {}) {
-  if (typeof XLSX === 'undefined') return alert('❌ Excel library not loaded.');
+  if (typeof XLSX === 'undefined') return alert(t('emp.exportModal.errXlsxMissing'));
 
   const mode = options.mode === 'range' ? 'range' : 'month';
   let selectedMonth = '', startDate = '', endDate = '';
   if (mode === 'range') {
     startDate = options.start || ''; endDate = options.end || '';
-    if (!startDate || !endDate) return alert('⚠️ Please select both start and end dates.');
+    if (!startDate || !endDate) return alert(t('emp.exportModal.errSelectBothDates'));
   } else {
     selectedMonth = options.month || monthPicker?.value || '';
-    if (!selectedMonth) return alert('⚠️ Please select a month to export.');
+    if (!selectedMonth) return alert(t('emp.exportModal.errSelectMonth'));
   }
 
   const opts = getExportOptions();
-  const originalText = exportBtn?.textContent || 'Export Excel';
-  if (exportBtn) { exportBtn.textContent = '⏳ Preparing…'; exportBtn.disabled = true; }
+  const originalText = exportBtn?.textContent || t('emp.exportBar.btn');
+  if (exportBtn) { exportBtn.textContent = t('emp.exportModal.statusPreparing'); exportBtn.disabled = true; }
 
   try {
     const timecards = await getTimecardsCached();
@@ -2462,8 +2518,8 @@ async function exportToExcel(options = {}) {
         if (opts.excludeDisabled && empInfo.isDisabled === true) return;
         if (!empData[empId]) {
           empData[empId] = {
-            name: empInfo.englishName || 'Unknown',
-            position: getEmpPositions(empInfo).join(', ') || 'Unknown',
+            name: empInfo.englishName || t('common.unknown'),
+            position: formatRolesDisplay(getEmpPositions(empInfo)) || t('common.unknown'),
             terms: empInfo.terms || 'Full-time',
             totalMinutes: 0,
             days: new Set(),
@@ -2522,8 +2578,8 @@ async function exportToExcel(options = {}) {
       });
     });
 
-    if (Object.keys(empData).length === 0) { alert('⚠️ No records found for the selected export period.'); return; }
-    if (exportBtn) exportBtn.textContent = '📄 Building sheets…';
+    if (Object.keys(empData).length === 0) { alert(t('emp.exportModal.errNoRecords')); return; }
+    if (exportBtn) exportBtn.textContent = t('emp.exportModal.statusBuilding');
 
     const wb = XLSX.utils.book_new();
     const usedSheetNames = new Set();
@@ -2546,37 +2602,62 @@ async function exportToExcel(options = {}) {
     const ptEmps = sortedEmps.filter(e => e.terms === 'Part-time');
 
     // --- Summary sheet(s) ---
-    const summaryHeader = ['Name', 'Position', 'Terms', 'Days Worked', 'Total Hours', 'Avg Hours/Day', ...allAbbrs, 'Off-site'];
+    const summaryHeader = [
+      t('emp.exportModal.colName'),
+      t('emp.exportModal.colPosition'),
+      t('emp.exportModal.colTerms'),
+      t('emp.exportModal.colDaysWorked'),
+      t('emp.exportModal.colTotalHours'),
+      t('emp.exportModal.colAvgHoursDay'),
+      ...allAbbrs,
+      t('emp.exportModal.colOffsite')
+    ];
     const summaryRow = (e) => [
-      e.name, e.position, e.terms, e.days.size,
+      e.name, e.position, translateTerms(e.terms), e.days.size,
       formatExcelTime(e.totalMinutes),
       e.days.size ? formatDuration(Math.round(e.totalMinutes / e.days.size)) : '-',
       ...allAbbrs.map(a => formatExcelTime(e.centers[a]?.minutes || 0)),
       formatExcelTime(e.offsite?.minutes || 0)
     ];
     if (opts.separateTerms) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([summaryHeader, ...ftEmps.map(summaryRow)]), uniqueSheetName('Summary - Full-time'));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([summaryHeader, ...ptEmps.map(summaryRow)]), uniqueSheetName('Summary - Part-time'));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([summaryHeader, ...ftEmps.map(summaryRow)]), uniqueSheetName(t('emp.exportModal.sheetSummaryFT')));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([summaryHeader, ...ptEmps.map(summaryRow)]), uniqueSheetName(t('emp.exportModal.sheetSummaryPT')));
     } else {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([summaryHeader, ...sortedEmps.map(summaryRow)]), uniqueSheetName('Summary'));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([summaryHeader, ...sortedEmps.map(summaryRow)]), uniqueSheetName(t('emp.exportModal.sheetSummary')));
     }
 
     // --- 🆕 PT days-per-center matrix ---
     if (opts.ptDays && ptEmps.length) {
-      const ptHeader = ['Name', 'Position', ...allAbbrs.map(a => `${a} (days)`), 'Total Unique Days', 'Total Hours'];
+      const ptHeader = [
+        t('emp.exportModal.colName'),
+        t('emp.exportModal.colPosition'),
+        ...allAbbrs.map(a => t('emp.exportModal.colCenterDays', { abbr: a })),
+        t('emp.exportModal.colTotalUniqueDays'),
+        t('emp.exportModal.colTotalHours')
+      ];
       const ptRows = ptEmps.map(e => [
         e.name, e.position,
         ...allAbbrs.map(a => e.centers[a]?.days.size || 0),
         e.days.size,
         formatExcelTime(e.totalMinutes)
       ]);
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([ptHeader, ...ptRows]), uniqueSheetName('PT Days per Center'));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([ptHeader, ...ptRows]), uniqueSheetName(t('emp.exportModal.sheetPtDays')));
     }
 
      // --- 📍 OFF-SITE sheet (created only when off-site sessions exist) ---
     const osEmps = sortedEmps.filter(e => (e.offsite?.records || []).length > 0);
     if (osEmps.length) {
-      const osHeader = ['Name', 'Position', 'Terms', 'Date', 'In', 'Out', 'Hours', 'Status', 'Reason'];
+      const osHeader = [
+        t('emp.exportModal.colName'),
+        t('emp.exportModal.colPosition'),
+        t('emp.exportModal.colTerms'),
+        t('emp.exportModal.colDate'),
+        t('emp.exportModal.colIn'),
+        t('emp.exportModal.colOut'),
+        t('emp.exportModal.colHours'),
+        t('emp.exportModal.colStatus'),
+        t('emp.exportModal.colReason')
+      ];
       const osRows = [];
       osEmps.forEach(e => {
         e.offsite.records
@@ -2584,15 +2665,20 @@ async function exportToExcel(options = {}) {
           .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.in).localeCompare(String(b.in)))
           .forEach(r => {
             osRows.push([
-              e.name, e.position, e.terms, r.date, r.in, r.out || '-',
+              e.name, e.position, translateTerms(e.terms), r.date, r.in, r.out || '-',
               formatExcelTime(r.minutes),
               String(r.status || 'approved').toUpperCase(),
               r.reason
             ]);
           });
-        osRows.push([`${e.name} — OFF-SITE TOTAL`, '', '', `${e.offsite.records.length} session(s)`, '', '', formatExcelTime(e.offsite.minutes), '', '']);
+        osRows.push([
+          t('emp.exportModal.offsiteTotalRow', { name: e.name }),
+          '', '',
+          t('emp.exportModal.offsiteSessions', { count: e.offsite.records.length }),
+          '', '', formatExcelTime(e.offsite.minutes), '', ''
+        ]);
       });
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([osHeader, ...osRows]), uniqueSheetName('Off-site'));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([osHeader, ...osRows]), uniqueSheetName(t('emp.exportModal.sheetOffsite')));
     }
 
     // --- Detail sheets (same as before, now optional) ---
@@ -2602,9 +2688,9 @@ async function exportToExcel(options = {}) {
           if (!centerData.records.length) return;
           let maxCycles = 0;
           centerData.records.forEach(rec => { if (rec.cycles.length > maxCycles) maxCycles = rec.cycles.length; });
-          const headers = ['Date'];
-          for (let i = 1; i <= maxCycles; i++) headers.push(`In${i}`, `Out${i}`);
-          headers.push('Overall Total');
+          const headers = [t('emp.exportModal.colDate')];
+          for (let i = 1; i <= maxCycles; i++) headers.push(t('emp.exportModal.colInN', { n: i }), t('emp.exportModal.colOutN', { n: i }));
+          headers.push(t('emp.exportModal.colOverallTotal'));
           const sheetData = [headers];
           centerData.records.forEach(rec => {
             const row = [rec.date];
@@ -2633,10 +2719,10 @@ async function exportToExcel(options = {}) {
 
     XLSX.writeFile(wb, `Kumon_Timeclock_Records_${fileIdentifier}.xlsx`);
     timecardsCache = { data: timecards, fetchedAt: Date.now() };
-    alert(`✅ Export successful! (${wb.SheetNames.length} sheet(s))`);
+    alert(t('emp.exportModal.exportSuccess', { count: wb.SheetNames.length }));
   } catch (err) {
     console.error('Export error:', err);
-    alert('❌ Failed to export. Check console for details.');
+    alert(t('emp.exportModal.exportFailed'));
   } finally {
     if (exportBtn) { exportBtn.textContent = originalText; exportBtn.disabled = false; }
   }
@@ -2805,28 +2891,29 @@ async function exportToExcel(options = {}) {
 
       await update(empRef, { leaveEntitlement: updatedLeave, updatedAt: new Date().toISOString() });
       loadLeaveEntitlement(currentEditingEmpId);
-      alert(`✅ ${leaveType.charAt(0).toUpperCase() + leaveType.slice(1)} leave entitlement updated to ${newEntitledValue} days`);
+      alert(t(leaveType === 'annual' ? 'emp.leave.updatedAnnual' : 'emp.leave.updatedSick', { days: newEntitledValue }));
     } catch (err) {
       console.error('Error saving entitlement:', err);
-      alert('❌ Failed to update entitlement');
+      alert(t('emp.leave.updateFailed'));
     }
   }
 
   function showEditEntitledModal(leaveType) {
     const currentValue = leaveType === 'annual' ? document.getElementById('annualEntitled').textContent : document.getElementById('sickEntitled').textContent;
+    const modalTitle = leaveType === 'annual' ? t('emp.leave.editModalTitleAnnual') : t('emp.leave.editModalTitleSick');
     const modalHtml = `
       <div id="editEntitledModal" class="modal edit-entitled-modal" style="display: flex;">
         <div class="modal-content">
           <span class="close-btn" onclick="closeEditEntitledModal()">&times;</span>
-          <h3 style="color: #4682B4; margin-bottom: 1.5rem;">Edit ${leaveType.charAt(0).toUpperCase() + leaveType.slice(1)} Leave</h3>
+          <h3 style="color: #4682B4; margin-bottom: 1.5rem;">${permEscapeHtml(modalTitle)}</h3>
           <div class="edit-entitled-form">
             <div class="form-group">
-              <label for="newEntitledValue">New Entitlement (Days)</label>
+              <label for="newEntitledValue">${permEscapeHtml(t('emp.leave.lblNewEntitlement'))}</label>
               <input type="number" id="newEntitledValue" min="0" max="365" value="${currentValue}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
             </div>
             <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-              <button class="primary" onclick="confirmEditEntitled('${leaveType}')" style="flex: 1;">💾 Save</button>
-              <button class="secondary" onclick="closeEditEntitledModal()" style="flex: 1;">Cancel</button>
+              <button class="primary" onclick="confirmEditEntitled('${leaveType}')" style="flex: 1;">${permEscapeHtml(t('emp.leave.btnSave'))}</button>
+              <button class="secondary" onclick="closeEditEntitledModal()" style="flex: 1;">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
             </div>
           </div>
         </div>
@@ -2844,7 +2931,7 @@ async function exportToExcel(options = {}) {
 
   window.confirmEditEntitled = function(leaveType) {
     const newValue = document.getElementById('newEntitledValue').value;
-    if (!newValue || newValue < 0) { alert('Please enter a valid number'); return; }
+    if (!newValue || newValue < 0) { alert(t('emp.leave.errValidNumber')); return; }
 
     if (leaveType === 'annual') {
       document.getElementById('annualEntitled').textContent = newValue;
@@ -2891,7 +2978,7 @@ async function exportToExcel(options = {}) {
 async function loadIncompleteTimecards() {
   const tbody = document.getElementById('incompleteTableBody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="8" class="empty-state">⏳ Loading...</td></tr>';
+  tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${permEscapeHtml(t('emp.incomplete.loadingShort'))}</td></tr>`;
 
   try {
     const [timecardsSnap, verificationsSnap] = await Promise.all([
@@ -2962,7 +3049,7 @@ async function loadIncompleteTimecards() {
 
     tbody.innerHTML = '';
     if (allRecords.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">✅ No incomplete timecards or pending verifications!</td></tr>';
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${permEscapeHtml(t('emp.incomplete.empty'))}</td></tr>`;
       return;
     }
 
@@ -2974,10 +3061,10 @@ async function loadIncompleteTimecards() {
       tr.dataset.center = rec.center;
       tr.dataset.time = rec.time || rec.inTime;
 
-      const name = rec.name || rec.empName || 'Unknown';
+      const name = rec.name || rec.empName || t('common.unknown');
       const chineseName = rec.chineseName || '';
-      const position = rec.position || '-';
-      const terms = rec.terms || '-';
+      const position = formatRolesDisplay(rec.position) || '-';
+      const terms = rec.terms ? translateTerms(rec.terms) : '-';
       const date = rec.date;
       const center = rec.center || '-';
 
@@ -2990,30 +3077,37 @@ async function loadIncompleteTimecards() {
         const outTime = rec.outTime || rec.proposedOutTime || rec.actualOutTime || '-';
         const isMissingOut = rec.missingType === 'out';
         if (rec.status === 'pending') {
-          statusBadge = '<span class="status-badge" style="background:#fef3c7;color:#92400e;">Pending</span>';
-          timeCell = isMissingOut ? `IN: <strong>${inTime}</strong><br>Proposed OUT: <strong>${outTime}</strong>` : `Proposed IN: <strong>${inTime}</strong><br>OUT: <strong>${outTime}</strong>`;
-          actionCell = `<div class="student-actions"><button class="primary verify-btn" data-id="${rec.id}" data-action="confirm" style="padding:0.4rem 0.8rem;font-size:0.85rem;">✅ Confirm</button><button class="danger verify-btn" data-id="${rec.id}" data-action="deny" style="padding:0.4rem 0.8rem;font-size:0.85rem;">❌ Deny</button></div>`;
+          statusBadge = `<span class="status-badge" style="background:#fef3c7;color:#92400e;">${permEscapeHtml(t('emp.incomplete.statusPending'))}</span>`;
+          timeCell = isMissingOut
+            ? `${permEscapeHtml(t('emp.incomplete.labelIn'))} <strong>${inTime}</strong><br>${permEscapeHtml(t('emp.incomplete.labelProposedOut'))} <strong>${outTime}</strong>`
+            : `${permEscapeHtml(t('emp.incomplete.labelProposedIn'))} <strong>${inTime}</strong><br>${permEscapeHtml(t('emp.incomplete.labelOut'))} <strong>${outTime}</strong>`;
+          actionCell = `<div class="student-actions"><button class="primary verify-btn" data-id="${rec.id}" data-action="confirm" style="padding:0.4rem 0.8rem;font-size:0.85rem;">${permEscapeHtml(t('emp.incomplete.btnConfirm'))}</button><button class="danger verify-btn" data-id="${rec.id}" data-action="deny" style="padding:0.4rem 0.8rem;font-size:0.85rem;">${permEscapeHtml(t('emp.incomplete.btnDeny'))}</button></div>`;
         } else if (rec.status === 'denied') {
-          statusBadge = '<span class="status-badge" style="background:#fee2e2;color:#991b1b;">Denied</span>';
+          statusBadge = `<span class="status-badge" style="background:#fee2e2;color:#991b1b;">${permEscapeHtml(t('emp.incomplete.statusDenied'))}</span>`;
           const inputVal = isMissingOut ? (rec.actualOutTime || '') : (rec.actualInTime || '');
-          timeCell = isMissingOut ? `IN: <strong>${inTime}</strong><br>Manual OUT: <input type="time" class="manual-time-input" value="${inputVal}" style="width:130px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;">` : `Manual IN: <input type="time" class="manual-time-input" value="${inputVal}" style="width:130px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;"><br>OUT: <strong>${outTime}</strong>`;
-          actionCell = `<button class="primary save-manual-btn" data-id="${rec.id}" style="padding:0.4rem 0.8rem;font-size:0.85rem;">💾 Save</button>`;
+          timeCell = isMissingOut
+            ? `${permEscapeHtml(t('emp.incomplete.labelIn'))} <strong>${inTime}</strong><br>${permEscapeHtml(t('emp.incomplete.labelManualOut'))} <input type="time" class="manual-time-input" value="${inputVal}" style="width:130px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;">`
+            : `${permEscapeHtml(t('emp.incomplete.labelManualIn'))} <input type="time" class="manual-time-input" value="${inputVal}" style="width:130px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;"><br>${permEscapeHtml(t('emp.incomplete.labelOut'))} <strong>${outTime}</strong>`;
+          actionCell = `<button class="primary save-manual-btn" data-id="${rec.id}" style="padding:0.4rem 0.8rem;font-size:0.85rem;">${permEscapeHtml(t('emp.incomplete.btnSave'))}</button>`;
         }
       } else {
-        const typeLabel = rec.type === 'IN' ? '<span class="status-badge" style="background:#dbeafe;color:#1e40af;">IN only</span>' : '<span class="status-badge" style="background:#fef3c7;color:#92400e;">OUT only</span>';
-        statusBadge = '<span class="status-badge" style="background:#e2e8f0;color:#475569;">Incomplete</span>';
-        timeCell = `${typeLabel} <small style="color:#666;">missing ${rec.missingType.toUpperCase()}</small><br><strong>${rec.time}</strong>`;
-        actionCell = `<div style="display:flex;gap:0.25rem;flex-wrap:wrap;"><input type="time" class="incomplete-time-input" style="width:130px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;"><button class="primary save-incomplete-btn" style="padding:0.4rem 0.8rem;font-size:0.85rem;">💾 Save</button></div>`;
+        const typeLabel = rec.type === 'IN'
+          ? `<span class="status-badge" style="background:#dbeafe;color:#1e40af;">${permEscapeHtml(t('emp.incomplete.inOnly'))}</span>`
+          : `<span class="status-badge" style="background:#fef3c7;color:#92400e;">${permEscapeHtml(t('emp.incomplete.outOnly'))}</span>`;
+        const missingLabel = rec.missingType === 'in' ? t('emp.incomplete.missingIn') : t('emp.incomplete.missingOut');
+        statusBadge = `<span class="status-badge" style="background:#e2e8f0;color:#475569;">${permEscapeHtml(t('emp.incomplete.statusIncomplete'))}</span>`;
+        timeCell = `${typeLabel} <small style="color:#666;">${permEscapeHtml(missingLabel)}</small><br><strong>${rec.time}</strong>`;
+        actionCell = `<div style="display:flex;gap:0.25rem;flex-wrap:wrap;"><input type="time" class="incomplete-time-input" style="width:130px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;"><button class="primary save-incomplete-btn" style="padding:0.4rem 0.8rem;font-size:0.85rem;">${permEscapeHtml(t('emp.incomplete.btnSave'))}</button></div>`;
       }
 
       tr.innerHTML = `
-        <td data-label="Employee">${name} ${chineseName ? '(' + chineseName + ')' : ''}</td>
-        <td data-label="Position">${position}</td>
-        <td data-label="Terms">${terms}</td>
-        <td data-label="Date">${date}</td>
-        <td data-label="Center">${center}</td>
-        <td data-label="Time">${timeCell}</td>
-        <td data-label="Status">${statusBadge}</td>
+        <td data-label="${permEscapeHtml(t('emp.incomplete.thEmployee'))}">${name} ${chineseName ? '(' + chineseName + ')' : ''}</td>
+        <td data-label="${permEscapeHtml(t('emp.incomplete.thPosition'))}">${position}</td>
+        <td data-label="${permEscapeHtml(t('emp.incomplete.thTerms'))}">${terms}</td>
+        <td data-label="${permEscapeHtml(t('emp.incomplete.thDate'))}">${date}</td>
+        <td data-label="${permEscapeHtml(t('emp.incomplete.thCenter'))}">${center}</td>
+        <td data-label="${permEscapeHtml(t('emp.incomplete.dlTime'))}">${timeCell}</td>
+        <td data-label="${permEscapeHtml(t('emp.incomplete.thStatus'))}">${statusBadge}</td>
         <td data-label="">${actionCell}</td>
       `;
       tbody.appendChild(tr);
@@ -3024,14 +3118,14 @@ async function loadIncompleteTimecards() {
         const tr = btn.closest('tr');
         const input = tr.querySelector('.incomplete-time-input');
         const newTime = input.value.trim();
-        if (!newTime) { alert('⚠️ Please enter the missing time.'); input.focus(); return; }
+        if (!newTime) { alert(t('emp.incomplete.errEnterMissingTime')); input.focus(); return; }
 
         const empId = tr.dataset.empId;
         const date = tr.dataset.date;
         const missingType = tr.dataset.missingType;
         const center = tr.dataset.center;
 
-        btn.disabled = true; btn.textContent = 'Saving...';
+        btn.disabled = true; btn.textContent = t('emp.incomplete.btnSaving');
         try {
           const daySnap = await get(ref(db, `timecards/${date}/${empId}`));
           let currentLogs = daySnap.val()?.logs || [];
@@ -3039,18 +3133,18 @@ async function loadIncompleteTimecards() {
           currentLogs.push({ type: missingType, time: newTime, location: center || 'Manual Fix' });
           currentLogs.sort((a, b) => a.time.localeCompare(b.time));
           await update(ref(db, `timecards/${date}/${empId}`), { logs: currentLogs });
-          btn.textContent = '✅ Saved'; btn.classList.remove('primary'); btn.style.background = '#059669';
+          btn.textContent = t('emp.incomplete.btnSaved'); btn.classList.remove('primary'); btn.style.background = '#059669';
           input.disabled = true;
           setTimeout(() => { tr.style.opacity = '0.4'; tr.style.textDecoration = 'line-through'; }, 500);
           updateIncompleteBadge();
         } catch (err) {
-          console.error(err); alert('❌ Failed to save.'); btn.disabled = false; btn.textContent = 'Save';
+          console.error(err); alert(t('emp.incomplete.errSaveFailed')); btn.disabled = false; btn.textContent = t('emp.incomplete.btnSaveShort');
         }
       });
     });
   } catch (err) {
     console.error('Error loading incomplete timecards:', err);
-    tbody.innerHTML = '<tr><td colspan="8" class="empty-state">❌ Error loading records</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${permEscapeHtml(t('emp.incomplete.loadError'))}</td></tr>`;
   }
 }
 
@@ -3062,7 +3156,7 @@ async function loadIncompleteTimecards() {
       const id = btn.dataset.id;
       const action = btn.dataset.action;
       if (action === 'confirm') {
-        if (!confirm('Confirm this proposed time?')) return;
+        if (!confirm(t('emp.incomplete.confirmProposed'))) return;
         try {
           await update(ref(db, `timecardVerifications/${id}`), { status: 'confirmed', resolvedBy: auth.currentUser.uid, resolvedAt: new Date().toISOString() });
           const vSnap = await get(ref(db, `timecardVerifications/${id}`));
@@ -3075,14 +3169,14 @@ async function loadIncompleteTimecards() {
           await update(ref(db, `timecards/${v.date}/${v.empId}`), { logs });
           loadIncompleteTimecards();
           updateIncompleteBadge();
-        } catch (err) { console.error(err); alert('Failed to confirm.'); }
+        } catch (err) { console.error(err); alert(t('emp.incomplete.errConfirmFailed')); }
       } else if (action === 'deny') {
-        if (!confirm('Deny this proposed time? You will be able to enter the correct time manually.')) return;
+        if (!confirm(t('emp.incomplete.confirmDeny'))) return;
         try {
           await update(ref(db, `timecardVerifications/${id}`), { status: 'denied', resolvedBy: auth.currentUser.uid, resolvedAt: new Date().toISOString() });
           loadIncompleteTimecards();
           updateIncompleteBadge();
-        } catch (err) { console.error(err); alert('Failed to deny.'); }
+        } catch (err) { console.error(err); alert(t('emp.incomplete.errDenyFailed')); }
       }
     }
 
@@ -3091,9 +3185,9 @@ async function loadIncompleteTimecards() {
       const tr = btn.closest('tr');
       const input = tr.querySelector('.manual-time-input');
       const newTime = input.value.trim();
-      if (!newTime) { alert('Please enter the correct time.'); return; }
+      if (!newTime) { alert(t('emp.incomplete.errEnterCorrectTime')); return; }
 
-      btn.disabled = true; btn.textContent = 'Saving...';
+      btn.disabled = true; btn.textContent = t('emp.incomplete.btnSaving');
       try {
         const vSnap = await get(ref(db, `timecardVerifications/${id}`));
         const v = vSnap.val();
@@ -3107,7 +3201,7 @@ async function loadIncompleteTimecards() {
         loadIncompleteTimecards();
         updateIncompleteBadge();
       } catch (err) {
-        console.error(err); alert('Failed to save.'); btn.disabled = false; btn.textContent = 'Save';
+        console.error(err); alert(t('emp.incomplete.errSaveFailed')); btn.disabled = false; btn.textContent = t('emp.incomplete.btnSaveShort');
       }
     }
   });
