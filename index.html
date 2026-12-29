@@ -22,6 +22,7 @@
 <body class="login-page">
 
   <div id="page-loader"><div class="spinner"></div></div>
+  <div id="authToastContainer" class="auth-toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <div class="login-container">
     <div class="login-lang-bar">
@@ -113,8 +114,6 @@
         <button type="button" id="cancelProfileBtn" class="secondary" data-i18n="login.cancel">Cancel</button>
       </form>
     </div>
-
-    <p id="errorMsg" class="error"></p>
 
     <!-- PWA install button (appears automatically on Android/desktop) -->
     <button id="installAppBtn" class="primary hidden" type="button" style="width:100%; margin-top:1rem;" data-i18n="login.installApp">📲 Install App</button>

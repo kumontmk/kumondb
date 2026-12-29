@@ -15,11 +15,17 @@
     <h1 class="page-title" data-i18n="payslip.headerTitle">💵 Pay Slip Generator</h1>
   </header>
 
-  <!-- Access gate -->
-  <div id="accessDenied" class="access-denied">
+  <!-- Loading state while verifying session -->
+  <div id="payslipLoader" class="payslip-loader" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p data-i18n="common.loading">Loading…</p>
+  </div>
+
+  <!-- Access gate (only shown when unauthorized) -->
+  <div id="accessDenied" class="access-denied hidden">
     <div class="access-denied-content">
       <h2 data-i18n="payslip.accessRestrictedTitle">🔐 Access Restricted</h2>
-      <p data-i18n="payslip.checkingAccess">Checking your access…</p>
+      <p id="accessDeniedMsg"></p>
       <a href="centers.html" class="btn-link" data-i18n="payslip.backToCentersBtn">← Back to Centers</a>
     </div>
   </div>

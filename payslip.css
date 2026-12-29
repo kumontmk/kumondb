@@ -137,7 +137,36 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .small { padding: .35rem .7rem; font-size: .8rem; }
 .big { display: block; width: 100%; margin-bottom: .6rem; padding: .75rem; font-size: .95rem; }
 
-/* ---------- Access gate ---------- */
+/* ---------- Loading state & Access gate ---------- */
+.payslip-loader {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: .8rem;
+  min-height: 70vh;
+  padding: 1rem;
+  color: var(--deep);
+  font-size: .95rem;
+  font-weight: 600;
+  animation: loaderFadeIn .18s .12s ease backwards;
+}
+.payslip-loader .spinner {
+  width: 38px;
+  height: 38px;
+  border: 3.5px solid var(--border);
+  border-top-color: var(--steel);
+  border-radius: 50%;
+  animation: spin .75s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes loaderFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .access-denied { display: flex; justify-content: center; align-items: center; min-height: 70vh; padding: 1rem; }
 .access-denied-content {
   background: var(--surface);
@@ -420,7 +449,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* ---------- Print (Ctrl+P on this page) ---------- */
 @media print {
-  header, .controls, .preview-header, .toasts, .access-denied { display: none !important; }
+  header, .controls, .preview-header, .toasts, .access-denied, .payslip-loader { display: none !important; }
   body { background: #fff; }
   .workspace { display: block; padding: 0; }
   .preview-pane { position: static; }

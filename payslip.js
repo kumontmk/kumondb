@@ -8,16 +8,10 @@
 // NEW: multiple named payslip forms per staff member
 // NEW: batch print ALL payslips (A4 / A5), one per page
 // =====================================================
-import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getDatabase, ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-import { firebaseConfig } from './auth.js';
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { auth, db } from './auth.js';
 import { i18nReady, t } from './payslip-i18n.js';
-
-// Bulletproof Firebase initialization (prevents the no-app error)
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
 
 const AUTHORIZED_EMAIL = "kumonchamps@gmail.com";
 const DEFAULT_POSITION = "Teacher Assistant"; // editable default, no longer fixed
@@ -94,35 +88,93 @@ function setSaveStatus(state, text) {
 function markDirty() { setSaveStatus('dirty', t('payslip.statusUnsaved')); }
 
 /* ============ AUTH (same rules as employees.js) ============ */
+let authCheckSeq = 0;
+let authorizedUid = null;
+
+function hideLoader() {
+  $('payslipLoader')?.classList.add('hidden');
+}
 function grantAccess() {
-  $('accessDenied').classList.add('hidden');
-  $('mainContent').classList.remove('hidden');
+  hideLoader();
+  $('accessDenied')?.classList.add('hidden');
+  $('mainContent')?.classList.remove('hidden');
 }
 function showDenied(html) {
-  $('mainContent').classList.add('hidden');
-  $('accessDenied').classList.remove('hidden');
-  $('accessDenied').querySelector('p').innerHTML = html;
+  hideLoader();
+  $('mainContent')?.classList.add('hidden');
+  const el = $('accessDenied');
+  if (el) {
+    el.classList.remove('hidden');
+    const msg = $('accessDeniedMsg') || el.querySelector('p');
+    if (msg) msg.innerHTML = html;
+  }
 }
-async function checkAuthorization(user) {
-  if (!user) { showDenied(t('payslip.noUserSession')); return false; }
-  if ((user.email || '').toLowerCase() === AUTHORIZED_EMAIL) { grantAccess(); return true; }
+function hasManagementRole(rec) {
+  return getEmpPositions(rec)
+    .map(p => p.trim().toLowerCase())
+    .some(p => p === 'manager' || p === 'master admin');
+}
+function getCachedEmployeeIdHint(uid) {
   try {
-    const uSnap = await get(ref(db, `users/${user.uid}`));
-    const pos = getEmpPositions(uSnap.val() || {}).map(p => p.trim().toLowerCase());
-    if (pos.includes('manager') || pos.includes('master admin')) { grantAccess(); return true; }
-    const eSnap = await get(ref(db, 'employees'));
-    const match = Object.values(eSnap.val() || {}).find(e => (e.email || '').toLowerCase() === (user.email || '').toLowerCase());
-    if (match) {
-      const ep = getEmpPositions(match).map(p => p.trim().toLowerCase());
-      if (ep.includes('manager') || ep.includes('master admin')) { grantAccess(); return true; }
+    const raw = localStorage.getItem(`kumonIdentity:${uid}`);
+    const id = raw ? JSON.parse(raw)?.employeeId : '';
+    return typeof id === 'string' && id && !/[/.#$[\]]/.test(id) ? id : '';
+  } catch {
+    return '';
+  }
+}
+async function verifyAuthorization(user) {
+  if (!user || user.isAnonymous) return { ok: false, reason: 'no_user' };
+  const email = (user.email || '').trim().toLowerCase();
+  if (email === AUTHORIZED_EMAIL) return { ok: true };
+  try {
+    const empHintId = getCachedEmployeeIdHint(user.uid) || user.uid;
+    const [uSnap, directEmpSnap] = await Promise.all([
+      get(ref(db, `users/${user.uid}`)),
+      get(ref(db, `employees/${empHintId}`)).catch(() => null)
+    ]);
+    const uData = uSnap.val();
+    if (uData?.isDisabled === true || uData?.isVerified === false) {
+      return { ok: false, reason: 'not_authorized' };
     }
-  } catch (err) { console.error('Auth check error:', err); }
-  showDenied(t('payslip.notAuthorizedHtml', { email: `<strong>${esc(user.email)}</strong>` }));
-  return false;
+    if (hasManagementRole(uData)) return { ok: true };
+
+    const directEmp = directEmpSnap?.val();
+    const directEmail = (directEmp?.email || '').trim().toLowerCase();
+    const directEmailMatches = empHintId === user.uid ? (!directEmail || directEmail === email) : directEmail === email;
+    if (directEmp && directEmp.isDisabled !== true && directEmailMatches && hasManagementRole(directEmp)) {
+      return { ok: true };
+    }
+
+    const eSnap = await get(ref(db, 'employees'));
+    const match = Object.values(eSnap.val() || {}).find(e => (e.email || '').trim().toLowerCase() === email);
+    if (match && match.isDisabled !== true && hasManagementRole(match)) return { ok: true };
+  } catch (err) {
+    console.error('Auth check error:', err);
+  }
+  return { ok: false, reason: 'not_authorized' };
 }
 onAuthStateChanged(auth, async (user) => {
-  await i18nReady.catch(() => {});
-  if (await checkAuthorization(user)) initApp();
+  if (user && !user.isAnonymous && authorizedUid === user.uid) return;
+  const seq = ++authCheckSeq;
+  // Run auth verification and i18n initialization in parallel so access resolves immediately.
+  const [result] = await Promise.all([
+    verifyAuthorization(user),
+    i18nReady.catch(() => {})
+  ]);
+  if (seq !== authCheckSeq) return;
+  if (result.ok) {
+    authorizedUid = user.uid;
+    grantAccess();
+    initApp();
+  } else {
+    authorizedUid = null;
+    showDenied(
+      result.reason === 'no_user'
+        ? t('payslip.noUserSession')
+        : t('payslip.notAuthorizedHtml', { email: `<strong>${esc(user?.email || '')}</strong>` })
+    );
+  }
 });
 $('backToDashboard').addEventListener('click', () => window.location.href = 'centers.html');
 

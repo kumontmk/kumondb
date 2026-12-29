@@ -130,12 +130,14 @@ window.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('reason') === 'inactive') {
     i18nReady.catch(() => {}).then(() => {
-      const errorMsg = document.getElementById('errorMsg');
-      if (errorMsg) {
-        errorMsg.textContent = tr('login.errInactive', 'You have been logged out due to inactivity.');
-        errorMsg.style.color = '#dc3545';
-        errorMsg.style.fontWeight = '500';
-      }
+      showAuthToast(
+        tr('login.errInactive', 'You have been logged out due to inactivity.'),
+        {
+          type: 'warning',
+          title: tr('login.toastSessionExpiredTitle', 'Session Expired'),
+          duration: 6500
+        }
+      );
     });
     window.history.replaceState({}, document.title, window.location.pathname);
   }
@@ -151,7 +153,6 @@ window.addEventListener('DOMContentLoaded', () => {
   const emailForm = document.getElementById('emailAuthForm');
   const submitBtn = document.getElementById('submitBtn');
   const toggleBtn = document.getElementById('authToggleBtn');
-  const errorMsg = document.getElementById('errorMsg');
   const emailInput = document.getElementById('email');
   const passInput = document.getElementById('password');
   const profileForm = document.getElementById('profileForm');
@@ -166,30 +167,44 @@ window.addEventListener('DOMContentLoaded', () => {
 
   forgotPwLink?.addEventListener('click', (e) => {
     e.preventDefault();
+    hideAuthToast();
     document.getElementById('authFormContainer').classList.add('hidden');
     forgotPwForm.classList.remove('hidden');
   });
 
   backToLoginBtn?.addEventListener('click', (e) => {
     e.preventDefault();
+    hideAuthToast();
     forgotPwForm.classList.add('hidden');
     document.getElementById('authFormContainer').classList.remove('hidden');
   });
 
   submitForgotPwBtn?.addEventListener('click', async (e) => {
     e.preventDefault();
+    if (forgotPwForm && !forgotPwForm.reportValidity()) return;
     const email = forgotPwEmail.value.trim();
     if (!email) return;
+    hideAuthToast();
     try {
       submitForgotPwBtn.disabled = true;
       submitForgotPwBtn.textContent = tr('login.sending', 'Sending...');
       await sendPasswordResetEmail(auth, email);
-      alert(tr('login.resetSent', '✅ Password reset link sent to ' + email, { email }));
+      showAuthToast(
+        tr('login.resetSent', '✅ Password reset link sent to ' + email, { email }),
+        {
+          type: 'success',
+          title: tr('login.toastResetSentTitle', 'Reset Link Sent'),
+          duration: 6000
+        }
+      );
       forgotPwForm.classList.add('hidden');
       document.getElementById('authFormContainer').classList.remove('hidden');
       forgotPwEmail.value = '';
     } catch (err) {
-      alert(tr('login.resetError', '❌ Error: ' + err.message, { message: err.message }));
+      showError(
+        tr('login.resetError', '❌ Error: ' + err.message, { message: err.message }),
+        { title: tr('login.toastResetFailedTitle', 'Reset Failed') }
+      );
     } finally {
       submitForgotPwBtn.disabled = false;
       submitForgotPwBtn.textContent = tr('login.sendResetLink', 'Send Reset Link');
@@ -197,18 +212,33 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   googleBtn?.addEventListener('click', async () => {
+    hideAuthToast();
     try {
       setLoading(googleBtn, true, tr('login.connecting', 'Connecting...'));
       await signInWithPopup(auth, provider);
     } catch (error) {
-      showError(error.message);
+      const code = error?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showAuthToast(
+          tr('login.errGoogleCancelled', 'Google sign-in was cancelled.'),
+          {
+            type: 'warning',
+            title: tr('login.toastWarningTitle', 'Notice'),
+            duration: 4000
+          }
+        );
+      } else {
+        showError(error.message, {
+          title: tr('login.toastSignInErrorTitle', 'Sign-in Failed')
+        });
+      }
       setLoading(googleBtn, false, tr('login.continueGoogle', 'Continue with Google'), true);
     }
   });
 
   emailForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    errorMsg.textContent = '';
+    hideAuthToast(true);
     const email = emailInput.value.trim();
     const password = passInput.value;
     try {
@@ -226,12 +256,32 @@ window.addEventListener('DOMContentLoaded', () => {
         return; 
       }
     } catch (error) {
-      let msg = error.message;
-      if (msg.includes('auth/user-not-found') || msg.includes('auth/wrong-password') || msg.includes('auth/invalid-credential')) msg = tr('login.errInvalidCreds', 'Invalid email or password.');
-      else if (msg.includes('auth/email-already-in-use')) msg = tr('login.errEmailInUse', 'Email already registered.');
-      else if (msg.includes('auth/invalid-email')) msg = tr('login.errInvalidEmail', 'Please enter a valid email.');
-      else if (msg.includes('auth/weak-password')) msg = tr('login.errWeakPassword', 'Password must be at least 6 characters.');
-      showError(msg);
+      const code = error?.code || '';
+      let msg = error?.message || '';
+      if (
+        code === 'auth/user-not-found' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/invalid-credential' ||
+        code === 'auth/invalid-login-credentials' ||
+        msg.includes('auth/user-not-found') ||
+        msg.includes('auth/wrong-password') ||
+        msg.includes('auth/invalid-credential')
+      ) {
+        msg = tr('login.errInvalidCreds', 'Invalid email or password.');
+      } else if (code === 'auth/email-already-in-use' || msg.includes('auth/email-already-in-use')) {
+        msg = tr('login.errEmailInUse', 'Email already registered.');
+      } else if (code === 'auth/invalid-email' || msg.includes('auth/invalid-email')) {
+        msg = tr('login.errInvalidEmail', 'Please enter a valid email.');
+      } else if (code === 'auth/weak-password' || msg.includes('auth/weak-password')) {
+        msg = tr('login.errWeakPassword', 'Password must be at least 6 characters.');
+      } else if (code === 'auth/too-many-requests' || msg.includes('auth/too-many-requests')) {
+        msg = tr('login.errTooManyRequests', 'Too many failed attempts. Please wait a moment and try again.');
+      }
+      showError(msg, {
+        title: isLoginMode
+          ? tr('login.toastSignInErrorTitle', 'Sign-in Failed')
+          : tr('login.toastSignUpErrorTitle', 'Sign-up Failed')
+      });
       setLoading(submitBtn, false, isLoginMode ? tr('login.signIn', 'Sign In') : tr('login.signUp', 'Sign Up'), true); 
     }
   });
@@ -239,6 +289,7 @@ window.addEventListener('DOMContentLoaded', () => {
   profileForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!pendingUser) return;
+    hideAuthToast();
     const submitProfileBtn = document.getElementById('submitProfileBtn');
     setLoading(submitProfileBtn, true, tr('login.submitting', 'Submitting...'));
     const nationality = profNatSelect.value === 'Others' ? profNatOther.value.trim() : profNatSelect.value;
@@ -247,7 +298,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const positions = [];
     document.querySelectorAll('#profPositionsGroup input:checked').forEach(cb => positions.push(cb.value));
     if (positions.length === 0) {
-      alert(tr('login.errSelectPosition', 'Please select at least one position.'));
+      showAuthToast(
+        tr('login.errSelectPosition', 'Please select at least one position.'),
+        {
+          type: 'warning',
+          title: tr('login.toastIncompleteProfileTitle', 'Incomplete Profile')
+        }
+      );
       setLoading(submitProfileBtn, false, tr('login.submitProfile', 'Submit for Verification'), true);
       return;
     }
@@ -269,13 +326,22 @@ window.addEventListener('DOMContentLoaded', () => {
       await set(ref(db, `users/${pendingUser.uid}`), userData);
       await signOut(auth);
       pendingUser = null;
-      showError(tr('login.accountCreated', 'Account created successfully! Please wait for admin verification.'));
+      showAuthToast(
+        tr('login.accountCreated', 'Account created successfully! Please wait for admin verification.'),
+        {
+          type: 'success',
+          title: tr('login.toastAccountCreatedTitle', 'Account Created'),
+          duration: 7000
+        }
+      );
       document.getElementById('profileFormContainer').classList.add('hidden');
       document.getElementById('authFormContainer').classList.remove('hidden');
       profileForm.reset();
       setLoading(submitProfileBtn, false, tr('login.submitProfile', 'Submit for Verification'), true);
     } catch (error) {
-      showError(tr('login.errSaveProfile', 'Failed to save profile: ' + error.message, { message: error.message }));
+      showError(tr('login.errSaveProfile', 'Failed to save profile: ' + error.message, { message: error.message }), {
+        title: tr('login.toastErrorTitle', 'Error')
+      });
       setLoading(submitProfileBtn, false, tr('login.submitProfile', 'Submit for Verification'), true);
     }
   });
@@ -288,14 +354,14 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('profileFormContainer').classList.add('hidden');
     document.getElementById('authFormContainer').classList.remove('hidden');
     profileForm?.reset();
-    showError('');
+    hideAuthToast();
   });
 
   toggleBtn?.addEventListener('click', () => {
     isLoginMode = !isLoginMode;
     submitBtn.textContent = isLoginMode ? tr('login.signIn', 'Sign In') : tr('login.signUp', 'Sign Up');
     toggleBtn.textContent = isLoginMode ? tr('login.toggleToSignUp', "Don't have an account? Sign Up") : tr('login.toggleToSignIn', "Already have an account? Sign In");
-    errorMsg.textContent = '';
+    hideAuthToast();
     emailForm?.reset();
   });
 });
@@ -355,7 +421,13 @@ if (user) {
 
     if (userData.isDisabled === true) {
       await i18nReady.catch(() => {});
-      showError(tr('login.errAccountDisabled', '❌ Your account has been disabled by the administrator. Please contact management.'));
+      showError(
+        tr('login.errAccountDisabled', '❌ Your account has been disabled by the administrator. Please contact management.'),
+        {
+          title: tr('login.toastAccountDisabledTitle', 'Account Disabled'),
+          duration: 7500
+        }
+      );
       await signOut(auth);
       if (pageLoader) pageLoader.classList.add('hidden');
       return;
@@ -363,7 +435,14 @@ if (user) {
 
     if (!userData.isVerified) {
       await i18nReady.catch(() => {});
-      showError(tr('login.errPendingVerification', 'Your account is pending admin verification. Please contact kumonchamps@gmail.com.'));
+      showAuthToast(
+        tr('login.errPendingVerification', 'Your account is pending admin verification. Please contact kumonchamps@gmail.com.'),
+        {
+          type: 'warning',
+          title: tr('login.toastPendingVerificationTitle', 'Pending Verification'),
+          duration: 7500
+        }
+      );
       await signOut(auth);
       if (pageLoader) pageLoader.classList.add('hidden');
       return;
@@ -448,9 +527,167 @@ function setLoading(btn, isLoading, text, forceHideLoader = false) {
   }
 }
 
-function showError(msg) {
-  const el = document.getElementById('errorMsg');
-  if (el) el.textContent = msg;
+let activeAuthToast = null;
+
+function getAuthToastContainer() {
+  let container = document.getElementById('authToastContainer');
+  if (!container && document.body) {
+    container = document.createElement('div');
+    container.id = 'authToastContainer';
+    container.className = 'auth-toast-container';
+    container.setAttribute('aria-live', 'polite');
+    container.setAttribute('aria-atomic', 'true');
+    document.body.appendChild(container);
+  }
+  return container;
+}
+
+function getAuthToastIconSvg(type) {
+  if (type === 'success') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+  }
+  if (type === 'warning') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+  }
+  if (type === 'info') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+}
+
+function hideAuthToast(immediate = false) {
+  if (!activeAuthToast) return;
+  const current = activeAuthToast;
+  activeAuthToast = null;
+  current.dismiss(immediate);
+}
+
+function showAuthToast(msg, options = {}) {
+  const cleanMsg = String(msg ?? '').replace(/^\s*(?:❌|✅|⚠️|ℹ️)\s*/u, '').trim();
+  if (!cleanMsg) {
+    hideAuthToast();
+    return;
+  }
+
+  const container = getAuthToastContainer();
+  if (!container) return;
+
+  hideAuthToast(true);
+
+  const type = ['error', 'success', 'warning', 'info'].includes(options.type) ? options.type : 'error';
+  const duration = Number(options.duration) > 0 ? Number(options.duration) : 5500;
+  const defaultTitle =
+    type === 'success'
+      ? tr('login.toastSuccessTitle', 'Success')
+      : type === 'warning' || type === 'info'
+        ? tr('login.toastWarningTitle', 'Notice')
+        : tr('login.toastErrorTitle', 'Error');
+  const title = options.title || defaultTitle;
+
+  const toast = document.createElement('div');
+  toast.className = `auth-toast auth-toast--${type}`;
+  toast.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
+  toast.style.setProperty('--toast-duration', `${duration}ms`);
+
+  const iconEl = document.createElement('div');
+  iconEl.className = 'auth-toast-icon';
+  iconEl.innerHTML = getAuthToastIconSvg(type);
+
+  const contentEl = document.createElement('div');
+  contentEl.className = 'auth-toast-content';
+
+  const titleEl = document.createElement('div');
+  titleEl.className = 'auth-toast-title';
+  titleEl.textContent = title;
+
+  const msgEl = document.createElement('p');
+  msgEl.className = 'auth-toast-message';
+  msgEl.textContent = cleanMsg;
+
+  contentEl.appendChild(titleEl);
+  contentEl.appendChild(msgEl);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'auth-toast-close';
+  closeBtn.setAttribute('aria-label', tr('common.close', 'Close'));
+  closeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+  const progressTrack = document.createElement('div');
+  progressTrack.className = 'auth-toast-progress';
+  const progressBar = document.createElement('div');
+  progressBar.className = 'auth-toast-progress-bar';
+  progressTrack.appendChild(progressBar);
+
+  toast.appendChild(iconEl);
+  toast.appendChild(contentEl);
+  toast.appendChild(closeBtn);
+  toast.appendChild(progressTrack);
+  container.appendChild(toast);
+
+  let timerId = null;
+  let removeTimerId = null;
+  let remaining = duration;
+  let startedAt = Date.now();
+  let isHovered = false;
+  let isFocused = false;
+  let closed = false;
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') dismiss(false);
+  };
+
+  function cleanup() {
+    clearTimeout(timerId);
+    clearTimeout(removeTimerId);
+    document.removeEventListener('keydown', onKeyDown);
+  }
+
+  function dismiss(immediate = false) {
+    if (closed) return;
+    closed = true;
+    cleanup();
+    if (activeAuthToast && activeAuthToast.el === toast) {
+      activeAuthToast = null;
+    }
+    if (immediate) {
+      toast.remove();
+      return;
+    }
+    toast.classList.add('auth-toast--closing');
+    removeTimerId = setTimeout(() => toast.remove(), 220);
+  }
+
+  function pauseTimer() {
+    if (closed || !timerId) return;
+    clearTimeout(timerId);
+    timerId = null;
+    remaining = Math.max(250, remaining - (Date.now() - startedAt));
+  }
+
+  function resumeTimer() {
+    if (closed || isHovered || isFocused || timerId) return;
+    startedAt = Date.now();
+    timerId = setTimeout(() => dismiss(false), remaining);
+  }
+
+  closeBtn.addEventListener('click', () => dismiss(false));
+  toast.addEventListener('mouseenter', () => { isHovered = true; pauseTimer(); });
+  toast.addEventListener('mouseleave', () => { isHovered = false; resumeTimer(); });
+  toast.addEventListener('focusin', () => { isFocused = true; pauseTimer(); });
+  toast.addEventListener('focusout', () => { isFocused = false; resumeTimer(); });
+  document.addEventListener('keydown', onKeyDown);
+
+  activeAuthToast = { el: toast, dismiss };
+  resumeTimer();
+}
+
+function showError(msg, options = {}) {
+  if (!msg) {
+    hideAuthToast();
+    return;
+  }
+  showAuthToast(msg, { type: 'error', ...options });
 }
 
 // ==========================================

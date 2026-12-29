@@ -62,6 +62,21 @@ export default {
     accountCreated: "帳號已成功建立！請靜候管理員審核。",
     errSaveProfile: "儲存個人資料失敗：{{message}}",
     errAccountDisabled: "❌ 您的帳號已被管理員停用，請聯絡管理層。",
-    errPendingVerification: "您的帳號正在等待管理員審核，請聯絡 kumonchamps@gmail.com。"
+    errPendingVerification: "您的帳號正在等待管理員審核，請聯絡 kumonchamps@gmail.com。",
+    errTooManyRequests: "登入失敗次數過多，請稍候再試。",
+    errGoogleCancelled: "已取消 Google 登入。",
+
+    toastSignInErrorTitle: "登入失敗",
+    toastSignUpErrorTitle: "註冊失敗",
+    toastErrorTitle: "錯誤",
+    toastWarningTitle: "提醒",
+    toastSuccessTitle: "成功",
+    toastSessionExpiredTitle: "連線已逾時",
+    toastAccountDisabledTitle: "帳號已停用",
+    toastPendingVerificationTitle: "等待管理員審核",
+    toastAccountCreatedTitle: "帳號已建立",
+    toastResetSentTitle: "重設連結已發送",
+    toastResetFailedTitle: "重設失敗",
+    toastIncompleteProfileTitle: "資料尚未填寫完整"
   }
 };

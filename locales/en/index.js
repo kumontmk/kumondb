@@ -62,6 +62,21 @@ export default {
     accountCreated: "Account created successfully! Please wait for admin verification.",
     errSaveProfile: "Failed to save profile: {{message}}",
     errAccountDisabled: "❌ Your account has been disabled by the administrator. Please contact management.",
-    errPendingVerification: "Your account is pending admin verification. Please contact kumonchamps@gmail.com."
+    errPendingVerification: "Your account is pending admin verification. Please contact kumonchamps@gmail.com.",
+    errTooManyRequests: "Too many failed attempts. Please wait a moment and try again.",
+    errGoogleCancelled: "Google sign-in was cancelled.",
+
+    toastSignInErrorTitle: "Sign-in Failed",
+    toastSignUpErrorTitle: "Sign-up Failed",
+    toastErrorTitle: "Error",
+    toastWarningTitle: "Notice",
+    toastSuccessTitle: "Success",
+    toastSessionExpiredTitle: "Session Expired",
+    toastAccountDisabledTitle: "Account Disabled",
+    toastPendingVerificationTitle: "Pending Verification",
+    toastAccountCreatedTitle: "Account Created",
+    toastResetSentTitle: "Reset Link Sent",
+    toastResetFailedTitle: "Reset Failed",
+    toastIncompleteProfileTitle: "Incomplete Profile"
   }
 };
