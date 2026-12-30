@@ -1,4 +1,4 @@
-import { db, logout, requireAuth } from './auth.js';
+import { db, logout, requireAuth, getCentersMeta } from './auth.js';
 import { ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t } from './employee-schedule-i18n.js';
@@ -391,9 +391,9 @@ function applyPermissionUI() {
 // DATA LOADING
 // ============================================
 async function loadAllCenters() {
-  const snap = await get(ref(db, 'centers'));
-  if (snap.exists()) {
-    allCenters = Object.entries(snap.val()).map(([id, d]) => ({
+  const data = await getCentersMeta();
+  if (data && Object.keys(data).length) {
+    allCenters = Object.entries(data).map(([id, d]) => ({
       id, name: d.name || d.centerName || id
     }));
   }

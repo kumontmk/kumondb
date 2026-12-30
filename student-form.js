@@ -1,4 +1,4 @@
-import { auth, db, logout, syncPendingRequests } from './auth.js';
+import { auth, db, logout, syncPendingRequests, getCentersMeta } from './auth.js';
 import { ref, push, set, get, remove, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t } from './student-form-i18n.js';
@@ -3187,11 +3187,12 @@ async function loadStudentData() {
             transferModal.classList.remove('hidden');
             targetCenterSelect.innerHTML = `<option value="">${t('studentForm.loadingCenters')}</option>`;
             try {
-                const snap = await get(ref(db, 'centers'));
-                if (snap.exists()) {
+                const meta = await getCentersMeta();
+                const keys = Object.keys(meta || {});
+                if (keys.length) {
                     let opts = '';
-                    Object.keys(snap.val()).forEach(k => {
-                        if(k !== centerId) opts += `<option value="${k}">${snap.val()[k].name || k}</option>`;
+                    keys.forEach(k => {
+                        if(k !== centerId) opts += `<option value="${k}">${meta[k].name || k}</option>`;
                     });
                     targetCenterSelect.innerHTML = opts || `<option value="">${t('studentForm.noCenters')}</option>`;
                 }

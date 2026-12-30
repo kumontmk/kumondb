@@ -9,7 +9,7 @@
 // NEW: batch print ALL payslips (A4 / A5), one per page
 // =====================================================
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { ref, get, set, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { auth, db } from './auth.js';
 import { i18nReady, t } from './payslip-i18n.js';
 
@@ -35,6 +35,8 @@ let leaves = {};
 let initialized = false;
 let pendingSavedKey = null;
 let currentKey = null; // key of the saved form currently loaded / last saved
+let currentSavedAt = null; // savedAt timestamp of the loaded version (for conflict detection)
+let isSaving = false;
 
 /* ============ SMALL HELPERS ============ */
 const $ = (id) => document.getElementById(id);
@@ -147,8 +149,12 @@ async function verifyAuthorization(user) {
     }
 
     const eSnap = await get(ref(db, 'employees'));
-    const match = Object.values(eSnap.val() || {}).find(e => (e.email || '').trim().toLowerCase() === email);
-    if (match && match.isDisabled !== true && hasManagementRole(match)) return { ok: true };
+    const allEmps = eSnap.val() || {};
+    const match = Object.values(allEmps).find(e => (e.email || '').trim().toLowerCase() === email);
+    if (match && match.isDisabled !== true && hasManagementRole(match)) {
+      employees = allEmps;
+      return { ok: true };
+    }
   } catch (err) {
     console.error('Auth check error:', err);
   }
@@ -599,6 +605,7 @@ function hasContent() {
 function resetForm() {
   $('empSelect').value = '';
   currentKey = null;
+  currentSavedAt = null;
   $('slipName').value = '';
   defaultMonth(); // also resets pay period to full month + name placeholder + batch label
   ['employerName', 'employerContact', 'employerAddress', 'workerName', 'ssfNo', 'taxpayerNo']
@@ -613,6 +620,7 @@ function resetForm() {
 //  - Save        → updates the loaded / last-saved form, or creates a new one
 //  - Save as New → always stores an extra named copy (auto-numbers on name clash)
 async function savePayslip(asNew = false) {
+  if (isSaving) return;
   const month = val('payMonth');
   if (!month) { toast(t('payslip.toastSelectMonthFirst'), 'warn'); $('payMonth').focus(); return; }
   if (!validatePeriod()) { toast(t('payslip.toastInvalidPeriod'), 'warn'); $('periodFrom').focus(); return; }
@@ -652,21 +660,52 @@ async function savePayslip(asNew = false) {
   rememberWage();
   const btn = $('savePayslipBtn');
   const btn2 = $('saveAsNewBtn');
+  isSaving = true;
   btn.disabled = true; if (btn2) btn2.disabled = true;
   pendingSavedKey = key;
+  const newSavedAt = new Date().toISOString();
+  const payload = {
+    empId: $('empSelect').value || '', month, name, data: state,
+    savedBy: auth.currentUser?.email || '', savedAt: newSavedAt
+  };
   try {
-    await set(ref(db, `payslips/${key}`), {
-      empId: $('empSelect').value || '', month, name, data: state,
-      savedBy: auth.currentUser?.email || '', savedAt: new Date().toISOString()
-    });
+    if (updating && currentSavedAt) {
+      // Optimistic concurrency guard: abort atomically if another user/tab modified this slip since load.
+      const expectedSavedAt = currentSavedAt;
+      let conflictRecord = null;
+      const tx = await runTransaction(ref(db, `payslips/${key}`), (latest) => {
+        if (latest && latest.savedAt && latest.savedAt !== expectedSavedAt) {
+          conflictRecord = latest;
+          return; // abort without overwriting
+        }
+        return payload;
+      });
+      if (!tx.committed) {
+        const otherWho = conflictRecord?.savedBy || t('common.unknown');
+        const otherTime = conflictRecord?.savedAt
+          ? new Date(conflictRecord.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : '';
+        if (!confirm(t('payslip.confirmConflictOverwrite', { name, who: otherWho, time: otherTime }))) {
+          pendingSavedKey = null;
+          return;
+        }
+        await set(ref(db, `payslips/${key}`), payload);
+      }
+    } else {
+      await set(ref(db, `payslips/${key}`), payload);
+    }
     currentKey = key;
+    currentSavedAt = newSavedAt;
     setSaveStatus('saved', t('payslip.statusSaved', { name, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }));
     toast(updating ? t('payslip.toastUpdated', { name }) : (asNew ? t('payslip.toastSavedAsNew', { name }) : t('payslip.toastSaved')), 'success');
   } catch (err) {
     console.error(err);
     pendingSavedKey = null;
     toast(t('payslip.toastSaveFailed', { message: err.message }), 'danger');
-  } finally { btn.disabled = false; if (btn2) btn2.disabled = false; }
+  } finally {
+    isSaving = false;
+    btn.disabled = false; if (btn2) btn2.disabled = false;
+  }
 }
 function rememberWage() {
   const basic = $('remRows').querySelector('.row-line.basic .r-amount');
@@ -711,6 +750,7 @@ function loadSaved() {
   $('empSelect').value = rec.empId || '';
   applyStateToForm(rec.data || {}, rec.month);
   currentKey = key;
+  currentSavedAt = rec.savedAt || null;
   $('slipName').value = rec.name || '';
   updateSlipNamePlaceholder();
   setSaveStatus('saved', t('payslip.statusLoaded', { name: rec.name || defaultSlipName(rec.month) }));
@@ -724,7 +764,7 @@ async function deleteSaved() {
   if (!confirm(t('payslip.confirmDeleteSaved', { label }))) return;
   try {
     await remove(ref(db, `payslips/${key}`));
-    if (currentKey === key) currentKey = null;
+    if (currentKey === key) { currentKey = null; currentSavedAt = null; }
     toast(t('payslip.toastDeleted'), 'danger', {
       label: t('payslip.undoBtn'),
       fn: async () => {
@@ -863,15 +903,20 @@ function initApp() {
   setSaveStatus('idle', t('payslip.statusNotSaved'));
   injectLeaveHints();
 
-  // Live data
-  onValue(ref(db, 'employees'), (snap) => {
-    employees = snap.val() || {};
+  const renderEmployeeSelect = () => {
     const sel = $('empSelect'); const prev = sel.value;
     const entries = Object.entries(employees)
       .sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
     sel.innerHTML = `<option value="">${esc(t('payslip.manualEntry'))}</option>` +
       entries.map(([id, e]) => `<option value="${esc(id)}">${esc(e.englishName || id)}</option>`).join('');
     if (prev && employees[prev]) sel.value = prev;
+  };
+  if (Object.keys(employees).length) renderEmployeeSelect();
+
+  // Live data
+  onValue(ref(db, 'employees'), (snap) => {
+    employees = snap.val() || {};
+    renderEmployeeSelect();
     syncLeaveRows();
     renderSavedSelect(); // refresh employee group labels once names arrive
   }, (err) => console.error('employees listener:', err));

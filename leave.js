@@ -2,7 +2,7 @@
 // leave.js — Leave Module (Application + Overview + Entitlements
 //            + Weekly Reports + Cancel Requests + Extra Credits)
 // ============================================================
-import { db, logout } from './auth.js';
+import { db, logout, getCentersMeta } from './auth.js';
 import { ref, get, update, onValue, push, runTransaction, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t, applyI18n, currentLanguage } from './leave-i18n.js';
@@ -307,9 +307,8 @@ function refreshAll() {
 // ============ SCHEDULE + CALENDAR DATA ============
 async function loadCenterIds() {
   try {
-    const cSnap = await get(ref(db, 'centers'));
-    const data = cSnap.val() || {};
-    allCenters = Object.entries(data).map(([id, d]) => ({ id, name: d.name || id }));
+    const data = await getCentersMeta();
+    allCenters = Object.entries(data || {}).map(([id, d]) => ({ id, name: d.name || id }));
     allCenterIds = allCenters.map(c => c.id);
     ['t11', 'ao', 'am'].forEach(id => { if (!allCenterIds.includes(id)) { allCenterIds.push(id); allCenters.push({ id, name: id.toUpperCase() }); } });
   } catch (e) { console.warn('loadCenterIds', e); }

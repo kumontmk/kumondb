@@ -1,4 +1,4 @@
-import { auth, requireAuth, logout, db } from './auth.js';
+import { auth, requireAuth, logout, db, getCenterName } from './auth.js';
 import { ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { i18nReady, t } from './bulletin-i18n.js';
 
@@ -64,10 +64,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function loadCenterDetails() {
-    const snap = await get(ref(db, `centers/${centerId}`));
-    if (snap.exists()) {
-        const data = snap.val();
-        centerName = data.name || data.centerName || "Center";
+    const name = await getCenterName(centerId);
+    if (name) {
+        centerName = name;
         const key = getScheduleKey(centerName);
         centerNameCn = centerChineseNames[key] || "公文式教育中心";
         

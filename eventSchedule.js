@@ -1,6 +1,6 @@
 // eventSchedule.js v5.4 — ★ staff drag-to-reorder (⠿ handle, saved per event) on top of v5.3
 // (legend dropdown + staff-brief text export + UX polish; ALL existing IDs & behaviors unchanged)
-import { db } from './auth.js';
+import { db, getCentersMeta } from './auth.js';
 import { ref, get, set, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t, currentLanguage } from './eventSchedule-i18n.js';
@@ -116,7 +116,7 @@ function initApp() {
     renderAll();
   });
   onValue(ref(db, 'eventPartTimers'), (snap) => { state.partTimers = snap.val() || {}; });
-  get(ref(db, 'centers')).then(s => { state.centersCache = s.val() || {}; populateCenterSelect(); }).catch(() => {});
+  getCentersMeta().then(meta => { state.centersCache = meta || {}; populateCenterSelect(); renderPrintHead(); }).catch(() => {});
 
   $('eventSelect')?.addEventListener('change', e => { state.currentEventId = e.target.value || null; state.boothHighlight = null; state.highlight = null; renderAll(); });
   $('newEventBtn')?.addEventListener('click', () => openEventModal(null));

@@ -37,7 +37,7 @@ function nextGrade(grade) {
 // 3. A student with no valid year stamp is stamped, never bumped —
 //    the grade on file is assumed correct.
 // 4. Runs at most once per day per center.
-export async function runSafeGradeRollover(db, centerId) {
+export async function runSafeGradeRollover(db, centerId, preloadedStudents = null) {
     const result = { bumped: 0, stamped: 0 };
     if (!db || !centerId) return result;
 
@@ -53,8 +53,15 @@ export async function runSafeGradeRollover(db, centerId) {
 
     try {
         const studentsRef = ref(db, `centers/${centerId}/students`);
-        const snap = await get(studentsRef);
-        if (!snap.exists()) {
+        let studentsObj = preloadedStudents;
+        if (!studentsObj || typeof studentsObj !== 'object') {
+            const snap = await get(studentsRef);
+            if (!snap.exists()) {
+                try { localStorage.setItem(guardKey, todayKey); } catch (_) {}
+                return result;
+            }
+            studentsObj = snap.val() || {};
+        } else if (Object.keys(studentsObj).length === 0) {
             try { localStorage.setItem(guardKey, todayKey); } catch (_) {}
             return result;
         }
@@ -62,9 +69,8 @@ export async function runSafeGradeRollover(db, centerId) {
         const updates = {};
         const nowIso = new Date().toISOString();
 
-        snap.forEach(child => {
-            const s = child.val() || {};
-            const id = child.key;
+        Object.entries(studentsObj).forEach(([id, rawStudent]) => {
+            const s = rawStudent || {};
             const stamp = Number(s.lastGradeUpdateYear);
             const hasStamp = Number.isFinite(stamp) && stamp > 0;
             const created = s.createdAt ? new Date(s.createdAt) : null;
@@ -74,6 +80,7 @@ export async function runSafeGradeRollover(db, centerId) {
             if (createdThisYear) {
                 if (!hasStamp || stamp !== academicYear) {
                     updates[`${id}/lastGradeUpdateYear`] = academicYear;
+                    s.lastGradeUpdateYear = academicYear;
                     result.stamped++;
                 }
                 return;
@@ -82,6 +89,7 @@ export async function runSafeGradeRollover(db, centerId) {
             // No trustworthy stamp → assume the grade is correct, stamp only.
             if (!hasStamp) {
                 updates[`${id}/lastGradeUpdateYear`] = academicYear;
+                s.lastGradeUpdateYear = academicYear;
                 result.stamped++;
                 return;
             }
@@ -91,10 +99,13 @@ export async function runSafeGradeRollover(db, centerId) {
                 const upgraded = nextGrade(s.grade);
                 if (upgraded !== s.grade) {
                     updates[`${id}/grade`] = upgraded;
+                    s.grade = upgraded;
                     result.bumped++;
                 }
                 updates[`${id}/lastGradeUpdateYear`] = academicYear;
                 updates[`${id}/updatedAt`] = nowIso;
+                s.lastGradeUpdateYear = academicYear;
+                s.updatedAt = nowIso;
             }
         });
 

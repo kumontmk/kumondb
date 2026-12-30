@@ -1,5 +1,5 @@
 // centers.js
-import { db, logout } from './auth.js';
+import { db, logout, getCentersMeta } from './auth.js';
 import {
   ref,
   get,
@@ -402,20 +402,18 @@ function renderCentersError() {
 function subscribeCenters() {
   if (centersSubscribed) return;
   centersSubscribed = true;
-  onValue(
-    ref(db, 'centers'),
-    (snapshot) => {
-      centersState.snapshot = snapshot.val() || {};
+  getCentersMeta()
+    .then((meta) => {
+      centersState.snapshot = meta || {};
       settleCentersSnapshot();
       if (pageRevealed) renderCentersGrid();
-    },
-    (error) => {
+    })
+    .catch((error) => {
       console.error('Error loading centers:', error);
       centersLoadError = true;
       settleCentersSnapshot();
       if (pageRevealed) renderCentersError();
-    }
-  );
+    });
 }
 
 /* =========================================

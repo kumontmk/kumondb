@@ -1,7 +1,7 @@
 // ============================================================
 // 🎛️ ADMIN AUDIO PORTAL MANAGER — Bulk Sync, Missing Emails & Library
 // ============================================================
-import { auth, db } from './auth.js';
+import { auth, db, getCentersMeta } from './auth.js';
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
@@ -120,15 +120,12 @@ async function pingSynology() {
 }
 
 async function loadAccessibleCenters(accessInfo) {
-  const cSnap = await get(ref(db, 'centers'));
+  const all = await getCentersMeta();
   accessibleCenters = [];
-  if (cSnap.exists()) {
-    const all = cSnap.val() || {};
-    for (const [id, data] of Object.entries(all)) {
-      if (!data) continue;
-      if (accessInfo.allowedCenters && !accessInfo.allowedCenters.has(id)) continue;
-      accessibleCenters.push({ id, name: data.name || id });
-    }
+  for (const [id, data] of Object.entries(all || {})) {
+    if (!data) continue;
+    if (accessInfo.allowedCenters && !accessInfo.allowedCenters.has(id)) continue;
+    accessibleCenters.push({ id, name: data.name || id });
   }
   accessibleCenters.sort((a, b) => a.name.localeCompare(b.name));
 

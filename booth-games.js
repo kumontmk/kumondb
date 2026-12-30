@@ -3,7 +3,7 @@
 // Dashboard · Registrations · Builder · Share/QR · Check-in
 // Seat-count integrity · School field · Multi-day events
 // ============================================================
-import { auth, db } from './auth.js';
+import { auth, db, getCentersMeta } from './auth.js';
 import { ref, get, update, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
@@ -1345,8 +1345,8 @@ async function openBdtModal(rid) {
   sel.innerHTML = `<option value="">${escapeHtml(t('boothGames.drawer.bdtModal.loadingCenters'))}</option>`;
   try {
     if (!bdtCentersCache) {
-      const snap = await get(ref(db, 'centers'));
-      bdtCentersCache = Object.entries(snap.val() || {}).map(([id, c]) => ({ id, name:c?.name || id })).sort((a, b) => a.name.localeCompare(b.name));
+      const meta = await getCentersMeta();
+      bdtCentersCache = Object.entries(meta || {}).map(([id, c]) => ({ id, name: c?.name || id })).sort((a, b) => a.name.localeCompare(b.name));
     }
     sel.innerHTML = bdtCentersCache.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
     const pref = sessionStorage.getItem('selectedCenter') || '';

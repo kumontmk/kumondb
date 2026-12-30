@@ -1,5 +1,5 @@
 // calendar.js
-import { auth, requireAuth, logout, db } from './auth.js';
+import { auth, requireAuth, logout, db, getCentersMeta, getCenterName } from './auth.js';
 import {
   ref,
   get,
@@ -156,8 +156,9 @@ async function initializeCalendarAccess(user) {
   canEditHolidays = isKumonChamps || hasAdminPosition || hasManagerPosition;
   if (!canEditHolidays) return;
 
-  const centersSnap = await get(ref(db, 'centers'));
-  const allCenters = centersSnap.exists() ? centersSnap.val() : {};
+  const allCenters = await getCentersMeta({
+    fields: ['name', 'centerName', 'isDisabled', 'disabled', 'active', 'isActive', 'inactive', 'isInactive', 'status']
+  });
 
   const activeCenters = Object.entries(allCenters)
     .filter(([centerId, centerData]) => isCenterActive(centerData))
@@ -369,10 +370,9 @@ function setupCenterSelect() {
 }
 
 async function loadCenterDetails() {
-  const snap = await get(ref(db, `centers/${currentCenterId}`));
-  if (snap.exists()) {
-    const data = snap.val();
-    centerName = data.name || data.centerName || "Center";
+  const name = await getCenterName(currentCenterId);
+  if (name) {
+    centerName = name;
     const titleEl = document.getElementById('calendar-center-name');
     if (titleEl) {
       titleEl.textContent = t('calendar.centerCalendarTitle', { center: centerName });

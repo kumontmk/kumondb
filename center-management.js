@@ -1,4 +1,4 @@
-import { db, requireAuth } from './auth.js';
+import { db, requireAuth, getCentersMeta } from './auth.js';
 import { ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { i18nReady, t } from './center-management-i18n.js';
@@ -142,12 +142,14 @@ function initApp() {
     loadCenters();
 }
 
-function loadCenters() {
-    onValue(ref(db, 'centers'), (snapshot) => {
-        centers = snapshot.val() || {};
-        migrateCenterCoordinates(); 
+async function loadCenters() {
+    try {
+        centers = await getCentersMeta({ extended: true });
+        migrateCenterCoordinates();
         renderCenters();
-    });
+    } catch (err) {
+        console.error('Failed to load centers:', err);
+    }
 }
 
 function migrateCenterCoordinates() {
@@ -161,6 +163,8 @@ function migrateCenterCoordinates() {
     Object.entries(centers).forEach(([id, data]) => {
         if ((!data.lat || !data.lng) && knownCoords[data.name]) {
             console.log(`📍 Auto-migrating coordinates for ${data.name}`);
+            data.lat = knownCoords[data.name].lat;
+            data.lng = knownCoords[data.name].lng;
             update(ref(db, `centers/${id}`), {
                 lat: knownCoords[data.name].lat,
                 lng: knownCoords[data.name].lng
@@ -282,6 +286,7 @@ async function saveCenter(e) {
             alert(t('cm.alertAdded'));
         }
         closeModal();
+        await loadCenters();
     } catch (err) {
         console.error('Save error:', err);
         alert(t('cm.alertSaveFailed', { message: err.message }));
@@ -293,6 +298,7 @@ async function toggleCenterStatus(id, disable) {
 
     try {
         await update(ref(db, `centers/${id}`), { isDisabled: disable, updatedAt: new Date().toISOString() });
+        await loadCenters();
         alert(disable ? t('cm.alertDisabled') : t('cm.alertEnabled'));
     } catch (err) {
         alert(t('cm.alertStatusFailed'));

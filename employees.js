@@ -1,4 +1,4 @@
-import { db, logout, requireAuth, firebaseConfig } from './auth.js';
+import { db, logout, requireAuth, firebaseConfig, getCentersMeta } from './auth.js';
 import { ref, set, get, update, onValue, push, query, orderByKey, startAt, endAt } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -1370,9 +1370,8 @@ window.addEventListener('beforeunload', (e) => {
     const centerPermsContainer = document.getElementById('centerPermissions');
     if (!centerPermsContainer) return;
     try {
-      const centersSnap = await get(ref(db, 'centers'));
-      if (centersSnap.exists()) {
-        const centers = centersSnap.val();
+      const centers = await getCentersMeta();
+      if (centers && Object.keys(centers).length) {
         availableCenters = Object.entries(centers).map(([id, data]) => ({ id, name: data.name || id }));
         centerPermsContainer.innerHTML = '';
         Object.entries(centers).forEach(([centerId, centerData]) => {

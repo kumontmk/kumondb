@@ -1,4 +1,15 @@
-const CACHE_NAME = 'kumon-db-cache-32.9.6';
+const CACHE_NAME = 'kumon-db-cache-32.9.7';
+const IMMUTABLE_CDN_CACHE = 'kumon-db-cdn-v1';
+
+function isPinnedImmutableCdnUrl(url) {
+  if (url.origin === 'https://www.gstatic.com') {
+    return /^\/firebasejs\/\d+\.\d+\.\d+\//.test(url.pathname);
+  }
+  if (url.origin === 'https://cdn.jsdelivr.net') {
+    return /^\/npm\/[^/]+@\d+\.\d+\.\d+/.test(url.pathname);
+  }
+  return false;
+}
 const APP_SHELL = [
   'index.html',
   'style.css',
@@ -41,9 +52,10 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const keep = new Set([CACHE_NAME, IMMUTABLE_CDN_CACHE]);
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => !keep.has(key)).map((key) => caches.delete(key)))
     )
   );
   self.clients.claim();
@@ -53,12 +65,32 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+
+  // Cache-first ONLY for pinned, versioned, CORS-verified immutable CDN modules (Firebase SDK, i18next).
+  // Never caches auth, database, or non-CORS requests.
+  if (url.origin !== self.location.origin) {
+    if (request.mode === 'cors' && isPinnedImmutableCdnUrl(url)) {
+      event.respondWith(
+        caches.open(IMMUTABLE_CDN_CACHE).then((cache) =>
+          cache.match(request).then((cached) => {
+            if (cached) return cached;
+            return fetch(request).then((response) => {
+              if (response && response.status === 200 && response.type === 'cors') {
+                cache.put(request, response.clone());
+              }
+              return response;
+            });
+          })
+        )
+      );
+    }
+    return;
+  }
+
   if (url.pathname.startsWith('/__/') || url.pathname.includes('identitytoolkit')) return;
 
-  if (request.mode === 'navigate') {
-    // Network-first for code & manifests so updates apply immediately without stale copies
-  if (/\.(js|css|webmanifest|html)$/i.test(url.pathname)) {
+  // Network-first for app HTML, JS, CSS & manifests so updates apply immediately and code never clashes with DB state.
+  if (request.mode === 'navigate' || /\.(js|css|webmanifest|html)$/i.test(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -68,35 +100,15 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || new Response('', { status: 503, statusText: 'Offline' })))
-    );
-    return;
-  }
-
-  event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('index.html')))
-    );
-    return;
-  }
-
-  // Network-first for code & manifests so updates apply immediately without stale copies
-  if (/\.(js|css|webmanifest|html)$/i.test(url.pathname)) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || new Response('', { status: 503, statusText: 'Offline' })))
+        .catch(() =>
+          caches.match(request).then((cached) => {
+            if (cached) return cached;
+            if (request.mode === 'navigate') {
+              return caches.match('index.html').then((fallback) => fallback || new Response('', { status: 503, statusText: 'Offline' }));
+            }
+            return new Response('', { status: 503, statusText: 'Offline' });
+          })
+        )
     );
     return;
   }

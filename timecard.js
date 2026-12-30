@@ -1,5 +1,5 @@
 // timecard.js
-import { db, logout, requireAuth } from './auth.js';
+import { db, logout, requireAuth, getCentersMeta } from './auth.js';
 import { ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -648,9 +648,11 @@ function onDomReady(fn) {
 onDomReady(initTimecard);
 
 function loadFirebaseCenters() {
-  onValue(ref(db, 'centers'), (snapshot) => {
-    firebaseCenters = snapshot.val() || {};
-  });
+  getCentersMeta({ extended: true })
+    .then((meta) => {
+      firebaseCenters = meta || {};
+    })
+    .catch((err) => console.warn('Failed to load centers metadata:', err));
 }
 
 function loadEmployees() {

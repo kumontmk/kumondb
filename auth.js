@@ -482,14 +482,132 @@ if (user) {
   }
 });
 
+const CENTER_META_BASIC_FIELDS = ['name', 'centerName', 'isDisabled'];
+const CENTER_META_EXTENDED_FIELDS = [
+  'id', 'name', 'centerName', 'isDisabled',
+  'address', 'lat', 'lng', 'phone', 'hours', 'nfcUid', 'createdAt', 'updatedAt'
+];
+const _inFlightCentersMeta = new Map();
+
+async function getAuthIdTokenSafe() {
+  try {
+    if (!auth.currentUser && typeof auth.authStateReady === 'function') {
+      await auth.authStateReady();
+    }
+    if (auth.currentUser) {
+      return await auth.currentUser.getIdToken();
+    }
+  } catch (_) { /* fall through */ }
+  return '';
+}
+
+export async function getCenterIdsShallow() {
+  const token = await getAuthIdTokenSafe();
+  const baseUrl = String(firebaseConfig.databaseURL || '').replace(/\/+$/, '');
+  const url = `${baseUrl}/centers.json?shallow=true${token ? `&auth=${encodeURIComponent(token)}` : ''}`;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller?.signal
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data === null || typeof data !== 'object') return [];
+    return Object.keys(data);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function getCenterName(centerId) {
+  if (!centerId) return '';
+  const [nameSnap, altSnap] = await Promise.all([
+    get(ref(db, `centers/${centerId}/name`)),
+    get(ref(db, `centers/${centerId}/centerName`))
+  ]);
+  const name = nameSnap.val();
+  if (name) return String(name);
+  const alt = altSnap.val();
+  return alt ? String(alt) : '';
+}
+
+export async function getCentersMeta({ extended = false, fields = null } = {}) {
+  const fieldList = Array.isArray(fields) && fields.length
+    ? [...new Set(fields)]
+    : (extended ? CENTER_META_EXTENDED_FIELDS : CENTER_META_BASIC_FIELDS);
+  const key = fieldList.slice().sort().join(',');
+
+  // Coalesce concurrent in-flight requests only (always returns live server data).
+  if (_inFlightCentersMeta.has(key)) {
+    return _inFlightCentersMeta.get(key);
+  }
+
+  const task = (async () => {
+    try {
+      const ids = await getCenterIdsShallow();
+      if (!ids.length) return {};
+      const entries = await Promise.all(ids.map(async (id) => {
+        const snaps = await Promise.all(
+          fieldList.map((field) => get(ref(db, `centers/${id}/${field}`)).catch(() => null))
+        );
+        const meta = {};
+        fieldList.forEach((field, idx) => {
+          const val = snaps[idx]?.val();
+          if (val !== null && val !== undefined) meta[field] = val;
+        });
+        return [id, meta];
+      }));
+      return Object.fromEntries(entries);
+    } catch (err) {
+      console.warn('Lightweight centers metadata read failed, falling back to full read:', err);
+      const snap = await get(ref(db, 'centers'));
+      const raw = snap.exists() ? (snap.val() || {}) : {};
+      const result = {};
+      for (const [id, data] of Object.entries(raw)) {
+        if (!data || typeof data !== 'object') continue;
+        const meta = {};
+        fieldList.forEach((field) => {
+          if (data[field] !== null && data[field] !== undefined) meta[field] = data[field];
+        });
+        result[id] = meta;
+      }
+      return result;
+    }
+  })().finally(() => {
+    _inFlightCentersMeta.delete(key);
+  });
+
+  _inFlightCentersMeta.set(key, task);
+  return task;
+}
+
 async function initializeCenters() {
-  const centersRef = ref(db, 'centers');
-  const snapshot = await get(centersRef);
-  if (!snapshot.exists()) {
-    await set(centersRef, {
+  try {
+    if (sessionStorage.getItem('kumonCentersInitialized') === '1') return;
+  } catch (_) { /* ignore storage errors */ }
+
+  try {
+    // Lightweight single-leaf probe avoids downloading all centers/students/attendance on every page load.
+    const probe = await get(ref(db, 'centers/kumon-taipa-mei-keng/name'));
+    if (probe.exists()) {
+      try { sessionStorage.setItem('kumonCentersInitialized', '1'); } catch (_) {}
+      return;
+    }
+    const ids = await getCenterIdsShallow();
+    if (ids.length > 0) {
+      try { sessionStorage.setItem('kumonCentersInitialized', '1'); } catch (_) {}
+      return;
+    }
+    await set(ref(db, 'centers'), {
       'kumon-taipa-mei-keng': { id: 'kumon-taipa-mei-keng', name: 'Kumon Taipa Mei Keng', createdAt: new Date().toISOString() },
       'kumon-taipa-pac-tat': { id: 'kumon-taipa-pac-tat', name: 'Kumon Taipa Pac Tat', createdAt: new Date().toISOString() }
     });
+    try { sessionStorage.setItem('kumonCentersInitialized', '1'); } catch (_) {}
+  } catch (err) {
+    console.warn('initializeCenters check skipped:', err);
   }
 }
 
@@ -694,11 +812,15 @@ function showError(msg, options = {}) {
 // 🔄 BACKGROUND MULTI-PATH SYNC FOR PENDING REQUESTS
 // + AUTO DROP FROM PAUSE (3 full months after the pause month)
 // ==========================================
-export async function syncPendingRequests(centerId) {
+export async function syncPendingRequests(centerId, preloadedStudents = null) {
 if (!centerId) return;
 try {
-const snap = await get(ref(db, `centers/${centerId}/students`));
-if (!snap.exists()) return;
+let studentsObj = preloadedStudents;
+if (!studentsObj || typeof studentsObj !== 'object') {
+  const snap = await get(ref(db, `centers/${centerId}/students`));
+  if (!snap.exists()) return;
+  studentsObj = snap.val() || {};
+}
 const multiPathUpdates = {};
 const now = new Date();
 const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
@@ -706,12 +828,12 @@ const currentYear = String(now.getFullYear());
 const currentMonthIndex = now.getFullYear() * 12 + (now.getMonth() + 1);
 let confirmedCount = 0;
 let autoDropCount = 0;
-snap.forEach(child => {
-   const student = child.val();
-   const id = child.key;
+Object.entries(studentsObj).forEach(([id, student]) => {
+   if (!student || typeof student !== 'object') return;
    let studentChanged = false;
+   let subjects = null;
    if (student.subjects) {
-     const subjects = Array.isArray(student.subjects) ? student.subjects : Object.values(student.subjects || {});
+     subjects = Array.isArray(student.subjects) ? student.subjects : Object.values(student.subjects || {});
      subjects.forEach(sub => {
        // ONLY confirm genuine pending requests when their month arrives.
        if (!(sub.pendingRequest && !sub.pendingRequest.cancelled && (sub.status === 'current' || sub.status === 'inquiry'))) return;
@@ -804,9 +926,13 @@ snap.forEach(child => {
        autoDropCount++;
      });
    }
-   if (studentChanged) {
-     student.updatedAt = new Date().toISOString();
-     multiPathUpdates[`centers/${centerId}/students/${id}`] = student;
+   if (studentChanged && subjects) {
+     const nowIso = new Date().toISOString();
+     student.subjects = subjects;
+     student.updatedAt = nowIso;
+     // Write ONLY mutated child paths so concurrent edits to sibling student fields are never clobbered.
+     multiPathUpdates[`centers/${centerId}/students/${id}/subjects`] = subjects;
+     multiPathUpdates[`centers/${centerId}/students/${id}/updatedAt`] = nowIso;
    }
  });
  if (Object.keys(multiPathUpdates).length > 0) {

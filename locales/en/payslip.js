@@ -77,6 +77,7 @@ export default {
     toastSelectMonthFirst: "Please select the remuneration month first.",
     toastInvalidPeriod: "Pay period “From” is after “To”. Please fix the dates.",
     confirmOverwrite: "A payslip named \"{{name}}\" for {{who}} ({{month}}) already exists. Overwrite it?",
+    confirmConflictOverwrite: "“{{name}}” was updated by {{who}} ({{time}}) after you loaded it. Overwrite their changes? Click Cancel to keep your edits and use Save as New instead.",
     toastUpdated: "Payslip updated: “{{name}}”.",
     toastSavedAsNew: "Saved as new form: “{{name}}”.",
     toastSaved: "Payslip saved.",

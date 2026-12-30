@@ -1,7 +1,7 @@
 // dashboard.js (PART 1/2)
 import './dashboard-i18n.js';
 import { i18nReady, t, currentLanguage } from './i18n-core.js';
-import { auth, requireAuth, logout, db, syncPendingRequests } from './auth.js';
+import { auth, requireAuth, logout, db, syncPendingRequests, getCenterName } from './auth.js';
 import { ref, get, update, remove, push, serverTimestamp, onValue, off, onChildAdded, onChildChanged, onChildRemoved } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { OVER_F6 } from './grade-rollover.js';
 import { getAcademicYearSafe, runSafeGradeRollover } from './academic-year.js';
@@ -77,7 +77,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!isAuth) return;
   initCalendarShell(); // 🗓️ Reserve calendar space + skeleton immediately (prevents layout shift)
 
-  // 2. Populate User Info in Header
+  // 2. Kick off center metadata, students, calendar & permissions in parallel (1 single students download)
+  const centerNamePromise = loadCenterName();
+  const studentsPromise = centerId
+    ? get(ref(db, `centers/${centerId}/students`)).then(s => (s.exists() ? (s.val() || {}) : {})).catch(() => null)
+    : Promise.resolve(null);
+  const calendarPromise = centerId
+    ? get(ref(db, `centers/${centerId}/calendar`)).then(s => (s.exists() ? (s.val() || {}) : {})).catch(() => null)
+    : Promise.resolve(null);
+
+  let permsPromise = Promise.resolve();
   const storedUser = sessionStorage.getItem('kumonUser');
   if (storedUser) {
     try {
@@ -90,7 +99,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (dashboardUserNameEl) {
         dashboardUserNameEl.textContent = user.name || 'there';
       }
-      await applyDashboardPermissions(user);
+      permsPromise = applyDashboardPermissions(user);
     } catch (error) {
       console.error('Error parsing user data:', error);
     }
@@ -115,15 +124,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   const dateEl = document.getElementById('current-date');
   if (dateEl) dateEl.textContent = formattedDate;
 
-  // 5. Load and display Center Name in Calendar
-  await loadCenterName();
-  await processResumeRequests();
-  await runSafeGradeRollover(db, centerId); // one safe rollover; never bumps students added this school year
-  await syncPendingRequests(centerId);
-
-  // 6. Initialize PO Calendar and Hide Loader
+  // 5. Wait for initial parallel reads, then reuse the single students snapshot across housekeeping & calendar
   try {
-    await initPOCalendar();
+    const [, , studentsObj, calendarObj] = await Promise.all([
+      permsPromise,
+      centerNamePromise,
+      studentsPromise,
+      calendarPromise
+    ]);
+
+    if (studentsObj) {
+      // processResumeRequests must finish before syncPendingRequests (both check subjects);
+      // grade rollover writes only grade/lastGradeUpdateYear so it runs safely in parallel.
+      await Promise.all([
+        processResumeRequests(studentsObj).then(() => syncPendingRequests(centerId, studentsObj)),
+        runSafeGradeRollover(db, centerId, studentsObj)
+      ]);
+    } else {
+      await processResumeRequests();
+      await runSafeGradeRollover(db, centerId);
+      await syncPendingRequests(centerId);
+    }
+
+    // 6. Initialize PO Calendar and Hide Loader
+    await initPOCalendar(studentsObj, calendarObj);
     initCalendarNav();
     initWeeklyReport(); 
     initFAB();
@@ -397,10 +421,9 @@ async function fetchStudentsWithoutPO() {
 async function loadCenterName() {
   if (!centerId) return;
   try {
-    const centerSnap = await get(ref(db, `centers/${centerId}`));
-    if (centerSnap.exists()) {
-      const centerData = centerSnap.val();
-      centerName = centerData.name || centerData.centerName || "Center";
+    const name = await getCenterName(centerId);
+    if (name) {
+      centerName = name;
       const calendarNameEl = document.getElementById('calendar-center-name');
       if (calendarNameEl) calendarNameEl.textContent = centerName;
       const titleCenterNameEl = document.getElementById('title-center-name');
@@ -418,16 +441,21 @@ async function loadCenterName() {
   }
 }
 
-async function processResumeRequests() {
+async function processResumeRequests(preloadedStudents = null) {
   if (!centerId) return;
   try {
-    const snap = await get(ref(db, `centers/${centerId}/students`));
-    if (!snap.exists()) return;
-    const students = snap.val();
+    let students = preloadedStudents;
+    if (!students || typeof students !== 'object') {
+      const snap = await get(ref(db, `centers/${centerId}/students`));
+      if (!snap.exists()) return;
+      students = snap.val();
+    }
     const now = new Date();
     const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
     const currentYear = String(now.getFullYear());
-    for (const [studentId, student] of Object.entries(students)) {
+    const multiPathUpdates = {};
+    for (const [studentId, student] of Object.entries(students || {})) {
+      if (!student || typeof student !== 'object') continue;
       const subjects = Array.isArray(student.subjects) ? student.subjects : Object.values(student.subjects || {});
       let changed = false;
       subjects.forEach(sub => {
@@ -446,10 +474,16 @@ async function processResumeRequests() {
         }
       });
       if (changed) {
+        const nowIso = new Date().toISOString();
         student.subjects = subjects;
-        student.updatedAt = new Date().toISOString();
-        await update(ref(db, `centers/${centerId}/students/${studentId}`), student);
+        student.updatedAt = nowIso;
+        // Write ONLY mutated fields so concurrent edits to sibling student fields are never clobbered.
+        multiPathUpdates[`centers/${centerId}/students/${studentId}/subjects`] = subjects;
+        multiPathUpdates[`centers/${centerId}/students/${studentId}/updatedAt`] = nowIso;
       }
+    }
+    if (Object.keys(multiPathUpdates).length > 0) {
+      await update(ref(db), multiPathUpdates);
     }
   } catch (err) {
     console.error("Error processing resume requests:", err);
@@ -611,15 +645,26 @@ async function applyDashboardPermissions(user) {
 // ============================================
 // CALENDAR & PO LOGIC
 // ============================================
-async function initPOCalendar() {
+async function initPOCalendar(preloadedStudents = null, preloadedCalendar = null) {
   if (!centerId) return;
   ensurePoLangStyles();
   try {
-    const snap = await get(ref(db, `centers/${centerId}/students`));
-    if (snap.exists()) {
-      const students = snap.val();
-      poDataMap = {};
+    let students = preloadedStudents;
+    let calData = preloadedCalendar;
+    if (!students || !calData) {
+      const [studSnap, calSnap] = await Promise.all([
+        students ? null : get(ref(db, `centers/${centerId}/students`)),
+        calData ? null : get(ref(db, `centers/${centerId}/calendar`))
+      ]);
+      if (!students) students = studSnap?.exists() ? (studSnap.val() || {}) : {};
+      if (!calData) calData = calSnap?.exists() ? (calSnap.val() || {}) : {};
+    }
+
+    poDataMap = {};
+    dtDataMap = {};
+    if (students && typeof students === 'object') {
       Object.entries(students).forEach(([id, s]) => {
+        if (!s || typeof s !== 'object') return;
         if (s.parentOrientation === 'Yes' && s.poDate) {
           const dateKey = s.poDate; 
           if (!poDataMap[dateKey]) poDataMap[dateKey] = [];
@@ -649,8 +694,8 @@ async function initPOCalendar() {
       });
       
       // Map Diagnostic Tests to dtDataMap
-      dtDataMap = {};
       Object.entries(students).forEach(([id, s]) => {
+        if (!s || typeof s !== 'object') return;
         // 🆕 Hardened: Firebase sometimes converts arrays to objects. Handle both safely.
         const dtList = Array.isArray(s.diagnosticTests) 
           ? s.diagnosticTests 
@@ -668,12 +713,7 @@ async function initPOCalendar() {
         });
       });
     }
-    const calSnap = await get(ref(db, `centers/${centerId}/calendar`));
-    if (calSnap.exists()) {
-      calendarEventsMap = calSnap.val();
-    } else {
-      calendarEventsMap = {};
-    }
+    calendarEventsMap = (calData && typeof calData === 'object') ? calData : {};
     renderDualCalendar();
     setupModalListeners();
   } catch (err) {

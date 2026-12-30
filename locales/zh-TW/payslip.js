@@ -77,6 +77,7 @@ export default {
     toastSelectMonthFirst: "請先選擇發薪月份。",
     toastInvalidPeriod: "計薪期間的「起始」日期晚於「結束」日期，請修正日期。",
     confirmOverwrite: "{{who}}（{{month}}）已存在名為「{{name}}」的薪資單，確定要覆蓋嗎？",
+    confirmConflictOverwrite: "「{{name}}」在您載入後已由 {{who}}（{{time}}）更新。確定要覆蓋對方的變更嗎？按「取消」可保留目前內容並改用「另存新表單」。",
     toastUpdated: "已更新薪資單：「{{name}}」。",
     toastSavedAsNew: "已另存新表單：「{{name}}」。",
     toastSaved: "已儲存薪資單。",

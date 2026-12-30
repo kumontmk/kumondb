@@ -1,5 +1,5 @@
 // teacher-profiles.js
-import { db, auth } from './auth.js';
+import { db, auth, getCentersMeta } from './auth.js';
 import {
   ref,
   get,
@@ -2277,10 +2277,12 @@ function handleInitialDeepLink() {
    REALTIME SUBSCRIPTIONS
 ========================================================= */
 function subscribeData() {
-  onValue(ref(db, 'centers'), (snap) => {
-    state.centers = snap.val() || {};
-    renderAll();
-  });
+  getCentersMeta()
+    .then((meta) => {
+      state.centers = meta || {};
+      renderAll();
+    })
+    .catch((err) => console.warn('Failed to load centers metadata:', err));
 
   if (state.isManager) {
     onValue(ref(db, 'employees'), (snap) => {
