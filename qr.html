@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#4682B4">
+  <title>Kumon · Opening Link…</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
+  <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://kumondb-f4377-default-rtdb.firebaseio.com" crossorigin>
+  <style>
+    :root {
+      --primary: #4682B4;
+      --primary-light: #87CEEB;
+      --primary-deep: #1d3557;
+      --bg: #eef6fc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --ok: #059669;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+      background:
+        radial-gradient(circle at 12% 15%, rgba(135, 206, 235, 0.35), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(70, 130, 180, 0.22), transparent 45%),
+        var(--bg);
+      color: var(--ink);
+    }
+    .qr-shell {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid rgba(70, 130, 180, 0.16);
+      border-radius: 22px;
+      padding: 2.25rem 1.75rem 1.75rem;
+      box-shadow: 0 18px 48px rgba(29, 53, 87, 0.12);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .qr-shell::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 5px;
+      background: linear-gradient(90deg, var(--primary-deep), var(--primary), var(--primary-light));
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      margin-bottom: 1.4rem;
+    }
+    .brand img {
+      height: 36px;
+      width: auto;
+      max-width: 180px;
+      object-fit: contain;
+      display: block;
+    }
+    .brand-fallback {
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.12em;
+      color: var(--primary-deep);
+    }
+    .spinner-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 0.4rem 0 1.25rem;
+    }
+    .spinner {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 4px solid #dbeafe;
+      border-top-color: var(--primary);
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status-icon {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 1rem;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.9rem;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+    .status-icon.warn { background: var(--warn-bg); color: var(--warn); }
+    .status-icon.danger { background: var(--danger-bg); color: var(--danger); }
+    h1 {
+      font-size: 1.22rem;
+      font-weight: 700;
+      color: var(--primary-deep);
+      line-height: 1.35;
+      margin-bottom: 0.35rem;
+    }
+    .sub-zh {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 0.75rem;
+    }
+    .desc {
+      font-size: 0.92rem;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 1.25rem;
+      word-break: break-word;
+    }
+    .custom-msg {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      font-size: 0.92rem;
+      color: var(--ink);
+      margin-bottom: 1.25rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+    .btn-go {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      width: 100%;
+      padding: 0.85rem 1.2rem;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--primary-deep));
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 6px 18px rgba(70, 130, 180, 0.28);
+    }
+    .btn-go:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(70, 130, 180, 0.34); }
+    .dest-preview {
+      margin-top: 0.85rem;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .foot {
+      margin-top: 1.4rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid #f1f5f9;
+      font-size: 0.76rem;
+      color: #94a3b8;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="qr-shell" role="main" aria-live="polite">
+    <div class="brand">
+      <img id="brandLogo" src="kumonlogo.png" alt="KUMON" onerror="this.classList.add('hidden');document.getElementById('brandFallback').classList.remove('hidden');">
+      <span id="brandFallback" class="brand-fallback hidden">KUMON</span>
+    </div>
+
+    <section id="stateLoading">
+      <div class="spinner-wrap"><div class="spinner" aria-hidden="true"></div></div>
+      <h1>Opening your link…</h1>
+      <p class="sub-zh">正在開啟連結…</p>
+      <p class="desc" id="loadingHint">Please wait a moment while we redirect you safely.</p>
+      <a id="manualLink" class="btn-go hidden" href="#" rel="noopener noreferrer">Continue to Link · 繼續前往 ↗</a>
+      <p id="destPreview" class="dest-preview hidden"></p>
+    </section>
+
+    <section id="stateMessage" class="hidden">
+      <div id="msgIcon" class="status-icon">ℹ️</div>
+      <h1 id="msgTitleEn">Link Unavailable</h1>
+      <p id="msgTitleZh" class="sub-zh">連結無法使用</p>
+      <div id="msgCustom" class="custom-msg hidden"></div>
+      <p id="msgDesc" class="desc"></p>
+    </section>
+
+    <div class="foot">Kumon Macau · Dynamic QR Service</div>
+  </main>
+
+  <script type="module" src="qr.js"></script>
+</body>
+</html>

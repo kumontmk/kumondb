@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="theme-color" content="#87CEEB">
+  <title data-i18n="qr.docTitle">QR Code Studio - Kumon DB</title>
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
+  <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://kumondb-f4377-default-rtdb.firebaseio.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
+
+  <link rel="stylesheet" href="qr-generator.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body>
+  <div id="page-loader">
+    <div class="spinner"></div>
+    <p data-i18n="qr.loading">Loading QR Code Studio…</p>
+  </div>
+
+  <!-- ACCESS DENIED (Non-Managers) -->
+  <div id="accessDenied" class="access-denied hidden">
+    <div class="access-denied-content">
+      <div class="denied-icon">🔐</div>
+      <h2 data-i18n="qr.accessDeniedTitle">Manager Access Only</h2>
+      <p id="deniedEmailLine" class="denied-email"></p>
+      <p data-i18n="qr.accessDeniedBody">Only Managers and Master Admins can generate and track QR codes.</p>
+      <a href="centers.html" class="btn primary" data-i18n="qr.backBtn">← Back to Centers</a>
+    </div>
+  </div>
+
+  <!-- MAIN APP (Managers Only) -->
+  <div id="appShell" class="hidden">
+    <header>
+      <nav>
+        <a href="centers.html" data-i18n="qr.backToCenters">← Centers</a>
+      </nav>
+      <h1>📱 <span data-i18n="qr.pageTitle">QR Code Studio</span></h1>
+      <div class="header-right">
+        <button type="button" id="trackingHealthBtn" class="health-pill checking" title="Public QR Tracking Status">
+          <span class="health-dot"></span>
+          <span id="trackingHealthLabel" data-i18n="qr.healthChecking">Checking tracking…</span>
+        </button>
+        <button type="button" id="newQrHeaderBtn" class="hdr-cta" data-activity="qr_open_create">
+          ＋ <span data-i18n="qr.newQrBtn">New QR Code</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="qr-main">
+      <!-- Firebase Rules Warning Banner (shown only if anonymous probe fails) -->
+      <div id="rulesWarningBanner" class="rules-banner hidden" role="alert">
+        <div class="rules-banner-body">
+          <div class="rules-banner-icon">⚠️</div>
+          <div>
+            <strong data-i18n="qr.rulesBannerTitle">Public QR scan tracking needs Firebase Database Rules updated</strong>
+            <p data-i18n="qr.rulesBannerDesc">Managers can create and manage QR codes now, but public visitors scanning QR codes need read/write access on the QR tracking nodes in Firebase Realtime Database.</p>
+          </div>
+        </div>
+        <div class="rules-banner-actions">
+          <button type="button" id="openRulesFromBannerBtn" class="btn warn-solid" data-i18n="qr.rulesBannerBtn">View Rules &amp; Setup</button>
+          <button type="button" id="dismissRulesBannerBtn" class="btn ghost small" aria-label="Dismiss">✕</button>
+        </div>
+      </div>
+
+      <!-- KPI ANALYTICS OVERVIEW -->
+      <section class="kpi-grid" id="kpiStrip">
+        <button type="button" class="kpi-card" data-kpi-filter="all">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="qr.kpiTotalCodes">Total QR Codes</span>
+            <span class="kpi-icon blue">📱</span>
+          </div>
+          <div class="kpi-value" id="kpiTotalCodes">0</div>
+          <div class="kpi-sub" id="kpiActiveCodes">0 active</div>
+        </button>
+
+        <button type="button" class="kpi-card" data-kpi-filter="most_scans">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="qr.kpiTotalScans">Total Scans</span>
+            <span class="kpi-icon emerald">📈</span>
+          </div>
+          <div class="kpi-value" id="kpiTotalScans">0</div>
+          <div class="kpi-sub accent-green" id="kpiScansToday">+0 today</div>
+        </button>
+
+        <div class="kpi-card static">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="qr.kpiUniqueScans">Unique Scanners</span>
+            <span class="kpi-icon violet">👥</span>
+          </div>
+          <div class="kpi-value" id="kpiUniqueScans">0</div>
+          <div class="kpi-sub" id="kpiUniqueRate">0% unique rate</div>
+        </div>
+
+        <div class="kpi-card static">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="qr.kpiScans7d">Last 7 Days</span>
+            <span class="kpi-icon amber">⚡</span>
+          </div>
+          <div class="kpi-value" id="kpiScans7d">0</div>
+          <div class="kpi-sub" id="kpiTrend7d">—</div>
+        </div>
+
+        <button type="button" class="kpi-card top-card" id="kpiTopCard">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="qr.kpiTopPerformer">Top Performer</span>
+            <span class="kpi-icon rose">🏆</span>
+          </div>
+          <div class="kpi-top-title" id="kpiTopTitle" data-i18n="qr.kpiTopNone">No scans yet</div>
+          <div class="kpi-sub" id="kpiTopScans">0 scans</div>
+        </button>
+      </section>
+
+      <!-- FILTER & ACTION TOOLBAR -->
+      <section class="toolbar-panel">
+        <div class="toolbar-row">
+          <div class="search-wrap">
+            <span class="search-ico" aria-hidden="true">🔍</span>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              data-i18n-placeholder="qr.searchPlaceholder"
+              placeholder="Search title, short code, URL, tag, notes…"
+              autocomplete="off"
+            >
+          </div>
+
+          <select id="centerFilter" class="filter-select" aria-label="Filter by center"></select>
+
+          <select id="statusFilter" class="filter-select" aria-label="Filter by status">
+            <option value="all" data-i18n="qr.filterStatusAll">All Statuses</option>
+            <option value="active" data-i18n="qr.statusActive">Active</option>
+            <option value="paused" data-i18n="qr.statusPaused">Paused</option>
+            <option value="scheduled" data-i18n="qr.statusScheduled">Scheduled</option>
+            <option value="expired" data-i18n="qr.statusExpired">Expired</option>
+            <option value="limit_reached" data-i18n="qr.statusLimitReached">Limit Reached</option>
+            <option value="archived" data-i18n="qr.statusArchived">Archived</option>
+          </select>
+
+          <select id="categoryFilter" class="filter-select" aria-label="Filter by category">
+            <option value="all" data-i18n="qr.filterCategoryAll">All Categories</option>
+            <option value="marketing" data-i18n="qr.catMarketing">Marketing &amp; Promo</option>
+            <option value="event" data-i18n="qr.catEvent">Events &amp; Booths</option>
+            <option value="inquiry" data-i18n="qr.catInquiry">Inquiries &amp; Admissions</option>
+            <option value="portal" data-i18n="qr.catPortal">Student &amp; Parent Portal</option>
+            <option value="internal" data-i18n="qr.catInternal">Internal / Staff</option>
+            <option value="other" data-i18n="qr.catOther">Other</option>
+          </select>
+
+          <select id="sortSelect" class="filter-select" aria-label="Sort QR codes">
+            <option value="most_scans" data-i18n="qr.sortMostScans">Sort: Most Scanned</option>
+            <option value="recent_scan" data-i18n="qr.sortRecentScan">Sort: Recently Scanned</option>
+            <option value="newest" data-i18n="qr.sortNewest">Sort: Newest First</option>
+            <option value="title" data-i18n="qr.sortTitle">Sort: Name (A–Z)</option>
+          </select>
+        </div>
+
+        <div class="toolbar-meta-row">
+          <span id="resultsCount" class="results-count"></span>
+          <div class="toolbar-actions">
+            <div class="segmented" role="group" aria-label="View mode">
+              <button type="button" id="viewCardsBtn" class="seg-btn active" data-i18n="qr.viewCards">Cards</button>
+              <button type="button" id="viewTableBtn" class="seg-btn" data-i18n="qr.viewTable">Table</button>
+            </div>
+            <button type="button" id="toggleBulkBtn" class="btn ghost small" data-i18n="qr.bulkSelect">Select</button>
+            <button type="button" id="exportAllCsvBtn" class="btn ghost small">⬇ <span data-i18n="qr.exportAllCsv">Export CSV</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- BULK SELECTION BAR -->
+      <div id="bulkBar" class="bulk-bar hidden">
+        <div class="bulk-left">
+          <label class="bulk-all-label">
+            <input type="checkbox" id="bulkSelectAllCb">
+            <span data-i18n="qr.bulkSelectAll">Select all visible</span>
+          </label>
+          <span id="bulkSelectedCount" class="bulk-count"></span>
+        </div>
+        <div class="bulk-actions">
+          <button type="button" id="bulkActivateBtn" class="btn small ok" data-i18n="qr.bulkActivate">Activate</button>
+          <button type="button" id="bulkPauseBtn" class="btn small warn" data-i18n="qr.bulkPause">Pause</button>
+          <button type="button" id="bulkArchiveBtn" class="btn small ghost" data-i18n="qr.bulkArchive">Archive</button>
+          <button type="button" id="bulkDeleteBtn" class="btn small danger" data-i18n="qr.bulkDelete">Delete</button>
+          <button type="button" id="bulkClearBtn" class="btn small ghost" data-i18n="qr.bulkClear">Clear</button>
+        </div>
+      </div>
+
+      <!-- QR CARDS GRID -->
+      <section id="qrCardsGrid" class="qr-grid"></section>
+
+      <!-- QR TABLE VIEW -->
+      <section id="qrTableWrap" class="table-wrap hidden">
+        <table class="qr-table">
+          <thead>
+            <tr>
+              <th class="col-bulk hidden"><input type="checkbox" id="tableSelectAllCb" aria-label="Select all"></th>
+              <th data-i18n="qr.thQr">QR Code</th>
+              <th data-i18n="qr.thDestination">Destination &amp; Tracking Link</th>
+              <th data-i18n="qr.thCenterCat">Center &amp; Category</th>
+              <th data-i18n="qr.thStatus">Status</th>
+              <th data-i18n="qr.thScans">Scans</th>
+              <th data-i18n="qr.thLastScan">Last Scan</th>
+              <th data-i18n="qr.thActions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="qrTableBody"></tbody>
+        </table>
+      </section>
+
+      <!-- EMPTY STATE -->
+      <section id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">📱</div>
+        <h3 id="emptyTitle" data-i18n="qr.emptyTitle">No QR Codes Yet</h3>
+        <p id="emptyDesc" data-i18n="qr.emptyDesc">Create your first dynamic QR code to share links, update destinations anytime without reprinting, and track every scan in real time.</p>
+        <div class="empty-actions">
+          <button type="button" id="emptyCreateBtn" class="btn primary">＋ <span data-i18n="qr.newQrBtn">New QR Code</span></button>
+          <button type="button" id="emptyClearFiltersBtn" class="btn ghost hidden" data-i18n="qr.clearFilters">Reset Filters</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       MODAL 1: CREATE / EDIT DYNAMIC QR STUDIO
+  ========================================================== -->
+  <div id="qrEditorModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
+    <div class="modal-dialog modal-studio">
+      <div class="modal-head">
+        <div>
+          <h2 id="editorModalTitle" data-i18n="qr.editorCreateTitle">Create Dynamic QR Code</h2>
+          <p class="modal-sub" data-i18n="qr.editorDynamicNote">Dynamic QR — you can change the destination URL anytime without reprinting existing QR codes.</p>
+        </div>
+        <button type="button" class="icon-close" id="closeEditorBtn" aria-label="Close">×</button>
+      </div>
+
+      <form id="qrForm" class="studio-body" novalidate>
+        <!-- LEFT: FORM CONFIGURATION -->
+        <div class="studio-form-col">
+          <div class="field">
+            <label for="fTitle" data-i18n="qr.fieldTitle">QR Title *</label>
+            <input type="text" id="fTitle" required maxlength="100" data-i18n-placeholder="qr.fieldTitlePh" placeholder="e.g. 2026 Summer Promo Flyer — Mei Keng">
+          </div>
+
+          <div class="field">
+            <span class="field-mini-label" data-i18n="qr.presetsLabel">Quick Kumon Destinations</span>
+            <div class="preset-chips" id="presetChips">
+              <button type="button" class="preset-chip" data-preset="inquiry">📝 <span data-i18n="qr.presetInquiry">Inquiry Form</span></button>
+              <button type="button" class="preset-chip" data-preset="booth">🎪 <span data-i18n="qr.presetBooth">Booth Games</span></button>
+              <button type="button" class="preset-chip" data-preset="student">🎓 <span data-i18n="qr.presetStudent">Student Portal</span></button>
+              <button type="button" class="preset-chip" data-preset="parent">👪 <span data-i18n="qr.presetParent">Parent Request</span></button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="fDestUrl" data-i18n="qr.fieldDestUrl">Destination URL *</label>
+            <div class="input-with-btn">
+              <input type="url" id="fDestUrl" required data-i18n-placeholder="qr.fieldDestUrlPh" placeholder="https://example.com/your-link">
+              <button type="button" id="testDestUrlBtn" class="btn ghost small" data-i18n="qr.testDestUrl">Test ↗</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="fCode" data-i18n="qr.fieldCode">Short Tracking Code *</label>
+            <div class="input-with-btn">
+              <input type="text" id="fCode" required maxlength="32" data-i18n-placeholder="qr.fieldCodePh" placeholder="e.g. SUMMER26" autocomplete="off">
+              <button type="button" id="randomizeCodeBtn" class="btn ghost small" data-i18n="qr.codeRandomize">Random</button>
+            </div>
+            <label id="unlockCodeWrap" class="inline-check hidden">
+              <input type="checkbox" id="unlockCodeCb">
+              <span data-i18n="qr.codeUnlock">Unlock code (warning: breaks previously printed QR codes)</span>
+            </label>
+            <div class="tracking-preview-box">
+              <span class="tp-label" data-i18n="qr.trackingLinkPreview">Tracked Redirect URL</span>
+              <code id="fTrackingUrlPreview"></code>
+            </div>
+          </div>
+
+          <div class="field-row-2">
+            <div class="field">
+              <label for="fCenter" data-i18n="qr.fieldCenter">Center</label>
+              <select id="fCenter"></select>
+            </div>
+            <div class="field">
+              <label for="fCategory" data-i18n="qr.fieldCategory">Category</label>
+              <select id="fCategory">
+                <option value="marketing" data-i18n="qr.catMarketing">Marketing &amp; Promo</option>
+                <option value="event" data-i18n="qr.catEvent">Events &amp; Booths</option>
+                <option value="inquiry" data-i18n="qr.catInquiry">Inquiries &amp; Admissions</option>
+                <option value="portal" data-i18n="qr.catPortal">Student &amp; Parent Portal</option>
+                <option value="internal" data-i18n="qr.catInternal">Internal / Staff</option>
+                <option value="other" data-i18n="qr.catOther">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="fTags" data-i18n="qr.fieldTags">Tags (comma-separated)</label>
+            <input type="text" id="fTags" maxlength="160" data-i18n-placeholder="qr.fieldTagsPh" placeholder="flyer, lobby, summer-2026">
+          </div>
+
+          <div class="field">
+            <label for="fNotes" data-i18n="qr.fieldNotes">Internal Notes</label>
+            <textarea id="fNotes" rows="2" maxlength="500" data-i18n-placeholder="qr.fieldNotesPh" placeholder="Where is this QR placed?"></textarea>
+          </div>
+
+          <!-- DYNAMIC CONTROLS & UTM -->
+          <details class="controls-accordion" id="controlsAccordion" open>
+            <summary data-i18n="qr.sectionControls">Dynamic Controls, Scheduling &amp; UTM</summary>
+            <div class="controls-body">
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="fStatus" data-i18n="qr.fieldStatus">Status</label>
+                  <select id="fStatus">
+                    <option value="active" data-i18n="qr.statusActive">Active</option>
+                    <option value="paused" data-i18n="qr.statusPaused">Paused</option>
+                    <option value="archived" data-i18n="qr.statusArchived">Archived</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fMaxScans" data-i18n="qr.fieldMaxScans">Max Scan Limit (0 = unlimited)</label>
+                  <input type="number" id="fMaxScans" min="0" max="10000000" step="1" value="0">
+                </div>
+              </div>
+
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="fStartsAt" data-i18n="qr.fieldStartsAt">Start Date &amp; Time (optional)</label>
+                  <input type="datetime-local" id="fStartsAt">
+                </div>
+                <div class="field">
+                  <label for="fExpiresAt" data-i18n="qr.fieldExpiresAt">Expiration Date &amp; Time (optional)</label>
+                  <input type="datetime-local" id="fExpiresAt">
+                </div>
+              </div>
+
+              <div class="field-row-3">
+                <div class="field">
+                  <label for="fUtmSource" data-i18n="qr.fieldUtmSource">UTM Source</label>
+                  <input type="text" id="fUtmSource" maxlength="40" placeholder="qr-poster">
+                </div>
+                <div class="field">
+                  <label for="fUtmMedium" data-i18n="qr.fieldUtmMedium">UTM Medium</label>
+                  <input type="text" id="fUtmMedium" maxlength="40" placeholder="print">
+                </div>
+                <div class="field">
+                  <label for="fUtmCampaign" data-i18n="qr.fieldUtmCampaign">UTM Campaign</label>
+                  <input type="text" id="fUtmCampaign" maxlength="60" placeholder="summer-2026">
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="fPausedMsg" data-i18n="qr.fieldPausedMsg">Custom Paused / Coming Soon Message (optional)</label>
+                <input type="text" id="fPausedMsg" maxlength="240" data-i18n-placeholder="qr.fieldPausedMsgPh" placeholder="e.g. Registration opens Monday at 9:00 AM.">
+              </div>
+
+              <div class="field">
+                <label for="fExpiredMsg" data-i18n="qr.fieldExpiredMsg">Custom Expired / Limit Reached Message (optional)</label>
+                <input type="text" id="fExpiredMsg" maxlength="240" data-i18n-placeholder="qr.fieldExpiredMsgPh" placeholder="e.g. This promotion has ended.">
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- RIGHT: LIVE QR DESIGNER -->
+        <aside class="studio-preview-col">
+          <div class="designer-card">
+            <h3 data-i18n="qr.designerTitle">Live QR Preview &amp; Style</h3>
+
+            <div class="live-qr-stage">
+              <div id="editorQrPreview" class="live-qr-canvas-wrap"></div>
+              <div id="editorFrameCaption" class="live-qr-caption hidden"></div>
+              <div id="editorFrameSub" class="live-qr-sub hidden"></div>
+            </div>
+
+            <div id="contrastStatus" class="contrast-pill ok" data-i18n="qr.contrastGood">✓ High contrast — scans reliably</div>
+
+            <div class="designer-section">
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="fFgColor" data-i18n="qr.fieldFgColor">QR Color</label>
+                  <div class="color-row">
+                    <input type="color" id="fFgColor" value="#16233b">
+                    <div class="swatches" id="fgSwatches">
+                      <button type="button" class="swatch" data-color="#16233b" style="background:#16233b" title="Navy"></button>
+                      <button type="button" class="swatch" data-color="#2c5d88" style="background:#2c5d88" title="Kumon Blue"></button>
+                      <button type="button" class="swatch" data-color="#000000" style="background:#000000" title="Black"></button>
+                      <button type="button" class="swatch" data-color="#065f46" style="background:#065f46" title="Emerald"></button>
+                      <button type="button" class="swatch" data-color="#7c2d12" style="background:#7c2d12" title="Terracotta"></button>
+                    </div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="fBgColor" data-i18n="qr.fieldBgColor">Background</label>
+                  <div class="color-row">
+                    <input type="color" id="fBgColor" value="#ffffff">
+                    <div class="swatches" id="bgSwatches">
+                      <button type="button" class="swatch light" data-bg="#ffffff" style="background:#ffffff" title="White"></button>
+                      <button type="button" class="swatch light" data-bg="#f0f8ff" style="background:#f0f8ff" title="Ice"></button>
+                      <button type="button" class="swatch light" data-bg="#fffbeb" style="background:#fffbeb" title="Warm Cream"></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label data-i18n="qr.fieldModuleStyle">Dot Style</label>
+                <div class="chip-group" id="moduleStyleGroup">
+                  <button type="button" class="opt-chip active" data-style="classic" data-i18n="qr.styleClassic">Classic</button>
+                  <button type="button" class="opt-chip" data-style="rounded" data-i18n="qr.styleRounded">Rounded</button>
+                  <button type="button" class="opt-chip" data-style="dots" data-i18n="qr.styleDots">Dots</button>
+                </div>
+              </div>
+
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="fEcc" data-i18n="qr.fieldEcc">Error Correction</label>
+                  <select id="fEcc">
+                    <option value="M" data-i18n="qr.eccM">M (15% · Balanced)</option>
+                    <option value="Q" data-i18n="qr.eccQ">Q (25% · Strong)</option>
+                    <option value="H" data-i18n="qr.eccH">H (30% · Best for logo)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fLogoMode" data-i18n="qr.fieldLogo">Center Logo</label>
+                  <select id="fLogoMode">
+                    <option value="none" data-i18n="qr.logoNone">None</option>
+                    <option value="kumon" data-i18n="qr.logoKumon">Kumon Logo</option>
+                    <option value="custom" data-i18n="qr.logoCustom">Custom Upload</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="customLogoRow" class="field hidden">
+                <label class="file-upload-btn">
+                  <input type="file" id="fLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+                  🖼️ <span data-i18n="qr.logoUploadBtn">Upload Logo Image</span>
+                </label>
+                <span id="customLogoName" class="tiny-muted"></span>
+              </div>
+
+              <div class="field">
+                <label for="fFrameLabel" data-i18n="qr.fieldFrameLabel">Poster / Card Headline (optional)</label>
+                <input type="text" id="fFrameLabel" maxlength="80" data-i18n-placeholder="qr.fieldFrameLabelPh" placeholder="e.g. Scan to Register · 掃碼登記">
+              </div>
+
+              <div class="field">
+                <label for="fFrameSub" data-i18n="qr.fieldFrameSub">Poster Subtitle (optional)</label>
+                <input type="text" id="fFrameSub" maxlength="100" data-i18n-placeholder="qr.fieldFrameSubPh" placeholder="e.g. Kumon Mei Keng Center">
+              </div>
+            </div>
+          </div>
+        </aside>
+      </form>
+
+      <div class="modal-foot">
+        <p id="editorError" class="form-error" role="alert"></p>
+        <div class="foot-btns">
+          <button type="button" class="btn ghost" id="cancelEditorBtn" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" form="qrForm" class="btn primary" id="saveQrBtn" data-i18n="qr.saveCreateBtn">Create QR Code</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DRAWER: DEEP ANALYTICS & QR MANAGEMENT
+  ========================================================== -->
+  <div id="drawerScrim" class="drawer-scrim hidden"></div>
+  <aside id="analyticsDrawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawerQrTitle">
+    <div class="drawer-head">
+      <div class="drawer-head-info">
+        <div class="drawer-badges" id="drawerBadges"></div>
+        <h2 id="drawerQrTitle">QR Details</h2>
+        <p class="drawer-meta" id="drawerMeta"></p>
+      </div>
+      <button type="button" class="icon-close" id="closeDrawerBtn" aria-label="Close">×</button>
+    </div>
+
+    <div class="drawer-action-bar">
+      <button type="button" id="drawerToggleStatusBtn" class="btn small warn">⏸ <span data-i18n="qr.btnPause">Pause</span></button>
+      <button type="button" id="drawerShareBtn" class="btn small primary">⬇ <span data-i18n="qr.btnShare">Download / Poster</span></button>
+      <button type="button" id="drawerEditBtn" class="btn small ghost">✏️ <span data-i18n="qr.btnEdit">Edit</span></button>
+      <button type="button" id="drawerDuplicateBtn" class="btn small ghost">📑 <span data-i18n="qr.btnDuplicate">Duplicate</span></button>
+      <button type="button" id="drawerDeleteBtn" class="btn small danger-outline">🗑️ <span data-i18n="qr.btnDelete">Delete</span></button>
+    </div>
+
+    <div class="drawer-tabs" role="tablist">
+      <button type="button" class="d-tab active" data-dtab="overview" data-i18n="qr.tabOverview">Analytics</button>
+      <button type="button" class="d-tab" data-dtab="history" data-i18n="qr.tabHistory">Scan Log</button>
+      <button type="button" class="d-tab" data-dtab="channels" data-i18n="qr.tabChannels">Channels &amp; Link</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- TAB 1: ANALYTICS OVERVIEW -->
+      <div id="dPanelOverview" class="d-panel active">
+        <div class="drawer-kpi-grid" id="drawerKpis"></div>
+
+        <div class="analytics-card">
+          <div class="ac-head">
+            <h3 data-i18n="qr.trendTitle">Scan Trend</h3>
+            <div class="segmented small" id="trendRangeGroup">
+              <button type="button" class="seg-btn" data-days="7">7d</button>
+              <button type="button" class="seg-btn active" data-days="14">14d</button>
+              <button type="button" class="seg-btn" data-days="30">30d</button>
+            </div>
+          </div>
+          <div class="trend-legend">
+            <span><i class="dot total"></i> <span data-i18n="qr.trendLegendTotal">Total Scans</span></span>
+            <span><i class="dot unique"></i> <span data-i18n="qr.trendLegendUnique">Unique Visitors</span></span>
+          </div>
+          <div id="drawerTrendChart" class="trend-chart"></div>
+        </div>
+
+        <div class="analytics-card">
+          <div class="ac-head">
+            <h3 data-i18n="qr.hoursTitle">Peak Scan Hours (24h)</h3>
+          </div>
+          <div id="drawerHoursChart" class="hours-chart"></div>
+        </div>
+
+        <div class="breakdowns-grid">
+          <div class="analytics-card">
+            <h3 data-i18n="qr.breakdownDevices">Devices</h3>
+            <div id="bdDevices" class="bd-list"></div>
+          </div>
+          <div class="analytics-card">
+            <h3 data-i18n="qr.breakdownOs">Operating Systems</h3>
+            <div id="bdOs" class="bd-list"></div>
+          </div>
+          <div class="analytics-card">
+            <h3 data-i18n="qr.breakdownBrowsers">Browsers &amp; In-App Scanners</h3>
+            <div id="bdBrowsers" class="bd-list"></div>
+          </div>
+          <div class="analytics-card">
+            <h3 data-i18n="qr.breakdownLangs">Languages</h3>
+            <div id="bdLangs" class="bd-list"></div>
+          </div>
+          <div class="analytics-card span-2">
+            <h3 data-i18n="qr.breakdownChannels">Channels</h3>
+            <div id="bdChannels" class="bd-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: SCAN LOG -->
+      <div id="dPanelHistory" class="d-panel hidden">
+        <div class="log-head">
+          <h3 data-i18n="qr.recentScansTitle">Recent Scans (Latest 50)</h3>
+          <div class="log-actions">
+            <button type="button" id="exportScansCsvBtn" class="btn ghost small">⬇ <span data-i18n="qr.exportScansCsv">Export Scans CSV</span></button>
+            <button type="button" id="resetStatsBtn" class="btn danger-outline small" data-i18n="qr.resetStatsBtn">Reset Stats</button>
+          </div>
+        </div>
+        <div class="scan-log-wrap">
+          <table class="scan-log-table">
+            <thead>
+              <tr>
+                <th data-i18n="qr.thScanTime">Date &amp; Time</th>
+                <th data-i18n="qr.thScanVisitor">Visitor</th>
+                <th data-i18n="qr.thScanDevice">Device &amp; OS</th>
+                <th data-i18n="qr.thScanBrowser">Browser</th>
+                <th data-i18n="qr.thScanLang">Language</th>
+                <th data-i18n="qr.thScanChannel">Channel</th>
+                <th data-i18n="qr.thScanTz">Timezone / Screen</th>
+              </tr>
+            </thead>
+            <tbody id="scanLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: CHANNELS & LIVE DESTINATION -->
+      <div id="dPanelChannels" class="d-panel hidden">
+        <div class="analytics-card">
+          <div class="ac-head">
+            <h3 data-i18n="qr.trackingUrlLabel">Tracked QR URL</h3>
+            <div class="inline-btns">
+              <button type="button" id="drawerCopyTrackBtn" class="btn small ghost" data-i18n="qr.btnCopyLink">Copy Link</button>
+              <a id="drawerTestScanLink" class="btn small primary" target="_blank" rel="noopener" data-i18n="qr.testScanBtn">Test Scan ↗</a>
+            </div>
+          </div>
+          <code id="drawerTrackingUrl" class="url-block"></code>
+        </div>
+
+        <div class="analytics-card">
+          <div class="ac-head">
+            <h3 data-i18n="qr.quickDestTitle">Live Destination URL</h3>
+            <button type="button" id="quickDestToggleBtn" class="btn small ghost" data-i18n="qr.quickDestEdit">Change URL</button>
+          </div>
+          <a id="drawerDestUrl" class="url-block link" target="_blank" rel="noopener noreferrer"></a>
+
+          <div id="quickDestEditBox" class="quick-dest-box hidden">
+            <input type="url" id="quickDestInput" placeholder="https://...">
+            <div class="inline-btns">
+              <button type="button" id="quickDestSaveBtn" class="btn small primary" data-i18n="qr.quickDestSave">Update URL</button>
+              <button type="button" id="quickDestCancelBtn" class="btn small ghost" data-i18n="common.cancel">Cancel</button>
+            </div>
+          </div>
+
+          <div id="drawerDestHistoryWrap" class="dest-history hidden">
+            <h4 id="drawerDestHistoryTitle">Destination History</h4>
+            <ul id="drawerDestHistoryList"></ul>
+          </div>
+        </div>
+
+        <div class="analytics-card">
+          <h3 data-i18n="qr.channelBuilderTitle">Channel Variant Links</h3>
+          <p class="card-hint" data-i18n="qr.channelBuilderDesc">Compare where scans come from using the same dynamic QR code.</p>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="channelSelect" data-i18n="qr.channelSelectLabel">Channel / Placement</label>
+              <select id="channelSelect">
+                <option value="poster">Poster (海報)</option>
+                <option value="flyer">Flyer (單張)</option>
+                <option value="standee">Reception Standee (接待立牌)</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="wechat">WeChat (微信)</option>
+                <option value="facebook">Facebook</option>
+                <option value="instagram">Instagram</option>
+                <option value="email">Email (電郵)</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </div>
+            <div class="field hidden" id="channelCustomWrap">
+              <label for="channelCustomInput">&nbsp;</label>
+              <input type="text" id="channelCustomInput" maxlength="24" data-i18n-placeholder="qr.channelCustomPh" placeholder="e.g. bus-ad">
+            </div>
+          </div>
+          <code id="channelPreviewUrl" class="url-block"></code>
+          <div class="inline-btns" style="margin-top:0.75rem;">
+            <button type="button" id="copyChannelUrlBtn" class="btn small primary" data-i18n="qr.channelCopyBtn">Copy Channel URL</button>
+            <button type="button" id="downloadChannelQrBtn" class="btn small ghost" data-i18n="qr.channelDownloadQrBtn">Download Channel QR (PNG)</button>
+          </div>
+        </div>
+
+        <div id="drawerNotesCard" class="analytics-card hidden">
+          <h3 data-i18n="qr.fieldNotes">Internal Notes</h3>
+          <p id="drawerNotesText" class="notes-text"></p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       MODAL 2: DOWNLOAD & PRINTABLE POSTER
+  ========================================================== -->
+  <div id="shareModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-dialog modal-share">
+      <div class="modal-head">
+        <div>
+          <h2 id="shareModalTitle" data-i18n="qr.shareModalTitle">Download &amp; Print QR Code</h2>
+          <p id="shareModalSubtitle" class="modal-sub"></p>
+        </div>
+        <button type="button" class="icon-close" id="closeShareBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="share-body">
+        <div class="share-qr-stage">
+          <div id="shareQrCanvasWrap" class="share-qr-wrap"></div>
+          <div id="shareQrHeadline" class="share-headline hidden"></div>
+          <div id="shareQrSub" class="share-sub hidden"></div>
+        </div>
+
+        <div class="share-link-row">
+          <input type="text" id="shareUrlInput" readonly>
+          <button type="button" id="shareCopyBtn" class="btn small primary" data-i18n="qr.btnCopyLink">Copy Link</button>
+        </div>
+
+        <div class="field" style="margin-top:1rem;">
+          <label for="downloadSizeSelect" data-i18n="qr.downloadSizeLabel">PNG Resolution</label>
+          <select id="downloadSizeSelect">
+            <option value="512" data-i18n="qr.size512">512 × 512 px (Web / Chat)</option>
+            <option value="1024" selected data-i18n="qr.size1024">1024 × 1024 px (Flyer / Card)</option>
+            <option value="2048" data-i18n="qr.size2048">2048 × 2048 px (Large Poster)</option>
+          </select>
+        </div>
+
+        <div class="share-btn-grid">
+          <button type="button" id="dlPngBtn" class="btn primary">⬇ <span data-i18n="qr.downloadPngBtn">Download PNG</span></button>
+          <button type="button" id="dlSvgBtn" class="btn ghost">✦ <span data-i18n="qr.downloadSvgBtn">Download SVG (Vector)</span></button>
+          <button type="button" id="dlCardBtn" class="btn secondary">🖼️ <span data-i18n="qr.downloadCardBtn">Download Branded Card (PNG)</span></button>
+          <button type="button" id="printPosterBtn" class="btn ghost">🖨️ <span data-i18n="qr.printPosterBtn">Print A4 Poster</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: PUBLIC TRACKING & FIREBASE RULES HELPER
+  ========================================================== -->
+  <div id="setupModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="setupModalTitle">
+    <div class="modal-dialog modal-setup">
+      <div class="modal-head">
+        <div>
+          <h2 id="setupModalTitle" data-i18n="qr.setupTitle">Public QR Tracking &amp; Firebase Rules</h2>
+          <p class="modal-sub" data-i18n="qr.setupSubtitle">Verify anonymous scanner permissions so anyone scanning a printed QR code is tracked and redirected immediately.</p>
+        </div>
+        <button type="button" class="icon-close" id="closeSetupBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="setup-body">
+        <div class="probe-chips" id="probeChips"></div>
+
+        <div class="setup-steps">
+          <strong data-i18n="qr.setupStepsTitle">How to apply in Firebase Console (1 minute):</strong>
+          <ol>
+            <li data-i18n="qr.setupStep1">Open Firebase Console → Realtime Database → Rules tab.</li>
+            <li data-i18n="qr.setupStep2">Copy the Full Merged Rules JSON (or paste the QR Snippet inside your existing "rules" object).</li>
+            <li data-i18n="qr.setupStep3">Click Publish, then click Re-test Connection above.</li>
+          </ol>
+        </div>
+
+        <div class="setup-code-head">
+          <div class="segmented small">
+            <button type="button" class="seg-btn active" data-ruletab="snippet" data-i18n="qr.setupTabSnippet">QR Rules Snippet</button>
+            <button type="button" class="seg-btn" data-ruletab="full" data-i18n="qr.setupTabFull">Full Merged Rules JSON</button>
+          </div>
+          <div class="inline-btns">
+            <button type="button" id="copyRulesBtn" class="btn small primary" data-i18n="qr.setupCopyRules">Copy Rules JSON</button>
+            <button type="button" id="retestRulesBtn" class="btn small ghost" data-i18n="qr.setupRetest">Re-test Connection</button>
+          </div>
+        </div>
+        <pre id="rulesCodePre" class="rules-pre"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDDEN PRINT POSTER STAGE (visible only during @media print) -->
+  <section id="printPosterStage" class="print-poster-stage" aria-hidden="true">
+    <div class="pp-card">
+      <div class="pp-brand">
+        <img src="kumonlogo.png" alt="KUMON" onerror="this.style.display='none'">
+      </div>
+      <h1 id="ppTitle"></h1>
+      <p id="ppSub" class="pp-sub"></p>
+      <div id="ppQrWrap" class="pp-qr-wrap"></div>
+      <p class="pp-hint" data-i18n="qr.posterScanHint">Scan with your phone camera · 請用手機相機掃描二維碼</p>
+      <p id="ppUrl" class="pp-url"></p>
+    </div>
+  </section>
+
+  <!-- TOAST -->
+  <div id="qrToast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="qr-generator-i18n.js"></script>
+  <script type="module" src="qr-generator.js"></script>
+  <script type="module" src="./activity-logger-init.js"></script>
+</body>
+</html>

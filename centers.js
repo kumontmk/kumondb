@@ -338,20 +338,46 @@ function settleCentersSnapshot() {
   centersSnapshotResolve();
 }
 
+function openCenterDashboard(id, name) {
+  sessionStorage.setItem('selectedCenter', id);
+  sessionStorage.setItem('selectedCenterName', name);
+  window.location.href = 'dashboard.html';
+}
+
+function renderQuickCenterPills(list) {
+  const wrap = document.getElementById('heroQuickCentersWrap');
+  const pillsEl = document.getElementById('heroCenterPills');
+  const countEl = document.getElementById('heroCentersCount');
+  if (countEl) countEl.textContent = String(list.length);
+  if (!wrap || !pillsEl) return;
+
+  pillsEl.innerHTML = '';
+  if (!list.length) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  list.forEach(({ id, name }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hero-center-pill';
+    btn.innerHTML = `🏢 <span>${escapeHtml(name)}</span> →`;
+    btn.addEventListener('click', () => openCenterDashboard(id, name));
+    pillsEl.appendChild(btn);
+  });
+  wrap.classList.remove('hidden');
+}
+
 function renderCenterCards(list) {
   centerGrid.innerHTML = '';
   list.forEach(({ id, name }) => {
     const card = document.createElement('div');
     card.className = 'center-card';
     card.style.cursor = 'pointer';
-    card.innerHTML = `<div class="card-icon">🏢</div> <h3>${escapeHtml(name)}</h3> <p>${escapeHtml(t('centers.cardDescription'))}</p>`;
-    card.addEventListener('click', () => {
-      sessionStorage.setItem('selectedCenter', id);
-      sessionStorage.setItem('selectedCenterName', name);
-      window.location.href = 'dashboard.html';
-    });
+    card.innerHTML = `<div class="card-icon">🏢</div> <h3>${escapeHtml(name)}</h3> <p>${escapeHtml(t('centers.cardDescription'))}</p> <span class="center-card-cta">${escapeHtml(t('hub.openDashboardCta'))}</span>`;
+    card.addEventListener('click', () => openCenterDashboard(id, name));
     centerGrid.appendChild(card);
   });
+  renderQuickCenterPills(list);
 }
 
 function saveCentersCache() {
@@ -378,6 +404,7 @@ function renderCentersGrid() {
   if (list.length) {
     renderCenterCards(list);
   } else {
+    renderQuickCenterPills([]);
     centerGrid.innerHTML = `<div class="center-card" style="cursor: default; border-left: 4px solid #dc3545; grid-column: 1 / -1;"> <div class="card-icon">🚫</div> <h3>${escapeHtml(t('centers.noAccessTitle'))}</h3> <p>${escapeHtml(t('centers.noAccessBody'))}</p> </div>`;
   }
 
@@ -450,7 +477,10 @@ function paintHeaderFromCache(user) {
   }
 
   const mgr = idc ? !!idc.isManager : !!c?.isManager;
+  const adm = idc ? !!idc.isAdmin : !!c?.isAdmin;
   document.body.classList.toggle('is-manager-or-admin', mgr);
+  updateWelcomeHero(name, mgr, adm);
+  applyToolsFilter();
 
   const b = readCache('kumonBulletinCache');
   if (b?.items?.length) renderBulletinItems(b.items);
@@ -1257,14 +1287,20 @@ function flattenProfileEdits(raw) {
 
 function updateTeacherProfileCardBadge() {
   const badge = document.getElementById('teacherProfilePendingBadge');
+  const heroPendingEl = document.getElementById('heroPendingEditsCount');
+  const heroPendingLink = document.getElementById('heroStatPendingLink');
   if (!badge) return;
   if (!isCurrentUserManager) {
     badge.style.display = 'none';
+    if (heroPendingEl) heroPendingEl.textContent = '0';
+    heroPendingLink?.classList.remove('has-alert');
     return;
   }
   const pendingCount = flattenProfileEdits(unifiedProfileEditsCache)
     .filter((e) => normalizeText(e.status) === 'pending')
     .length;
+  if (heroPendingEl) heroPendingEl.textContent = String(pendingCount);
+  heroPendingLink?.classList.toggle('has-alert', pendingCount > 0);
   if (pendingCount > 0) {
     const label = t('admin.pendingBadge', { count: pendingCount });
     badge.textContent = label && label !== 'admin.pendingBadge' ? label : `${pendingCount} pending`;
@@ -1358,6 +1394,10 @@ function processUnifiedNotifications() {
       badge.style.display = 'none';
     }
   }
+  const heroUnreadEl = document.getElementById('heroUnreadCount');
+  const heroUnreadBtn = document.getElementById('heroStatUnreadBtn');
+  if (heroUnreadEl) heroUnreadEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+  heroUnreadBtn?.classList.toggle('has-alert', unreadCount > 0);
   renderUnifiedNotifications();
 }
 
@@ -1649,6 +1689,9 @@ async function handleUser(user) {
     isCurrentUserManager = identity.isManager;
     currentUserIsAdmin = identity.isAdmin;
     document.body.classList.toggle('is-manager-or-admin', identity.isManager);
+    loadPinnedTools(user.uid);
+    updateWelcomeHero(currentDisplayName, identity.isManager, identity.isAdmin);
+    applyToolsFilter();
 
     writeIdentityCache(user.uid, {
       name: currentDisplayName,
@@ -1674,11 +1717,277 @@ async function handleUser(user) {
   }
 }
 
+/* =========================================
+   ✨ MODERN HUB UX (Welcome Hero, Search,
+   Categories, Pinning & Compact Density)
+   Strictly additive — never modifies links,
+   permissions, or cross-page state.
+========================================= */
+let activeToolCategory = 'all';
+let activeToolSearch = '';
+let pinnedToolIds = new Set();
+let toolsUiInitialized = false;
+
+function pinnedStorageKey(uid) {
+  return `kumonPinnedTools:${uid || activeUid || 'default'}`;
+}
+
+function loadPinnedTools(uid) {
+  try {
+    const raw = localStorage.getItem(pinnedStorageKey(uid));
+    const arr = raw ? JSON.parse(raw) : [];
+    pinnedToolIds = new Set(Array.isArray(arr) ? arr.filter(Boolean) : []);
+  } catch {
+    pinnedToolIds = new Set();
+  }
+  syncPinnedToolCards();
+}
+
+function savePinnedTools() {
+  try {
+    localStorage.setItem(pinnedStorageKey(), JSON.stringify([...pinnedToolIds]));
+  } catch { /* non-fatal */ }
+}
+
+function updateWelcomeHero(name, isManager, isAdmin) {
+  const greetEl = document.getElementById('heroGreeting');
+  const dateEl = document.getElementById('heroDateText');
+  const roleEl = document.getElementById('heroRoleBadge');
+  const displayName = name || currentDisplayName || '';
+
+  if (greetEl) {
+    if (displayName) {
+      const hr = new Date().getHours();
+      const key = hr < 12 ? 'hub.greetingMorning' : hr < 18 ? 'hub.greetingAfternoon' : 'hub.greetingEvening';
+      const formatted = t(key, { name: displayName });
+      greetEl.textContent = formatted && formatted !== key ? formatted : displayName;
+    } else {
+      greetEl.textContent = t('centers.headerTitle');
+    }
+  }
+
+  if (dateEl) {
+    const locale = getLang() === 'zh-TW' ? 'zh-TW' : 'en-US';
+    try {
+      dateEl.textContent = new Intl.DateTimeFormat(locale, {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }).format(new Date());
+    } catch {
+      dateEl.textContent = new Date().toDateString();
+    }
+  }
+
+  if (roleEl) {
+    roleEl.classList.remove('role-admin', 'role-manager');
+    if (isAdmin) {
+      roleEl.classList.add('role-admin');
+      roleEl.textContent = t('hub.roleAdmin');
+    } else if (isManager) {
+      roleEl.classList.add('role-manager');
+      roleEl.textContent = t('hub.roleManager');
+    } else {
+      roleEl.textContent = t('hub.roleStaff');
+    }
+  }
+}
+
+function decorateToolCards() {
+  const grid = document.getElementById('toolsGrid');
+  if (!grid) return;
+  const cards = Array.from(grid.querySelectorAll(':scope > .center-card'));
+  cards.forEach((card) => {
+    const toolId = card.dataset.toolId || card.getAttribute('href') || '';
+    if (toolId && !card.querySelector('.tool-pin-btn')) {
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.className = 'tool-pin-btn';
+      pinBtn.dataset.pinTool = toolId;
+      pinBtn.setAttribute('aria-label', t('hub.pinTool'));
+      pinBtn.title = t('hub.pinTool');
+      pinBtn.textContent = '☆';
+      pinBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (pinnedToolIds.has(toolId)) pinnedToolIds.delete(toolId);
+        else pinnedToolIds.add(toolId);
+        savePinnedTools();
+        syncPinnedToolCards();
+        applyToolsFilter();
+      });
+      card.appendChild(pinBtn);
+    }
+
+    if (card.classList.contains('admin-only-card') && !card.querySelector('.card-manager-tag')) {
+      const tag = document.createElement('span');
+      tag.className = 'card-manager-tag';
+      tag.innerHTML = `🔒 <span data-i18n="admin.managerOnlyTag">${escapeHtml(t('admin.managerOnlyTag'))}</span>`;
+      card.appendChild(tag);
+    }
+  });
+  syncPinnedToolCards();
+}
+
+function syncPinnedToolCards() {
+  const grid = document.getElementById('toolsGrid');
+  if (!grid) return;
+  const isMgr = document.body.classList.contains('is-manager-or-admin');
+  let visiblePinned = 0;
+
+  grid.querySelectorAll(':scope > .center-card').forEach((card) => {
+    const toolId = card.dataset.toolId || card.getAttribute('href') || '';
+    const isPinned = pinnedToolIds.has(toolId);
+    card.classList.toggle('is-pinned', isPinned);
+    const btn = card.querySelector('.tool-pin-btn');
+    if (btn) {
+      btn.classList.toggle('pinned', isPinned);
+      btn.textContent = isPinned ? '★' : '☆';
+      const lbl = t(isPinned ? 'hub.unpinTool' : 'hub.pinTool');
+      btn.title = lbl;
+      btn.setAttribute('aria-label', lbl);
+    }
+    const allowed = isMgr || !card.classList.contains('admin-only-card');
+    if (isPinned && allowed) visiblePinned++;
+  });
+
+  const pinBadge = document.getElementById('pinnedCountBadge');
+  if (pinBadge) pinBadge.textContent = String(visiblePinned);
+}
+
+function applyToolsFilter() {
+  const grid = document.getElementById('toolsGrid');
+  if (!grid) return;
+  const isMgr = document.body.classList.contains('is-manager-or-admin');
+  const q = normalizeText(activeToolSearch);
+  let totalAvailable = 0;
+  let totalShown = 0;
+
+  syncPinnedToolCards();
+
+  grid.querySelectorAll(':scope > .center-card').forEach((card) => {
+    const allowed = isMgr || !card.classList.contains('admin-only-card');
+    if (!allowed) {
+      card.classList.remove('tool-filtered-out');
+      return;
+    }
+    totalAvailable++;
+
+    const toolId = card.dataset.toolId || card.getAttribute('href') || '';
+    const cat = card.dataset.toolCat || 'other';
+    let match = true;
+
+    if (activeToolCategory === 'pinned') {
+      match = pinnedToolIds.has(toolId);
+    } else if (activeToolCategory !== 'all') {
+      match = cat === activeToolCategory;
+    }
+
+    if (match && q) {
+      const text = normalizeText(card.textContent || '');
+      match = text.includes(q);
+    }
+
+    card.classList.toggle('tool-filtered-out', !match);
+    if (match) totalShown++;
+  });
+
+  const badge = document.getElementById('visibleToolsBadge');
+  if (badge) {
+    badge.textContent = totalShown === totalAvailable ? String(totalAvailable) : `${totalShown} / ${totalAvailable}`;
+  }
+
+  const emptyEl = document.getElementById('toolsEmptyState');
+  if (emptyEl) emptyEl.classList.toggle('hidden', totalShown > 0);
+}
+
+function applyToolsDensity(compact) {
+  const grid = document.getElementById('toolsGrid');
+  const btn = document.getElementById('toolDensityBtn');
+  const lbl = document.getElementById('toolDensityLabel');
+  grid?.classList.toggle('compact-tools', compact);
+  btn?.classList.toggle('active', compact);
+  if (lbl) lbl.textContent = t(compact ? 'hub.densityComfortable' : 'hub.densityCompact');
+}
+
+function initToolsEnhancements() {
+  if (toolsUiInitialized) return;
+  toolsUiInitialized = true;
+
+  decorateToolCards();
+
+  const savedCompact = localStorage.getItem('kumonToolsDensity') === 'compact';
+  applyToolsDensity(savedCompact);
+
+  const searchInput = document.getElementById('toolSearchInput');
+  searchInput?.addEventListener('input', (e) => {
+    activeToolSearch = e.target.value;
+    applyToolsFilter();
+  });
+
+  document.getElementById('toolCategoryBar')?.addEventListener('click', (e) => {
+    const pill = e.target.closest('.tool-cat-pill[data-cat]');
+    if (!pill) return;
+    activeToolCategory = pill.dataset.cat || 'all';
+    document.querySelectorAll('#toolCategoryBar .tool-cat-pill').forEach((b) =>
+      b.classList.toggle('active', b === pill)
+    );
+    applyToolsFilter();
+  });
+
+  document.getElementById('resetToolFiltersBtn')?.addEventListener('click', () => {
+    activeToolCategory = 'all';
+    activeToolSearch = '';
+    if (searchInput) searchInput.value = '';
+    document.querySelectorAll('#toolCategoryBar .tool-cat-pill').forEach((b) =>
+      b.classList.toggle('active', b.dataset.cat === 'all')
+    );
+    applyToolsFilter();
+  });
+
+  document.getElementById('toolDensityBtn')?.addEventListener('click', () => {
+    const grid = document.getElementById('toolsGrid');
+    const nextCompact = !grid?.classList.contains('compact-tools');
+    try { localStorage.setItem('kumonToolsDensity', nextCompact ? 'compact' : 'comfortable'); } catch {}
+    applyToolsDensity(nextCompact);
+  });
+
+  document.getElementById('heroStatCentersBtn')?.addEventListener('click', () => {
+    document.getElementById('centerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  document.getElementById('heroStatUnreadBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('leaveNotifDropdown')?.classList.toggle('hidden');
+  });
+
+  // Press '/' to jump directly to tool search
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+      if (searchInput) {
+        e.preventDefault();
+        searchInput.focus();
+      }
+    } else if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+      searchInput.value = '';
+      activeToolSearch = '';
+      applyToolsFilter();
+    }
+  });
+
+  applyToolsFilter();
+}
+
 function startCentersPage() {
+  initToolsEnhancements();
+
   document.querySelector('.language-switch')?.addEventListener('change', () => {
     setTimeout(() => {
       renderBulletinPreview();
       renderUnifiedNotifications();
+      updateWelcomeHero(currentDisplayName, isCurrentUserManager, currentUserIsAdmin);
+      applyToolsFilter();
       if (pageRevealed) renderCentersGrid();
     }, 0);
   });
@@ -1690,6 +1999,9 @@ function startCentersPage() {
     renderBulletinPreview();
     updateTeacherProfileCardBadge();
     renderUnifiedNotifications();
+    updateWelcomeHero(currentDisplayName, isCurrentUserManager, currentUserIsAdmin);
+    applyToolsDensity(localStorage.getItem('kumonToolsDensity') === 'compact');
+    applyToolsFilter();
   });
 
   document.getElementById('logoutBtn')?.addEventListener('click', logout);
