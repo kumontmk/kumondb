@@ -1,5 +1,5 @@
 // teacher-profiles.js
-import { db, auth, getCentersMeta } from './auth.js';
+import { db, auth, getCentersMeta, syncStoredUserDisplayName } from './auth.js';
 import {
   ref,
   get,
@@ -170,7 +170,7 @@ function getInitials(name) {
 }
 
 function avatarHtml(profile, sizeClass = 'md', clickable = false) {
-  const name = profile.englishName || profile.email || '?';
+  const name = profile.nickname || profile.englishName || profile.email || '?';
   const photo = profile.photoDataUrl || '';
   const grad = AVATAR_GRADIENTS[hashString(profile.id || name) % AVATAR_GRADIENTS.length];
   const clickAttr = clickable && photo
@@ -557,8 +557,31 @@ async function resolveCurrentUser(user) {
     }
   }
 
+  let preferredNick = '';
+  try {
+    const nickSnap = await get(ref(db, `teacherProfiles/${empId}/nickname`));
+    if (nickSnap.exists()) preferredNick = String(nickSnap.val() || '').trim();
+  } catch (_) {}
+
   const displayName =
-    empRecord?.englishName || userData.englishName || userData.name || user.email || '';
+    preferredNick ||
+    String(empRecord?.displayName || '').trim() ||
+    String(userData.displayName || '').trim() ||
+    empRecord?.englishName ||
+    userData.englishName ||
+    userData.name ||
+    user.email ||
+    '';
+
+  if (preferredNick) {
+    if (String(userData.displayName || '').trim() !== preferredNick) {
+      update(ref(db, `users/${user.uid}`), { displayName: preferredNick }).catch(() => {});
+    }
+    if (empRecord && String(empRecord.displayName || '').trim() !== preferredNick) {
+      update(ref(db, `employees/${empId}`), { displayName: preferredNick }).catch(() => {});
+    }
+  }
+  syncStoredUserDisplayName(user.uid, displayName);
 
   return {
     blocked: false,
@@ -724,7 +747,7 @@ function getFilteredProfiles() {
     .sort((a, b) => {
       // Pending edits float gently or sort alphabetically
       if (a.isDisabled !== b.isDisabled) return a.isDisabled ? 1 : -1;
-      return String(a.englishName || a.email).localeCompare(String(b.englishName || b.email));
+      return String(a.nickname || a.englishName || a.email).localeCompare(String(b.nickname || b.englishName || b.email));
     });
 }
 
@@ -799,8 +822,8 @@ function renderDirectory() {
                     <div class="tp-table-emp">
                       ${avatarHtml(p, 'xs')}
                       <div>
-                        <div style="font-weight:700;color:var(--ink);">${esc(p.englishName || p.email)}${p.chineseName ? ` <span style="color:var(--muted);font-weight:500;">(${esc(p.chineseName)})</span>` : ''}</div>
-                        ${p.nickname ? `<div style="font-size:0.78rem;color:var(--primary-dark);">${esc(p.nickname)}</div>` : ''}
+                        <div style="font-weight:700;color:var(--ink);">${esc(p.nickname || p.englishName || p.email)}${p.chineseName ? ` <span style="color:var(--muted);font-weight:500;">(${esc(p.chineseName)})</span>` : ''}</div>
+                        ${p.nickname && p.englishName && p.nickname !== p.englishName ? `<div style="font-size:0.78rem;color:var(--muted);">${esc(p.englishName)}</div>` : ''}
                       </div>
                     </div>
                   </td>
@@ -846,8 +869,8 @@ function renderDirectory() {
               <div class="tp-card-top">
                 ${avatarHtml(p, 'md')}
                 <div class="tp-card-identity">
-                  <div class="tp-card-name">${esc(p.englishName || p.email || t('common.unknown'))}</div>
-                  ${(p.chineseName || p.nickname) ? `<div class="tp-card-subname">${esc([p.chineseName, p.nickname].filter(Boolean).join(' · '))}</div>` : ''}
+                  <div class="tp-card-name">${esc(p.nickname || p.englishName || p.email || t('common.unknown'))}</div>
+                  ${(p.chineseName || (p.nickname && p.englishName && p.nickname !== p.englishName)) ? `<div class="tp-card-subname">${esc([p.chineseName, p.nickname && p.englishName !== p.nickname ? p.englishName : ''].filter(Boolean).join(' · '))}</div>` : ''}
                 </div>
               </div>
 
@@ -1147,10 +1170,10 @@ function renderProfileDetail(empId) {
         </div>
         <div class="tp-hero-info">
           <div class="tp-hero-name-row">
-            <h2 class="tp-hero-name">${esc(p.englishName || p.email || t('common.unknown'))}</h2>
+            <h2 class="tp-hero-name">${esc(p.nickname || p.englishName || p.email || t('common.unknown'))}</h2>
             ${p.chineseName ? `<span class="tp-hero-chinese">${esc(p.chineseName)}</span>` : ''}
           </div>
-          ${p.nickname ? `<div class="tp-hero-nickname">"${esc(p.nickname)}"</div>` : ''}
+          ${p.nickname && p.englishName && p.nickname !== p.englishName ? `<div class="tp-hero-nickname">${esc(p.englishName)}</div>` : ''}
           <div class="tp-chips tp-hero-chips">
             ${p.positions.map((pos) => `<span class="tp-chip ${roleChipClass(pos)}">${esc(positionLabel(pos))}</span>`).join('')}
             ${p.terms ? `<span class="tp-chip terms">${esc(termsLabel(p.terms))}</span>` : ''}
@@ -1735,6 +1758,11 @@ async function applyPublishedChanges(empId, fieldsToApply, publishedProfile) {
     if (!def) return;
     if (def.target === 'profile') {
       profilePatch[key] = def.isCustomFields ? normalizeCustomFields(value) : value;
+      if (key === 'nickname') {
+        const cleanNick = String(value || '').trim();
+        empPatch.displayName = cleanNick || null;
+        userPatch.displayName = cleanNick || null;
+      }
     } else if (def.target === 'employee' || def.target === 'contract') {
       if (def.empPath) empPatch[def.empPath] = value;
       if (def.userPath) userPatch[def.userPath] = value;
@@ -1752,14 +1780,31 @@ async function applyPublishedChanges(empId, fieldsToApply, publishedProfile) {
     tasks.push(update(ref(db, `employees/${empId}`), empPatch));
   }
 
+  let targetUid = null;
   if (Object.keys(userPatch).length > 0) {
-    const targetUid = await findMatchingUserUid(empId, publishedProfile.email);
+    targetUid = await findMatchingUserUid(empId, publishedProfile.email);
     if (targetUid) {
       tasks.push(update(ref(db, `users/${targetUid}`), userPatch));
     }
   }
 
   await Promise.all(tasks);
+
+  // Immediately refresh current user's header + cached display name if their own profile was updated
+  if (
+    ('nickname' in fieldsToApply || 'englishName' in fieldsToApply) &&
+    (empId === state.currentEmpId || (targetUid && targetUid === state.user?.uid))
+  ) {
+    const nextNick = 'nickname' in fieldsToApply ? String(fieldsToApply.nickname || '').trim() : String(publishedProfile.nickname || '').trim();
+    const nextEng = 'englishName' in fieldsToApply ? String(fieldsToApply.englishName || '').trim() : String(publishedProfile.englishName || '').trim();
+    const nextDisplay = nextNick || nextEng || state.user?.email || '';
+    if (nextDisplay) {
+      state.currentDisplayName = nextDisplay;
+      const emailEl = $('userEmail');
+      if (emailEl) emailEl.textContent = nextDisplay;
+      syncStoredUserDisplayName(state.user?.uid, nextDisplay);
+    }
+  }
 }
 
 async function handleSubmitEditModal() {
@@ -2276,6 +2321,48 @@ function handleInitialDeepLink() {
 /* =========================================================
    REALTIME SUBSCRIPTIONS
 ========================================================= */
+let _preferredNamesSyncedOnce = false;
+async function syncPreferredDisplayNamesToDirectory() {
+  if (_preferredNamesSyncedOnce || !state.isManager) return;
+  const empEntries = Object.entries(state.employees || {});
+  const profEntries = Object.entries(state.profiles || {});
+  if (!empEntries.length || !profEntries.length) return;
+  _preferredNamesSyncedOnce = true;
+
+  try {
+    const usersSnap = await get(ref(db, 'users')).catch(() => null);
+    const allUsers = usersSnap?.exists() ? (usersSnap.val() || {}) : {};
+    const uidByEmail = {};
+    Object.entries(allUsers).forEach(([uid, u]) => {
+      const em = normText(u?.email);
+      if (em) uidByEmail[em] = uid;
+    });
+
+    const patch = {};
+    empEntries.forEach(([empId, emp]) => {
+      if (!emp || typeof emp !== 'object') return;
+      const desired = String(state.profiles?.[empId]?.nickname || '').trim();
+      const curEmpDisp = String(emp.displayName || '').trim();
+      if (desired !== curEmpDisp) {
+        patch[`employees/${empId}/displayName`] = desired || null;
+      }
+      const targetUid = allUsers[empId] ? empId : uidByEmail[normText(emp.email)];
+      if (targetUid) {
+        const curUserDisp = String(allUsers[targetUid]?.displayName || '').trim();
+        if (desired !== curUserDisp) {
+          patch[`users/${targetUid}/displayName`] = desired || null;
+        }
+      }
+    });
+
+    if (Object.keys(patch).length > 0) {
+      await update(ref(db), patch);
+    }
+  } catch (err) {
+    console.warn('Background preferred display name sync skipped:', err);
+  }
+}
+
 function subscribeData() {
   getCentersMeta()
     .then((meta) => {
@@ -2289,11 +2376,13 @@ function subscribeData() {
       state.employees = snap.val() || {};
       renderAll();
       handleInitialDeepLink();
+      syncPreferredDisplayNamesToDirectory();
     });
 
     onValue(ref(db, 'teacherProfiles'), (snap) => {
       state.profiles = snap.val() || {};
       renderAll();
+      syncPreferredDisplayNamesToDirectory();
     });
 
     onValue(ref(db, 'teacherProfileAdminNotes'), (snap) => {

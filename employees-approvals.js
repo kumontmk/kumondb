@@ -160,7 +160,7 @@ function buildRow(id, v) {
     : (v?.proposedOutTime || v?.proposedTime || v?.proposedClockOut || '');
 
   const emp = state.employees[v?.empId] || {};
-  const name = emp.englishName || v?.empName || emp.name || v?.empId || t('common.unknown');
+  const name = String(emp.displayName || '').trim() || emp.englishName || v?.empName || emp.name || v?.empId || t('common.unknown');
   const chinese = emp.chineseName || v?.empChineseName || '';
   const empPosList = getPositions(emp);
   const positions = empPosList.join(', ') || v?.position || '';

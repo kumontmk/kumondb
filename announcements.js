@@ -877,7 +877,18 @@ function startBulletinPage() {
       const userSnap = await get(ref(db, `users/${user.uid}`));
       if (!userSnap.exists()) { window.location.href = 'index.html'; return; }
       currentUserData = userSnap.val();
-      displayName = currentUserData?.name || currentUserData?.englishName || user.email || '';
+      let preferredNick = '';
+      try {
+        const nickSnap = await get(ref(db, `teacherProfiles/${user.uid}/nickname`));
+        if (nickSnap.exists()) preferredNick = String(nickSnap.val() || '').trim();
+      } catch (_) {}
+      displayName =
+        preferredNick ||
+        String(currentUserData?.displayName || '').trim() ||
+        currentUserData?.name ||
+        currentUserData?.englishName ||
+        user.email ||
+        '';
       canManage = await canManageBulletin(user, currentUserData);
       newAnnouncementBtn?.classList.toggle('hidden', !canManage);
       subscribeBulletinData();

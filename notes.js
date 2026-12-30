@@ -24,6 +24,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         const user = JSON.parse(storedUser);
         document.getElementById('userInfo').textContent = t('notes.userNotesHeader', { name: user.name || user.email });
     }
+    window.addEventListener('kumonUserNameUpdated', (ev) => {
+        const nextName = ev?.detail?.name;
+        const el = document.getElementById('userInfo');
+        if (nextName && el) el.textContent = t('notes.userNotesHeader', { name: nextName });
+    });
 
     document.getElementById('logoutBtn')?.addEventListener('click', logout);
 

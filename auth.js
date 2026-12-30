@@ -456,13 +456,32 @@ if (user) {
       return; 
     }
 
+    // 🆕 Resolve Preferred / Display Name (from Teacher Profiles nickname or synced displayName)
+    let preferredNick = '';
+    try {
+      const nickSnap = await get(ref(db, `teacherProfiles/${user.uid}/nickname`));
+      if (nickSnap.exists()) preferredNick = String(nickSnap.val() || '').trim();
+    } catch (_) {}
+
+    const resolvedDisplayName =
+      preferredNick ||
+      String(userData.displayName || '').trim() ||
+      String(userData.name || '').trim() ||
+      String(userData.englishName || '').trim() ||
+      user.email.split('@')[0];
+
+    if (preferredNick && String(userData.displayName || '').trim() !== preferredNick) {
+      update(ref(db, `users/${user.uid}`), { displayName: preferredNick }).catch(() => {});
+    }
+
     sessionStorage.setItem('kumonUser', JSON.stringify({
       uid: user.uid, 
       email: user.email, 
-      name: userData.englishName || user.email.split('@')[0], 
+      name: resolvedDisplayName, 
       photo: user.photoURL,
       permissions: userData.permissions || {}
     }));
+    syncStoredUserDisplayName(user.uid, resolvedDisplayName);
 
     await initializeCenters();
     initAutoLogout();
@@ -609,6 +628,74 @@ async function initializeCenters() {
   } catch (err) {
     console.warn('initializeCenters check skipped:', err);
   }
+}
+
+export function getPreferredDisplayName(record, fallback = '') {
+  if (!record || typeof record !== 'object') return fallback;
+  const candidates = [
+    record.displayName,
+    record.preferredDisplayName,
+    record.nickname,
+    record.name,
+    record.englishName,
+    record.chineseName
+  ];
+  for (const val of candidates) {
+    const trimmed = String(val || '').trim();
+    if (trimmed) return trimmed;
+  }
+  return fallback;
+}
+
+export function getEmployeeDisplayName(emp, profile = null, fallback = '') {
+  const nick = String(profile?.nickname || '').trim();
+  if (nick) return nick;
+  const disp = String(emp?.displayName || emp?.preferredDisplayName || '').trim();
+  if (disp) return disp;
+  const base = String(emp?.englishName || emp?.name || emp?.chineseName || '').trim();
+  return base || fallback;
+}
+
+export function syncStoredUserDisplayName(uid, displayName) {
+  const clean = String(displayName || '').trim();
+  if (!clean) return;
+  try {
+    const raw = sessionStorage.getItem('kumonUser');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && (!uid || parsed.uid === uid) && parsed.name !== clean) {
+        parsed.name = clean;
+        sessionStorage.setItem('kumonUser', JSON.stringify(parsed));
+      }
+    }
+  } catch (_) {}
+  if (uid) {
+    try {
+      const idKey = `kumonIdentity:${uid}`;
+      const rawId = localStorage.getItem(idKey);
+      if (rawId) {
+        const parsedId = JSON.parse(rawId);
+        if (parsedId && parsedId.name !== clean) {
+          parsedId.name = clean;
+          localStorage.setItem(idKey, JSON.stringify(parsedId));
+        }
+      }
+    } catch (_) {}
+    try {
+      const cKey = `kumonCentersCache:${uid}`;
+      const rawC = sessionStorage.getItem(cKey);
+      if (rawC) {
+        const parsedC = JSON.parse(rawC);
+        if (parsedC && parsedC.name !== clean) {
+          parsedC.name = clean;
+          sessionStorage.setItem(cKey, JSON.stringify(parsedC));
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    window.dispatchEvent(new CustomEvent('kumonUserNameUpdated', { detail: { uid, name: clean } }));
+  } catch (_) {}
 }
 
 export async function logout() {

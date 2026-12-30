@@ -160,6 +160,7 @@ function requireManagerAccess() {
         const userData = userSnap.val();
 
         const displayName =
+          String(userData?.displayName || '').trim() ||
           userData?.name ||
           userData?.englishName ||
           getStoredUserName() ||

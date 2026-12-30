@@ -671,9 +671,13 @@ function getSortedEmployees() {
     const rA = getHighestRoleIndex(a);
     const rB = getHighestRoleIndex(b);
     if (rA !== rB) return rA - rB;
-    return (a.englishName || '').localeCompare(b.englishName || '');
+    return empDisp(a).localeCompare(empDisp(b));
   });
   return empList;
+}
+
+function empDisp(emp, fallback = '') {
+  return String(emp?.displayName || '').trim() || emp?.englishName || emp?.chineseName || fallback;
 }
 
 // ============================================
@@ -720,7 +724,7 @@ function renderAdminBody(dates) {
   const searchTerm = searchInput ? searchInput.value.toLowerCase().trim() : '';
   const filtered = sorted.filter(emp => {
     if (!searchTerm) return true;
-    const name = (emp.englishName || '').toLowerCase();
+    const name = `${empDisp(emp)} ${emp.englishName || ''}`.toLowerCase();
     const roles = getEmpPositions(emp).join(' ').toLowerCase();
     return name.includes(searchTerm) || roles.includes(searchTerm);
   });
@@ -746,7 +750,7 @@ function renderAdminBody(dates) {
     const termsClass = emp.terms === 'Full-time' ? 'terms-full' : 'terms-part';
     const termsLabel = emp.terms === 'Full-time' ? 'FT' : 'PT';
     tr.innerHTML = `<td class="employee-name-cell">
-        ${emp.englishName || 'Unknown'}
+        ${empDisp(emp, 'Unknown')}
         <span class="emp-terms ${termsClass}">${termsLabel}</span>
         <span class="emp-role">${getEmpPositions(emp).join(', ') || ''}</span>
     </td>`;
@@ -1020,7 +1024,7 @@ function renderEmployeeView() {
     sorted.forEach(emp => {
       const opt = document.createElement('option');
       opt.value = emp.uid;
-      opt.textContent = `${emp.englishName} (${getEmpPositions(emp).join(', ')})`;
+      opt.textContent = `${empDisp(emp)} (${getEmpPositions(emp).join(', ')})`;
       dropdown.appendChild(opt);
     });
     if (!currentVal && employees[currentUser.uid]) dropdown.value = currentUser.uid;
@@ -1131,7 +1135,7 @@ function renderEmployeeMobileList(dates, empId) {
   mobileCard.className = 'employee-mobile-card';
   mobileCard.innerHTML = `
     <div class="employee-mobile-header">
-      ${emp.englishName || 'Unknown'}
+      ${empDisp(emp, 'Unknown')}
       <span class="emp-role">${getEmpPositions(emp).join(', ')}</span>
     </div>
     <div class="employee-mobile-schedule"></div>`;
@@ -1295,7 +1299,7 @@ function renderSubjectBody(dates) {
       const termsClass = emp.terms === 'Full-time' ? 'terms-full' : 'terms-part';
       const termsLabel = emp.terms === 'Full-time' ? 'FT' : 'PT';
       tr.innerHTML = `<td class="employee-name-cell">
-          ${emp.englishName || 'Unknown'}
+          ${empDisp(emp, 'Unknown')}
           <span class="emp-terms ${termsClass}">${termsLabel}</span>
           <span class="emp-role">${getEmpPositions(emp).join(', ') || ''}</span>
       </td>`;
@@ -1405,7 +1409,7 @@ function printSubjectSchedule() {
       const termsLbl = emp.terms === 'Full-time' ? 'FT' : 'PT';
       html += `<tr>
           <td class="employee-col">
-              ${emp.englishName || 'Unknown'}
+              ${empDisp(emp, 'Unknown')}
               <span class="terms-tag ${termsCls}">${termsLbl}</span>
               <span class="role-tag">${getEmpPositions(emp).join(', ') || ''}</span>
           </td>`;
@@ -1656,7 +1660,7 @@ function openEditModal(empId, dateStr) {
   const dow = dateObj.getDay();
   document.getElementById('modalTitle').textContent = t('schedule.modalTitle');
   document.getElementById('modalDateInfo').innerHTML = `
-      <strong>${emp?.englishName || t('common.unknown')}</strong> — 
+      <strong>${empDisp(emp, t('common.unknown'))}</strong> — 
       ${DAY_NAMES[dow]}, ${dateObj.getDate()} ${MONTH_NAMES[dateObj.getMonth()]} ${dateObj.getFullYear()}
   `;
   document.getElementById('shiftsContainer').innerHTML = '';
@@ -1732,7 +1736,7 @@ function checkModalWarnings(empId, dateStr) {
     
     // 🆕 APPROVED-LEAVE CONFLICT WARNING (Hourly vs Full-Day)
     const hLeave = getHourlyLeave(empId, dateStr);
-    const empName = employees[empId]?.englishName || 'This employee';
+    const empName = empDisp(employees[empId], 'This employee');
     
     if (hLeave) {
         warningsDiv.innerHTML += `<div class="warning-box">⏱ ${empName} has an approved ${hLeave.hours}h leave (${hLeave.timeFrom}–${hLeave.timeTo}) on this day.</div>`;
@@ -2228,7 +2232,7 @@ function renderCenterEmployeeRow(emp, dates, tbody, dailyCounts, centerCalEvents
   const tr = document.createElement('tr');
   const termsClass = emp.terms === 'Full-time' ? 'terms-full' : 'terms-part';
   const termsLabel = emp.terms === 'Full-time' ? 'FT' : 'PT';
-  tr.innerHTML = `<td class="employee-name-cell"> ${emp.englishName || 'Unknown'} <span class="emp-terms ${termsClass}">${termsLabel}</span> <span class="emp-role">${getEmpPositions(emp).join(', ') || ''}</span> </td>`;
+  tr.innerHTML = `<td class="employee-name-cell"> ${empDisp(emp, 'Unknown')} <span class="emp-terms ${termsClass}">${termsLabel}</span> <span class="emp-role">${getEmpPositions(emp).join(', ') || ''}</span> </td>`;
   dates.forEach((dateStr, idx) => {
     const td = document.createElement('td');
     td.className = 'schedule-cell';
@@ -2306,7 +2310,7 @@ function getCenterPrintRowHtml(emp, dates, selectedCenterId, centerCalEvents, cl
   let html = '';
   const termsCls = emp.terms === 'Full-time' ? 'ft' : 'pt';
   const termsLbl = emp.terms === 'Full-time' ? 'FT' : 'PT';
-  html += `<tr> <td class="employee-col"> ${emp.englishName || 'Unknown'} <span class="terms-tag ${termsCls}">${termsLbl}</span> <span class="role-tag">${getEmpPositions(emp).join(', ') || ''}</span> </td>`;
+  html += `<tr> <td class="employee-col"> ${empDisp(emp, 'Unknown')} <span class="terms-tag ${termsCls}">${termsLbl}</span> <span class="role-tag">${getEmpPositions(emp).join(', ') || ''}</span> </td>`;
   dates.forEach((dateStr, idx) => {
     const dateObj = parseDate(dateStr);
     const dow = dateObj.getDay();
@@ -2844,7 +2848,7 @@ function renderAdminMobileView() {
 
     const filtered = sorted.filter(emp => {
         if (!searchTerm) return true;
-        const name = (emp.englishName || '').toLowerCase();
+        const name = `${empDisp(emp)} ${emp.englishName || ''}`.toLowerCase();
         const roles = getEmpPositions(emp).join(' ').toLowerCase();
         return name.includes(searchTerm) || roles.includes(searchTerm);
     });
@@ -2861,7 +2865,7 @@ function renderAdminMobileView() {
         const termsLabel = emp.terms === 'Full-time' ? 'FT' : 'PT';
         card.innerHTML = `
             <div class="admin-mobile-card-main">
-                <div class="admin-mobile-card-name">${emp.englishName || t('common.unknown')}</div>
+                <div class="admin-mobile-card-name">${empDisp(emp, t('common.unknown'))}</div>
                 <div class="admin-mobile-card-role">${getEmpPositions(emp).join(', ') || ''}</div>
             </div>
             <span class="emp-terms ${termsClass}">${termsLabel}</span>
@@ -2887,7 +2891,7 @@ function openAdminMobileDetail(empId) {
     detailView.classList.remove('hidden'); 
     detailView.style.display = '';
 
-    detailView.querySelector('.admin-mobile-emp-name').textContent = emp.englishName || t('common.unknown');
+    detailView.querySelector('.admin-mobile-emp-name').textContent = empDisp(emp, t('common.unknown'));
     detailView.querySelector('.admin-mobile-emp-role').textContent = getEmpPositions(emp).join(', ');
 
     renderAdminMobileCalendar();
@@ -3102,7 +3106,7 @@ function renderCenterMobileView() {
             : `<span class="no-shift">${t('schedule.noShiftToday')}</span>`;
         card.innerHTML = `
             <div class="admin-mobile-card-main">
-                <div class="admin-mobile-card-name">${emp.englishName || t('common.unknown')}</div>
+                <div class="admin-mobile-card-name">${empDisp(emp, t('common.unknown'))}</div>
                 <div class="admin-mobile-card-role">${getEmpPositions(emp).join(', ') || ''}</div>
                 <div class="center-mobile-slots">🕐 ${slotsHTML}</div>
             </div>
@@ -3151,7 +3155,7 @@ function openCenterMobileDetail(empId) {
     listView.style.display = 'none';
     detailView.classList.remove('hidden');
     detailView.style.display = '';
-    detailView.querySelector('.admin-mobile-emp-name').textContent = emp.englishName || t('common.unknown');
+    detailView.querySelector('.admin-mobile-emp-name').textContent = empDisp(emp, t('common.unknown'));
     detailView.querySelector('.admin-mobile-emp-role').textContent = getEmpPositions(emp).join(', ');
     renderCenterMobileCalendar();
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -3528,7 +3532,7 @@ function openExportModal() {
         label.style.cursor = 'pointer';
         label.style.display = 'flex';
         label.style.alignItems = 'center';
-        label.innerHTML = `<input type="checkbox" value="${emp.uid}" style="margin-right:6px; accent-color: var(--primary-dark);"> ${emp.englishName || t('common.unknown')}`;
+        label.innerHTML = `<input type="checkbox" value="${emp.uid}" style="margin-right:6px; accent-color: var(--primary-dark);"> ${empDisp(emp, t('common.unknown'))}`;
         container.appendChild(label);
     });
     
@@ -3584,7 +3588,7 @@ function handleExportExcel() {
         if (!emp) return;
         
         const row = [
-            emp.englishName || t('common.unknown'),
+            empDisp(emp, t('common.unknown')),
             getEmpPositions(emp).join(', '),
             emp.terms || ''
         ];

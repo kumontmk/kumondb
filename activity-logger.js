@@ -144,6 +144,7 @@ export async function logActivity(action, details = {}, meta = {}) {
       uid: user.uid,
       userName:
         meta.userName ||
+        String(profile?.displayName || '').trim() ||
         profile?.name ||
         profile?.englishName ||
         getStoredUserName() ||

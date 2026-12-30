@@ -367,7 +367,8 @@ function rebuildOffsiteIndex() {
   Object.entries(osDayLogs).forEach(([empId, day]) => {
     const emp = osEmployees[empId]; if (!emp) return;
     normalizeLogs(day.logs).forEach(l => {
-      if (l && l.offsite) osOffsiteByKey[`${emp.englishName || empId}|${l.time}`] = { ...l, empId };
+      const dispName = String(emp.displayName || '').trim() || emp.englishName || empId;
+      if (l && l.offsite) osOffsiteByKey[`${dispName}|${l.time}`] = { ...l, empId };
     });
   });
 }
@@ -604,7 +605,7 @@ async function submitOffsiteRequest(type, coords, reason, address) {
     update(tcRef, { logs }),
     set(reqRef, {
       id: reqId, empId, date, type, time,
-      empName: emp.englishName || empId, empNameCn: emp.chineseName || '',
+      empName: String(emp.displayName || '').trim() || emp.englishName || empId, empNameCn: emp.chineseName || '',
       lat: entry.lat, lng: entry.lng, accuracy: entry.accuracy,
       reason, address: address || '', status: 'pending', requestedAt
     })

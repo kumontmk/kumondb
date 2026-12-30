@@ -789,7 +789,7 @@ function renderPermissionRows() {
       <tr data-emp-id="${permEscapeHtml(empId)}" class="${changed ? 'perm-changed' : ''}">
         <td class="perm-employee-cell" data-label="${permEscapeHtml(t('emp.permissionsTab.thEmployee'))}">
           <div class="perm-emp-name">
-            ${permEscapeHtml(emp.englishName || '-')}
+            ${permEscapeHtml(String(emp.displayName || '').trim() || emp.englishName || '-')}
             ${statusBadge}
             ${changedBadge}
           </div>
@@ -996,7 +996,7 @@ async function savePermissionsTab() {
 
   if (invalidEmployees.length) {
     const names = invalidEmployees
-      .map(empId => employees[empId]?.englishName || empId)
+      .map(empId => String(employees[empId]?.displayName || '').trim() || employees[empId]?.englishName || empId)
       .join(', ');
 
     alert(t('emp.permissionsTab.alertSelectRole', { names }));
@@ -1402,7 +1402,8 @@ function renderTable(filter = '') {
   const filtered = Object.entries(employees).filter(([_, e]) => {
     const rawPos = getEmpPositions(e);
     const positionsStr = [rawPos.join(' '), formatRolesDisplay(rawPos)].join(' ').toLowerCase();
-    return e.englishName?.toLowerCase().includes(lower) ||
+    return (e.displayName || '').toLowerCase().includes(lower) ||
+      e.englishName?.toLowerCase().includes(lower) ||
       (e.chineseName || '').toLowerCase().includes(lower) ||
       positionsStr.includes(lower) ||
       e.email?.toLowerCase().includes(lower);
@@ -1425,8 +1426,12 @@ function renderTable(filter = '') {
     const expiryBadge = getContractExpiryBadge(e);
     const row = document.createElement('tr');
     row.className = rowClass;
+    const displayPrimary = String(e.displayName || '').trim() || e.englishName || '';
+    const legalSub = (e.displayName && e.englishName && String(e.displayName).trim() !== String(e.englishName).trim())
+      ? `<div style="font-size:0.78rem;color:#64748b;">${permEscapeHtml(e.englishName)}</div>`
+      : '';
     row.innerHTML = `
-      <td data-label="${permEscapeHtml(t('emp.list.dlName'))}">${e.englishName || ''} ${statusBadge}${expiryBadge}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlName'))}">${permEscapeHtml(displayPrimary)} ${statusBadge}${expiryBadge}${legalSub}</td>
       <td data-label="${permEscapeHtml(t('emp.list.dlChinese'))}">${e.chineseName || '-'}</td>
       <td data-label="${permEscapeHtml(t('emp.list.dlEmail'))}">${e.email || '-'}</td>
       <td data-label="${permEscapeHtml(t('emp.list.dlPosition'))}">${positionsText}</td>
@@ -2517,7 +2522,7 @@ async function exportToExcel(options = {}) {
         if (opts.excludeDisabled && empInfo.isDisabled === true) return;
         if (!empData[empId]) {
           empData[empId] = {
-            name: empInfo.englishName || t('common.unknown'),
+            name: String(empInfo.displayName || '').trim() || empInfo.englishName || t('common.unknown'),
             position: formatRolesDisplay(getEmpPositions(empInfo)) || t('common.unknown'),
             terms: empInfo.terms || 'Full-time',
             totalMinutes: 0,
@@ -3003,7 +3008,7 @@ async function loadIncompleteTimecards() {
           const log = sortedLogs[i];
           if (log.type === 'in') {
             if (currentIn !== null) {
-              incompleteRecords.push({ empId, date, name: emp.englishName || '', chineseName: emp.chineseName || '', position: getEmpPositions(emp).join(', ') || '', terms: emp.terms || 'Full-time', center: currentIn.location || '', type: 'IN', time: currentIn.time, missingType: 'out' });
+              incompleteRecords.push({ empId, date, name: String(emp.displayName || '').trim() || emp.englishName || '', chineseName: emp.chineseName || '', position: getEmpPositions(emp).join(', ') || '', terms: emp.terms || 'Full-time', center: currentIn.location || '', type: 'IN', time: currentIn.time, missingType: 'out' });
             }
             currentIn = log;
             } else if (log.type === 'out') {
@@ -3012,7 +3017,7 @@ async function loadIncompleteTimecards() {
             }
           }
         if (currentIn !== null) {
-          incompleteRecords.push({ empId, date, name: emp.englishName || '', chineseName: emp.chineseName || '', position: getEmpPositions(emp).join(', ') || '', terms: emp.terms || 'Full-time', center: currentIn.location || '', type: 'IN', time: currentIn.time, missingType: 'out' });
+          incompleteRecords.push({ empId, date, name: String(emp.displayName || '').trim() || emp.englishName || '', chineseName: emp.chineseName || '', position: getEmpPositions(emp).join(', ') || '', terms: emp.terms || 'Full-time', center: currentIn.location || '', type: 'IN', time: currentIn.time, missingType: 'out' });
         }
       });
     });

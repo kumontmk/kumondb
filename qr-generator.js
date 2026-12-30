@@ -814,7 +814,20 @@ async function checkManagerAuthorization(user) {
     console.warn('Failed reading users/{uid}:', err);
   }
 
-  const displayName = userData?.name || userData?.englishName || user.displayName || user.email || '';
+  let preferredNick = '';
+  try {
+    const nickSnap = await get(ref(db, `teacherProfiles/${user.uid}/nickname`));
+    if (nickSnap.exists()) preferredNick = String(nickSnap.val() || '').trim();
+  } catch (_) {}
+
+  const displayName =
+    preferredNick ||
+    String(userData?.displayName || '').trim() ||
+    userData?.name ||
+    userData?.englishName ||
+    user.displayName ||
+    user.email ||
+    '';
 
   if (email === MASTER_ADMIN_EMAIL) {
     return { ok: true, isAdmin: true, displayName };
@@ -830,13 +843,22 @@ async function checkManagerAuthorization(user) {
   try {
     const empSnap = await get(ref(db, 'employees'));
     const allEmp = empSnap.exists() ? empSnap.val() : {};
-    const match = Object.values(allEmp || {}).find(
-      (e) => e && e.isDisabled !== true && normalizeText(e.email) === normalizeText(email)
+    const entry = Object.entries(allEmp || {}).find(
+      ([, e]) => e && e.isDisabled !== true && normalizeText(e.email) === normalizeText(email)
     );
-    if (match) {
+    if (entry) {
+      const [empId, match] = entry;
       const positions = getEmpPositions(match).map((p) => normalizeText(p));
       if (positions.includes('manager') || positions.includes('master admin')) {
-        return { ok: true, isAdmin: false, displayName: displayName || match.englishName || match.name || email };
+        let empNick = preferredNick;
+        if (!empNick && empId !== user.uid) {
+          try {
+            const ns = await get(ref(db, `teacherProfiles/${empId}/nickname`));
+            if (ns.exists()) empNick = String(ns.val() || '').trim();
+          } catch (_) {}
+        }
+        const resolved = empNick || String(match.displayName || '').trim() || displayName || match.englishName || match.name || email;
+        return { ok: true, isAdmin: false, displayName: resolved };
       }
     }
   } catch (err) {

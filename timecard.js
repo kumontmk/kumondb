@@ -200,12 +200,16 @@ function isEmployeeActive(emp) {
   return true;
 }
 
+function empDisplayName(emp, fallback = '') {
+  return String(emp?.displayName || '').trim() || emp?.englishName || emp?.chineseName || fallback;
+}
+
 function formatAdminEmployeeLabel(emp) {
   const positions = Array.isArray(emp.positions)
     ? emp.positions.join(', ')
     : (emp.position || '');
 
-  return `${emp.englishName || '-'}${emp.chineseName ? ' (' + emp.chineseName + ')' : ''} — ${positions || getI18nText('timecard.employee', 'Employee')}`;
+  return `${empDisplayName(emp, '-')}${emp.chineseName ? ' (' + emp.chineseName + ')' : ''} — ${positions || getI18nText('timecard.employee', 'Employee')}`;
 }
 
 function getAdminEmployeeSearchText(emp) {
@@ -214,6 +218,7 @@ function getAdminEmployeeSearchText(emp) {
     : (emp.position || '');
 
   return [
+    emp.displayName,
     emp.englishName,
     emp.chineseName,
     emp.email,
@@ -296,7 +301,7 @@ function populateAdminSelects() {
   adminEmployeeList = Object.entries(employees || {})
     .filter(([id, emp]) => isEmployeeActive(emp))
     .sort((a, b) => {
-      return (a[1].englishName || '').localeCompare(b[1].englishName || '');
+      return empDisplayName(a[1]).localeCompare(empDisplayName(b[1]));
     });
 
   const currentlySelected = getAdminSelectedEmployeeId();
@@ -428,7 +433,7 @@ async function adminSaveAttendance(empId, locationName, type) {
     renderTimecardTable();
     updateAdminStatusLine();
     await update(tcRef, { logs: newLogs });
-    const empName = employees[empId] ? employees[empId].englishName : empId;
+    const empName = employees[empId] ? empDisplayName(employees[empId], empId) : empId;
     const statusText = type === 'in' ? getI18nText('timecard.in', 'IN') : getI18nText('timecard.out', 'OUT');
     let msg = t('timecard.adminClockSuccess', { name: empName, status: statusText, location: locationName, time: now });
     if (autoOutLog) msg += t('timecard.adminAutoOutOffsite', { time: autoOutLog.time });
@@ -871,9 +876,11 @@ function renderTimecardTable() {
     Object.entries(employees).forEach(([id, e]) => {
         if (!hasFullAccess && id !== currentEmployeeId) return;
 
+        const dispName = empDisplayName(e, id);
         if (
             filterTxt &&
-            !e.englishName.toLowerCase().includes(filterTxt) &&
+            !dispName.toLowerCase().includes(filterTxt) &&
+            !(e.englishName || '').toLowerCase().includes(filterTxt) &&
             !(e.chineseName || '').toLowerCase().includes(filterTxt)
         ) {
             return;
@@ -899,7 +906,7 @@ function renderTimecardTable() {
         employeeData[id] = {
             employee: {
                 chineseName: e.chineseName || '-',
-                englishName: e.englishName,
+                englishName: dispName,
                 position: e.position
             },
             logs: sortedLogs
@@ -912,7 +919,7 @@ function renderTimecardTable() {
                 empId: id,
                 logIndex,
                 chineseName: e.chineseName || '-',
-                englishName: e.englishName,
+                englishName: dispName,
                 position: e.position,
                 time: log.time,
                 location: log.location || '-',
@@ -1159,7 +1166,7 @@ function openTimecardEditModal(empId, logIndex) {
 
     if (summary) {
         summary.textContent =
-            `${emp.englishName || empId} — ${date} — ${(log.type || '').toUpperCase()}`;
+            `${empDisplayName(emp, empId)} — ${date} — ${(log.type || '').toUpperCase()}`;
     }
 
     if (timeInput) {
@@ -1271,7 +1278,7 @@ async function saveTimecardEdit() {
             { logs: normalizedLogs }
         );
 
-        const empName = employees[empId]?.englishName || empId;
+        const empName = empDisplayName(employees[empId], empId);
 
         showResultModal(
             true,
@@ -1803,7 +1810,7 @@ if (exportCsvBtn) {
       if (!employees[empId] || (filterPos && employees[empId].position !== filterPos)) return;
       const emp = employees[empId];
       data.logs?.forEach(log => {
-        csv += `${date},${empId},${emp.englishName},${emp.chineseName || ''},${emp.position},${log.type.toUpperCase()},${log.time},${log.location}\n`;
+        csv += `${date},${empId},${empDisplayName(emp, empId)},${emp.chineseName || ''},${emp.position},${log.type.toUpperCase()},${log.time},${log.location}\n`;
       });
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

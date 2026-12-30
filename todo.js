@@ -1624,15 +1624,17 @@ async function loadDirectory(){
     const raw = sessionStorage.getItem(cacheKey);
     if (raw) { const p = JSON.parse(raw); if (Date.now()-p.ts < 600000) { S.directory = p.dir; S.centers = p.centers; indexDir(); return; } }
   } catch {}
-  const [users, employees, centers] = await Promise.all([
+  const [users, employees, centers, profiles] = await Promise.all([
     get(ref(db,'users')).then(s=>s.val()||{}).catch(()=>({})),
     get(ref(db,'employees')).then(s=>s.val()||{}).catch(()=>({})),
-    get(ref(db,'centers')).then(s=>s.val()||{}).catch(()=>({}))
+    get(ref(db,'centers')).then(s=>s.val()||{}).catch(()=>({})),
+    get(ref(db,'teacherProfiles')).then(s=>s.val()||{}).catch(()=>({}))
   ]);
   const byEmail = {}; const dir = [];
   Object.entries(users).forEach(([uid,u]) => {
     if (!u || u.isDisabled === true) return;
-    const name = u.name || u.englishName || u.email || uid;
+    const nick = String(profiles?.[uid]?.nickname || '').trim();
+    const name = nick || String(u.displayName || '').trim() || u.name || u.englishName || u.email || uid;
     const kind = isMgmt(positionsOf(u)) || norm(u.email)===MASTER_ADMIN_EMAIL ? 'manager' : 'employee';
     const entry = { id:uid, uid, name, email:u.email||'', kind };
     dir.push(entry); if (u.email) byEmail[norm(u.email)] = entry;
@@ -1640,8 +1642,9 @@ async function loadDirectory(){
   Object.entries(employees).forEach(([eid,e]) => {
     if (!e || e.isDisabled === true) return;
     const email = norm(e.email);
-    const name = e.englishName || e.name || e.email || eid;
-    if (email && byEmail[email]) { byEmail[email].altId = eid; if (!byEmail[email].name) byEmail[email].name = name; return; }
+    const nick = String(profiles?.[eid]?.nickname || '').trim();
+    const name = nick || String(e.displayName || '').trim() || e.englishName || e.name || e.email || eid;
+    if (email && byEmail[email]) { byEmail[email].altId = eid; if (nick || !byEmail[email].name) byEmail[email].name = name; return; }
     const kind = isMgmt(positionsOf(e)) ? 'manager' : 'employee';
     const entry = { id:eid, uid:null, name, email:e.email||'', kind };
     dir.push(entry); if (email) byEmail[email] = entry;
@@ -1661,7 +1664,7 @@ async function resolveManager(user){
   if (email === MASTER_ADMIN_EMAIL) return { isManager:true, isAdmin:true, employeeId:user.uid };
   const u = await get(ref(db,`users/${user.uid}`)).then(s=>s.val()).catch(()=>null);
   if (!u) { location.href = 'index.html'; return null; }
-  if (u.isDisabled !== true && isMgmt(positionsOf(u))) return { isManager:true, isAdmin:false, employeeId:user.uid, name:u.name||u.englishName };
+  if (u.isDisabled !== true && isMgmt(positionsOf(u))) return { isManager:true, isAdmin:false, employeeId:user.uid, name:String(u.displayName||'').trim()||u.name||u.englishName };
   let emp = null;
   try {
     const snap = await get(query(ref(db,'employees'), orderByChild('email'), equalTo(user.email)));
@@ -1674,7 +1677,7 @@ async function resolveManager(user){
   }
   const employeeId = emp?.id || user.uid;
   const isManager = !!emp && emp.isDisabled !== true && isMgmt(positionsOf(emp));
-  return { isManager, isAdmin:false, employeeId, name:u.name||u.englishName };
+  return { isManager, isAdmin:false, employeeId, name:String(emp?.displayName||u.displayName||'').trim()||u.name||u.englishName };
 }
 
 async function boot(user){

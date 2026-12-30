@@ -99,7 +99,12 @@ onAuthStateChanged(auth, async (user) => {
   }
   $('accessDenied')?.classList.add('hidden');
   $('mainContent')?.classList.remove('hidden');
-  if (user && $('userEmail')) { $('userEmail').textContent = user.email; $('userEmail').title = user.email; }
+  if (user && $('userEmail')) {
+    let headerName = '';
+    try { headerName = JSON.parse(sessionStorage.getItem('kumonUser') || '{}')?.name || ''; } catch (_) {}
+    $('userEmail').textContent = headerName || user.email;
+    $('userEmail').title = user.email;
+  }
   initApp();
 });
 
@@ -660,16 +665,17 @@ function renderStaffLists() {
   const ev = currentEvent();
   const usedRef = new Set(staffOf(ev).map(s => s.refId));
   const all = Object.entries(state.employeesCache).filter(([id, e]) => e.isDisabled !== true);
-  const matchEmp = (e) => !q || [e.englishName, e.chineseName || '', getEmpPositions(e).join(' '), centerLabelForEmp(e)].join(' ').toLowerCase().includes(q);
+  const empDisp = (e) => String(e?.displayName || '').trim() || e?.englishName || '';
+  const matchEmp = (e) => !q || [e.displayName || '', e.englishName, e.chineseName || '', getEmpPositions(e).join(' '), centerLabelForEmp(e)].join(' ').toLowerCase().includes(q);
   const ft = all.filter(([id, e]) => (e.terms || 'Full-time') !== 'Part-time').filter(([id, e]) => matchEmp(e))
-    .sort((a, b) => String(a[1].englishName).localeCompare(String(b[1].englishName)));
+    .sort((a, b) => String(empDisp(a[1])).localeCompare(String(empDisp(b[1]))));
   const ptEmps = all.filter(([id, e]) => (e.terms || 'Full-time') === 'Part-time').filter(([id, e]) => matchEmp(e))
-    .sort((a, b) => String(a[1].englishName).localeCompare(String(b[1].englishName)));
+    .sort((a, b) => String(empDisp(a[1])).localeCompare(String(empDisp(b[1]))));
   const pool = Object.entries(state.partTimers).filter(([id, p]) => !q || [p.name, p.role || '', p.contact || ''].join(' ').toLowerCase().includes(q));
   const empRow = ([id, e], isPt) => {
     const pos = getEmpPositions(e).join(', ') || e.position || '';
     const ctr = centerLabelForEmp(e);
-    return `<label class="pick-row"><input type="radio" name="${isPt ? 'ptPick' : 'empPick'}" value="emp:${id}" ${usedRef.has(id) ? `disabled title="${esc(t('evSched.alreadyAdded'))}"` : ''}> <span>${esc(e.englishName)}${e.chineseName ? ' ' + esc(e.chineseName) : ''}</span> <span class="sub">${isPt ? `<span class="badge pt">${esc(t('evSched.badgePt'))}</span>` : ''}${esc(pos)}${ctr ? ' · ' + esc(ctr) : ''}</span></label>`;
+    return `<label class="pick-row"><input type="radio" name="${isPt ? 'ptPick' : 'empPick'}" value="emp:${id}" ${usedRef.has(id) ? `disabled title="${esc(t('evSched.alreadyAdded'))}"` : ''}> <span>${esc(empDisp(e))}${e.chineseName ? ' ' + esc(e.chineseName) : ''}</span> <span class="sub">${isPt ? `<span class="badge pt">${esc(t('evSched.badgePt'))}</span>` : ''}${esc(pos)}${ctr ? ' · ' + esc(ctr) : ''}</span></label>`;
   };
   const poolRow = ([id, p]) => `<label class="pick-row"><input type="radio" name="ptPick" value="pool:${id}" ${usedRef.has(id) ? `disabled title="${esc(t('evSched.alreadyAdded'))}"` : ''}> <span>${esc(p.name)}</span><span class="sub"><span class="badge pt">${esc(t('evSched.badgePool'))}</span>${esc(p.role || '')}${p.contact ? ' · ' + esc(p.contact) : ''}</span></label>`;
   if ($('empList')) $('empList').innerHTML = ft.map(r => empRow(r, false)).join('') || `<div style="padding:1rem;color:#64748b">${esc(t('evSched.noMatches'))}</div>`;
@@ -699,7 +705,7 @@ async function saveStaff() {
       const [src, id] = [pick.value.slice(0, pick.value.indexOf(':')), pick.value.slice(pick.value.indexOf(':') + 1)];
       if (src === 'emp') {
         const e = state.employeesCache[id];
-        entry = { type: 'parttimer', refId: id, name: e.englishName, position: getEmpPositions(e).join(', ') || e.position || '', center: centerLabelForEmp(e), source: 'emp' };
+        entry = { type: 'parttimer', refId: id, name: String(e.displayName || '').trim() || e.englishName, position: getEmpPositions(e).join(', ') || e.position || '', center: centerLabelForEmp(e), source: 'emp' };
       } else {
         const p = state.partTimers[id];
         entry = { type: 'parttimer', refId: id, name: p.name, position: p.role || 'Part-timer', center: '', source: 'pool' };
@@ -711,7 +717,7 @@ async function saveStaff() {
     const id = pick.value.slice(pick.value.indexOf(':') + 1);
     const e = state.employeesCache[id];
     const isPt = (e.terms || 'Full-time') === 'Part-time';
-    entry = { type: isPt ? 'parttimer' : 'employee', refId: id, name: e.englishName, position: getEmpPositions(e).join(', ') || e.position || '', center: centerLabelForEmp(e), source: 'emp' };
+    entry = { type: isPt ? 'parttimer' : 'employee', refId: id, name: String(e.displayName || '').trim() || e.englishName, position: getEmpPositions(e).join(', ') || e.position || '', center: centerLabelForEmp(e), source: 'emp' };
   }
   const newStaff = { ...entry, shiftStart, shiftEnd, notes };
   const ord = nextStaffOrder(currentEvent());

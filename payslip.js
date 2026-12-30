@@ -905,10 +905,16 @@ function initApp() {
 
   const renderEmployeeSelect = () => {
     const sel = $('empSelect'); const prev = sel.value;
+    const labelOf = (id, e) => {
+      const pref = String(e.displayName || '').trim();
+      const legal = String(e.englishName || '').trim();
+      if (pref && legal && pref !== legal) return `${pref} (${legal})`;
+      return pref || legal || id;
+    };
     const entries = Object.entries(employees)
-      .sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
+      .sort((a, b) => labelOf(a[0], a[1]).localeCompare(labelOf(b[0], b[1])));
     sel.innerHTML = `<option value="">${esc(t('payslip.manualEntry'))}</option>` +
-      entries.map(([id, e]) => `<option value="${esc(id)}">${esc(e.englishName || id)}</option>`).join('');
+      entries.map(([id, e]) => `<option value="${esc(id)}">${esc(labelOf(id, e))}</option>`).join('');
     if (prev && employees[prev]) sel.value = prev;
   };
   if (Object.keys(employees).length) renderEmployeeSelect();

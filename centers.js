@@ -1,5 +1,5 @@
 // centers.js
-import { db, logout, getCentersMeta } from './auth.js';
+import { db, logout, getCentersMeta, syncStoredUserDisplayName } from './auth.js';
 import {
   ref,
   get,
@@ -888,7 +888,7 @@ async function checkPendingApprovals({ isAdmin = false, accessibleCenters = [], 
     const pending = pendingEntries
       .map(([id, v]) => {
         const emp = employees[v.empId] || {};
-        const displayName = v.empName || emp.englishName || emp.name || v.empId || t('common.unknown');
+        const displayName = emp.displayName || emp.englishName || v.empName || emp.name || v.empId || t('common.unknown');
         const proposedOutTime = v.proposedOutTime || v.proposedTime || v.proposedClockOut || '';
         const missingType = String(v.missingType || 'out').toLowerCase().replace(/[\s_-]/g, '');
         return { id, ...v, displayName, proposedOutTime, missingType };
@@ -1631,7 +1631,55 @@ function scheduleBackground(fn) {
   }
 }
 
+async function syncPreferredDisplayNamesOnce() {
+  try {
+    if (sessionStorage.getItem('kumonDisplayNamesSynced') === '1') return;
+    sessionStorage.setItem('kumonDisplayNamesSynced', '1');
+    const [profilesSnap, empsSnap, usersSnap] = await Promise.all([
+      get(ref(db, 'teacherProfiles')).catch(() => null),
+      get(ref(db, 'employees')).catch(() => null),
+      get(ref(db, 'users')).catch(() => null)
+    ]);
+    const profiles = profilesSnap?.exists() ? (profilesSnap.val() || {}) : {};
+    const emps = empsSnap?.exists() ? (empsSnap.val() || {}) : {};
+    const users = usersSnap?.exists() ? (usersSnap.val() || {}) : {};
+    if (!Object.keys(profiles).length) return;
+
+    const uidByEmail = {};
+    Object.entries(users).forEach(([uid, u]) => {
+      const em = normalizeText(u?.email);
+      if (em) uidByEmail[em] = uid;
+    });
+
+    const patch = {};
+    Object.entries(emps).forEach(([empId, emp]) => {
+      if (!emp || typeof emp !== 'object') return;
+      const desired = String(profiles?.[empId]?.nickname || '').trim();
+      const curEmp = String(emp.displayName || '').trim();
+      if (desired !== curEmp) {
+        patch[`employees/${empId}/displayName`] = desired || null;
+      }
+      const targetUid = users[empId] ? empId : uidByEmail[normalizeText(emp.email)];
+      if (targetUid) {
+        const curUser = String(users[targetUid]?.displayName || '').trim();
+        if (desired !== curUser) {
+          patch[`users/${targetUid}/displayName`] = desired || null;
+        }
+      }
+    });
+
+    if (Object.keys(patch).length > 0) {
+      await update(ref(db), patch);
+    }
+  } catch (err) {
+    console.warn('Preferred display name background sync skipped:', err);
+  }
+}
+
 async function runBackgroundChecks(user, identity) {
+  if (identity.isManager) {
+    syncPreferredDisplayNamesOnce();
+  }
   const missing = await checkMissingClockOuts();
   if (identity.isManager) {
     await Promise.race([centersReady, sleep(5000)]);
@@ -1660,6 +1708,7 @@ async function handleUser(user) {
 
   const userP = getOnce(`users/${user.uid}`);
   const empP = getOnce(`employees/${empPathId}`).catch(() => null);
+  const nickP = getOnce(`teacherProfiles/${empPathId}/nickname`).catch(() => null);
   subscribeCenters();
   subscribeAnnouncements();
 
@@ -1674,7 +1723,11 @@ async function handleUser(user) {
     }
 
     currentDisplayName =
-      userData?.name || userData?.englishName || getStoredUserName() || user.email;
+      String(userData?.displayName || '').trim() ||
+      userData?.name ||
+      userData?.englishName ||
+      getStoredUserName() ||
+      user.email;
     if (userEmailEl) {
       userEmailEl.textContent = currentDisplayName;
       userEmailEl.title = user.email || '';
@@ -1688,6 +1741,44 @@ async function handleUser(user) {
     currentEmployeeId = identity.employeeId;
     isCurrentUserManager = identity.isManager;
     currentUserIsAdmin = identity.isAdmin;
+
+    let preferredNick = '';
+    try {
+      const rawNick =
+        identity.employeeId === empPathId
+          ? await nickP
+          : await getOnce(`teacherProfiles/${identity.employeeId}/nickname`).catch(() => null);
+      preferredNick = String(rawNick || '').trim();
+    } catch (_) {}
+
+    const resolvedName =
+      preferredNick ||
+      String(identity.empRecord?.displayName || '').trim() ||
+      String(userData?.displayName || '').trim() ||
+      String(userData?.name || '').trim() ||
+      String(userData?.englishName || '').trim() ||
+      String(identity.empRecord?.englishName || '').trim() ||
+      getStoredUserName() ||
+      user.email;
+
+    if (resolvedName && resolvedName !== currentDisplayName) {
+      currentDisplayName = resolvedName;
+      if (userEmailEl) {
+        userEmailEl.textContent = currentDisplayName;
+        userEmailEl.title = user.email || '';
+      }
+    }
+
+    if (preferredNick) {
+      if (String(userData?.displayName || '').trim() !== preferredNick) {
+        update(ref(db, `users/${user.uid}`), { displayName: preferredNick }).catch(() => {});
+      }
+      if (identity.empRecord && String(identity.empRecord.displayName || '').trim() !== preferredNick) {
+        update(ref(db, `employees/${identity.employeeId}`), { displayName: preferredNick }).catch(() => {});
+      }
+    }
+    syncStoredUserDisplayName(user.uid, currentDisplayName);
+
     document.body.classList.toggle('is-manager-or-admin', identity.isManager);
     loadPinnedTools(user.uid);
     updateWelcomeHero(currentDisplayName, identity.isManager, identity.isAdmin);

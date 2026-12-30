@@ -639,13 +639,15 @@ function renderBalanceStrip() {
   $('pendingChip')?.addEventListener('click', () => { statusFilter = 'pending'; document.querySelectorAll('.status-pills .pill').forEach(p => p.classList.toggle('active', p.dataset.status === 'pending')); renderLeaveTable(); });
 }
 
+function empDisp(e, fallback = '') { return String(e?.displayName || '').trim() || e?.englishName || e?.chineseName || fallback; }
+
 // ============ APPLICATION TAB ============
 function scopedLeaves() { let list = Object.entries(leaves).map(([id, l]) => ({ id, ...l })); if (!currentUser.isAdmin) list = list.filter(l => l.empId === currentUser.empId); return list; }
 function populateEmpFilter() {
   const sel = $('empFilter'); if (!sel || !currentUser?.isAdmin) return;
   const prev = sel.value || 'all';
-  const sorted = Object.entries(employees).sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
-  sel.innerHTML = `<option value="all">${escapeHtml(t('allEmployees'))}</option>` + sorted.map(([id, e]) => `<option value="${escapeHtml(id)}">${escapeHtml(e.englishName || id)}</option>`).join('');
+  const sorted = Object.entries(employees).sort((a, b) => empDisp(a[1]).localeCompare(empDisp(b[1])));
+  sel.innerHTML = `<option value="all">${escapeHtml(t('allEmployees'))}</option>` + sorted.map(([id, e]) => `<option value="${escapeHtml(id)}">${escapeHtml(empDisp(e, id))}</option>`).join('');
   sel.value = prev;
 }
 function monthRangeForFilter() {
@@ -665,7 +667,7 @@ function getFilteredLeaves() {
   const empF = $('empFilter')?.value;
   if (currentUser.isAdmin && empF && empF !== 'all') list = list.filter(l => l.empId === empF);
   const q = $('searchLeave')?.value.trim().toLowerCase();
-  if (q) list = list.filter(l => (l.reason || '').toLowerCase().includes(q) || (l.typeLabel || '').toLowerCase().includes(q) || (l.empName || '').toLowerCase().includes(q));
+  if (q) list = list.filter(l => (l.reason || '').toLowerCase().includes(q) || (l.typeLabel || '').toLowerCase().includes(q) || (l.empName || '').toLowerCase().includes(q) || empDisp(employees[l.empId]).toLowerCase().includes(q));
   list.sort((a, b) => (b.appliedAt || '').localeCompare(a.appliedAt || ''));
   return list;
 }
@@ -703,7 +705,8 @@ function renderLeaveTable() {
       if (!actions) actions = `<span style="color:#cbd5e1;">—</span>`;
       const canDelAtt = l.attachment && (admin || (l.empId === currentUser.empId && l.status === 'pending'));
       const safeId = escapeHtml(l.id);
-      rows += `<tr> ${admin ? `<td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(l.empName || '-')}${l.empChinese ? `<small>(${escapeHtml(l.empChinese)})</small>` : ''}</td>` : ''} <td data-label="${escapeHtml(t('thLeaveType'))}"><span class="type-dot lv ${meta.cls} approved"></span>${escapeHtml(meta.label)}</td> <td data-label="${escapeHtml(t('thDuration'))}">${durationText(l)}${l.restDaysExcluded ? ` <small style="color:#94a3b8;">${escapeHtml(t('restExcluded'))}</small>` : ''}</td> <td data-label="${escapeHtml(t('thFrom'))}">${fromCell}</td><td data-label="${escapeHtml(t('thTo'))}">${toCell}</td> <td data-label="${escapeHtml(t('thReason'))}" class="reason-cell" title="${escapeHtml(l.reason)}">${escapeHtml(l.reason)}</td> <td data-label="${escapeHtml(t('thFile'))}">${l.attachment ? `<button class="icon-btn" data-action="view-att" data-id="${safeId}" type="button">📎</button>` : '-'}${canDelAtt ? `<button class="icon-btn danger-ico" data-action="del-att" data-id="${safeId}" type="button">🗑</button>` : ''}</td> <td data-label="${escapeHtml(t('thStatus'))}"><span class="status-badge ${l.status}">${escapeHtml(statusLabel(l.status))}</span></td> <td data-label="${escapeHtml(t('thActions'))}"><div class="leave-table-actions">${actions}</div></td> </tr>`;
+      const displayEmpName = empDisp(employees[l.empId], l.empName || '-');
+      rows += `<tr> ${admin ? `<td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(displayEmpName)}${l.empChinese ? `<small>(${escapeHtml(l.empChinese)})</small>` : ''}</td>` : ''} <td data-label="${escapeHtml(t('thLeaveType'))}"><span class="type-dot lv ${meta.cls} approved"></span>${escapeHtml(meta.label)}</td> <td data-label="${escapeHtml(t('thDuration'))}">${durationText(l)}${l.restDaysExcluded ? ` <small style="color:#94a3b8;">${escapeHtml(t('restExcluded'))}</small>` : ''}</td> <td data-label="${escapeHtml(t('thFrom'))}">${fromCell}</td><td data-label="${escapeHtml(t('thTo'))}">${toCell}</td> <td data-label="${escapeHtml(t('thReason'))}" class="reason-cell" title="${escapeHtml(l.reason)}">${escapeHtml(l.reason)}</td> <td data-label="${escapeHtml(t('thFile'))}">${l.attachment ? `<button class="icon-btn" data-action="view-att" data-id="${safeId}" type="button">📎</button>` : '-'}${canDelAtt ? `<button class="icon-btn danger-ico" data-action="del-att" data-id="${safeId}" type="button">🗑</button>` : ''}</td> <td data-label="${escapeHtml(t('thStatus'))}"><span class="status-badge ${l.status}">${escapeHtml(statusLabel(l.status))}</span></td> <td data-label="${escapeHtml(t('thActions'))}"><div class="leave-table-actions">${actions}</div></td> </tr>`;
     });
   });
   table.innerHTML = thead + `<tbody>${rows}</tbody>`;
@@ -741,7 +744,7 @@ function renderApproveBalanceInfo(l) {
 async function openApproveModal(id) {
   const l = leaves[id]; if (!l || l.status !== 'pending') return;
   currentApproveLeave = { id, ...l }; empASchedulesCache = {};
-  $('approveLeaveDetails').innerHTML = `<strong>${escapeHtml(l.empName)}</strong> · ${escapeHtml(TYPE_META[l.type]?.label || l.type)}<br> ${fmtDateWithDow(l.dateFrom)} → ${fmtDateWithDow(l.dateTo)} · ${durationText(l)}<br> <em>${escapeHtml(t('thReason'))}: ${escapeHtml(l.reason)}</em>`;
+  $('approveLeaveDetails').innerHTML = `<strong>${escapeHtml(empDisp(employees[l.empId], l.empName || ''))}</strong> · ${escapeHtml(TYPE_META[l.type]?.label || l.type)}<br> ${fmtDateWithDow(l.dateFrom)} → ${fmtDateWithDow(l.dateTo)} · ${durationText(l)}<br> <em>${escapeHtml(t('thReason'))}: ${escapeHtml(l.reason)}</em>`;
   renderApproveBalanceInfo(l);
   $('confirmApproveBtn').disabled = true; $('confirmApproveBtn').textContent = t('loadingSchedules');
   openModal('approveModal');
@@ -775,7 +778,7 @@ function addRelieverRow(container, dateStr, empACenter, empAStart, empAEnd) {
   const rowId = `rel_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const relieverDiv = document.createElement('div'); relieverDiv.className = 'reliever-row'; relieverDiv.dataset.rowId = rowId;
   let empOptions = `<option value="">${escapeHtml(t('selectReliever'))}</option>`;
-  Object.entries(employees).forEach(([uid, e]) => { if (e.isDisabled || uid === currentApproveLeave.empId) return; empOptions += `<option value="${uid}">${escapeHtml(e.englishName || uid)}</option>`; });
+  Object.entries(employees).forEach(([uid, e]) => { if (e.isDisabled || uid === currentApproveLeave.empId) return; empOptions += `<option value="${uid}">${escapeHtml(empDisp(e, uid))}</option>`; });
   let centerOptions = `<option value="">${escapeHtml(t('none'))}</option>`;
   allCenters.forEach(c => { centerOptions += `<option value="${c.id}" ${c.id === empACenter ? 'selected' : ''}>${escapeHtml(c.name)}</option>`; });
   relieverDiv.innerHTML = `<div class="reliever-controls"><select class="reliever-select">${empOptions}</select><span class="orig-shift-display">${escapeHtml(t('origNone'))}</span><span class="arrow-indicator">→</span><select class="new-center-select">${centerOptions}</select><input type="time" class="new-start-time" value="${empAStart}"><input type="time" class="new-end-time" value="${empAEnd}"><button type="button" class="remove-reliever-btn">🗑</button></div><div class="reliever-overlap-note"></div>`;
@@ -818,7 +821,7 @@ async function confirmApproval() {
         const noRelieverCb = tr.querySelector('.no-reliever-cb'); if (noRelieverCb && noRelieverCb.checked) return;
         tr.querySelectorAll('.reliever-row').forEach(rr => {
           const rid = rr.querySelector('.reliever-select').value, newCenter = rr.querySelector('.new-center-select').value, newStart = rr.querySelector('.new-start-time').value, newEnd = rr.querySelector('.new-end-time').value;
-          if (rid && newCenter && newStart && newEnd) dayPlan.relievers.push({ relieverId: rid, relieverName: employees[rid]?.englishName || '', newShift: { type: 'work', start: newStart, end: newEnd, center: newCenter } });
+          if (rid && newCenter && newStart && newEnd) dayPlan.relievers.push({ relieverId: rid, relieverName: empDisp(employees[rid]), newShift: { type: 'work', start: newStart, end: newEnd, center: newCenter } });
         });
       });
       reliefPlan.push(dayPlan);
@@ -994,7 +997,7 @@ async function exportOverviewAsImage() {
     const monthStart = `${y}-${pad(m + 1)}-01`, monthEnd = `${y}-${pad(m + 1)}-${pad(daysInMonth)}`;
     const monthLabel = viewDate.toLocaleDateString(uiLocale(), { month: 'long', year: 'numeric' });
     const visible = Object.values(leaves).filter(l => (l.status === 'approved' || l.status === 'pending') && l.dateFrom <= monthEnd && l.dateTo >= monthStart);
-    const empRows = Object.entries(employees).filter(([id, e]) => !e.isDisabled && visible.some(l => l.empId === id)).sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
+    const empRows = Object.entries(employees).filter(([id, e]) => !e.isDisabled && visible.some(l => l.empId === id)).sort((a, b) => empDisp(a[1]).localeCompare(empDisp(b[1])));
     if (!visible.length || !empRows.length) return notify(L('nothingToExport', {}, '⚠️ No leave data this month to export.'), { type: 'warning' });
     if (!Object.keys(centerCalendars).length) await loadCenterCalendars();
     const offByEmp = {};
@@ -1054,7 +1057,7 @@ async function exportOverviewAsImage() {
       const weeklyOff = getWeeklyOffDays(empId), offDates = offByEmp[empId] || new Set();
       ctx.fillStyle = r % 2 === 1 ? '#f8fafc' : '#ffffff'; ctx.fillRect(PAD, rowY, NAME_W, RH);
       ctx.fillStyle = '#1f2937'; ctx.font = '500 13px ' + FONT;
-      ctx.fillText(emp.englishName || '-', PAD + 12, rowY + RH / 2, NAME_W - 24);
+      ctx.fillText(empDisp(emp, '-'), PAD + 12, rowY + RH / 2, NAME_W - 24);
       for (let d = 1; d <= daysInMonth; d++) {
         const ds = `${y}-${pad(m + 1)}-${pad(d)}`, dow = new Date(y, m, d).getDay(), x = cellX(d);
         const weekend = dow === 0 || dow === 6;
@@ -1146,7 +1149,7 @@ async function renderOverview() {
   const monthStart = `${y}-${pad(m + 1)}-01`, monthEnd = `${y}-${pad(m + 1)}-${pad(daysInMonth)}`;
   const visible = Object.values(leaves).filter(l => (l.status === 'approved' || l.status === 'pending') && l.dateFrom <= monthEnd && l.dateTo >= monthStart);
   const activeEmpIds = new Set(visible.map(l => l.empId));
-  const empRows = Object.entries(employees).filter(([id, e]) => !e.isDisabled && activeEmpIds.has(id)).sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
+  const empRows = Object.entries(employees).filter(([id, e]) => !e.isDisabled && activeEmpIds.has(id)).sort((a, b) => empDisp(a[1]).localeCompare(empDisp(b[1])));
   if (!Object.keys(centerCalendars).length) await loadCenterCalendars();
   const offDatesByEmp = {}; await Promise.all(empRows.map(async ([empId]) => { offDatesByEmp[empId] = await getOffDates(empId); }));
   let html = `<thead><tr><th class="name-col">${escapeHtml(t('thEmployee'))}</th>`;
@@ -1155,7 +1158,7 @@ async function renderOverview() {
   if (empRows.length === 0) html += `<tr><td colspan="${daysInMonth + 1}" class="empty-state">${escapeHtml(t('noOneOnLeave', { month: monthLabel }))}</td></tr>`;
   for (const [empId, emp] of empRows) {
     const weeklyOffDays = getWeeklyOffDays(empId); const offDates = offDatesByEmp[empId] || new Set();
-    html += `<tr data-emp-id="${empId}"><td class="name-col">${escapeHtml(emp.englishName || '-')}</td>`;
+    html += `<tr data-emp-id="${empId}"><td class="name-col">${escapeHtml(empDisp(emp, '-'))}</td>`;
     for (let d = 1; d <= daysInMonth; d++) {
       const ds = `${y}-${pad(m + 1)}-${pad(d)}`; const dow = new Date(y, m, d).getDay();
       const extraCls = [(dow === 0 || dow === 6) ? 'weekend-col' : '', ds === tStr ? 'today-col' : ''].join(' ');
@@ -1171,7 +1174,7 @@ async function renderOverview() {
           const timePart = l.durationType === 'hours' && l.timeFrom && l.timeTo ? ` (${l.timeFrom}–${l.timeTo})` : '';
           return `${mm.label || ''} (${statusLabel(l.status)}) ${fmtDate(l.dateFrom)} → ${fmtDate(l.dateTo)} · ${durationText(l)}${timePart}\n${t('thReason')}: ${l.reason || ''}`;
         }).join('\n──────────\n');
-        const fullName = `${emp.englishName || ''}\n`;
+        const fullName = `${empDisp(emp)}\n`;
         if (covering.length === 1) html += `<td class="lv ${meta.cls} ${lv.status} ${extraCls}" title="${escapeHtml(fullName + titleText)}">${lv.durationType === 'hours' ? `${lv.amount}h` : ''}</td>`;
         else {
           const a = covering[0], b = covering[1];
@@ -1201,7 +1204,7 @@ async function renderOverview() {
         const meta = TYPE_META[l.type] || { cls: '', label: l.typeLabel || l.type };
         const range = l.dateFrom === l.dateTo ? fmtDateShort(l.dateFrom) : `${fmtDateShort(l.dateFrom)} – ${fmtDateShort(l.dateTo)}`;
         const timeNote = l.durationType === 'hours' && l.timeFrom && l.timeTo ? `(${l.timeFrom}–${l.timeTo})` : '';
-        return `<div class="ov-item ${l.status}"><span class="ov-dot lv ${meta.cls} ${l.status}"></span><div class="ov-info"><strong>${escapeHtml(l.empName || '-')}</strong><small>${escapeHtml(meta.label)} · ${durationText(l)}${timeNote}</small></div><div class="ov-when"><span>${range}</span><span class="status-badge ${l.status}">${escapeHtml(statusLabel(l.status))}</span></div></div>`;
+        return `<div class="ov-item ${l.status}"><span class="ov-dot lv ${meta.cls} ${l.status}"></span><div class="ov-info"><strong>${escapeHtml(empDisp(employees[l.empId], l.empName || '-'))}</strong><small>${escapeHtml(meta.label)} · ${durationText(l)}${timeNote}</small></div><div class="ov-when"><span>${range}</span><span class="status-badge ${l.status}">${escapeHtml(statusLabel(l.status))}</span></div></div>`;
       }).join('');
     }
   }
@@ -1212,7 +1215,7 @@ async function openEmpScheduleModal(empId) {
   const emp = employees[empId]; if (!emp) return;
   const y = viewDate.getFullYear(), m = viewDate.getMonth();
   const monthLabel = viewDate.toLocaleDateString(uiLocale(), { month: 'long', year: 'numeric' });
-  setText('empScheduleModalTitle', `${emp.englishName || emp.chineseName || t('employee')} — ${monthLabel}`);
+  setText('empScheduleModalTitle', `${empDisp(emp, t('employee'))} — ${monthLabel}`);
   const grid = $('empScheduleCalGrid');
   grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-light);">${escapeHtml(t('loadingSchedules'))}</div>`;
   openModal('empScheduleModal');
@@ -1271,8 +1274,8 @@ async function openEmpScheduleModal(empId) {
 function selectedApplyEmpId() { return currentUser.isAdmin ? $('applyEmp')?.value : currentUser.empId; }
 function populateApplyEmployees() {
   const sel = $('applyEmp'); if (!sel || !currentUser.isAdmin) return;
-  const sorted = Object.entries(employees).filter(([_, e]) => !e.isDisabled).sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
-  sel.innerHTML = `<option value="">${escapeHtml(t('selectEmployeeFirst'))}</option>` + sorted.map(([id, e]) => `<option value="${escapeHtml(id)}">${escapeHtml(e.englishName || id)} (${escapeHtml(getEmpPositions(e).join(', ') || '-')})</option>`).join('');
+  const sorted = Object.entries(employees).filter(([_, e]) => !e.isDisabled).sort((a, b) => empDisp(a[1]).localeCompare(empDisp(b[1])));
+  sel.innerHTML = `<option value="">${escapeHtml(t('selectEmployeeFirst'))}</option>` + sorted.map(([id, e]) => `<option value="${escapeHtml(id)}">${escapeHtml(empDisp(e, id))} (${escapeHtml(getEmpPositions(e).join(', ') || '-')})</option>`).join('');
 }
 function populateTypeSelect() {
   const empId = selectedApplyEmpId(); const sel = $('leaveType'), hint = $('unpaidHint'); if (!sel) return;
@@ -1362,7 +1365,7 @@ function openApplyModal() {
   offDatesCache = {}; loadCenterCalendars();
   setText('applyModalTitle', t('applyModalTitle'));
   if (currentUser.isAdmin) { populateApplyEmployees(); if ($('applyEmp')) $('applyEmp').value = ''; setText('applyEmpInfo', t('adminOnBehalf')); }
-  else { const emp = employees[currentUser.empId]; setText('applyEmpInfo', emp ? `${emp.englishName || ''} · ${getEmpPositions(emp).join(', ') || '-'} · ${emp.terms || ''}` : ''); }
+  else { const emp = employees[currentUser.empId]; setText('applyEmpInfo', emp ? `${empDisp(emp)} · ${getEmpPositions(emp).join(', ') || '-'} · ${emp.terms || ''}` : ''); }
   const daysRadio = document.querySelector('input[name="durationType"][value="days"]'); if (daysRadio) daysRadio.checked = true;
   toggleHoursFields();
   if ($('dateFrom')) $('dateFrom').value = todayStr(); if ($('dateTo')) $('dateTo').value = todayStr();
@@ -1541,18 +1544,18 @@ async function submitLeave() {
     if (!isValidTimeString(timeFrom) || !isValidTimeString(timeTo)) return notify(t('invalidTimesAlert'), { type: 'warning' });
     const f = timeToMinutes(timeFrom), tv = timeToMinutes(timeTo);
     if (f === null || tv === null) return notify(t('enterTimesAlert'), { type: 'warning' }); if (tv <= f) return notify(t('toAfterFromAlert'), { type: 'warning' });
-    if (await isDayOff(empId, dateFrom)) return notify(t('restDayNotRequired', { date: fmtDate(dateFrom), name: emp.englishName }), { type: 'warning' });
+    if (await isDayOff(empId, dateFrom)) return notify(t('restDayNotRequired', { date: fmtDate(dateFrom), name: empDisp(emp) }), { type: 'warning' });
     amount = round1((tv - f) / 60); deductDays = round2(amount / 8); if (amount <= 0) return notify(t('hourZeroAlert'), { type: 'warning' });
     daysPerYear = { [parseInt(dateFrom.slice(0, 4), 10)]: deductDays };
   } else {
     const count = await countLeaveDays(empId, dateFrom, dateTo); skipped = count.skipped;
-    if (count.days <= 0) { const offDayNames = [...count.weeklyOffDays].sort().map(i => DOW_NAMES[i]).join(' / '); return notify(t('allRestDays', { name: emp.englishName, days: offDayNames }), { type: 'warning' }); }
+    if (count.days <= 0) { const offDayNames = [...count.weeklyOffDays].sort().map(i => DOW_NAMES[i]).join(' / '); return notify(t('allRestDays', { name: empDisp(emp), days: offDayNames }), { type: 'warning' }); }
     amount = count.days; deductDays = count.days; daysPerYear = count.daysPerYear;
   }
   const reason = $('reason')?.value.trim(); if (!reason) return notify(t('reasonRequired'), { type: 'warning' });
   if (dateTo < dateFrom) return notify(t('dateToBeforeFromAlert'), { type: 'warning' });
   const conflict = Object.values(leaves).find(l => l.empId === empId && (l.status === 'pending' || l.status === 'approved') && leaveDateRangeOverlaps(l, dateFrom, dateTo, durationType, timeFrom, timeTo));
-  if (conflict) return notify(t('duplicateAlert', { name: emp.englishName, type: TYPE_META[conflict.type]?.label || conflict.type, status: statusLabel(conflict.status), from: fmtDate(conflict.dateFrom), to: fmtDate(conflict.dateTo) }), { type: 'warning' });
+  if (conflict) return notify(t('duplicateAlert', { name: empDisp(emp), type: TYPE_META[conflict.type]?.label || conflict.type, status: statusLabel(conflict.status), from: fmtDate(conflict.dateFrom), to: fmtDate(conflict.dateTo) }), { type: 'warning' });
 
   const ledgerField = TYPE_META[type].ledger;
   const canSkipBalanceCheck = applyExcessAsUnpaid && !isPartTime(emp) && durationType === 'days';
@@ -1575,8 +1578,8 @@ async function submitLeave() {
     if (deductDays > extraBal + 0.001) return notify(t('extraInsufficientAlert', { balance: extraBal, days: deductDays }), { type: 'warning' });
   }
 
-  const applicantName = currentUser.isAdmin ? `${employees[currentUser.empId]?.englishName || currentUser.email || 'Admin'} ${t('onBehalf')}` : (emp.englishName || '');
-  const baseLeaveData = { empId, empName: emp.englishName || '', empChinese: emp.chineseName || '', durationType, reason, attachment: pendingAttachment || null, status: 'pending', appliedBy: currentUser.uid, appliedByName: applicantName, appliedAt: new Date().toISOString() };
+  const applicantName = currentUser.isAdmin ? `${empDisp(employees[currentUser.empId], currentUser.email || 'Admin')} ${t('onBehalf')}` : empDisp(emp);
+  const baseLeaveData = { empId, empName: empDisp(emp), empChinese: emp.chineseName || '', durationType, reason, attachment: pendingAttachment || null, status: 'pending', appliedBy: currentUser.uid, appliedByName: applicantName, appliedAt: new Date().toISOString() };
   let leaveRecordsToPush = [];
   if (applyExcessAsUnpaid && !isPartTime(emp) && durationType === 'days' && (type === 'annual' || type === 'sick')) {
     let totalAvailableBalance = 0;
@@ -1608,15 +1611,15 @@ async function submitLeave() {
 // ============ ENTITLEMENTS TAB ============
 function populateEntEmpFilter() {
   const sel = $('entEmpFilter'); if (!sel) return;
-  const sorted = Object.entries(employees).filter(([_, e]) => !e.isDisabled).sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
-  sel.innerHTML = `<option value="all">${escapeHtml(t('allEmployees'))}</option>` + sorted.map(([id, e]) => `<option value="${id}">${escapeHtml(e.englishName || id)}</option>`).join('');
+  const sorted = Object.entries(employees).filter(([_, e]) => !e.isDisabled).sort((a, b) => empDisp(a[1]).localeCompare(empDisp(b[1])));
+  sel.innerHTML = `<option value="all">${escapeHtml(t('allEmployees'))}</option>` + sorted.map(([id, e]) => `<option value="${id}">${escapeHtml(empDisp(e, id))}</option>`).join('');
 }
 function renderEntitlementsTab() {
   const table = $('entitlementsTable'); if (!table) return;
   const query = $('entEmpSearch')?.value.trim().toLowerCase() || '';
   let empList = Object.entries(employees).filter(([id, e]) => !e.isDisabled);
-  if (query) empList = empList.filter(([id, e]) => (e.englishName || '').toLowerCase().includes(query) || (e.chineseName || '').toLowerCase().includes(query) || id.toLowerCase().includes(query));
-  empList.sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
+  if (query) empList = empList.filter(([id, e]) => empDisp(e).toLowerCase().includes(query) || (e.englishName || '').toLowerCase().includes(query) || (e.chineseName || '').toLowerCase().includes(query) || id.toLowerCase().includes(query));
+  empList.sort((a, b) => empDisp(a[1]).localeCompare(empDisp(b[1])));
   const subHead = `<th>${escapeHtml(t('thEnt'))}</th><th>${escapeHtml(t('thUsed'))}</th><th>${escapeHtml(t('thBal'))}</th>`;
   const thead = `<thead><tr><th rowspan="2">${escapeHtml(t('thEmployee'))}</th><th colspan="3">${escapeHtml(t('thAnnual'))}</th><th colspan="3">${escapeHtml(t('thSick'))}</th><th colspan="3">${escapeHtml(t('thPT'))}</th><th colspan="3">${escapeHtml(t('thEntExtraCol'))}</th><th rowspan="2">${escapeHtml(t('thEntUnpaid'))}</th><th rowspan="2">${escapeHtml(t('thActions'))}</th></tr><tr>${subHead}${subHead}${subHead}${subHead}</tr></thead>`;
   if (empList.length === 0) { table.innerHTML = thead + `<tbody><tr><td colspan="15" class="empty-state">${escapeHtml(query ? L('noEmpMatch', {}, 'No employees match your search.') : t('noEmployeesFound'))}</td></tr></tbody>`; return; }
@@ -1629,14 +1632,14 @@ function renderEntitlementsTab() {
     if (b.extra.expiringSoon.length) { const tip = b.extra.expiringSoon.map(x => `${fmtDate(x.expiresAt)} · ${x.amount} ${t('dayUnit')}`).join('\n'); extraWarn = ` <span class="xc-warn" title="${escapeHtml(tip)}">⚠️</span>`; }
     const dlA = escapeHtml(t('thAnnual')), dlS = escapeHtml(t('thSick')), dlP = escapeHtml(t('thPT')), dlX = escapeHtml(t('thEntExtraCol'));
     const dlEnt = escapeHtml(t('thEnt')), dlUsed = escapeHtml(t('thUsed')), dlBal = escapeHtml(t('thBal'));
-    html += `<tr><td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(emp.englishName || '-')} ${emp.chineseName ? `<small>(${escapeHtml(emp.chineseName)})</small>` : ''}</td><td data-label="${dlA} ${dlEnt}">${b.annual.entitled}</td><td data-label="${dlA} ${dlUsed}">${b.annual.used}</td><td data-label="${dlA} ${dlBal}"><strong>${b.annual.balance}</strong></td><td data-label="${dlS} ${dlEnt}">${b.sick.entitled}</td><td data-label="${dlS} ${dlUsed}">${b.sick.used}</td><td data-label="${dlS} ${dlBal}"><strong>${b.sick.balance}</strong></td><td data-label="${dlP} ${dlEnt}">${b.timeOff.entitled}</td><td data-label="${dlP} ${dlUsed}">${b.timeOff.used}</td><td data-label="${dlP} ${dlBal}"><strong>${b.timeOff.balance}</strong></td><td data-label="${dlX} ${dlEnt}">${b.extra.entitled}</td><td data-label="${dlX} ${dlUsed}">${b.extra.used}</td><td data-label="${dlX} ${dlBal}"><strong>${b.extra.balance}</strong>${extraWarn}</td><td data-label="${escapeHtml(t('thEntUnpaid'))}">${unpaidTotal}</td><td data-label="${escapeHtml(t('thActions'))}"><button class="icon-btn" data-action="edit-ent" data-id="${empId}" type="button">✏️ ${escapeHtml(t('editEntitlement'))}</button> <button class="icon-btn" data-action="manage-credits" data-id="${empId}" type="button">🎁 ${escapeHtml(t('btnCredits'))}</button></td></tr>`;
+    html += `<tr><td data-label="${escapeHtml(t('thEmployee'))}">${escapeHtml(empDisp(emp, '-'))} ${emp.chineseName ? `<small>(${escapeHtml(emp.chineseName)})</small>` : ''}</td><td data-label="${dlA} ${dlEnt}">${b.annual.entitled}</td><td data-label="${dlA} ${dlUsed}">${b.annual.used}</td><td data-label="${dlA} ${dlBal}"><strong>${b.annual.balance}</strong></td><td data-label="${dlS} ${dlEnt}">${b.sick.entitled}</td><td data-label="${dlS} ${dlUsed}">${b.sick.used}</td><td data-label="${dlS} ${dlBal}"><strong>${b.sick.balance}</strong></td><td data-label="${dlP} ${dlEnt}">${b.timeOff.entitled}</td><td data-label="${dlP} ${dlUsed}">${b.timeOff.used}</td><td data-label="${dlP} ${dlBal}"><strong>${b.timeOff.balance}</strong></td><td data-label="${dlX} ${dlEnt}">${b.extra.entitled}</td><td data-label="${dlX} ${dlUsed}">${b.extra.used}</td><td data-label="${dlX} ${dlBal}"><strong>${b.extra.balance}</strong>${extraWarn}</td><td data-label="${escapeHtml(t('thEntUnpaid'))}">${unpaidTotal}</td><td data-label="${escapeHtml(t('thActions'))}"><button class="icon-btn" data-action="edit-ent" data-id="${empId}" type="button">✏️ ${escapeHtml(t('editEntitlement'))}</button> <button class="icon-btn" data-action="manage-credits" data-id="${empId}" type="button">🎁 ${escapeHtml(t('btnCredits'))}</button></td></tr>`;
   }
   table.innerHTML = thead + `<tbody>${html}</tbody>`;
 }
 function openEditEntitlementModal(empId) {
   const emp = employees[empId]; if (!emp) return;
   const le = emp.leaveEntitlement || {};
-  $('editEntEmpName').textContent = `${emp.englishName || ''} ${emp.chineseName ? '(' + emp.chineseName + ')' : ''}`;
+  $('editEntEmpName').textContent = `${empDisp(emp)} ${emp.chineseName ? '(' + emp.chineseName + ')' : ''}`;
   $('entAnnual').value = le.annual || 0; $('entSick').value = le.sick || 0; $('entTimeOff').value = le.timeOff || 0;
   $('editEntitlementForm').dataset.empId = empId;
   openModal('editEntitlementModal');
@@ -1653,10 +1656,10 @@ async function saveEntitlement(e) {
 function exportEntitlements() {
   if (typeof XLSX === 'undefined') return notify(t('excelNotLoaded'), { type: 'error' });
   const year = entYear;
-  const empList = Object.entries(employees).filter(([_, e]) => !e.isDisabled).sort((a, b) => (a[1].englishName || '').localeCompare(b[1].englishName || ''));
+  const empList = Object.entries(employees).filter(([_, e]) => !e.isDisabled).sort((a, b) => empDisp(a[1]).localeCompare(empDisp(b[1])));
   const rows = empList.map(([empId, emp]) => {
     const b = getBalancesForYear(emp, empId, year); const unpaid = getUnpaidTotalsForYear(empId, year);
-    return { 'Employee': emp.englishName || '', 'Chinese Name': emp.chineseName || '', 'Annual Entitled': b.annual.entitled, 'Annual Used': b.annual.used, 'Annual Balance': b.annual.balance, 'Sick Entitled': b.sick.entitled, 'Sick Used': b.sick.used, 'Sick Balance': b.sick.balance, 'PT Entitled': b.timeOff.entitled, 'PT Used': b.timeOff.used, 'PT Balance': b.timeOff.balance, 'Unpaid Leaves (Approved)': formatUnpaidTotal(unpaid), 'Extra Credit Entitled': b.extra.entitled, 'Extra Credit Used': b.extra.used, 'Extra Credit Balance': b.extra.balance };
+    return { 'Employee': empDisp(emp), 'Chinese Name': emp.chineseName || '', 'Annual Entitled': b.annual.entitled, 'Annual Used': b.annual.used, 'Annual Balance': b.annual.balance, 'Sick Entitled': b.sick.entitled, 'Sick Used': b.sick.used, 'Sick Balance': b.sick.balance, 'PT Entitled': b.timeOff.entitled, 'PT Used': b.timeOff.used, 'PT Balance': b.timeOff.balance, 'Unpaid Leaves (Approved)': formatUnpaidTotal(unpaid), 'Extra Credit Entitled': b.extra.entitled, 'Extra Credit Used': b.extra.used, 'Extra Credit Balance': b.extra.balance };
   });
   const wb = XLSX.utils.book_new(); const ws = XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb, ws, `Entitlements ${year}`);
@@ -1718,7 +1721,7 @@ function wrGroupLeaves(list) {
 
 function wrGroupLabel(g) {
   const e = g.empId ? employees[g.empId] : null;
-  const name = [e?.chineseName || g.first.empChinese, e?.englishName || g.first.empName].filter(Boolean).join(' ');
+  const name = [e?.chineseName || g.first.empChinese, empDisp(e, g.first.empName || '')].filter(Boolean).join(' ');
   const dates = new Set();
   g.leaves.forEach(l => wrLeaveDates(l).forEach(ds => dates.add(ds)));
   const c = wrScheduleLabelForDates(g.empId || g.first.empId, [...dates].sort());
@@ -1974,7 +1977,7 @@ function xcApplyI18n() {
 function openExtraCreditModal(empId) {
   const emp = employees[empId]; if (!emp) return;
   xcCurrentEmpId = empId; xcApplyI18n();
-  setText('xcEmpName', `${emp.englishName || ''}${emp.chineseName ? ' (' + emp.chineseName + ')' : ''}`.trim());
+  setText('xcEmpName', `${empDisp(emp)}${emp.chineseName ? ' (' + emp.chineseName + ')' : ''}`.trim());
   $('xcAmount').value = 1; $('xcUnit').value = 'days'; $('xcReason').value = 'sunday'; $('xcNote').value = '';
   const noneRadio = document.querySelector('input[name="xcExpiry"][value="none"]'); if (noneRadio) noneRadio.checked = true;
   const dateInput = $('xcExpiryDate'); if (dateInput) { dateInput.value = ''; dateInput.min = todayStr(); dateInput.classList.add('hidden'); }
@@ -2055,7 +2058,7 @@ injectExtraLegend();
 // ============================================================
 let cxCurrentLeaveId = null, cxReviewLeaveId = null;
 function cxT(key, vars = {}, fallback = key) { return L(`cx_${key}`, vars, fallback); }
-function cxCurrentUserName() { if (currentUser?.empId && employees[currentUser.empId]?.englishName) return employees[currentUser.empId].englishName; return currentUser?.email || 'Admin'; }
+function cxCurrentUserName() { if (currentUser?.empId && employees[currentUser.empId]) return empDisp(employees[currentUser.empId], currentUser?.email || 'Admin'); return currentUser?.email || 'Admin'; }
 function cxGetWorkingDays(l) {
   if (!l?.dateFrom) return [];
   if (l.durationType === 'hours') return [l.dateFrom];
@@ -2079,7 +2082,7 @@ function cxAffectedRelievers(l, dates) {
   cxReliefPlanArray(l).forEach(dp => {
     if (!set.has(dp?.date)) return;
     const rels = Array.isArray(dp.relievers) ? dp.relievers : Object.values(dp.relievers || {});
-    rels.forEach(r => { if (r?.relieverName) names.add(r.relieverName); else if (r?.relieverId && employees[r.relieverId]?.englishName) names.add(employees[r.relieverId].englishName); });
+    rels.forEach(r => { if (r?.relieverName) names.add(r.relieverName); else if (r?.relieverId && employees[r.relieverId]) names.add(empDisp(employees[r.relieverId])); });
   });
   return [...names];
 }

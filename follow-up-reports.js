@@ -149,7 +149,7 @@ onAuthStateChanged(auth, async (user) => {
     if (!s.exists()) { window.location.href='index.html'; return; }
     profile = s.val();
   } catch(e) { console.error('Auth/profile check failed:', e); window.location.href='index.html'; return; }
-  state.currentUser = { uid:user.uid, email:user.email||'', name:profile.englishName||profile.chineseName||user.email };
+  state.currentUser = { uid:user.uid, email:user.email||'', name:String(profile.displayName||'').trim()||profile.englishName||profile.chineseName||user.email };
   const ad = $('accessDenied'); if(ad) ad.classList.add('hidden');
   const mc = $('mainContent'); if(mc) mc.classList.remove('hidden');
   try { initializePage(); }
@@ -204,7 +204,7 @@ async function loadTeachers() {
     const emp = await get(ref(db,'employees'));
     if (emp.exists()) Object.entries(emp.val()).forEach(([uid,e]) => {
       if (e.isDisabled) return;
-      const name = e.englishName||e.chineseName||t('common.unknown');
+      const name = String(e.displayName||'').trim()||e.englishName||e.chineseName||t('common.unknown');
       state.teachersMap[uid] = name; state.teacherOptions.push({uid,name});
     });
     state.teacherOptions.sort((a,b) => a.name.localeCompare(b.name));

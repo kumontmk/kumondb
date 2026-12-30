@@ -99,6 +99,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (dashboardUserNameEl) {
         dashboardUserNameEl.textContent = user.name || 'there';
       }
+      window.addEventListener('kumonUserNameUpdated', (ev) => {
+        const nextName = ev?.detail?.name;
+        if (!nextName) return;
+        if (userInfoEl) userInfoEl.textContent = t('dashboard.welcome', { name: nextName });
+        if (dashboardUserNameEl) dashboardUserNameEl.textContent = nextName;
+      });
       permsPromise = applyDashboardPermissions(user);
     } catch (error) {
       console.error('Error parsing user data:', error);
@@ -5393,7 +5399,7 @@ async function loadTeachersForFU() {
         if (!e.isDisabled) {
           fuTeachers.push({
             uid: child.key,
-            name: e.englishName || e.chineseName || 'Unknown'
+            name: String(e.displayName || '').trim() || e.englishName || e.chineseName || 'Unknown'
           });
         }
       });
