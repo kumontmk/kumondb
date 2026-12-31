@@ -37,12 +37,13 @@
     </div>
 
     <div id="mainContent" class="leave-page hidden">
-        <div class="tabs">
-            <button class="tab-btn active" data-main-tab="application" data-i18n="tabApplication">📝 Application</button>
-            <button class="tab-btn" data-main-tab="overview" data-i18n="tabOverview">📅 Overview</button>
-            <button class="tab-btn" data-main-tab="entitlements" id="tabEntitlements" data-i18n="tabEntitlements">Leave Entitlements</button>
+        <div class="tabs" role="tablist">
+            <button class="tab-btn active" type="button" data-main-tab="application" data-i18n="tabApplication">📝 Application</button>
+            <button class="tab-btn" type="button" data-main-tab="overview" data-i18n="tabOverview">📅 Overview</button>
+            <button class="tab-btn" type="button" data-main-tab="holidays" id="tabHolidays" data-i18n="tabHolidays">🎌 Holidays</button>
+            <button class="tab-btn" type="button" data-main-tab="entitlements" id="tabEntitlements" data-i18n="tabEntitlements">Leave Entitlements</button>
             <button class="tab-btn" type="button" data-main-tab="weeklyreports" id="tabWeeklyReports" data-i18n="tabWeeklyReports">📋 Weekly Reports</button>
-            <button class="tab-btn" data-main-tab="cancelrequests" type="button"><span data-i18n="tabCancelRequests">🚫 Cancel Request</span></button>
+            <button class="tab-btn" type="button" data-main-tab="cancelrequests"><span data-i18n="tabCancelRequests">🚫 Cancel Request</span></button>
         </div>
 
         <!-- APPLICATION TAB -->
@@ -70,15 +71,15 @@
             </div>
             <div id="balanceStrip" class="balance-strip hidden"></div>
 
-            <div class="status-pills-wrapper" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.75rem 0 1rem;">
-                <div class="status-pills" style="margin: 0;">
+            <div class="status-pills-wrapper">
+                <div class="status-pills">
                     <button class="pill pill-pending active" data-status="pending"><span data-i18n="statusPending">Pending</span> <span class="pill-count" id="countPending">0</span></button>
                     <button class="pill pill-approved" data-status="approved"><span data-i18n="statusApproved">Approved</span> <span class="pill-count" id="countApproved">0</span></button>
                     <button class="pill pill-rejected" data-status="rejected"><span data-i18n="statusRejected">Rejected</span> <span class="pill-count" id="countRejected">0</span></button>
                     <button class="pill pill-cancelled" data-status="cancelled"><span data-i18n="statusCancelled">Cancelled</span> <span class="pill-count" id="countCancelled">0</span></button>
                     <button class="pill" data-status="all"><span data-i18n="all">All</span> <span class="pill-count" id="countAll">0</span></button>
                 </div>
-                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; white-space: nowrap; color: var(--text-light); font-weight: 600;">
+                <label class="toggle-chip">
                     <input type="checkbox" id="hidePastYearsToggle">
                     <span data-i18n="hidePastYears">Hide past years</span>
                 </label>
@@ -116,7 +117,58 @@
             <div class="overview-wrapper table-wrapper">
                 <table id="overviewTable"></table>
             </div>
+            <p class="overview-hint" data-i18n="overviewDblClickHint">Tip: Click a row to highlight, or double-click an employee to view their monthly schedule.</p>
             <div id="overviewList"></div>
+        </div>
+
+        <!-- HOLIDAYS TAB -->
+        <div id="main-tab-holidays" class="tab-content">
+            <div class="controls hol-controls">
+                <div class="hol-controls-left">
+                    <div class="year-pager">
+                        <button type="button" class="pager-btn" id="holYearPrev" title="Previous year" data-i18n-title="holPrevYear">‹</button>
+                        <span id="holYearLabel">----</span>
+                        <button type="button" class="pager-btn" id="holYearNext" title="Next year" data-i18n-title="holNextYear">›</button>
+                    </div>
+                    <button type="button" class="secondary" id="holThisYearBtn" data-i18n="holThisYear">This Year</button>
+                </div>
+                <div class="hol-filters">
+                    <div class="filter-group" id="holCenterFilterWrap">
+                        <label for="holCenterFilter" data-i18n="holCenterLabel">Center</label>
+                        <select id="holCenterFilter"></select>
+                    </div>
+                    <div class="filter-group hol-search-group">
+                        <label for="holSearch" data-i18n="holSearchLabel">Search</label>
+                        <input type="text" id="holSearch" placeholder="Search holiday name or month..." data-i18n-placeholder="holSearchPlaceholder" />
+                    </div>
+                    <button type="button" class="secondary hol-refresh-btn" id="holRefreshBtn" title="Refresh holidays" data-i18n-title="holRefresh">🔄</button>
+                    <a href="calendar.html" class="hol-manage-link hidden" id="holManageLink" data-i18n="holManageInCalendar">⚙️ Manage in Calendar ↗</a>
+                </div>
+            </div>
+
+            <div id="holSummaryStrip" class="hol-summary-strip"></div>
+
+            <div class="hol-pills-wrapper">
+                <div class="hol-type-pills" id="holTypePills">
+                    <button type="button" class="hol-pill active" data-hol-type="all"><span data-i18n="all">All</span> <span class="pill-count" id="holCountAll">0</span></button>
+                    <button type="button" class="hol-pill pill-hol-public" data-hol-type="public"><span data-i18n="holTypePublic">Public Holiday</span> <span class="pill-count" id="holCountPublic">0</span></button>
+                    <button type="button" class="hol-pill pill-hol-center" data-hol-type="center"><span data-i18n="holTypeCenter">Center Holiday</span> <span class="pill-count" id="holCountCenter">0</span></button>
+                    <button type="button" class="hol-pill pill-hol-muc" data-hol-type="muc"><span data-i18n="holTypeMuc">MUC</span> <span class="pill-count" id="holCountMuc">0</span></button>
+                </div>
+                <label class="toggle-chip" id="holHidePastWrap">
+                    <input type="checkbox" id="holHidePastToggle">
+                    <span data-i18n="holHidePast">Upcoming only</span>
+                </label>
+            </div>
+
+            <div id="holListContainer" class="hol-list-container">
+                <div class="hol-empty-card" data-i18n="holLoading">⏳ Loading holidays...</div>
+            </div>
+
+            <div class="hol-footnote">
+                <span class="hol-footnote-icon" aria-hidden="true">ℹ️</span>
+                <span data-i18n="holLegendNote">Public Holidays without MUC are automatically excluded when counting leave days. MUC indicates a Make-Up Class is held on that date.</span>
+            </div>
         </div>
 
         <!-- LEAVE ENTITLEMENTS TAB -->
@@ -281,7 +333,7 @@
         <div class="modal-content approve-modal-content">
             <span class="close-btn" id="closeApproveBtn">×</span>
             <h3 data-i18n="approveModalTitle">Approve Leave & Assign Relievers</h3>
-            <div id="approveLeaveDetails" style="margin:1rem 0; padding:1rem; background:#f8f9fa; border-radius:8px;"></div>
+            <div id="approveLeaveDetails"></div>
             <div class="approve-table-wrapper">
                 <table id="approveReliefTable">
                     <thead>
@@ -335,7 +387,7 @@
     <div id="empScheduleModal" class="modal">
     <div class="modal-content wide">
         <span class="close-btn" id="closeEmpScheduleModal">&times;</span>
-        <h3 id="empScheduleModalTitle" style="margin-bottom: 1rem; color: var(--primary-dark);" data-i18n="empScheduleTitle">Employee Schedule</h3>
+        <h3 id="empScheduleModalTitle" data-i18n="empScheduleTitle">Employee Schedule</h3>
         <div class="emp-schedule-cal-wrapper">
         <div id="empScheduleCalGrid" class="emp-schedule-cal-grid"></div>
         </div>

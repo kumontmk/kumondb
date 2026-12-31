@@ -56,6 +56,8 @@ let pendingAttachment = null, currentAttLeaveId = null;
 let applyExcessAsUnpaid = false;
 let scheduleTemplates = {}, offDatesCache = {};
 let allCenterIds = [], allCenters = [], centerCalendars = {};
+let holidayCenters = [], centerCalendarsLoaded = false;
+let holYear = new Date().getFullYear(), holTypeFilter = 'all', holCenterFilter = 'all', holSearchTimer = null;
 let allSchedulesCache = null, employeeScheduleByCenter = {}, employeeScheduleLoadedCenters = new Set();
 let scheduleUnsubscribers = [];
 let initializedForUid = null, refreshTimer = null, searchTimer = null;
@@ -279,7 +281,9 @@ function initApp() {
   initializedForUid = currentUser.uid;
   if (!currentUser.isAdmin) { const entTab = $('tabEntitlements'); if (entTab) entTab.style.display = 'none'; }
   if (!currentUser.isMaster) { const wrTab = $('tabWeeklyReports'); if (wrTab) wrTab.style.display = 'none'; }
+  $('holManageLink')?.classList.toggle('hidden', !currentUser.isAdmin);
   setText('entYearLabel', entYear);
+  setText('holYearLabel', holYear);
   $('leaveTable').innerHTML = `<tbody><tr><td class="empty-state">${escapeHtml(t('loadingRecords'))}</td></tr></tbody>`;
   injectAdminControls();
   wireEvents();
@@ -295,6 +299,7 @@ function refreshAll() {
   renderBalanceStrip();
   renderLeaveTable();
   if ($('main-tab-overview')?.classList.contains('active')) renderOverview();
+  if ($('main-tab-holidays')?.classList.contains('active')) renderHolidaysTab();
   if ($('main-tab-entitlements')?.classList.contains('active')) renderEntitlementsTab();
   if ($('main-tab-weeklyreports')?.classList.contains('active')) renderWeeklyReports();
   cxMaybeRender();
@@ -310,13 +315,20 @@ async function loadCenterIds() {
     const data = await getCentersMeta();
     allCenters = Object.entries(data || {}).map(([id, d]) => ({ id, name: d.name || id }));
     allCenterIds = allCenters.map(c => c.id);
+    holidayCenters = Object.entries(data || {})
+      .filter(([_, d]) => d && !d.isDisabled)
+      .map(([id, d]) => ({ id, name: d.name || d.centerName || id }))
+      .sort((a, b) => a.name.localeCompare(b.name));
     ['t11', 'ao', 'am'].forEach(id => { if (!allCenterIds.includes(id)) { allCenterIds.push(id); allCenters.push({ id, name: id.toUpperCase() }); } });
+    populateHolidayCenterFilter();
   } catch (e) { console.warn('loadCenterIds', e); }
 }
 async function loadCenterCalendars() {
   try {
     if (!allCenterIds.length) await loadCenterIds();
     await Promise.allSettled(allCenterIds.map(async cid => { const snap = await get(ref(db, `centers/${cid}/calendar`)); centerCalendars[cid] = snap.val() || {}; }));
+    centerCalendarsLoaded = true;
+    if ($('main-tab-holidays')?.classList.contains('active')) renderHolidaysTab();
   } catch (e) { console.warn('loadCenterCalendars', e); }
 }
 function clearScheduleListeners() { scheduleUnsubscribers.forEach(u => { try { u(); } catch (e) {} }); scheduleUnsubscribers = []; }
@@ -1790,6 +1802,7 @@ function wireEvents() {
       btn.classList.add('active');
       $(`main-tab-${btn.dataset.mainTab}`)?.classList.add('active');
       if (btn.dataset.mainTab === 'overview') renderOverview();
+      if (btn.dataset.mainTab === 'holidays') openHolidaysTab();
       if (btn.dataset.mainTab === 'entitlements') renderEntitlementsTab();
       if (btn.dataset.mainTab === 'weeklyreports') renderWeeklyReports();
       if (btn.dataset.mainTab === 'cancelrequests') renderCancelTab();
@@ -2404,3 +2417,306 @@ function wireCxEvents() {
 }
 wireCxEvents();
 window.healLegacyReliefOverlaps = healLegacyReliefOverlaps;
+
+// ============================================================
+// 🎌 HOLIDAYS TAB (Read-only yearly holiday reference)
+// ============================================================
+function getHolidayTargetCenters() {
+  if (holidayCenters.length) return holidayCenters;
+  return allCenters.filter(c => !['t11', 'ao', 'am'].includes(c.id));
+}
+
+function populateHolidayCenterFilter() {
+  const wrap = $('holCenterFilterWrap');
+  const sel = $('holCenterFilter');
+  if (!sel) return;
+  const targets = getHolidayTargetCenters();
+  if (targets.length <= 1) {
+    wrap?.classList.add('hidden');
+    holCenterFilter = 'all';
+    return;
+  }
+  wrap?.classList.remove('hidden');
+  const prev = holCenterFilter || 'all';
+  sel.innerHTML = `<option value="all">${escapeHtml(L('holAllCenters', {}, 'All Centers'))}</option>` +
+    targets.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+  sel.value = targets.some(c => c.id === prev) ? prev : 'all';
+  holCenterFilter = sel.value;
+}
+
+function collectYearHolidays(year, centerFilter = 'all') {
+  const targets = getHolidayTargetCenters();
+  const targetIds = centerFilter === 'all'
+    ? (targets.length ? targets.map(c => c.id) : Object.keys(centerCalendars))
+    : [centerFilter];
+
+  const grouped = new Map();
+  targetIds.forEach(cid => {
+    const cal = centerCalendars[cid] || {};
+    Object.entries(cal).forEach(([key, val]) => {
+      if (!val || typeof val !== 'object') return;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : (typeof val.date === 'string' ? val.date : '');
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      if (!date.startsWith(`${year}-`)) return;
+      if (val.type !== 'public' && val.type !== 'center') return;
+      const type = val.type;
+      const rawName = String(val.name || '').trim();
+      const name = rawName || (type === 'public' ? L('holTypePublic', {}, 'Public Holiday') : L('holTypeCenter', {}, 'Center Holiday'));
+      const muc = !!val.muc;
+      const dedupeKey = `${date}||${type}||${name.toLowerCase()}||${muc ? '1' : '0'}`;
+      let entry = grouped.get(dedupeKey);
+      if (!entry) {
+        entry = { date, type, name, muc, centers: new Set() };
+        grouped.set(dedupeKey, entry);
+      }
+      entry.centers.add(cid);
+    });
+  });
+
+  return [...grouped.values()].sort((a, b) =>
+    a.date.localeCompare(b.date) ||
+    (a.type === 'public' ? 0 : 1) - (b.type === 'public' ? 0 : 1) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+function holRelativeInfo(dateStr, tStr) {
+  if (dateStr === tStr) return { cls: 'today', text: L('holToday', {}, 'Today') };
+  if (dateStr < tStr) return null;
+  const diff = daysBetweenInclusive(tStr, dateStr) - 1;
+  if (diff === 1) return { cls: 'soon', text: L('holTomorrow', {}, 'Tomorrow') };
+  if (diff <= 30) return { cls: 'soon', text: L('holInDays', { days: diff }, 'In {{days}} days') };
+  return null;
+}
+
+async function openHolidaysTab() {
+  setText('holYearLabel', holYear);
+  $('holManageLink')?.classList.toggle('hidden', !currentUser?.isAdmin);
+  populateHolidayCenterFilter();
+  if (!centerCalendarsLoaded) {
+    const container = $('holListContainer');
+    if (container) container.innerHTML = `<div class="hol-empty-card">${escapeHtml(L('holLoading', {}, '⏳ Loading holidays...'))}</div>`;
+    await loadCenterCalendars();
+  }
+  renderHolidaysTab();
+}
+
+function renderHolidaysTab() {
+  const container = $('holListContainer');
+  const summaryEl = $('holSummaryStrip');
+  if (!container) return;
+
+  setText('holYearLabel', holYear);
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const thisMonth = now.getMonth();
+  const tStr = todayStr();
+
+  const thisYearBtn = $('holThisYearBtn');
+  if (thisYearBtn) thisYearBtn.disabled = (holYear === thisYear);
+
+  const yearItems = collectYearHolidays(holYear, holCenterFilter);
+  const publicItems = yearItems.filter(x => x.type === 'public');
+  const centerItems = yearItems.filter(x => x.type === 'center');
+  const mucItems = yearItems.filter(x => x.muc);
+  const upcomingItems = yearItems.filter(x => x.date >= tStr);
+  const pastCount = yearItems.length - upcomingItems.length;
+  const nextHol = upcomingItems[0] || null;
+
+  setText('holCountAll', yearItems.length);
+  setText('holCountPublic', publicItems.length);
+  setText('holCountCenter', centerItems.length);
+  setText('holCountMuc', mucItems.length);
+
+  if (summaryEl) {
+    const totalSub = holYear === thisYear
+      ? L('holStatTotalSub', { upcoming: upcomingItems.length, past: pastCount }, '{{upcoming}} upcoming · {{past}} passed')
+      : L('holStatYearSub', { year: holYear }, 'Scheduled in {{year}}');
+    const centerSub = mucItems.length > 0
+      ? L('holStatCenterSub', { muc: mucItems.length }, '{{muc}} with Make-Up Class')
+      : L('holStatCenterNoMuc', {}, 'Center-specific closures');
+
+    let nextValueHtml = `<span class="hol-stat-muted">—</span>`;
+    let nextSubHtml = escapeHtml(L('holStatNoNext', { year: holYear }, 'No upcoming holidays in {{year}}'));
+    if (nextHol) {
+      const ndt = new Date(nextHol.date + 'T00:00:00');
+      const rel = holRelativeInfo(nextHol.date, tStr);
+      const diff = daysBetweenInclusive(tStr, nextHol.date) - 1;
+      const relStr = rel ? rel.text : L('holInDays', { days: diff }, 'In {{days}} days');
+      nextValueHtml = `<span class="hol-next-name" title="${escapeHtml(nextHol.name)}">${escapeHtml(nextHol.name)}</span>`;
+      nextSubHtml = `${escapeHtml(fmtDateShort(nextHol.date))} (${escapeHtml(getDowAbbr(ndt))}) · <strong>${escapeHtml(relStr)}</strong>`;
+    }
+
+    summaryEl.innerHTML =
+      `<div class="hol-stat-card hol-stat-total">` +
+        `<div class="hol-stat-label">${escapeHtml(L('holStatTotal', {}, 'Total Holidays'))}</div>` +
+        `<div class="hol-stat-value">${yearItems.length}</div>` +
+        `<div class="hol-stat-sub">${escapeHtml(totalSub)}</div>` +
+      `</div>` +
+      `<div class="hol-stat-card hol-stat-public">` +
+        `<div class="hol-stat-label">${escapeHtml(L('holStatPublic', {}, 'Public Holidays'))}</div>` +
+        `<div class="hol-stat-value">${publicItems.length}</div>` +
+        `<div class="hol-stat-sub">${escapeHtml(L('holStatPublicSub', {}, 'Excluded from leave count'))}</div>` +
+      `</div>` +
+      `<div class="hol-stat-card hol-stat-center">` +
+        `<div class="hol-stat-label">${escapeHtml(L('holStatCenter', {}, 'Center Holidays'))}</div>` +
+        `<div class="hol-stat-value">${centerItems.length}</div>` +
+        `<div class="hol-stat-sub">${escapeHtml(centerSub)}</div>` +
+      `</div>` +
+      `<div class="hol-stat-card hol-stat-next">` +
+        `<div class="hol-stat-label">${escapeHtml(L('holStatNext', {}, 'Next Holiday'))}</div>` +
+        `<div class="hol-stat-value hol-stat-value-sm">${nextValueHtml}</div>` +
+        `<div class="hol-stat-sub">${nextSubHtml}</div>` +
+      `</div>`;
+  }
+
+  let list = yearItems;
+  if (holTypeFilter === 'public') list = list.filter(x => x.type === 'public');
+  else if (holTypeFilter === 'center') list = list.filter(x => x.type === 'center');
+  else if (holTypeFilter === 'muc') list = list.filter(x => x.muc);
+
+  const hidePast = $('holHidePastToggle')?.checked;
+  if (hidePast) list = list.filter(x => x.date >= tStr);
+
+  const q = ($('holSearch')?.value || '').trim().toLowerCase();
+  if (q) {
+    list = list.filter(item => {
+      const dt = new Date(item.date + 'T00:00:00');
+      const mName = (MONTH_NAMES[dt.getMonth()] || '').toLowerCase();
+      const dName = (DOW_NAMES[dt.getDay()] || '').toLowerCase();
+      return item.name.toLowerCase().includes(q) ||
+        item.date.includes(q) ||
+        mName.includes(q) ||
+        dName.includes(q);
+    });
+  }
+
+  const hasActiveFilters = holTypeFilter !== 'all' || !!hidePast || !!q;
+
+  if (!list.length) {
+    if (!yearItems.length) {
+      container.innerHTML = `<div class="hol-empty-card"><div class="hol-empty-icon">🗓️</div><p>${escapeHtml(L('holEmptyYear', { year: holYear }, 'No holidays recorded for {{year}}.'))}</p></div>`;
+    } else {
+      container.innerHTML = `<div class="hol-empty-card"><div class="hol-empty-icon">🔎</div><p>${escapeHtml(L('holEmptyFilter', {}, 'No holidays match your current filters.'))}</p>${hasActiveFilters ? `<button type="button" class="secondary" data-hol-action="clear-filters">${escapeHtml(L('holClearFilters', {}, 'Clear filters'))}</button>` : ''}</div>`;
+    }
+    return;
+  }
+
+  const targets = getHolidayTargetCenters();
+  const centerNameById = new Map(targets.map(c => [c.id, c.name]));
+  const showCenters = holCenterFilter === 'all' && targets.length > 1;
+  const byMonth = new Map();
+  list.forEach(item => {
+    const m = parseInt(item.date.slice(5, 7), 10) - 1;
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push(item);
+  });
+
+  const sortedMonths = [...byMonth.keys()].sort((a, b) => a - b);
+  const isZh = currentLanguage() === 'zh-TW';
+
+  container.innerHTML = sortedMonths.map(m => {
+    const items = byMonth.get(m);
+    const isCurrentMonth = holYear === thisYear && m === thisMonth;
+    const countLabel = items.length === 1
+      ? L('holHolidayCountOne', {}, '1 holiday')
+      : L('holHolidayCountMany', { count: items.length }, '{{count}} holidays');
+    const monthTitle = isZh ? `${holYear} 年 ${MONTH_NAMES[m] || `${m + 1}月`}` : `${MONTH_NAMES[m] || ''} ${holYear}`;
+
+    const rowsHtml = items.map(item => {
+      const dt = new Date(item.date + 'T00:00:00');
+      const monthShort = isZh ? `${dt.getMonth() + 1}月` : (MONTH_NAMES[dt.getMonth()] || '').slice(0, 3).toUpperCase();
+      const dayNum = pad(dt.getDate());
+      const dowShort = getDowAbbr(dt);
+      const fullDate = dt.toLocaleDateString(uiLocale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      const isPast = item.date < tStr;
+      const isToday = item.date === tStr;
+      const rel = holRelativeInfo(item.date, tStr);
+
+      const typeBadge = item.type === 'public'
+        ? `<span class="hol-badge hol-badge-public">${escapeHtml(L('holTypePublic', {}, 'Public Holiday'))}</span>`
+        : `<span class="hol-badge hol-badge-center">${escapeHtml(L('holTypeCenter', {}, 'Center Holiday'))}</span>`;
+      const mucBadge = item.muc
+        ? `<span class="hol-badge hol-badge-muc" title="${escapeHtml(L('holMucNote', {}, 'Make-Up Class scheduled — center open'))}">${escapeHtml(L('holMucBadge', {}, 'MUC · Make-Up Class'))}</span>`
+        : '';
+
+      let centerBadges = '';
+      if (showCenters) {
+        if (item.centers.size >= targets.length) {
+          centerBadges = `<span class="hol-center-chip all">${escapeHtml(L('holAllCenters', {}, 'All Centers'))}</span>`;
+        } else {
+          centerBadges = [...item.centers].map(cid => {
+            const abbr = getCenterAbbr(cid);
+            const full = centerNameById.get(cid) || cid;
+            return `<span class="hol-center-chip" title="${escapeHtml(full)}">${escapeHtml(abbr)}</span>`;
+          }).join('');
+        }
+      }
+
+      const relBadge = rel ? `<span class="hol-rel-badge ${rel.cls}">${escapeHtml(rel.text)}</span>` : '';
+      const rowClasses = ['hol-row', `type-${item.type}`, isPast ? 'is-past' : '', isToday ? 'is-today' : '', item.muc ? 'is-muc' : ''].filter(Boolean).join(' ');
+
+      return `<div class="${rowClasses}">` +
+        `<div class="hol-date-tile">` +
+          `<span class="hol-date-month">${escapeHtml(monthShort)}</span>` +
+          `<span class="hol-date-day">${dayNum}</span>` +
+          `<span class="hol-date-dow">${escapeHtml(dowShort)}</span>` +
+        `</div>` +
+        `<div class="hol-row-main">` +
+          `<div class="hol-row-title-line"><strong class="hol-row-name">${escapeHtml(item.name)}</strong>${relBadge}</div>` +
+          `<div class="hol-row-sub">${escapeHtml(fullDate)}${item.muc ? ` · <span class="hol-muc-inline">${escapeHtml(L('holMucNote', {}, 'Make-Up Class scheduled — center open'))}</span>` : ''}</div>` +
+        `</div>` +
+        `<div class="hol-row-badges">${typeBadge}${mucBadge}${centerBadges}</div>` +
+      `</div>`;
+    }).join('');
+
+    return `<section class="hol-month-group${isCurrentMonth ? ' is-current-month' : ''}">` +
+      `<div class="hol-month-header">` +
+        `<div class="hol-month-title">` +
+          `<h3>${escapeHtml(monthTitle)}</h3>` +
+          `${isCurrentMonth ? `<span class="hol-current-tag">${escapeHtml(L('holCurrentMonth', {}, 'This Month'))}</span>` : ''}` +
+        `</div>` +
+        `<span class="hol-month-count">${escapeHtml(countLabel)}</span>` +
+      `</div>` +
+      `<div class="hol-month-rows">${rowsHtml}</div>` +
+    `</section>`;
+  }).join('');
+}
+
+function wireHolidayEvents() {
+  $('holYearPrev')?.addEventListener('click', () => { holYear--; renderHolidaysTab(); });
+  $('holYearNext')?.addEventListener('click', () => { holYear++; renderHolidaysTab(); });
+  $('holThisYearBtn')?.addEventListener('click', () => { holYear = new Date().getFullYear(); renderHolidaysTab(); });
+  $('holCenterFilter')?.addEventListener('change', e => { holCenterFilter = e.target.value || 'all'; renderHolidaysTab(); });
+  $('holSearch')?.addEventListener('input', () => { clearTimeout(holSearchTimer); holSearchTimer = setTimeout(renderHolidaysTab, 120); });
+  $('holHidePastToggle')?.addEventListener('change', renderHolidaysTab);
+  $('holTypePills')?.addEventListener('click', e => {
+    const pill = e.target.closest('.hol-pill[data-hol-type]');
+    if (!pill) return;
+    $('holTypePills').querySelectorAll('.hol-pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    holTypeFilter = pill.dataset.holType || 'all';
+    renderHolidaysTab();
+  });
+  $('holRefreshBtn')?.addEventListener('click', async () => {
+    const btn = $('holRefreshBtn');
+    if (btn) { btn.disabled = true; btn.classList.add('is-spinning'); }
+    try {
+      await loadCenterCalendars();
+      renderHolidaysTab();
+      notify(L('holRefreshed', {}, '✅ Holidays refreshed.'), { type: 'success' });
+    } finally {
+      if (btn) { btn.disabled = false; btn.classList.remove('is-spinning'); }
+    }
+  });
+  $('holListContainer')?.addEventListener('click', e => {
+    const clearBtn = e.target.closest('button[data-hol-action="clear-filters"]');
+    if (!clearBtn) return;
+    holTypeFilter = 'all';
+    $('holTypePills')?.querySelectorAll('.hol-pill').forEach(p => p.classList.toggle('active', p.dataset.holType === 'all'));
+    if ($('holSearch')) $('holSearch').value = '';
+    if ($('holHidePastToggle')) $('holHidePastToggle').checked = false;
+    renderHolidaysTab();
+  });
+}
+wireHolidayEvents();

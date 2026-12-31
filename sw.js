@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kumon-db-cache-32.9.9';
+const CACHE_NAME = 'kumon-db-cache-32.9.10';
 const IMMUTABLE_CDN_CACHE = 'kumon-db-cdn-v1';
 
 function isPinnedImmutableCdnUrl(url) {
