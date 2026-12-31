@@ -1,137 +1,602 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-      <!-- Shows the logo in the browser tab -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="theme-color" content="#87CEEB">
+  <title data-i18n="cm.pageTitle">Center Management - Kumon DB</title>
+
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-
-  <!-- Optional: PNG fallback for older browsers -->
   <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
-
-  <!-- Optional: icon when saved to iOS home screen -->
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n="cm.pageTitle">Center Management - Kumon DB</title>
-    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
-    <link rel="preconnect" href="https://kumondb-f4377-default-rtdb.firebaseio.com" crossorigin>
-    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
-    <link rel="stylesheet" href="center-management.css">
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://kumondb-f4377-default-rtdb.firebaseio.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
+
+  <link rel="stylesheet" href="center-management.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-    <div id="page-loader" data-i18n="common.loading">Loading...</div>
+  <!-- LOADER -->
+  <div id="page-loader">
+    <div class="spinner"></div>
+    <p data-i18n="common.loading">Loading...</p>
+  </div>
 
-    <header class="header">
-        <nav>
-            <a href="centers.html" data-i18n="cm.backToCenters">← Centers</a>
-        </nav>
-        <h1 data-i18n="cm.headerTitle">🏢 Center Management</h1>
-    </header>
+  <!-- UNIFIED ADMIN HEADER -->
+  <header>
+    <nav>
+      <a href="centers.html" data-i18n="cm.backToCenters">← Centers</a>
+    </nav>
+    <h1 data-i18n="cm.headerTitle">🏢 Center Management</h1>
+    <div class="header-right">
+      <span id="userEmail" title=""></span>
+    </div>
+  </header>
 
-    <!-- Access Denied View -->
-    <div id="accessDenied" class="access-denied hidden">
-        <div class="access-denied-content">
-            <h2 data-i18n="cm.accessRestrictedTitle">🔐 Access Restricted</h2>
-            <p data-i18n="cm.accessRestrictedBody">This page is only accessible to Administrators and Managers.</p>
-            <button id="backToDashboard" class="primary" style="margin-top:1.5rem" data-i18n="cm.backToDashboard">← Back to Dashboard</button>
+  <!-- ACCESS DENIED -->
+  <div id="accessDenied" class="access-denied hidden">
+    <div class="access-denied-content">
+      <div class="denied-icon">🔐</div>
+      <h2 data-i18n="cm.accessRestrictedTitle">Access Restricted</h2>
+      <p data-i18n="cm.accessRestrictedBody">This page is only accessible to Administrators and Managers.</p>
+      <a href="centers.html" class="btn primary" data-i18n="cm.backToCentersBtn">← Back to Centers</a>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION -->
+  <main id="mainContent" class="cm-main hidden">
+    <!-- KPI OVERVIEW STRIP -->
+    <section class="cm-kpis" id="kpiStrip">
+      <button type="button" class="cm-kpi kpi-kumon" data-kpi-action="kumon">
+        <div class="cm-kpi-top">
+          <span class="cm-kpi-label" data-i18n="cm.kpiKumon">Kumon Centers</span>
+          <span class="cm-kpi-icon blue">🏢</span>
         </div>
+        <div class="cm-kpi-val" id="kpiKumonCount">0</div>
+        <div class="cm-kpi-sub" id="kpiKumonSub">—</div>
+      </button>
+
+      <button type="button" class="cm-kpi kpi-directory" data-kpi-action="directory">
+        <div class="cm-kpi-top">
+          <span class="cm-kpi-label" data-i18n="cm.kpiDirectory">All Entities</span>
+          <span class="cm-kpi-icon indigo">🗂️</span>
+        </div>
+        <div class="cm-kpi-val" id="kpiDirectoryCount">0</div>
+        <div class="cm-kpi-sub" id="kpiDirectorySub">—</div>
+      </button>
+
+      <button type="button" class="cm-kpi kpi-vault" data-kpi-action="vault">
+        <div class="cm-kpi-top">
+          <span class="cm-kpi-label" data-i18n="cm.kpiCredentials">Saved Logins</span>
+          <span class="cm-kpi-icon emerald">🔐</span>
+        </div>
+        <div class="cm-kpi-val" id="kpiCredentialsCount">0</div>
+        <div class="cm-kpi-sub" id="kpiCredentialsSub">—</div>
+      </button>
+
+      <button type="button" class="cm-kpi kpi-it" data-kpi-action="shared">
+        <div class="cm-kpi-top">
+          <span class="cm-kpi-label" data-i18n="cm.kpiSharedIt">Shared IT &amp; Devices</span>
+          <span class="cm-kpi-icon amber">☁️</span>
+        </div>
+        <div class="cm-kpi-val" id="kpiSharedCount">0</div>
+        <div class="cm-kpi-sub" id="kpiSharedSub">—</div>
+      </button>
+    </section>
+
+    <!-- ONBOARDING IMPORT BANNER (shown when directory is empty) -->
+    <section id="importBanner" class="cm-import-banner hidden">
+      <div class="cm-import-banner-left">
+        <div class="cm-import-banner-icon">📊</div>
+        <div>
+          <h3 data-i18n="cm.importBannerTitle">Import your "All Centers' Info.xlsx" spreadsheet</h3>
+          <p data-i18n="cm.importBannerDesc">Upload your Excel file once to populate center registrations, addresses, portal logins, iCloud/iPads, and Synology setup directly into Firebase. No passwords are ever stored in GitHub.</p>
+        </div>
+      </div>
+      <div class="cm-import-banner-actions">
+        <button type="button" id="bannerImportBtn" class="btn primary">📥 <span data-i18n="cm.importExcelBtn">Import Excel</span></button>
+        <button type="button" id="bannerRulesBtn" class="btn ghost small">🔒 <span data-i18n="cm.dbRulesBtn">DB Rules</span></button>
+      </div>
+    </section>
+
+    <!-- NAVIGATION TABS & ACTION BAR -->
+    <div class="cm-nav-bar">
+      <div class="cm-tabs" role="tablist">
+        <button type="button" class="cm-tab active" data-tab="kumon" role="tab" aria-selected="true">
+          🏢 <span data-i18n="cm.tabKumon">Kumon Centers</span>
+          <span class="cm-tab-count" id="tabCountKumon">0</span>
+        </button>
+        <button type="button" class="cm-tab" data-tab="directory" role="tab" aria-selected="false">
+          🗂️ <span data-i18n="cm.tabDirectory">Full Directory</span>
+          <span class="cm-tab-count" id="tabCountDirectory">0</span>
+        </button>
+        <button type="button" class="cm-tab" data-tab="vault" role="tab" aria-selected="false">
+          🔐 <span data-i18n="cm.tabVault">Accounts Vault</span>
+        </button>
+        <button type="button" class="cm-tab" data-tab="shared" role="tab" aria-selected="false">
+          ☁️ <span data-i18n="cm.tabShared">Shared IT &amp; Devices</span>
+        </button>
+      </div>
+
+      <div class="cm-nav-actions">
+        <button type="button" id="openImportBtn" class="btn ghost small" data-activity="cm_open_import">
+          📥 <span data-i18n="cm.importExcelBtn">Import Excel</span>
+        </button>
+        <button type="button" id="exportExcelBtn" class="btn ghost small" data-activity="cm_export_excel">
+          📤 <span data-i18n="cm.exportExcelBtn">Export</span>
+        </button>
+        <button type="button" id="openRulesBtn" class="btn ghost small" data-activity="cm_open_rules">
+          🔒 <span data-i18n="cm.dbRulesBtn">DB Rules</span>
+        </button>
+        <button type="button" id="addCenterBtn" class="btn primary small" data-activity="cm_open_add">
+          ＋ <span data-i18n="cm.addCenterBtn">Add Center</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Main Content -->
-    <main id="mainContent" class="container hidden">
-        <div class="top-bar">
-            <h2 data-i18n="cm.sectionTitle">Manage Centers & NFC Tags</h2>
-            <button id="addCenterBtn" class="primary" data-i18n="cm.addCenterBtn">+ Add New Center</button>
+    <!-- =====================================
+         TAB 1 & 2: CENTERS / FULL DIRECTORY
+    ====================================== -->
+    <section id="centersSection" class="cm-section">
+      <div class="cm-toolbar">
+        <div class="cm-search-wrap">
+          <span class="cm-search-icon">🔍</span>
+          <input
+            type="search"
+            id="searchInput"
+            class="cm-search"
+            autocomplete="off"
+            placeholder="Search center name, code, address, phone, licensee, biz reg #, email…"
+            data-i18n-placeholder="cm.searchPlaceholder"
+          >
         </div>
-        
-        <div id="centersGrid" class="centers-grid">
-            <!-- Centers will be injected here -->
+
+        <select id="brandFilter" data-i18n-aria-label="cm.filterBrandAria" aria-label="Filter by brand">
+          <option value="all" data-i18n="cm.brandAll">All Brands</option>
+          <option value="kumon" data-i18n="cm.brandKumon">Kumon</option>
+          <option value="eyelevel" data-i18n="cm.brandEyeLevel">EyeLevel</option>
+          <option value="art" data-i18n="cm.brandArt">Art Center</option>
+          <option value="other" data-i18n="cm.brandOther">Other / Corporate</option>
+        </select>
+
+        <select id="statusFilter" data-i18n-aria-label="cm.filterStatusAria" aria-label="Filter by status">
+          <option value="all" data-i18n="cm.statusAll">All Statuses</option>
+          <option value="active" data-i18n="cm.statusActive">Active</option>
+          <option value="planned_close" data-i18n="cm.statusPlannedClose">Planned Close</option>
+          <option value="archived" data-i18n="cm.statusArchived">Archived / Relocated</option>
+          <option value="disabled" data-i18n="cm.statusDisabled">Disabled</option>
+        </select>
+
+        <div class="cm-view-switch" role="group" data-i18n-aria-label="cm.layoutAria" aria-label="Layout">
+          <button type="button" class="cm-view-btn active" data-view="cards" id="viewCardsBtn">
+            ▦ <span data-i18n="cm.viewCards">Cards</span>
+          </button>
+          <button type="button" class="cm-view-btn" data-view="table" id="viewTableBtn">
+            ☰ <span data-i18n="cm.viewTable">Table</span>
+          </button>
         </div>
-    </main>
 
-    <!-- Add/Edit Center Modal -->
-    <div id="centerModal" class="modal-overlay hidden">
-        <div class="modal-content">
-            <button class="close-modal" id="closeModalBtn" data-i18n-aria-label="common.close">&times;</button>
-            <h2 id="modalTitle" data-i18n="cm.modalAddTitle">Add Center</h2>
-            
-            <form id="centerForm">
-                <input type="hidden" id="centerId">
-                
-                <div class="form-group">
-                    <label for="centerName" data-i18n="cm.labelCenterName">Center Name *</label>
-                    <input type="text" id="centerName" required placeholder="e.g., Kumon Taipa Mei Keng" data-i18n-placeholder="cm.placeholderCenterName">
-                </div>
+        <button type="button" id="resetFiltersBtn" class="btn ghost small" data-i18n="cm.resetFilters">Reset</button>
+      </div>
 
-                <div class="form-group">
-                    <label for="centerAddress" data-i18n="cm.labelAddress">Address</label>
-                    <textarea id="centerAddress" rows="2" placeholder="Full address" data-i18n-placeholder="cm.placeholderAddress"></textarea>
-                </div>
+      <div id="centersContainer"></div>
+    </section>
 
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="centerLat" data-i18n="cm.labelLat">GPS Latitude</label>
-                        <input type="number" step="any" id="centerLat" placeholder="e.g., 22.1568" data-i18n-placeholder="cm.placeholderLat">
-                    </div>
-                    <div class="form-group">
-                        <label for="centerLng" data-i18n="cm.labelLng">GPS Longitude</label>
-                        <input type="number" step="any" id="centerLng" placeholder="e.g., 113.5531" data-i18n-placeholder="cm.placeholderLng">
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="centerPhone" data-i18n="cm.labelPhone">Phone / Contact</label>
-                        <input type="text" id="centerPhone" placeholder="+853 ..." data-i18n-placeholder="cm.placeholderPhone">
-                    </div>
-                    <div class="form-group">
-                        <label for="centerHours" data-i18n="cm.labelHours">Operating Hours</label>
-                        <input type="text" id="centerHours" placeholder="e.g., Mon-Fri 10:00-19:00" data-i18n-placeholder="cm.placeholderHours">
-                    </div>
-                </div>
-
-                <!-- NFC Section -->
-                <div class="nfc-section">
-                    <h4 data-i18n="cm.nfcTitle">📡 NFC Tag Registration</h4>
-                    <div id="nfcWarning" class="nfc-warning hidden">
-                        <span data-i18n="cm.nfcWarningPrefix">⚠️ Web NFC is not supported on this device/browser. Please use </span><strong data-i18n="cm.nfcWarningBrowser">Chrome on Android</strong><span data-i18n="cm.nfcWarningMid"> over </span><strong data-i18n="cm.nfcWarningHttps">HTTPS</strong><span data-i18n="cm.nfcWarningSuffix"> to read/write NFC tags, or paste the UID manually below.</span>
-                    </div>
-                    
-                    <p style="font-size: 0.85rem; color: var(--text-light); margin: 0 0 0.5rem 0;" data-i18n="cm.nfcDesc">
-                        Tap an NFC sticker to read its UID, write this Center's ID to a new sticker, or paste the UID manually.
-                    </p>
-                    
-                    <div class="nfc-status" id="nfcStatusBox">
-                        <span id="nfcStatusText" data-i18n="cm.nfcNoTag">No NFC tag registered</span>
-                    </div>
-
-                    <div class="nfc-actions">
-                        <button type="button" id="readNfcBtn" class="secondary" data-i18n="cm.readNfcBtn">📖 Read Tag UID</button>
-                        <button type="button" id="writeNfcBtn" class="success" data-i18n="cm.writeNfcBtn">✍️ Write to Tag</button>
-                        <button type="button" id="clearNfcBtn" class="danger" style="display:none;" data-i18n="cm.clearNfcBtn">Clear UID</button>
-                    </div>
-
-                    <!-- Manual Input Field -->
-                    <div class="form-group" style="margin-top: 0.75rem; margin-bottom: 0;">
-                        <label for="manualNfcUid" style="font-size: 0.85rem;" data-i18n="cm.manualNfcLabel">Or paste UID manually:</label>
-                        <input type="text" id="manualNfcUid" placeholder="e.g., 04:A2:3B:..." data-i18n-placeholder="cm.manualNfcPlaceholder" style="font-family: monospace; font-size: 0.9rem;">
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" id="cancelBtn" class="secondary" data-i18n="common.cancel">Cancel</button>
-                    <button type="submit" id="saveBtn" class="primary" data-i18n="cm.saveCenterBtn">Save Center</button>
-                </div>
-            </form>
+    <!-- =====================================
+         TAB 3: ACCOUNTS & CREDENTIALS VAULT
+    ====================================== -->
+    <section id="vaultSection" class="cm-section hidden" data-no-activity>
+      <div class="cm-toolbar">
+        <div class="cm-search-wrap">
+          <span class="cm-search-icon">🔍</span>
+          <input
+            type="search"
+            id="vaultSearchInput"
+            class="cm-search"
+            autocomplete="off"
+            placeholder="Search service, center, username, email, URL…"
+            data-i18n-placeholder="cm.vaultSearchPlaceholder"
+          >
         </div>
+
+        <select id="vaultServiceFilter" data-i18n-aria-label="cm.filterServiceAria" aria-label="Filter by service"></select>
+
+        <select id="vaultCenterFilter" data-i18n-aria-label="cm.filterCenterAria" aria-label="Filter by center"></select>
+
+        <button type="button" id="vaultToggleAllBtn" class="btn ghost small">
+          👁️ <span data-i18n="cm.revealAll">Reveal All</span>
+        </button>
+      </div>
+
+      <div id="vaultContainer"></div>
+    </section>
+
+    <!-- =====================================
+         TAB 4: SHARED IT, iCLOUD & SYNOLOGY
+    ====================================== -->
+    <section id="sharedSection" class="cm-section hidden" data-no-activity>
+      <div class="cm-shared-grid" id="sharedContainer">
+        <!-- Rendered dynamically: Master Portals, iCloud & iPads, Synology NAS, Device Notes -->
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================
+       MODAL 1: CENTER DETAIL INSPECTOR
+  ====================================== -->
+  <div id="detailModal" class="cm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="cm-modal-dialog xwide">
+      <div class="cm-detail-hero" id="detailHero">
+        <!-- Hero header injected dynamically -->
+      </div>
+
+      <div class="cm-detail-tabs" role="tablist">
+        <button type="button" class="cm-detail-tab active" data-dtab="overview" data-i18n="cm.detailTabOverview">📋 Overview &amp; Legal</button>
+        <button type="button" class="cm-detail-tab" data-dtab="credentials" data-i18n="cm.detailTabCredentials">🔐 Accounts &amp; Logins</button>
+        <button type="button" class="cm-detail-tab" data-dtab="nfc" data-i18n="cm.detailTabNfc">📡 GPS &amp; NFC</button>
+      </div>
+
+      <div id="detailBody" class="cm-modal-body" data-no-activity></div>
+
+      <div class="cm-modal-foot">
+        <div class="cm-modal-foot-left" id="detailFootLeft"></div>
+        <div class="cm-modal-foot-right">
+          <button type="button" id="detailEditBtn" class="btn primary">✏️ <span data-i18n="cm.editBtn">Edit</span></button>
+          <button type="button" id="closeDetailModalBtn" class="btn ghost" data-i18n="common.close">Close</button>
+        </div>
+      </div>
     </div>
+  </div>
 
-    <script type="module" src="center-management-i18n.js"></script>
-    <script type="module" src="center-management.js"></script>
-    <script type="module" src="./activity-logger-init.js"></script>
+  <!-- =====================================
+       MODAL 2: ADD / EDIT CENTER MODAL
+  ====================================== -->
+  <div id="centerModal" class="cm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="cm-modal-dialog xwide">
+      <div class="cm-modal-head">
+        <div>
+          <h2 id="modalTitle" data-i18n="cm.modalAddTitle">Add Center</h2>
+          <p id="modalSubtitle" class="cm-modal-sub" data-i18n="cm.modalSubtitle">Manage center profile, legal info, credentials, GPS, and NFC tag.</p>
+        </div>
+        <button type="button" class="cm-modal-close" id="closeModalBtn" data-i18n-aria-label="common.close" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="cm-form-tabs" role="tablist">
+        <button type="button" class="cm-form-tab active" data-ftab="basic" data-i18n="cm.formTabBasic">🏢 Basic &amp; Location</button>
+        <button type="button" class="cm-form-tab" data-ftab="legal" data-i18n="cm.formTabLegal">📜 Registration</button>
+        <button type="button" class="cm-form-tab" data-ftab="accounts" data-i18n="cm.formTabAccounts">🔐 Credentials</button>
+        <button type="button" class="cm-form-tab" data-ftab="nfc" data-i18n="cm.formTabNfc">📡 GPS &amp; NFC</button>
+      </div>
+
+      <form id="centerForm" class="cm-modal-body" data-no-activity novalidate>
+        <input type="hidden" id="entryId">
+        <input type="hidden" id="linkedCenterId">
+
+        <!-- FORM TAB 1: BASIC & LOCATION -->
+        <div class="cm-form-pane" data-fpane="basic">
+          <div class="cm-form-section">
+            <h4 data-i18n="cm.secIdentity">Identity &amp; Classification</h4>
+            <div class="cm-form-grid">
+              <div class="cm-field">
+                <label for="fName" data-i18n="cm.labelCenterName">Center Name (EN / PT) *</label>
+                <input type="text" id="fName" required placeholder="e.g., Kumon Taipa Mei Keng" data-i18n-placeholder="cm.placeholderCenterName">
+              </div>
+              <div class="cm-field">
+                <label for="fNameZh" data-i18n="cm.labelCenterNameZh">Chinese Name (公司中文名)</label>
+                <input type="text" id="fNameZh" placeholder="例如：公文式氹仔美景教育中心" data-i18n-placeholder="cm.placeholderCenterNameZh">
+              </div>
+              <div class="cm-field">
+                <label for="fCode" data-i18n="cm.labelCode">Short Code</label>
+                <input type="text" id="fCode" placeholder="e.g., CH, PT, TS, AM→AU" data-i18n-placeholder="cm.placeholderCode">
+              </div>
+              <div class="cm-field">
+                <label for="fBrand" data-i18n="cm.labelBrand">Brand / Category</label>
+                <select id="fBrand">
+                  <option value="kumon" data-i18n="cm.brandKumon">Kumon</option>
+                  <option value="eyelevel" data-i18n="cm.brandEyeLevel">EyeLevel</option>
+                  <option value="art" data-i18n="cm.brandArt">Art Center</option>
+                  <option value="other" data-i18n="cm.brandOther">Other / Corporate</option>
+                </select>
+              </div>
+              <div class="cm-field">
+                <label for="fStatus" data-i18n="cm.labelStatus">Status</label>
+                <select id="fStatus">
+                  <option value="active" data-i18n="cm.statusActive">Active</option>
+                  <option value="planned_close" data-i18n="cm.statusPlannedClose">Planned Close</option>
+                  <option value="archived" data-i18n="cm.statusArchived">Archived / Relocated</option>
+                  <option value="disabled" data-i18n="cm.statusDisabled">Disabled</option>
+                </select>
+              </div>
+              <div class="cm-field">
+                <label for="fLinkKumonDb" data-i18n="cm.labelOperational">Kumon DB Operational Center</label>
+                <label class="cm-checkbox-row">
+                  <input type="checkbox" id="fLinkKumonDb">
+                  <span data-i18n="cm.labelOperationalHint">Sync to staff Centers Hub, Timecard &amp; NFC</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="cm-form-section">
+            <h4 data-i18n="cm.secContactLocation">Contact, Address &amp; Access</h4>
+            <div class="cm-form-grid">
+              <div class="cm-field full">
+                <label for="fAddressZh" data-i18n="cm.labelAddressZh">Chinese Address (公司地址)</label>
+                <textarea id="fAddressZh" rows="2" placeholder="澳門..." data-i18n-placeholder="cm.placeholderAddressZh"></textarea>
+              </div>
+              <div class="cm-field full">
+                <label for="fAddressEn" data-i18n="cm.labelAddress">English / Portuguese Address</label>
+                <textarea id="fAddressEn" rows="2" placeholder="Full English/Portuguese address" data-i18n-placeholder="cm.placeholderAddress"></textarea>
+              </div>
+              <div class="cm-field full">
+                <label for="fMapsUrl" data-i18n="cm.labelMapsUrl">Google Maps Link</label>
+                <input type="url" id="fMapsUrl" placeholder="https://maps.app.goo.gl/..." data-i18n-placeholder="cm.placeholderMapsUrl">
+              </div>
+              <div class="cm-field">
+                <label for="fTelPhone" data-i18n="cm.labelTelPhone">Tel Phone (Landline)</label>
+                <input type="text" id="fTelPhone" placeholder="e.g., 28XX XXXX" data-i18n-placeholder="cm.placeholderTelPhone">
+              </div>
+              <div class="cm-field">
+                <label for="fMobilePhone" data-i18n="cm.labelMobilePhone">Mobile Phone</label>
+                <input type="text" id="fMobilePhone" placeholder="e.g., 6XXX XXXX" data-i18n-placeholder="cm.placeholderMobilePhone">
+              </div>
+              <div class="cm-field">
+                <label for="fHours" data-i18n="cm.labelHours">Operating Hours</label>
+                <input type="text" id="fHours" placeholder="e.g., Mon-Fri 10:00-19:00" data-i18n-placeholder="cm.placeholderHours">
+              </div>
+              <div class="cm-field">
+                <label for="fDoorPw" data-i18n="cm.labelDoorPw">Door Password (Primary)</label>
+                <input type="text" id="fDoorPw" placeholder="e.g., 1234#" data-i18n-placeholder="cm.placeholderDoorPw">
+              </div>
+              <div class="cm-field">
+                <label for="fDoorPwAlt" data-i18n="cm.labelDoorPwAlt">Door Password (Secondary / Keypad)</label>
+                <input type="text" id="fDoorPwAlt" placeholder="Optional alt code">
+              </div>
+              <div class="cm-field full">
+                <label for="fNotes" data-i18n="cm.labelNotes">General Notes</label>
+                <textarea id="fNotes" rows="2" placeholder="Additional remarks for this center…" data-i18n-placeholder="cm.placeholderNotes"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FORM TAB 2: REGISTRATION & LEGAL -->
+        <div class="cm-form-pane hidden" data-fpane="legal">
+          <div class="cm-form-section">
+            <h4 data-i18n="cm.secRegistration">Company Registration &amp; Tax Identifiers</h4>
+            <div class="cm-form-grid">
+              <div class="cm-field">
+                <label for="fSmeProfile" data-i18n="cm.labelSmeProfile">SME Profile (中小企檔案)</label>
+                <input type="text" id="fSmeProfile" placeholder="e.g., 3000000">
+              </div>
+              <div class="cm-field">
+                <label for="fBizRegNo" data-i18n="cm.labelBizRegNo">Biz Reg # (營業編號)</label>
+                <input type="text" id="fBizRegNo" placeholder="e.g., 100000">
+              </div>
+              <div class="cm-field">
+                <label for="fLicensee" data-i18n="cm.labelLicensee">Licensee (持牌人)</label>
+                <input type="text" id="fLicensee" placeholder="Licensee name">
+              </div>
+              <div class="cm-field">
+                <label for="fTaxNo" data-i18n="cm.labelTaxNo">Tax # (納稅人編號)</label>
+                <input type="text" id="fTaxNo" placeholder="e.g., 1000000">
+              </div>
+              <div class="cm-field">
+                <label for="fEntityNo" data-i18n="cm.labelEntityNo">Entity # (實體編號)</label>
+                <input type="text" id="fEntityNo" placeholder="e.g., 03-000000">
+              </div>
+              <div class="cm-field">
+                <label for="fSsNo" data-i18n="cm.labelSsNo">SS # (社保編號)</label>
+                <input type="text" id="fSsNo" placeholder="e.g., 1000000000">
+              </div>
+              <div class="cm-field full">
+                <label for="fSmeNote" data-i18n="cm.labelSmeNote">SME Loan / Repayment Note</label>
+                <textarea id="fSmeNote" rows="2" placeholder="e.g., Repayment schedule &amp; installment details" data-i18n-placeholder="cm.placeholderSmeNote"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FORM TAB 3: ACCOUNTS & CREDENTIALS -->
+        <div class="cm-form-pane hidden" data-fpane="accounts">
+          <div class="cm-accounts-form-head">
+            <p class="cm-field-hint" data-i18n="cm.accountsFormHint">Credentials are stored in Firebase Realtime Database (never in GitHub). Fill only the services used by this center.</p>
+            <button type="button" id="addCustomAccountBtn" class="btn ghost small">＋ <span data-i18n="cm.addCustomAccountBtn">Add Custom Account</span></button>
+          </div>
+          <div id="accountsFormContainer" class="cm-accounts-editor"></div>
+          <div id="customAccountsContainer" class="cm-custom-accounts"></div>
+        </div>
+
+        <!-- FORM TAB 4: GPS & NFC -->
+        <div class="cm-form-pane hidden" data-fpane="nfc">
+          <div class="cm-form-section">
+            <h4 data-i18n="cm.secGps">GPS Coordinates (Employee Timecard Geofence)</h4>
+            <div class="cm-form-grid">
+              <div class="cm-field">
+                <label for="fLat" data-i18n="cm.labelLat">GPS Latitude</label>
+                <input type="number" step="any" id="fLat" placeholder="e.g., 22.1568" data-i18n-placeholder="cm.placeholderLat">
+              </div>
+              <div class="cm-field">
+                <label for="fLng" data-i18n="cm.labelLng">GPS Longitude</label>
+                <input type="number" step="any" id="fLng" placeholder="e.g., 113.5531" data-i18n-placeholder="cm.placeholderLng">
+              </div>
+            </div>
+          </div>
+
+          <div class="cm-nfc-box">
+            <h4 data-i18n="cm.nfcTitle">📡 NFC Tag Registration</h4>
+            <div id="nfcWarning" class="cm-nfc-warning hidden">
+              <span data-i18n="cm.nfcWarningPrefix">⚠️ Web NFC is not supported on this device/browser. Please use </span>
+              <strong data-i18n="cm.nfcWarningBrowser">Chrome on Android</strong>
+              <span data-i18n="cm.nfcWarningMid"> over </span>
+              <strong data-i18n="cm.nfcWarningHttps">HTTPS</strong>
+              <span data-i18n="cm.nfcWarningSuffix"> to read/write NFC tags, or paste the UID manually below.</span>
+            </div>
+
+            <p class="cm-field-hint" style="margin-bottom:0.75rem;" data-i18n="cm.nfcDesc">
+              Tap an NFC sticker to read its UID, write this Center's ID to a new sticker, or paste the UID manually.
+            </p>
+
+            <div class="cm-nfc-status" id="nfcStatusBox">
+              <span id="nfcStatusText" data-i18n="cm.nfcNoTag">No NFC tag registered</span>
+            </div>
+
+            <div class="cm-nfc-actions">
+              <button type="button" id="readNfcBtn" class="btn ghost small" data-i18n="cm.readNfcBtn">📖 Read Tag UID</button>
+              <button type="button" id="writeNfcBtn" class="btn success small" data-i18n="cm.writeNfcBtn">✍️ Write to Tag</button>
+              <button type="button" id="clearNfcBtn" class="btn danger small hidden" data-i18n="cm.clearNfcBtn">Clear UID</button>
+            </div>
+
+            <div class="cm-field" style="margin-top:0.85rem;">
+              <label for="manualNfcUid" data-i18n="cm.manualNfcLabel">Or paste UID manually:</label>
+              <input type="text" id="manualNfcUid" class="mono" placeholder="e.g., 04:A2:3B:..." data-i18n-placeholder="cm.manualNfcPlaceholder">
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div class="cm-modal-foot">
+        <div class="cm-modal-foot-left">
+          <button type="button" id="deleteEntryBtn" class="btn danger ghost-danger small hidden">🗑️ <span data-i18n="cm.deleteBtn">Delete Entry</span></button>
+        </div>
+        <div class="cm-modal-foot-right">
+          <button type="button" id="cancelBtn" class="btn ghost" data-i18n="common.cancel">Cancel</button>
+          <button type="button" id="saveBtn" class="btn primary" data-i18n="cm.saveCenterBtn">Save Center</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL 3: EXCEL (.XLSX) IMPORTER
+  ====================================== -->
+  <div id="importModal" class="cm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="cm-modal-dialog xwide">
+      <div class="cm-modal-head">
+        <div>
+          <h2 id="importModalTitle" data-i18n="cm.importModalTitle">📥 Import "All Centers' Info.xlsx"</h2>
+          <p class="cm-modal-sub" data-i18n="cm.importModalSub">Parses all visible sheets (Centers Info, iCloud &amp; Screen Time, Synology Setup) directly in your browser and saves safely to Firebase.</p>
+        </div>
+        <button type="button" class="cm-modal-close" id="closeImportModalBtn" data-i18n-aria-label="common.close" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="cm-modal-body" data-no-activity>
+        <div id="importDropZone" class="cm-dropzone" tabindex="0" role="button">
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden">
+          <div class="cm-dropzone-icon">📊</div>
+          <div class="cm-dropzone-title" data-i18n="cm.importDropTitle">Drop All Centers' Info.xlsx here, or click to browse</div>
+          <div class="cm-dropzone-sub" data-i18n="cm.importDropSub">Reads 各中心資料, iCloud Details Screen time, and Synology Set up · Automatically skips hidden sheets (申請人資料) · Preserves existing GPS, Hours, NFC &amp; student data</div>
+          <button type="button" id="chooseExcelBtn" class="btn primary small">📂 <span data-i18n="cm.chooseFileBtn">Choose .xlsx File</span></button>
+        </div>
+
+        <div id="importPreviewArea" class="cm-import-preview hidden">
+          <div id="importSummaryPills" class="cm-import-pills"></div>
+
+          <div class="cm-import-options">
+            <label class="cm-checkbox-row">
+              <input type="checkbox" id="importSyncCentersCb" checked>
+              <span data-i18n="cm.importSyncCentersOpt">Also sync address, phone, code &amp; Google Maps to linked operational Kumon centers (preserves GPS, hours, NFC &amp; students)</span>
+            </label>
+          </div>
+
+          <h4 class="cm-preview-heading" data-i18n="cm.previewCentersHeading">Centers &amp; Entities Preview</h4>
+          <div class="cm-table-wrap">
+            <table class="cm-table cm-preview-table">
+              <thead>
+                <tr>
+                  <th data-i18n="cm.colInclude">Import</th>
+                  <th data-i18n="cm.colCode">Code</th>
+                  <th data-i18n="cm.colCenter">Center</th>
+                  <th data-i18n="cm.colBrand">Brand</th>
+                  <th data-i18n="cm.colStatus">Status</th>
+                  <th data-i18n="cm.colLinkDb">Link to Kumon DB</th>
+                  <th data-i18n="cm.colAccounts">Accounts / Notes</th>
+                </tr>
+              </thead>
+              <tbody id="importPreviewTbody"></tbody>
+            </table>
+          </div>
+
+          <div id="importSharedPreview" class="cm-shared-preview"></div>
+        </div>
+      </div>
+
+      <div class="cm-modal-foot">
+        <div class="cm-modal-foot-left">
+          <span id="importFileMeta" class="cm-field-hint"></span>
+        </div>
+        <div class="cm-modal-foot-right">
+          <button type="button" id="cancelImportBtn" class="btn ghost" data-i18n="common.cancel">Cancel</button>
+          <button type="button" id="confirmImportBtn" class="btn primary" disabled>💾 <span data-i18n="cm.confirmImportBtn">Import to Firebase</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL 4: EDIT SHARED IT RESOURCE MODAL
+  ====================================== -->
+  <div id="sharedEditModal" class="cm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="sharedModalTitle">
+    <div class="cm-modal-dialog wide">
+      <div class="cm-modal-head">
+        <div>
+          <h2 id="sharedModalTitle">Edit Shared Resource</h2>
+          <p id="sharedModalSub" class="cm-modal-sub"></p>
+        </div>
+        <button type="button" class="cm-modal-close" id="closeSharedModalBtn" data-i18n-aria-label="common.close" aria-label="Close">&times;</button>
+      </div>
+      <div id="sharedModalBody" class="cm-modal-body" data-no-activity></div>
+      <div class="cm-modal-foot">
+        <div class="cm-modal-foot-left"></div>
+        <div class="cm-modal-foot-right">
+          <button type="button" id="cancelSharedModalBtn" class="btn ghost" data-i18n="common.cancel">Cancel</button>
+          <button type="button" id="saveSharedModalBtn" class="btn primary" data-i18n="common.saveChanges">💾 Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL 5: FIREBASE SECURITY RULES HELPER
+  ====================================== -->
+  <div id="rulesModal" class="cm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="cm-modal-dialog wide">
+      <div class="cm-modal-head">
+        <div>
+          <h2 id="rulesModalTitle" data-i18n="cm.rulesModalTitle">🔒 Recommended Firebase Security Rules</h2>
+          <p class="cm-modal-sub" data-i18n="cm.rulesModalSub">Lock down the centerDirectory credentials node at the database level so only Master Admins and Managers can read or write passwords.</p>
+        </div>
+        <button type="button" class="cm-modal-close" id="closeRulesModalBtn" data-i18n-aria-label="common.close" aria-label="Close">&times;</button>
+      </div>
+      <div class="cm-modal-body">
+        <div class="cm-rules-note">
+          <strong>🛡️ <span data-i18n="cm.rulesWhyTitle">Why add this rule?</span></strong>
+          <p data-i18n="cm.rulesWhyBody">While this page already blocks non-managers in the UI and keeps all passwords out of GitHub, adding the snippet below inside your Firebase Realtime Database Rules ensures regular teachers cannot query centerDirectory directly.</p>
+        </div>
+        <pre id="rulesCodePre" class="cm-code-pre"></pre>
+      </div>
+      <div class="cm-modal-foot">
+        <div class="cm-modal-foot-left"></div>
+        <div class="cm-modal-foot-right">
+          <button type="button" id="copyRulesBtn" class="btn primary">📋 <span data-i18n="cm.copyRulesBtn">Copy Rules Snippet</span></button>
+          <button type="button" id="closeRulesModalFootBtn" class="btn ghost" data-i18n="common.close">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toastStack" class="cm-toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="center-management-i18n.js"></script>
+  <script type="module" src="center-management.js"></script>
+  <script type="module" src="./activity-logger-init.js"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@ export default {
     myProfileDesc: "View your profile, upload a photo & submit updates for admin approval",
     pendingBadge: "{{count}} pending",
     centerManagement: "Center Management ",
-    centerManagementDesc: "Add/edit centers, GPS coordinates, and register NFC tags ",
+    centerManagementDesc: "Centers directory, registration, credentials vault, GPS & NFC tags ",
     employeeTimecard: "Employee Timecard ",
     employeeTimecardDesc: "QR scanning, geolocation verification  & CSV export ",
     employeeSchedule: "Employee Schedule ",

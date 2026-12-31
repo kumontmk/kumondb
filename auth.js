@@ -503,8 +503,8 @@ if (user) {
 
 const CENTER_META_BASIC_FIELDS = ['name', 'centerName', 'isDisabled'];
 const CENTER_META_EXTENDED_FIELDS = [
-  'id', 'name', 'centerName', 'isDisabled',
-  'address', 'lat', 'lng', 'phone', 'hours', 'nfcUid', 'createdAt', 'updatedAt'
+  'id', 'name', 'centerName', 'nameZh', 'code', 'isDisabled',
+  'address', 'addressZh', 'mapsUrl', 'lat', 'lng', 'phone', 'mobilePhone', 'hours', 'nfcUid', 'createdAt', 'updatedAt'
 ];
 const _inFlightCentersMeta = new Map();
 

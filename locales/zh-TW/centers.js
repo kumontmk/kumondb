@@ -20,7 +20,7 @@ export default {
     myProfileDesc: "檢視您的個人檔案、上傳相片並提交修改申請供管理員審核",
     pendingBadge: "{{count}} 待審核",
     centerManagement: "中心管理 ",
-    centerManagementDesc: "新增/編輯中心、GPS 座標並註冊 NFC 標籤 ",
+    centerManagementDesc: "中心目錄、註冊資料、帳號密碼庫、GPS 座標與 NFC 標籤 ",
     employeeTimecard: "員工考勤 ",
     employeeTimecardDesc: "QR 掃描、地理位置驗證與 CSV 匯出 ",
     employeeSchedule: "員工班表 ",
