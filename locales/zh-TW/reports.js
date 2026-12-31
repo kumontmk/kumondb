@@ -5,7 +5,7 @@ export default {
     accessDeniedMsg: "您沒有權限檢視月度報表。",
     backToDashboard: "← 返回主控台",
     backToDashboardLink: "← 主控台",
-    pageTitle: "📊 月度報表",
+    pageTitle: "月度報表",
     allSubjects: "📚 所有科目",
     math: "🔢 數學",
     chinese: "🀄 中文",

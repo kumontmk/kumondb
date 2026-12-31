@@ -24,6 +24,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
   <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -34,7 +35,7 @@
 
 <header>
   <a href="centers.html" id="backToCentersBtn" data-i18n="dashboard.backToCenters">← Centers</a>
-  <h1><span id="title-center-name">Center</span> <span class="header-page" data-i18n="dashboard.headerTitle">Dashboard</span></h1>
+  <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/center.svg" alt=""></span><span><span id="title-center-name">Center</span> <span class="header-page" data-i18n="dashboard.headerTitle">Dashboard</span></span></h1>
   <div class="header-right">
     <span class="user-info" id="userInfo">Welcome</span>
   </div>
@@ -48,14 +49,14 @@
     <section class="calendar-section">
         <div class="calendar-header-main">
           <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: wrap; gap: 0.5rem;">
-            <h3>📅 <span data-i18n="dashboard.centerCalendar">Center Calendar</span></h3>
+            <h3><img src="icons/ui-calendar.svg" alt="" class="ui-icon ui-icon-heading" aria-hidden="true"><span data-i18n="dashboard.centerCalendar">Center Calendar</span></h3>
             <!-- 📅 NEW: Month Navigation Controls -->
             <div class="calendar-nav-controls">
               <button id="calPrevBtn" class="cal-nav-btn" title="Previous Month" data-i18n-title="dashboard.calendarNav.prevTip">&lt;</button>
               <button id="calTodayBtn" class="cal-nav-btn cal-today-btn" title="Jump to Current Month" data-i18n="dashboard.calendarNav.today" data-i18n-title="dashboard.calendarNav.todayTip">Today</button>
               <button id="calNextBtn" class="cal-nav-btn" title="Next Month" data-i18n-title="dashboard.calendarNav.nextTip">&gt;</button>
 
-              <button id="calReportsBtn" class="cal-nav-btn cal-today-btn" title="DT & PO report for the next 7 days" data-i18n="dashboard.calendarNav.reports" data-i18n-title="dashboard.calendarNav.reportTip">📊 Reports</button>
+              <button id="calReportsBtn" class="cal-nav-btn cal-today-btn" title="DT & PO report for the next 7 days" data-i18n-title="dashboard.calendarNav.reportTip"><img src="icons/ui-reports.svg" alt="" class="ui-icon ui-icon-btn" aria-hidden="true"><span data-i18n="dashboard.calendarNav.reports">Reports</span></button>
 
             </div>
           </div>
@@ -87,20 +88,20 @@
          GREETING + FEATURE CARDS
     =========================================== -->
     <div class="dashboard-header">
-      <h2>📋 <span id="dashboard-user-name">there</span><span data-i18n="dashboard.greetingSuffix">, what would you like to do?</span></h2>
+      <h2><img src="icons/ui-greeting.svg" alt="" class="ui-icon ui-icon-heading" aria-hidden="true"><span><span id="dashboard-user-name">there</span><span data-i18n="dashboard.greetingSuffix">, what would you like to do?</span></span></h2>
       <p id="current-date"></p>
       <p data-i18n="dashboard.subtitle">Select a feature below to manage your center's operations and track student progress.</p>
     </div>
 
     <div class="center-grid">
       <a href="students.html" id="card-studentManagement" class="center-card">
-        <div class="card-icon">👥</div>
+        <div class="card-icon"><img src="icons/student-management.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.studentManagement">Student Management</h3>
         <p data-i18n="dashboard.cards.studentManagementDesc">Add, edit, search students & track progress</p>
       </a>
 
       <a href="follow-up-reports.html" class="center-card" id="card-followUpReports" style="display:flex;">
-        <div class="card-icon">📣</div>
+        <div class="card-icon"><img src="icons/follow-up-reports.svg" alt="" class="card-icon-img" decoding="async"></div>
         <div>
           <h3 data-i18n="dashboard.cards.followUpReports">Student Follow-Up Reports</h3>
           <p data-i18n="dashboard.cards.followUpReportsDesc">Track parent messages & calls — see who has and hasn't been followed up</p>
@@ -108,72 +109,72 @@
       </a>
 
       <a href="change-classes.html" class="center-card" id="card-changeClasses">
-        <div class="card-icon">🔄</div>
+        <div class="card-icon"><img src="icons/change-classes.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.changeClasses">Change Classes</h3>
         <p data-i18n="dashboard.cards.changeClassesDesc">Manage CC/MC requests, replacements & reports</p>
       </a>
       <a href="new-student-list.html" id="card-newStudentList" class="center-card">
-        <div class="card-icon">📋</div>
+        <div class="card-icon"><img src="icons/new-student-list.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.newStudentList">New Student List</h3>
         <p data-i18n="dashboard.cards.newStudentListDesc">View new enrolments by month</p>
       </a>
       <a href="timetable.html" id="card-timetable" class="center-card">
-        <div class="card-icon">🗓️</div>
+        <div class="card-icon"><img src="icons/timetable.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.timetable">Timetable</h3>
         <p data-i18n="dashboard.cards.timetableDesc">View & print weekly class schedules</p>
       </a>
       <a href="reports.html" id="card-monthlyReports" class="center-card">
-        <div class="card-icon">📊</div>
+        <div class="card-icon"><img src="icons/monthly-reports.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.monthlyReports">Monthly Reports</h3>
         <p data-i18n="dashboard.cards.monthlyReportsDesc">Generate, edit & save monthly progress reports</p>
       </a>
       <a href="graphs.html" id="card-progressCharts" class="center-card">
-        <div class="card-icon">📈</div>
+        <div class="card-icon"><img src="icons/progress-charts.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.progressCharts">Progress Charts</h3>
         <p data-i18n="dashboard.cards.progressChartsDesc">Analytics, progress tracking & charts</p>
       </a>
       <a href="attendance.html" id="card-attendance" class="center-card">
-        <div class="card-icon">✅</div>
+        <div class="card-icon"><img src="icons/attendance.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.attendance">Attendance</h3>
         <p data-i18n="dashboard.cards.attendanceDesc">Scan QR, track check-ins, view late students & daily reports</p>
       </a>
       <a href="follow-ups.html" id="card-followUps" class="center-card">
-        <div class="card-icon">📌</div>
+        <div class="card-icon"><img src="icons/parent-orientations.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.followUps">Parent Orientations</h3>
         <p data-i18n="dashboard.cards.followUpsDesc">Manage pending parent orientations & student inquiries</p>
       </a>
       <a href="inquiries.html" class="center-card" id="inquiriesCard" style="text-decoration:none;">
-        <div class="card-icon">📨</div>
+        <div class="card-icon"><img src="icons/inquiries.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.inquiries">Inquiries</h3>
         <p data-i18n="dashboard.cards.inquiriesDesc">Track inquiries received — pending, converted & lost, with trends, aging & Excel export</p>
       </a>
       <a href="center-stats.html" class="center-card" id="card-centerStatistics">
-        <div class="card-icon">🚨</div>
+        <div class="card-icon"><img src="icons/center-statistics.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.centerStatistics">Center Statistics</h3>
         <p data-i18n="dashboard.cards.centerStatisticsDesc">Enrollment trends, DT conversion, drop & pause analytics</p>
       </a>
       <a href="dropbook.html" id="card-dropBook" class="center-card">
-        <div class="card-icon">📉</div>
+        <div class="card-icon"><img src="icons/drop-book.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.dropBook">Drop Book</h3>
         <p data-i18n="dashboard.cards.dropBookDesc">Manage student drops and pauses</p>
       </a>
       <a href="notes.html" id="card-myNotes" class="center-card">
-        <div class="card-icon">📝</div>
+        <div class="card-icon"><img src="icons/my-notes.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.myNotes">My Notes</h3>
         <p data-i18n="dashboard.cards.myNotesDesc">Personal notes & reminders</p>
       </a>
       <a href="label-editor.html" id="card-labelEditor" class="center-card">
-        <div class="card-icon">🏷️</div>
+        <div class="card-icon"><img src="icons/label-editor.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.labelEditor">Label Editor</h3>
         <p data-i18n="dashboard.cards.labelEditorDesc">Generate & print student labels (A4, 24-up)</p>
       </a>
       <a href="bulletin.html" id="card-bulletin" class="center-card">
-        <div class="card-icon">📜</div>
+        <div class="card-icon"><img src="icons/centre-bulletin.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.bulletin">Centre Bulletin</h3>
         <p data-i18n="dashboard.cards.bulletinDesc">Generate and download monthly centre bulletins</p>
       </a>
       <a href="audio-manager.html" id="card-audioManager" class="center-card">
-        <div class="card-icon">🎓</div>
+        <div class="card-icon"><img src="icons/kumon-portal.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.cards.audioManager">My Kumon Portal</h3>
         <p data-i18n="dashboard.cards.audioManagerDesc">Manage student logins, progress sync &amp; Synology audio levels</p>
       </a>
@@ -183,38 +184,38 @@
          HELPFUL LINKS
     =========================================== -->
     <div class="dashboard-header" style="margin-top: 2rem;">
-      <h2 data-i18n="dashboard.links.title">🛟 Helpful Links</h2>
+      <h2><img src="icons/ui-links.svg" alt="" class="ui-icon ui-icon-heading" aria-hidden="true"><span data-i18n="dashboard.links.title">Helpful Links</span></h2>
       <p data-i18n="dashboard.links.subtitle">Quick access to essential Kumon tools and resources.</p>
     </div>
 
     <div class="center-grid">
       <a href="https://kcn.ksis.kumon.com/kcn/#/login/home" class="center-card">
-        <div class="card-icon">🌏</div>
+        <div class="card-icon"><img src="icons/link-ksis.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.links.ksis">Student KSIS</h3>
         <p data-i18n="dashboard.links.ksisDesc">Access the Kumon Student Information System</p>
       </a>
       <a href="https://class-navi.digital.kumon.com/mo/index.html" class="center-card">
-        <div class="card-icon">🌏</div>
+        <div class="card-icon"><img src="icons/link-class-navi.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.links.classNavi">Class Navi</h3>
         <p data-i18n="dashboard.links.classNaviDesc">Navigate class schedules and digital materials</p>
       </a>
       <a href="https://www.kumonapp.com.hk/admin/login" class="center-card">
-        <div class="card-icon">🌏</div>
+        <div class="card-icon"><img src="icons/link-app-control.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.links.appControl">Kumon App Control Panel</h3>
         <p data-i18n="dashboard.links.appControlDesc">Admin login for the Kumon App</p>
       </a>
       <a href="https://kumontmk.github.io/kumonrrl/" class="center-card">
-        <div class="card-icon">🌏</div>
+        <div class="card-icon"><img src="icons/link-library.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.links.library">Kumon Library</h3>
         <p data-i18n="dashboard.links.libraryDesc">Browse reading resources and materials</p>
       </a>
       <a href="https://cdn21.posify.me/posify-custom-adaptor/9.3.01.2501.0625/index.html?p=b2b-procurement-registration&local=ZH_HK" class="center-card">
-        <div class="card-icon">🌏</div>
+        <div class="card-icon"><img src="icons/link-order-form.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.links.orderForm">Order Form</h3>
         <p data-i18n="dashboard.links.orderFormDesc">Browse reading resources and materials</p>
       </a>
       <a href="https://docs.google.com/spreadsheets/d/1o9F3Um1uyNAAX1SpmMJV68LaGE68Uy6fPZJv6ymweCc/edit?gid=0#gid=0" id="link-mk-progress" class="center-card" style="display: none;">
-        <div class="card-icon">🌏</div>
+        <div class="card-icon"><img src="icons/link-mk-progress.svg" alt="" class="card-icon-img" decoding="async"></div>
         <h3 data-i18n="dashboard.links.mkProgress">MK Student Progress Report</h3>
         <p data-i18n="dashboard.links.mkProgressDesc">Track student progress reports for Mei Keng</p>
       </a>
@@ -532,31 +533,31 @@
   <div class="fab-container">
     <div id="fabMenu" class="fab-menu hidden">
       <button type="button" class="fab-menu-item" id="fabAttendance">
-        <span class="fab-icon">🕒</span>
+        <span class="fab-icon"><img src="icons/ui-attendance.svg" alt="" aria-hidden="true"></span>
         <span data-i18n="dashboard.fab.attendance">New Attendance</span>
       </button>
       <button id="fabAddInquiry" class="fab-menu-item">
-        <span class="fab-icon">📋</span>
+        <span class="fab-icon"><img src="icons/ui-inquiry.svg" alt="" aria-hidden="true"></span>
         <span data-i18n="dashboard.fab.addInquiry">Add New Inquiry</span>
       </button>
       <button id="fabAddStudent" class="fab-menu-item">
-        <span class="fab-icon">➕</span>
+        <span class="fab-icon"><img src="icons/ui-add-student.svg" alt="" aria-hidden="true"></span>
         <span data-i18n="dashboard.fab.addStudent">Add New Student</span>
       </button>
       <button id="fabSearchStudent" class="fab-menu-item">
-        <span class="fab-icon">🔍</span>
+        <span class="fab-icon"><img src="icons/ui-search.svg" alt="" aria-hidden="true"></span>
         <span data-i18n="dashboard.fab.searchStudent">Search Student</span>
       </button>
       <button id="fabScheduleDT" class="fab-menu-item">
-        <span class="fab-icon">📝</span>
+        <span class="fab-icon"><img src="icons/ui-schedule-dt.svg" alt="" aria-hidden="true"></span>
         <span data-i18n="dashboard.fab.scheduleDT">Schedule Diagnostic Test</span>
       </button>
       <button id="fabSchedulePO" class="fab-menu-item">
-        <span class="fab-icon">👨‍👩‍👧</span>
+        <span class="fab-icon"><img src="icons/ui-schedule-po.svg" alt="" aria-hidden="true"></span>
         <span data-i18n="dashboard.fab.schedulePO">Schedule Parent Orientation</span>
       </button>
       <button id="fabLogFollowUp" class="fab-menu-item">
-        <span class="fab-icon">📣</span>
+        <span class="fab-icon"><img src="icons/ui-follow-up.svg" alt="" aria-hidden="true"></span>
         <span data-i18n="dashboard.fab.logFollowUp">Log Follow-Up</span>
       </button>
       <!--<button class="fab-menu-item" id="fabChangeClasses">
@@ -639,12 +640,12 @@
     <h3 id="dashAttendanceConfirmTitle" data-i18n="dashboard.attendance.confirmTitle">✅ Confirm Attendance</h3>
 
     <div class="dash-attendance-mode-tabs">
-      <button type="button" id="dashAttendanceModeAttendanceBtn" class="mode-tab active">
-        ✅ <span data-i18n="dashboard.attendance.attendanceMode">Attendance</span>
+      <button type="button" id="dashAttendanceModeAttendanceBtn" class="mode-tab nav-has-icon active">
+        <img src="icons/ui-check.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="dashboard.attendance.attendanceMode">Attendance</span>
       </button>
 
-      <button type="button" id="dashAttendanceModeAbsenceBtn" class="mode-tab">
-        🔄 <span data-i18n="dashboard.attendance.absenceMode">Absence (CC/MC)</span>
+      <button type="button" id="dashAttendanceModeAbsenceBtn" class="mode-tab nav-has-icon">
+        <img src="icons/ui-swap.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="dashboard.attendance.absenceMode">Absence (CC/MC)</span>
       </button>
     </div>
 
@@ -721,7 +722,7 @@
   <div class="modal-content">
     <span class="close-modal" id="closeWeeklyReportModal">&times;</span>
     <div class="wr-header">
-      <div class="wr-header-icon">📊</div>
+      <div class="wr-header-icon"><img src="icons/ui-reports-white.svg" alt="" class="ui-icon" aria-hidden="true"></div>
       <div>
         <h3 data-i18n="dashboard.weeklyReport.title">DT &amp; PO Report</h3>
         <p class="wr-range" id="weeklyReportRange"></p>

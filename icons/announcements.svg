@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Megaphone horn -->
+  <path d="M12 22.5L32.5 12.5V35.5L12 25.5V22.5Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M32.5 12.5C35.2 12.5 36.8 17.6 36.8 24C36.8 30.4 35.2 35.5 32.5 35.5" fill="#41A5E1" stroke="#1E2A78" stroke-width="2.1"/>
+  <!-- Grip & mouth -->
+  <rect x="7.5" y="20.5" width="5" height="7" rx="2" fill="#1E2A78"/>
+  <path d="M14 26.5L16.5 36.5C16.8 37.8 18 38.5 19.3 38.2C20.6 37.9 21.3 36.6 21 35.3L19 28.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <!-- Sound waves -->
+  <path d="M39.5 19.5C41.2 21.8 41.2 26.2 39.5 28.5" stroke="#41A5E1" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M42.8 16.5C45 20.5 45 27.5 42.8 31.5" stroke="#2563EB" stroke-width="2.1" stroke-linecap="round"/>
+  <!-- Priority badge -->
+  <circle cx="15" cy="12" r="4.5" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"/>
+  <path d="M15 10V12.5M15 14.3H15.02" stroke="#1E2A78" stroke-width="2" stroke-linecap="round"/>
+</svg>

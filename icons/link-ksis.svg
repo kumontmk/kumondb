@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Student KSIS: Kumon Cloud & Globe/Database -->
+  <path d="M14.5 31.5H34C37.9 31.5 41 28.6 41 25C41 21.7 38.5 19 35.3 18.6C34.2 13.4 29.6 9.5 24 9.5C17.8 9.5 12.8 14.2 12.5 20.2C9.4 20.7 7 23.3 7 26.5C7 29.3 10.2 31.5 14.5 31.5Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Connected database bar -->
+  <ellipse cx="24" cy="22" rx="6.5" ry="2.6" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.8"/>
+  <path d="M17.5 22V27.5C17.5 29 20.4 30 24 30C27.6 30 30.5 29 30.5 27.5V22" fill="#41A5E1" stroke="#1E2A78" stroke-width="1.8"/>
+  <!-- Link arrow pill -->
+  <path d="M24 35V40M19.5 38.5H28.5" stroke="#41A5E1" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

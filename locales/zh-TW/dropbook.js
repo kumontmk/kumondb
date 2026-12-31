@@ -2,7 +2,7 @@ export default {
   dropbook: {
     title: "退學記錄 - KUMON 管理",
     backToDashboard: "← 主控台",
-    pageTitle: "📉 退學記錄",
+    pageTitle: "退學記錄",
     accessRestricted: "🔐 存取受限",
     accessDeniedMsg: "您沒有權限檢視退學記錄。",
     backToDashboardBtn: "← 返回主控台",

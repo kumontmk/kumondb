@@ -21,6 +21,7 @@
 
   <link rel="stylesheet" href="qr-generator.css">
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <div id="page-loader">
@@ -45,7 +46,7 @@
       <nav>
         <a href="centers.html" data-i18n="qr.backToCenters">← Centers</a>
       </nav>
-      <h1>📱 <span data-i18n="qr.pageTitle">QR Code Studio</span></h1>
+      <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/qr-generator.svg" alt=""></span><span data-i18n="qr.pageTitle">QR Code Studio</span></h1>
       <div class="header-right">
         <button type="button" id="trackingHealthBtn" class="health-pill checking" title="Public QR Tracking Status">
           <span class="health-dot"></span>

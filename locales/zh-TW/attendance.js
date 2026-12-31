@@ -2,7 +2,7 @@ export default {
   attendance: {
     documentTitle: "點名 - Kumon DB",
     backToDashboard: "← 儀表板",
-    pageTitle: "📅 學生點名",
+    pageTitle: "學生點名",
     accessRestricted: "🔐 存取受限",
     accessDeniedBody: "您沒有權限檢視點名。",
     backToDashboardBtn: "← 返回儀表板",

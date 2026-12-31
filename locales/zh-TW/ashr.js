@@ -1,6 +1,6 @@
 export default {
   page: {
-    title: '🏅 Kumon ASHR',
+    title: 'Kumon ASHR',
     docTitle: 'ASHR — Kumon DB',
     back: '← 返回中心',
     loading: '正在載入 ASHR...',
@@ -9,11 +9,11 @@ export default {
     newEventPrompt: '請輸入活動年份／編號（例如：2027）：'
   },
   tabs: {
-    control: '⚙️ 控制面板',
-    honorees: '🏆 獲獎學生',
-    links: '🔗 邀請連結',
-    rsvps: '📊 回覆與報告',
-    checkin: '✅ 簽到'
+    control: '控制面板',
+    honorees: '獲獎學生',
+    links: '邀請連結',
+    rsvps: '回覆與報告',
+    checkin: '簽到'
   },
   cp: {
     title: '活動設定',
@@ -322,8 +322,8 @@ export default {
   pres: {
     docTitle: 'ASHR 舞台主持人 — Kumon DB',
     pageLoading: '正在載入舞台主持人…',
-    pageTitle: '🎬 ASHR 舞台主持人',
-    openDisplay: '🖥 開啟觀眾螢幕',
+    pageTitle: 'ASHR 舞台主持人',
+    openDisplay: '開啟觀眾螢幕',
     connTitle: '即時連線',
     liveControl: '🎛 即時控制',
     onScreenLabel: '螢幕顯示中',

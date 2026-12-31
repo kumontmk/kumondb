@@ -123,6 +123,10 @@ header .user-info {
   font-size: 1.5rem;
   color: var(--text);
   margin-bottom: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .dashboard-header p {
@@ -180,21 +184,72 @@ header .user-info {
 
 .center-card .card-icon {
   font-size: 2.25rem;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.15rem;
   color: var(--primary-dark);
   line-height: 1;
-  width: 48px;
-  height: 48px;
-  display: flex;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background: #eff7fd;
+  border: 1px solid #dbeafe;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .center-card .card-icon img {
-  width: 100%;
-  height: 100%;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
-  border-radius: 6px;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.center-card:hover .card-icon img {
+  transform: scale(1.08);
+}
+
+#card-attendance .card-icon,
+#card-followUpReports .card-icon {
+  background: #ecfdf5;
+  border-color: #d1fae5;
+}
+
+#card-dropBook .card-icon {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+#card-audioManager .card-icon,
+#card-bulletin .card-icon {
+  background: #faf5ff;
+  border-color: #e9d5ff;
+}
+
+/* Custom Kumon Duotone inline UI icons */
+.ui-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ui-icon-heading {
+  width: 24px;
+  height: 24px;
+}
+
+.ui-icon-btn {
+  width: 16px;
+  height: 16px;
+}
+
+.ui-icon-sm {
+  width: 15px;
+  height: 15px;
 }
 
 .center-card h3 {
@@ -281,6 +336,9 @@ header .user-info {
   font-size: 1.25rem;
   color: var(--text);
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .calendar-hint {
@@ -770,7 +828,19 @@ header .user-info {
 }
 
 .fab-menu-item .fab-icon {
-  font-size: 1.2rem;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fab-menu-item .fab-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
 }
 
 /* =========================================
@@ -1822,6 +1892,7 @@ header .user-info {
     padding: 0 1rem;
     font-size: 0.9rem;
     font-weight: 600;
+    gap: 0.35rem;
 }
 
 /* Mobile adjustments for nav controls */
@@ -2656,6 +2727,10 @@ header .user-info {
   width: 44px; height: 44px; flex: 0 0 44px;
   display: flex; align-items: center; justify-content: center;
   background: rgba(255,255,255,0.18); border-radius: 12px; font-size: 1.35rem;
+}
+.wr-header-icon .ui-icon {
+  width: 24px;
+  height: 24px;
 }
 .wr-header h3 { margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff; }
 .wr-range { margin: 0.15rem 0 0; font-size: 0.85rem; opacity: 0.92; font-weight: 500; }

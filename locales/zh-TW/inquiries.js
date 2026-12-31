@@ -4,7 +4,7 @@ export default {
     loading: "正在載入查詢資料…",
     bootFailBanner: "📄 inquiries.js 載入失敗。請確保 inquiries.js 與 auth.js 位於此頁面的同一資料夾中，儲存後按 Ctrl+Shift+R 重新整理。",
     backToDashboard: "← 儀表板",
-    pageTitle: "📨 查詢管理",
+    pageTitle: "查詢管理",
     loadErrorPrefix: "⚠ 無法載入查詢資料。",
     tapToRetry: "點擊重試",
 

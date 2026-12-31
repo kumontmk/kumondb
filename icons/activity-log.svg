@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Audit Log Document -->
+  <rect x="8.5" y="7.5" width="25" height="33" rx="4.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M8.5 13.5H33.5" stroke="#41A5E1" stroke-width="2"/>
+  <!-- Timeline dots + lines -->
+  <circle cx="14.5" cy="19.5" r="2" fill="#41A5E1"/>
+  <path d="M19.5 19.5H28.5" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="14.5" cy="26.5" r="2" fill="#41A5E1"/>
+  <path d="M19.5 26.5H26.5" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="14.5" cy="33.5" r="2" fill="#41A5E1"/>
+  <path d="M19.5 33.5H24.5" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <!-- Magnifying glass overlay -->
+  <circle cx="33.5" cy="31.5" r="7" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M31 29.5C31.8 28.4 33 27.9 34.4 28.1" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <path d="M38.7 36.7L42.5 40.5" stroke="#1E2A78" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

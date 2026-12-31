@@ -360,7 +360,7 @@ function renderQuickCenterPills(list) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'hero-center-pill';
-    btn.innerHTML = `🏢 <span>${escapeHtml(name)}</span> →`;
+    btn.innerHTML = `<img src="icons/ui-center-pill.svg" alt="" class="ui-icon" aria-hidden="true"> <span>${escapeHtml(name)}</span> →`;
     btn.addEventListener('click', () => openCenterDashboard(id, name));
     pillsEl.appendChild(btn);
   });
@@ -373,7 +373,7 @@ function renderCenterCards(list) {
     const card = document.createElement('div');
     card.className = 'center-card';
     card.style.cursor = 'pointer';
-    card.innerHTML = `<div class="card-icon">🏢</div> <h3>${escapeHtml(name)}</h3> <p>${escapeHtml(t('centers.cardDescription'))}</p> <span class="center-card-cta">${escapeHtml(t('hub.openDashboardCta'))}</span>`;
+    card.innerHTML = `<div class="card-icon"><img src="icons/center.svg" alt="" class="card-icon-img" decoding="async"></div> <h3>${escapeHtml(name)}</h3> <p>${escapeHtml(t('centers.cardDescription'))}</p> <span class="center-card-cta">${escapeHtml(t('hub.openDashboardCta'))}</span>`;
     card.addEventListener('click', () => openCenterDashboard(id, name));
     centerGrid.appendChild(card);
   });
@@ -405,7 +405,7 @@ function renderCentersGrid() {
     renderCenterCards(list);
   } else {
     renderQuickCenterPills([]);
-    centerGrid.innerHTML = `<div class="center-card" style="cursor: default; border-left: 4px solid #dc3545; grid-column: 1 / -1;"> <div class="card-icon">🚫</div> <h3>${escapeHtml(t('centers.noAccessTitle'))}</h3> <p>${escapeHtml(t('centers.noAccessBody'))}</p> </div>`;
+    centerGrid.innerHTML = `<div class="center-card" style="cursor: default; border-left: 4px solid #dc3545; grid-column: 1 / -1;"> <div class="card-icon"><img src="icons/no-access.svg" alt="" class="card-icon-img" decoding="async"></div> <h3>${escapeHtml(t('centers.noAccessTitle'))}</h3> <p>${escapeHtml(t('centers.noAccessBody'))}</p> </div>`;
   }
 
   centersLoader?.classList.add('hidden');
@@ -548,7 +548,7 @@ function renderBulletinTagPills(tags) {
 function bulletinCardTemplate(id, a) {
   const excerpt = a.excerpt ?? makeBulletinExcerpt(bulletinHtmlToPlainText(a.html));
   const tagsHtml = renderBulletinTagPills(a.hashtags);
-  return `<a class="bulletin-card" href="announcements.html#announcement/${encodeURIComponent(id)}"> <div class="bulletin-card-top"> <span class="bulletin-card-title">${escapeHtml(a.title || '')}</span> <span class="bulletin-card-date">${escapeHtml(formatBulletinDate(a.createdAt))}</span> </div> ${tagsHtml ? `<div class="bulletin-card-tags">${tagsHtml}</div>` : ''} <p class="bulletin-card-excerpt">${escapeHtml(excerpt)}</p> <div class="bulletin-card-footer"> <span class="bulletin-card-author">👤 ${escapeHtml(a.createdByName || t('common.unknown'))}</span> <span class="bulletin-card-cta">${escapeHtml(t('bulletin.readMore'))}</span> </div> </a>`;
+  return `<a class="bulletin-card" href="announcements.html#announcement/${encodeURIComponent(id)}"> <div class="bulletin-card-top"> <span class="bulletin-card-title">${escapeHtml(a.title || '')}</span> <span class="bulletin-card-date">${escapeHtml(formatBulletinDate(a.createdAt))}</span> </div> ${tagsHtml ? `<div class="bulletin-card-tags">${tagsHtml}</div>` : ''} <p class="bulletin-card-excerpt">${escapeHtml(excerpt)}</p> <div class="bulletin-card-footer"> <span class="bulletin-card-author"><img src="icons/ui-user.svg" alt="" class="ui-icon ui-icon-sm" aria-hidden="true"> ${escapeHtml(a.createdByName || t('common.unknown'))}</span> <span class="bulletin-card-cta">${escapeHtml(t('bulletin.readMore'))}</span> </div> </a>`;
 }
 
 function renderBulletinItems(items) {
@@ -1205,14 +1205,14 @@ function buildLeaveNotificationItems() {
     if (isNotificationCleared(eventTime)) return;
 
     const notificationId = `leave:${leaveId}:${status}`;
-    let icon = '📝';
+    let icon = '<img src="icons/ui-notif-leave.svg" alt="" class="ui-icon" aria-hidden="true">';
     let statusLabel = notifText('notifications.newApplication', 'New Application');
     if (status === 'approved') {
-      icon = '✅';
+      icon = '<img src="icons/ui-notif-approved.svg" alt="" class="ui-icon" aria-hidden="true">';
       statusLabel = notifText('notifications.approved', 'Approved');
     }
     if (status === 'rejected') {
-      icon = '❌';
+      icon = '<img src="icons/ui-notif-rejected.svg" alt="" class="ui-icon" aria-hidden="true">';
       statusLabel = notifText('notifications.rejected', 'Rejected');
     }
 
@@ -1262,7 +1262,7 @@ function buildAnnouncementNotificationItems() {
       category: 'announcement',
       time,
       isUnread: !isNotificationRead(notificationId, time, 'announcement'),
-      icon: '📣',
+      icon: '<img src="icons/ui-notif-announcement.svg" alt="" class="ui-icon" aria-hidden="true">',
       title: announcement.title || notifText('notifications.announcement', 'Announcement'),
       desc: excerpt || notifText('notifications.newAnnouncement', 'New announcement'),
       meta: `${author}${getTimeAgo(time)}`,
@@ -1334,7 +1334,7 @@ function buildProfileEditNotificationItems() {
     const notificationId = `profileEdit:${edit.empId}:${edit.editId}:${status}`;
     const changeCount = edit.changes && typeof edit.changes === 'object' ? Object.keys(edit.changes).length : 0;
 
-    let icon = '🪪';
+    let icon = '<img src="icons/ui-notif-profile.svg" alt="" class="ui-icon" aria-hidden="true">';
     let title = isCurrentUserManager
       ? (edit.empName || notifText('common.unknown', 'Unknown'))
       : notifText('notifications.myProfileTitle', 'My Profile');
@@ -1342,10 +1342,10 @@ function buildProfileEditNotificationItems() {
     if (isCurrentUserManager) {
       desc = notifText('notifications.profileEditPending', 'Profile edit awaiting approval');
     } else if (status === 'approved') {
-      icon = '✅';
+      icon = '<img src="icons/ui-notif-approved.svg" alt="" class="ui-icon" aria-hidden="true">';
       desc = notifText('notifications.profileEditApproved', 'Your profile edits were approved & posted');
     } else {
-      icon = '❌';
+      icon = '<img src="icons/ui-notif-rejected.svg" alt="" class="ui-icon" aria-hidden="true">';
       desc = notifText('notifications.profileEditRejected', 'Your profile edit request was not approved');
     }
 
@@ -1898,7 +1898,7 @@ function decorateToolCards() {
       pinBtn.dataset.pinTool = toolId;
       pinBtn.setAttribute('aria-label', t('hub.pinTool'));
       pinBtn.title = t('hub.pinTool');
-      pinBtn.textContent = '☆';
+      pinBtn.innerHTML = '<img src="icons/ui-star.svg" alt="" class="ui-icon" aria-hidden="true">';
       pinBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -1914,7 +1914,7 @@ function decorateToolCards() {
     if (card.classList.contains('admin-only-card') && !card.querySelector('.card-manager-tag')) {
       const tag = document.createElement('span');
       tag.className = 'card-manager-tag';
-      tag.innerHTML = `🔒 <span data-i18n="admin.managerOnlyTag">${escapeHtml(t('admin.managerOnlyTag'))}</span>`;
+      tag.innerHTML = `<img src="icons/ui-lock.svg" alt="" class="ui-icon ui-icon-xs" aria-hidden="true"> <span data-i18n="admin.managerOnlyTag">${escapeHtml(t('admin.managerOnlyTag'))}</span>`;
       card.appendChild(tag);
     }
   });
@@ -1934,7 +1934,13 @@ function syncPinnedToolCards() {
     const btn = card.querySelector('.tool-pin-btn');
     if (btn) {
       btn.classList.toggle('pinned', isPinned);
-      btn.textContent = isPinned ? '★' : '☆';
+      const starSrc = isPinned ? 'icons/ui-star-filled.svg' : 'icons/ui-star.svg';
+      const starImg = btn.querySelector('img');
+      if (starImg) {
+        if (starImg.getAttribute('src') !== starSrc) starImg.setAttribute('src', starSrc);
+      } else {
+        btn.innerHTML = `<img src="${starSrc}" alt="" class="ui-icon" aria-hidden="true">`;
+      }
       const lbl = t(isPinned ? 'hub.unpinTool' : 'hub.pinTool');
       btn.title = lbl;
       btn.setAttribute('aria-label', lbl);

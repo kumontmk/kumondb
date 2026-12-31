@@ -3,7 +3,7 @@ export default {
   emp: {
     docTitle: 'Employees - Kumon DB',
     backToCenters: '← Centers',
-    pageTitle: '👥 Employee Management',
+    pageTitle: 'Employee Management',
 
     access: {
       restrictedTitle: '🔐 Access Restricted',
@@ -23,10 +23,10 @@ export default {
     },
 
     tabs: {
-      employees: '👥 Employees',
-      verifications: '✅ Verifications',
-      incomplete: '⚠️ Incomplete',
-      permissions: '🔐 Permissions',
+      employees: 'Employees',
+      verifications: 'Verifications',
+      incomplete: 'Incomplete',
+      permissions: 'Permissions',
       approvals: '⏱️ Pending Timeclock Approvals'
     },
 
@@ -237,10 +237,10 @@ export default {
       titleAdd: 'Add Employee',
       titleEdit: 'Edit Employee',
       titleView: 'View Employee',
-      tabDetails: '📋 Details & QR',
-      tabTimeclock: '⏰ Timeclock',
-      tabPermissions: '🔒 Permissions',
-      tabLeave: '🏖️ Leave',
+      tabDetails: 'Details & QR',
+      tabTimeclock: 'Timeclock',
+      tabPermissions: 'Permissions',
+      tabLeave: 'Leave',
       lblEnglishName: 'English Name *',
       lblChineseName: 'Chinese Name',
       lblEmail: 'Email Address *',

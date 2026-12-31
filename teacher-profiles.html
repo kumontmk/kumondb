@@ -17,6 +17,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
   <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
   <link rel="stylesheet" href="teacher-profiles.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <div id="page-loader">
@@ -28,7 +29,7 @@
     <nav>
       <a href="centers.html" data-i18n="tp.backToCenters">← Centers</a>
     </nav>
-    <h1 id="pageTitle">🪪 <span id="pageTitleText" data-i18n="tp.pageTitleTeacher">My Profile</span></h1>
+    <h1 id="pageTitle" class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/teacher-profiles.svg" alt=""></span><span id="pageTitleText" data-i18n="tp.pageTitleTeacher">My Profile</span></h1>
     <div class="header-right">
       <span id="userEmail" title=""></span>
     </div>
@@ -48,11 +49,11 @@
     <!-- ADMIN / MANAGER TOP NAVIGATION & TABS -->
     <div id="adminNavBar" class="tp-admin-bar hidden">
       <div class="tp-tabs" role="tablist">
-        <button type="button" class="tp-tab active" data-tab="directory" id="tabBtnDirectory">
-          👩‍🏫 <span data-i18n="tp.tabDirectory">Teacher Profiles</span>
+        <button type="button" class="tp-tab nav-has-icon active" data-tab="directory" id="tabBtnDirectory">
+          <img src="icons/ui-teacher.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tp.tabDirectory">Teacher Profiles</span>
         </button>
-        <button type="button" class="tp-tab" data-tab="approvals" id="tabBtnApprovals">
-          ⏳ <span data-i18n="tp.tabApprovals">Pending Approvals</span>
+        <button type="button" class="tp-tab nav-has-icon" data-tab="approvals" id="tabBtnApprovals">
+          <img src="icons/ui-hourglass.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tp.tabApprovals">Pending Approvals</span>
           <span id="pendingTabBadge" class="tp-tab-badge hidden">0</span>
         </button>
       </div>

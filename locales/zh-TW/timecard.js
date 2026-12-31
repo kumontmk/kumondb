@@ -2,7 +2,7 @@ export default {
   timecard: {
     title: "打卡記錄 - KUMON 資料庫",
     backToCenters: "← 中心",
-    employeeTimecard: "⏱️ 員工打卡記錄",
+    employeeTimecard: "員工打卡記錄",
     logout: "登出",
     date: "日期",
     search: "搜尋",

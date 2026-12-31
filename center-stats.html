@@ -9,6 +9,7 @@
 <script id="chartjsLib" defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script type="module" src="center-stats-i18n.js"></script>
 <script type="module" src="center-stats.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -27,13 +28,13 @@
 <header id="csHeader">
   <a class="back-link" href="dashboard.html" data-i18n="cs.header.backDashboard">← Dashboard</a>
   <div class="title-wrap">
-    <h1 data-i18n="cs.header.title">📊 Center Statistics</h1>
+    <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/center-statistics.svg" alt=""></span><span data-i18n="cs.header.title">Center Statistics</span></h1>
     <span id="csCenterName" class="center-pill" data-i18n="cs.header.centerFallback">Center</span>
   </div>
   <div class="header-actions">
-    <button id="demoToggle" class="chip-btn demo-chip" aria-pressed="false" data-i18n="cs.header.demoBtn" data-i18n-title="cs.header.demoBtnTitle" title="Preview the page with generated sample data">🧪 Sample data</button>
+    <button id="demoToggle" class="chip-btn demo-chip nav-has-icon" aria-pressed="false" data-i18n-title="cs.header.demoBtnTitle" title="Preview the page with generated sample data"><img src="icons/ui-flask.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cs.header.demoBtn">Sample data</span></button>
     <button id="refreshBtn" class="chip-btn" data-i18n-title="cs.header.refreshTitle" title="Reload data">⟳</button>
-    <button id="printBtn" class="chip-btn" data-i18n-title="cs.header.printTitle" title="Print report">🖨</button>
+    <button id="printBtn" class="chip-btn nav-has-icon" data-i18n-title="cs.header.printTitle" title="Print report"><img src="icons/ui-print.svg" alt="" class="nav-icon" aria-hidden="true"></button>
   </div>
 </header>
 

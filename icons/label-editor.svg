@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Tag shape -->
+  <path d="M9.5 14C9.5 11.5 11.5 9.5 14 9.5H25.5L39.5 23.5C41 25 41 27.5 39.5 29L29 39.5C27.5 41 25 41 23.5 39.5L9.5 25.5V14Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Hole punch -->
+  <circle cx="16.5" cy="16.5" r="2.6" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2"/>
+  <!-- Printed label lines -->
+  <path d="M19.5 26L26 19.5M23.5 30L30 23.5M27.5 34L32.5 29" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+</svg>

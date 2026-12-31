@@ -2,7 +2,7 @@ export default {
   timecard: {
     title: "Timecard - Kumon DB",
     backToCenters: "← Centers",
-    employeeTimecard: "⏱️ Employee Timecard",
+    employeeTimecard: "Employee Timecard",
     logout: "Logout",
     date: "Date",
     search: "Search",

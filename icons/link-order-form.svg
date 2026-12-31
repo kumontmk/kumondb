@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Order Form: Supply Box / Procurement Checklist -->
+  <path d="M9.5 16L24 8.5L38.5 16V32L24 39.5L9.5 32V16Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M9.5 16L24 23.5L38.5 16" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M24 23.5V39.5" stroke="#1E2A78" stroke-width="2.1"/>
+  <!-- Tape strip on top -->
+  <path d="M17 12.2L31 19.7" stroke="#41A5E1" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Order check badge -->
+  <circle cx="35.5" cy="33.5" r="7" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2"/>
+  <path d="M32.5 33.6L34.7 35.8L38.8 31.4" stroke="#10B981" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="employees.css">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <div id="page-loader"><div class="spinner"></div></div>
@@ -24,7 +25,7 @@
     <nav>
       <a href="centers.html" data-i18n="emp.backToCenters">← Centers</a>
     </nav>
-    <h1 data-i18n="emp.pageTitle">👥 Employee Management</h1>
+    <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/employee-management.svg" alt=""></span><span data-i18n="emp.pageTitle">Employee Management</span></h1>
   </header>
 
   <div id="accessDenied" class="access-denied hidden">
@@ -45,17 +46,17 @@
 
     <!-- Main Tabs -->
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-main-tab="employees">
-        <span data-i18n="emp.tabs.employees">👥 Employees</span> <span id="employeesBadge" class="tab-badge hidden">0</span>
+      <button class="tab-btn nav-has-icon active" data-main-tab="employees">
+        <img src="icons/ui-users.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.tabs.employees">Employees</span> <span id="employeesBadge" class="tab-badge hidden">0</span>
       </button>
-      <button class="tab-btn" data-main-tab="verifications">
-        <span data-i18n="emp.tabs.verifications">✅ Verifications</span> <span id="verificationsBadge" class="tab-badge hidden">0</span>
+      <button class="tab-btn nav-has-icon" data-main-tab="verifications">
+        <img src="icons/ui-check.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.tabs.verifications">Verifications</span> <span id="verificationsBadge" class="tab-badge hidden">0</span>
       </button>
-      <button class="tab-btn" data-main-tab="incomplete">
-        <span data-i18n="emp.tabs.incomplete">⚠️ Incomplete</span> <span id="incompleteBadge" class="tab-badge hidden">0</span>
+      <button class="tab-btn nav-has-icon" data-main-tab="incomplete">
+        <img src="icons/ui-warning.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.tabs.incomplete">Incomplete</span> <span id="incompleteBadge" class="tab-badge hidden">0</span>
       </button>
-      <button class="tab-btn" data-main-tab="permissions">
-        <span data-i18n="emp.tabs.permissions">🔐 Permissions</span>
+      <button class="tab-btn nav-has-icon" data-main-tab="permissions">
+        <img src="icons/ui-lock.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.tabs.permissions">Permissions</span>
         <span id="permissionsTabBadge" class="tab-badge hidden">0</span>
       </button>
     </div>
@@ -205,10 +206,10 @@
       <h2 id="modalTitle" style="color:#4682B4;margin-bottom:1rem;font-size:1.2rem;" data-i18n="emp.modal.titleAdd">Add Employee</h2>
 
       <div class="tabs">
-        <button class="tab-btn active" data-tab="details" data-i18n="emp.modal.tabDetails">📋 Details & QR</button>
-        <button class="tab-btn" data-tab="timeclock" data-i18n="emp.modal.tabTimeclock">⏰ Timeclock</button>
-        <button class="tab-btn" data-tab="permissions" data-i18n="emp.modal.tabPermissions">🔒 Permissions</button>
-        <button class="tab-btn" data-tab="leave" data-i18n="emp.modal.tabLeave">🏖️ Leave</button>
+        <button class="tab-btn nav-has-icon active" data-tab="details"><img src="icons/ui-clipboard.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.modal.tabDetails">Details & QR</span></button>
+        <button class="tab-btn nav-has-icon" data-tab="timeclock"><img src="icons/ui-clock.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.modal.tabTimeclock">Timeclock</span></button>
+        <button class="tab-btn nav-has-icon" data-tab="permissions"><img src="icons/ui-lock.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.modal.tabPermissions">Permissions</span></button>
+        <button class="tab-btn nav-has-icon" data-tab="leave"><img src="icons/ui-leave-palm.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="emp.modal.tabLeave">Leave</span></button>
       </div>
 
       <!-- DETAILS TAB -->
@@ -253,7 +254,7 @@
             </div>
             <div id="passwordFieldContainer">
               <label for="empPassword" data-i18n="emp.modal.lblInitPassword">Initial Password</label>
-              <input type="text" id="empPassword" value="Kumon123">
+              <input type="text" id="empPassword" autocomplete="new-password" placeholder="Auto-generated temporary password">
             </div>
           </div>
 

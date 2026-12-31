@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Rounded attendance badge -->
+  <rect x="8.5" y="9" width="31" height="30" rx="7" fill="#D1FAE5" stroke="#1E2A78" stroke-width="2.2"/>
+  <rect x="13" y="13.5" width="22" height="21" rx="4.5" fill="#FFFFFF"/>
+  <!-- Crisp Checkmark -->
+  <path d="M17.5 24.3L22 28.8L31 19.3" stroke="#10B981" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Subtle QR corner marks -->
+  <path d="M14 17V15.5C14 14.7 14.7 14 15.5 14H17M31 14H32.5C33.3 14 34 14.7 34 15.5V17M34 31V32.5C34 33.3 33.3 34 32.5 34H31M17 34H15.5C14.7 34 14 33.3 14 32.5V31" stroke="#1E2A78" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

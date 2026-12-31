@@ -2,7 +2,7 @@ export default {
   activityLog: {
     pageTitle: "Employee Activity Log - Kumon DB",
     backToCenters: "← Centers",
-    headerTitle: "👥 Employee Activity Log",
+    headerTitle: "Employee Activity Log",
     loadingLogs: "Loading activity logs...",
     filtersTitle: "Filters",
     dateFrom: "Date From",

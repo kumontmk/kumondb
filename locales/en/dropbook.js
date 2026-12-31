@@ -2,7 +2,7 @@ export default {
   dropbook: {
     title: "Drop Book - Kumon Management",
     backToDashboard: "← Dashboard",
-    pageTitle: "📉 Drop Book",
+    pageTitle: "Drop Book",
     accessRestricted: "🔐 Access Restricted",
     accessDeniedMsg: "You do not have permission to view the Drop Book.",
     backToDashboardBtn: "← Back to Dashboard",

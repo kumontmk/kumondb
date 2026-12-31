@@ -13,6 +13,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="timetable.documentTitle">Timetable - Kumon DB</title>
     <link rel="stylesheet" href="timetable.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
     <!-- Page Loader -->
@@ -34,16 +35,16 @@
         <nav>
             <a href="dashboard.html" data-i18n="timetable.backToDashboard">← Dashboard</a>
         </nav>
-        <h1 data-i18n="timetable.pageTitle">📅 Class Timetable</h1>
+        <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/timetable.svg" alt=""></span><span data-i18n="timetable.pageTitle">Class Timetable</span></h1>
     </header>
 
     <!-- Main Content -->
     <div id="mainContent" class="main-content hidden">
         <!-- Tab Navigation -->
         <div class="tab-navigation">
-            <button class="tab-btn active" data-tab="dayView" data-i18n="timetable.tabDay">📅 Day View</button>
-            <button class="tab-btn" data-tab="weekView" data-i18n="timetable.tabWeek">🗓️ Whole Week View</button>
-            <button class="tab-btn" data-tab="champView" data-i18n="timetable.tabChamp">📅 Champs Format</button>
+            <button class="tab-btn nav-has-icon active" data-tab="dayView"><img src="icons/ui-calendar.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="timetable.tabDay">Day View</span></button>
+            <button class="tab-btn nav-has-icon" data-tab="weekView"><img src="icons/ui-calendar.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="timetable.tabWeek">Whole Week View</span></button>
+            <button class="tab-btn nav-has-icon" data-tab="champView"><img src="icons/ui-calendar.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="timetable.tabChamp">Champs Format</span></button>
         </div>
 
         <!-- Day View Container -->

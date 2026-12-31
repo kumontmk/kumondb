@@ -2,7 +2,7 @@ export default {
   activityLog: {
     pageTitle: "員工活動紀錄 - Kumon DB",
     backToCenters: "← 中心列表",
-    headerTitle: "👥 員工活動紀錄",
+    headerTitle: "員工活動紀錄",
     loadingLogs: "載入活動紀錄中…",
     filtersTitle: "篩選條件",
     dateFrom: "起始日期",

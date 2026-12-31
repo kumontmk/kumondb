@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Ribbon tails -->
+  <path d="M18 28L13.5 41.5L19.5 38.5L23 42.5L24 31" fill="#41A5E1" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M30 28L34.5 41.5L28.5 38.5L25 42.5L24 31" fill="#EDE9FE" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <!-- Outer medal -->
+  <circle cx="24" cy="19.5" r="12.5" fill="#FEF3C7" stroke="#1E2A78" stroke-width="2.2"/>
+  <circle cx="24" cy="19.5" r="9.2" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.8"/>
+  <!-- Honour Star -->
+  <path d="M24 13.2L25.9 17.1L30.2 17.7L27.1 20.7L27.8 25L24 23L20.2 25L20.9 20.7L17.8 17.7L22.1 17.1L24 13.2Z" fill="#F59E0B" stroke="#1E2A78" stroke-width="1.7" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Scan frame corners -->
+  <path d="M8 14V10.5C8 9.1 9.1 8 10.5 8H14M34 8H37.5C38.9 8 40 9.1 40 10.5V14M40 34V37.5C40 38.9 38.9 40 37.5 40H34M14 40H10.5C9.1 40 8 38.9 8 37.5V34" stroke="#7C3AED" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Top-left finder -->
+  <rect x="12.5" y="12.5" width="9.5" height="9.5" rx="2.2" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.1"/>
+  <rect x="15.8" y="15.8" width="2.9" height="2.9" rx="0.6" fill="#1E2A78"/>
+  <!-- Top-right finder -->
+  <rect x="26" y="12.5" width="9.5" height="9.5" rx="2.2" fill="#EDE9FE" stroke="#1E2A78" stroke-width="2.1"/>
+  <rect x="29.3" y="15.8" width="2.9" height="2.9" rx="0.6" fill="#7C3AED"/>
+  <!-- Bottom-left finder -->
+  <rect x="12.5" y="26" width="9.5" height="9.5" rx="2.2" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.1"/>
+  <rect x="15.8" y="29.3" width="2.9" height="2.9" rx="0.6" fill="#1E2A78"/>
+  <!-- Data pixels bottom-right -->
+  <rect x="26" y="26" width="4" height="4" rx="1" fill="#41A5E1"/>
+  <rect x="31.5" y="26" width="4" height="4" rx="1" fill="#1E2A78"/>
+  <rect x="26" y="31.5" width="4" height="4" rx="1" fill="#1E2A78"/>
+  <rect x="31.5" y="31.5" width="4" height="4" rx="1" fill="#7C3AED"/>
+</svg>

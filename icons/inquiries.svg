@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Envelope body -->
+  <rect x="7.5" y="14.5" width="33" height="24" rx="4.5" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Letter peeking out -->
+  <path d="M13 14.5V10.5C13 9.4 13.9 8.5 15 8.5H33C34.1 8.5 35 9.4 35 10.5V14.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2"/>
+  <path d="M18 13H29" stroke="#41A5E1" stroke-width="2" stroke-linecap="round"/>
+  <!-- Envelope flap -->
+  <path d="M8.5 16.5L24 27.5L39.5 16.5" stroke="#1E2A78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- New inquiry dot -->
+  <circle cx="37.5" cy="12" r="4.2" fill="#41A5E1" stroke="#1E2A78" stroke-width="1.9"/>
+</svg>

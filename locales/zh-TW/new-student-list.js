@@ -5,7 +5,7 @@ export default {
     accessDeniedMsg: "您沒有權限檢視新生名單。",
     backToDashboard: "← 返回主控台",
     backToDashboardLink: "← 主控台",
-    pageTitle: "📋 新生名單",
+    pageTitle: "新生名單",
     viewMode: "檢視模式：",
     singleMonth: "單月",
     wholeYear: "全年",

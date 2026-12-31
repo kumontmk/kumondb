@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Main Center Tower -->
+  <rect x="8.5" y="10" width="23" height="31" rx="3.5" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Roof accent -->
+  <path d="M13 10V7.5C13 6.7 13.7 6 14.5 6H25.5C26.3 6 27 6.7 27 7.5V10" fill="#41A5E1" stroke="#1E2A78" stroke-width="2"/>
+  <!-- Windows -->
+  <rect x="13" y="15" width="4.5" height="4.5" rx="1" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.6"/>
+  <rect x="22.5" y="15" width="4.5" height="4.5" rx="1" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.6"/>
+  <rect x="13" y="23" width="4.5" height="4.5" rx="1" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.6"/>
+  <rect x="22.5" y="23" width="4.5" height="4.5" rx="1" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.6"/>
+  <!-- Entrance door -->
+  <path d="M17 41V33.5C17 32.7 17.7 32 18.5 32H21.5C22.3 32 23 32.7 23 33.5V41" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2"/>
+  <!-- Ground line -->
+  <path d="M5.5 41H42.5" stroke="#1E2A78" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- GPS / NFC Location Pin overlay -->
+  <path d="M35.5 38.5C35.5 38.5 42 32.6 42 27.3C42 23.5 39.1 20.5 35.5 20.5C31.9 20.5 29 23.5 29 27.3C29 32.6 35.5 38.5 35.5 38.5Z" fill="#41A5E1" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <circle cx="35.5" cy="27.2" r="2.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.6"/>
+</svg>

@@ -3,7 +3,7 @@ export default {
     documentTitle: "Select Center - Kumon DB ",
     headerTitle: "Centers Management ",
     selectYourCenter: "Select Your Center ",
-    loading: "⏳ Loading centers... ",
+    loading: "Loading centers... ",
     noCenters: "No centers found in database. Please contact admin. ",
     cardDescription: "Manage students, reports, and daily operations ",
     noAccessTitle: "No Centers Assigned ",
@@ -138,7 +138,7 @@ export default {
     denyFailed: "Failed to deny this request. ",
   },
   bulletin: {
-    title: "Bulletin Board ‼️📣 ",
+    title: "Bulletin Board ",
     viewAll: "View all → ",
     readMore: "Read more → ",
     empty: "No announcements yet. ",

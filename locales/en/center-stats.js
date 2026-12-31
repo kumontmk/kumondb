@@ -11,10 +11,10 @@ export default {
 
     header: {
       backDashboard: '← Dashboard',
-      title: '📊 Center Statistics',
+      title: 'Center Statistics',
       centerFallback: 'Center',
       sampleCenterName: 'Sample Center (demo)',
-      demoBtn: '🧪 Sample data',
+      demoBtn: 'Sample data',
       demoBtnTitle: 'Preview the page with generated sample data',
       refreshTitle: 'Reload data',
       printTitle: 'Print report',

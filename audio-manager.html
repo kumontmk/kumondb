@@ -8,6 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="audioManager.docTitle">My Kumon Manager - Kumon DB</title>
   <link rel="stylesheet" href="audio-manager.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <div id="page-loader"><div class="spinner"></div></div>
@@ -25,11 +26,11 @@
       <nav>
         <a href="dashboard.html" data-i18n="audioManager.backToDashboard">← Dashboard</a>
       </nav>
-      <h1 data-i18n="audioManager.pageTitle">🎓 My Kumon Manager</h1>
+      <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/kumon-portal.svg" alt=""></span><span data-i18n="audioManager.pageTitle">My Kumon Manager</span></h1>
       <div class="header-right">
         <select id="centerSelect" aria-label="Select Center" title="Switch Center" data-i18n-aria-label="audioManager.selectCenterAria" data-i18n-title="audioManager.switchCenterTitle"></select>
         <span id="nasBadge" class="am-hdr-pill am-nas-checking" data-i18n="audioManager.nasChecking">⏳ Checking Synology…</span>
-        <a href="student.html" target="_blank" rel="noopener" data-i18n="audioManager.openMyKumon">🌐 Open My Kumon ↗</a>
+        <a href="student.html" target="_blank" rel="noopener" class="nav-has-icon"><img src="icons/ui-globe.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="audioManager.openMyKumon">Open My Kumon ↗</span></a>
       </div>
     </header>
 
@@ -60,9 +61,9 @@
 
       <!-- Section Tabs -->
       <div class="am-tabs">
-        <button type="button" class="am-tab active" data-panel="students" data-i18n="audioManager.tabStudents">👥 Students &amp; Accounts</button>
-        <button type="button" class="am-tab" data-panel="library" data-i18n="audioManager.tabLibrary">📂 Synology Audio Library</button>
-        <button type="button" class="am-tab" data-panel="setup" data-i18n="audioManager.tabSetup">⚙️ Connection &amp; Setup</button>
+        <button type="button" class="am-tab nav-has-icon active" data-panel="students"><img src="icons/ui-users.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="audioManager.tabStudents">Students &amp; Accounts</span></button>
+        <button type="button" class="am-tab nav-has-icon" data-panel="library"><img src="icons/ui-folder.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="audioManager.tabLibrary">Synology Audio Library</span></button>
+        <button type="button" class="am-tab nav-has-icon" data-panel="setup"><img src="icons/ui-gear.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="audioManager.tabSetup">Connection &amp; Setup</span></button>
       </div>
 
       <!-- PANEL 1: STUDENTS -->

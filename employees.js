@@ -18,6 +18,31 @@ const KNOWN_ROLES = new Set([
   'Custodian'
 ]);
 
+function generateSecureTempPassword(length = 12) {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*';
+  const all = upper + lower + digits + symbols;
+  const randIdx = (max) => {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return arr[0] % max;
+  };
+  const chars = [
+    upper[randIdx(upper.length)],
+    lower[randIdx(lower.length)],
+    digits[randIdx(digits.length)],
+    symbols[randIdx(symbols.length)]
+  ];
+  while (chars.length < length) chars.push(all[randIdx(all.length)]);
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randIdx(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
 function translateRole(role) {
   const r = String(role || '').trim();
   if (!r) return '';
@@ -1349,18 +1374,21 @@ window.addEventListener('beforeunload', (e) => {
       pending.forEach(([uid, u]) => {
         const row = document.createElement('tr');
         const userPositions = formatRolesDisplay(getEmpPositions(u)) || '-';
+        const regDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString(currentLanguage()) : '-';
         row.innerHTML = `
-          <td data-label="${permEscapeHtml(t('emp.verifications.dlEmail'))}">${u.email || '-'}</td>
-          <td data-label="${permEscapeHtml(t('emp.verifications.dlName'))}">${u.englishName || '-'}</td>
-          <td data-label="${permEscapeHtml(t('emp.verifications.dlPosition'))}">${userPositions}</td>
-          <td data-label="${permEscapeHtml(t('emp.verifications.dlRegistered'))}">${u.createdAt ? new Date(u.createdAt).toLocaleDateString(currentLanguage()) : '-'}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlEmail'))}">${permEscapeHtml(u.email || '-')}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlName'))}">${permEscapeHtml(u.englishName || '-')}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlPosition'))}">${permEscapeHtml(userPositions)}</td>
+          <td data-label="${permEscapeHtml(t('emp.verifications.dlRegistered'))}">${permEscapeHtml(regDate)}</td>
           <td data-label="">
             <div class="student-actions">
-              <button class="primary" onclick="window.verifyUser('${uid}', true)">${t('emp.verifications.btnVerify')}</button>
-              <button class="danger" onclick="window.verifyUser('${uid}', false)">${t('emp.verifications.btnReject')}</button>
+              <button type="button" class="primary js-verify-approve">${permEscapeHtml(t('emp.verifications.btnVerify'))}</button>
+              <button type="button" class="danger js-verify-reject">${permEscapeHtml(t('emp.verifications.btnReject'))}</button>
             </div>
           </td>
         `;
+        row.querySelector('.js-verify-approve')?.addEventListener('click', () => window.verifyUser(uid, true));
+        row.querySelector('.js-verify-reject')?.addEventListener('click', () => window.verifyUser(uid, false));
         tbody.appendChild(row);
       });
     });
@@ -1432,18 +1460,21 @@ function renderTable(filter = '') {
       : '';
     row.innerHTML = `
       <td data-label="${permEscapeHtml(t('emp.list.dlName'))}">${permEscapeHtml(displayPrimary)} ${statusBadge}${expiryBadge}${legalSub}</td>
-      <td data-label="${permEscapeHtml(t('emp.list.dlChinese'))}">${e.chineseName || '-'}</td>
-      <td data-label="${permEscapeHtml(t('emp.list.dlEmail'))}">${e.email || '-'}</td>
-      <td data-label="${permEscapeHtml(t('emp.list.dlPosition'))}">${positionsText}</td>
-      <td data-label="${permEscapeHtml(t('emp.list.dlTerms'))}">${termsText}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlChinese'))}">${permEscapeHtml(e.chineseName || '-')}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlEmail'))}">${permEscapeHtml(e.email || '-')}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlPosition'))}">${permEscapeHtml(positionsText)}</td>
+      <td data-label="${permEscapeHtml(t('emp.list.dlTerms'))}">${permEscapeHtml(termsText)}</td>
       <td data-label="">
         <div class="student-actions">
-          <button class="secondary" onclick="window.viewEmp('${id}')">${t('emp.list.btnView')}</button>
-          <button class="secondary" onclick="window.resetPassword('${e.email}')" title="${permEscapeHtml(t('emp.list.btnResetTitle'))}" style="background:#f8f9fa;color:#4682B4;border:1px solid #cbd5e1;">${t('emp.list.btnReset')}</button>
-          <button class="${toggleBtnClass}" onclick="window.toggleEmpStatus('${id}', ${!isDisabled})">${toggleBtnText}</button>
+          <button type="button" class="secondary js-emp-view">${permEscapeHtml(t('emp.list.btnView'))}</button>
+          <button type="button" class="secondary js-emp-reset" title="${permEscapeHtml(t('emp.list.btnResetTitle'))}" style="background:#f8f9fa;color:#4682B4;border:1px solid #cbd5e1;">${permEscapeHtml(t('emp.list.btnReset'))}</button>
+          <button type="button" class="${toggleBtnClass} js-emp-toggle">${permEscapeHtml(toggleBtnText)}</button>
         </div>
       </td>
     `;
+    row.querySelector('.js-emp-view')?.addEventListener('click', () => window.viewEmp(id));
+    row.querySelector('.js-emp-reset')?.addEventListener('click', () => window.resetPassword(e.email));
+    row.querySelector('.js-emp-toggle')?.addEventListener('click', () => window.toggleEmpStatus(id, !isDisabled));
     tableBody.appendChild(row);
   });
 }
@@ -1462,7 +1493,7 @@ function renderTable(filter = '') {
     const pwField = document.getElementById('passwordFieldContainer');
     if (pwField) {
       pwField.style.display = id ? 'none' : 'block';
-      if (!id) document.getElementById('empPassword').value = 'Kumon123';
+      if (!id) document.getElementById('empPassword').value = generateSecureTempPassword();
     }
 
     if (id && employees[id]) {
@@ -1702,7 +1733,8 @@ function renderTable(filter = '') {
 
     const employmentDate = document.getElementById('empDate')?.value;
     const terms = document.getElementById('empTerms')?.value;
-    const initialPassword = document.getElementById('empPassword')?.value || 'Kumon123';
+    const rawInitPw = (document.getElementById('empPassword')?.value || '').trim();
+    const initialPassword = rawInitPw.length >= 6 ? rawInitPw : generateSecureTempPassword();
 
     if (!englishName || !nationality || positions.length === 0 || !employmentDate || !email) {
       return alert(t('emp.modal.errRequiredFields'));
@@ -2214,13 +2246,13 @@ function renderTable(filter = '') {
               <label for="newEntryLocation">${permEscapeHtml(t('emp.timeclock.lblLocation'))}</label>
               <select id="newEntryLocation">
                 <option value="auto">${permEscapeHtml(t('emp.timeclock.autoDetectPlain'))}</option>
-                ${availableCenters.map(c => `<option value="${c.name}">${c.name}</option>`).join('')}
+                ${availableCenters.map(c => `<option value="${permEscapeHtml(c.name)}">${permEscapeHtml(c.name)}</option>`).join('')}
               </select>
             </div>
           </div>
           <div class="modal-actions">
-            <button class="secondary" onclick="closeAddEntryModal()">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
-            <button class="primary" onclick="confirmAddEntry('${date}', '${empId}')">${permEscapeHtml(t('emp.timeclock.btnAddEntry'))}</button>
+            <button type="button" class="secondary js-cancel-add-entry">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
+            <button type="button" class="primary js-confirm-add-entry">${permEscapeHtml(t('emp.timeclock.btnAddEntry'))}</button>
           </div>
         </div>
       </div>
@@ -2228,6 +2260,9 @@ function renderTable(filter = '') {
     const existing = document.getElementById('addEntryModal');
     if (existing) existing.remove();
     document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const addModal = document.getElementById('addEntryModal');
+    addModal?.querySelector('.js-cancel-add-entry')?.addEventListener('click', () => window.closeAddEntryModal());
+    addModal?.querySelector('.js-confirm-add-entry')?.addEventListener('click', () => window.confirmAddEntry(date, empId));
   }
 
   window.closeAddEntryModal = function() {
@@ -2288,11 +2323,11 @@ function renderTable(filter = '') {
           <span class="close-btn" onclick="closeDeleteConfirmation()">&times;</span>
           <h3>${permEscapeHtml(t('emp.timeclock.delModalTitle'))}</h3>
           <p>${permEscapeHtml(t('emp.timeclock.delModalConfirm', { type: typeLabel }))}</p>
-          <p style="font-weight: 600; color: #4682B4; font-size: 1.1rem;">${time}</p>
+          <p style="font-weight: 600; color: #4682B4; font-size: 1.1rem;">${permEscapeHtml(time)}</p>
           <p style="font-size: 0.9rem; color: #999;">${permEscapeHtml(t('emp.timeclock.delModalDate', { date }))}</p>
           <div class="modal-actions">
-            <button class="secondary" onclick="closeDeleteConfirmation()">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
-            <button class="danger" onclick="confirmDeleteEntry('${date}', '${empId}', '${type}', '${time}', ${idx})">${permEscapeHtml(t('emp.timeclock.btnDelete'))}</button>
+            <button type="button" class="secondary js-cancel-del-entry">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
+            <button type="button" class="danger js-confirm-del-entry">${permEscapeHtml(t('emp.timeclock.btnDelete'))}</button>
           </div>
         </div>
       </div>
@@ -2300,6 +2335,9 @@ function renderTable(filter = '') {
     const existing = document.getElementById('deleteConfirmationModal');
     if (existing) existing.remove();
     document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const delModal = document.getElementById('deleteConfirmationModal');
+    delModal?.querySelector('.js-cancel-del-entry')?.addEventListener('click', () => window.closeDeleteConfirmation());
+    delModal?.querySelector('.js-confirm-del-entry')?.addEventListener('click', () => window.confirmDeleteEntry(date, empId, type, time, idx));
   }
 
   window.closeDeleteConfirmation = function() {
@@ -2913,11 +2951,11 @@ async function exportToExcel(options = {}) {
           <div class="edit-entitled-form">
             <div class="form-group">
               <label for="newEntitledValue">${permEscapeHtml(t('emp.leave.lblNewEntitlement'))}</label>
-              <input type="number" id="newEntitledValue" min="0" max="365" value="${currentValue}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+              <input type="number" id="newEntitledValue" min="0" max="365" value="${permEscapeHtml(currentValue)}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
             </div>
             <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-              <button class="primary" onclick="confirmEditEntitled('${leaveType}')" style="flex: 1;">${permEscapeHtml(t('emp.leave.btnSave'))}</button>
-              <button class="secondary" onclick="closeEditEntitledModal()" style="flex: 1;">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
+              <button type="button" class="primary js-confirm-entitled" style="flex: 1;">${permEscapeHtml(t('emp.leave.btnSave'))}</button>
+              <button type="button" class="secondary js-cancel-entitled" style="flex: 1;">${permEscapeHtml(t('emp.modal.btnCancel'))}</button>
             </div>
           </div>
         </div>
@@ -2926,6 +2964,9 @@ async function exportToExcel(options = {}) {
     const existingModal = document.getElementById('editEntitledModal');
     if (existingModal) existingModal.remove();
     document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const entModal = document.getElementById('editEntitledModal');
+    entModal?.querySelector('.js-confirm-entitled')?.addEventListener('click', () => window.confirmEditEntitled(leaveType));
+    entModal?.querySelector('.js-cancel-entitled')?.addEventListener('click', () => window.closeEditEntitledModal());
   }
 
   window.closeEditEntitledModal = function() {

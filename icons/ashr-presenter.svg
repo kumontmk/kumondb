@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Stage screen frame -->
+  <rect x="6.5" y="9" width="35" height="23.5" rx="4.5" fill="#EBF7FF" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Spotlight beams -->
+  <path d="M15 9L11 32.5M33 9L37 32.5" stroke="#EDE9FE" stroke-width="3"/>
+  <rect x="6.5" y="9" width="35" height="23.5" rx="4.5" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Stand -->
+  <path d="M24 32.5V39M16.5 39H31.5" stroke="#1E2A78" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Centre Award Star on Stage -->
+  <path d="M24 14L26 18.1L30.5 18.7L27.2 21.9L28 26.4L24 24.3L20 26.4L20.8 21.9L17.5 18.7L22 18.1L24 14Z" fill="#F59E0B" stroke="#1E2A78" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- Live indicator dot -->
+  <circle cx="12" cy="14" r="2" fill="#7C3AED"/>
+</svg>

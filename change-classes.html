@@ -6,6 +6,7 @@
   <title data-i18n="cc.pageTitle">Change Classes - Kumon DB</title>
   <link rel="stylesheet" href="change-classes.css">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -28,7 +29,7 @@
     <nav>
       <a href="dashboard.html" data-i18n="common.backToDashboard">← Dashboard</a>
     </nav>
-    <h2>🔄 <span data-i18n="cc.tabClasses">Change Classes</span></h2>
+    <h2 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/change-classes.svg" alt=""></span><span data-i18n="cc.tabClasses">Change Classes</span></h2>
   </header> 
 
   <div id="mainContent" class="hidden">
@@ -36,9 +37,9 @@
 
       <!-- Page tabs -->
       <div class="page-tabs">
-        <button class="page-tab active" data-ptab="cc">🔄 <span data-i18n="cc.tabClasses">Change Classes</span></button>
-        <button class="page-tab" data-ptab="links">🔗 <span data-i18n="links.tabTitle">Links</span></button>
-        <button class="page-tab" data-ptab="pending">⏳ <span data-i18n="pending.tabTitle">Pending</span> <span id="pendingBadge" class="tab-badge hidden">0</span></button>
+        <button class="page-tab nav-has-icon active" data-ptab="cc"><img src="icons/ui-swap.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cc.tabClasses">Change Classes</span></button>
+        <button class="page-tab nav-has-icon" data-ptab="links"><img src="icons/ui-links.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="links.tabTitle">Links</span></button>
+        <button class="page-tab nav-has-icon" data-ptab="pending"><img src="icons/ui-hourglass.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="pending.tabTitle">Pending</span> <span id="pendingBadge" class="tab-badge hidden">0</span></button>
       </div>
 
       <!-- ================= TAB 1: CHANGE CLASSES ================= -->

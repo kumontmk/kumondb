@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="inquiries-hub.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 <div id="page-loader" class="page-loader"><div class="spinner"></div><div data-i18n="inquiries.loading">Loading Inquiries…</div></div>
@@ -16,7 +17,7 @@
 
 <header>
   <nav><a href="dashboard.html" data-i18n="inquiries.backToDashboard">← Dashboard</a></nav>
-  <h1 data-i18n="inquiries.pageTitle">📨 Inquiries</h1>
+  <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/inquiries.svg" alt=""></span><span data-i18n="inquiries.pageTitle">Inquiries</span></h1>
 </header>
 
 <main id="mainContent" class="hidden">
@@ -25,9 +26,9 @@
   <div id="loadErrorBanner" class="banner hidden"><span data-i18n="inquiries.loadErrorPrefix">⚠ Could not load inquiry data.</span> <a href="#" id="loadRetry" data-i18n="inquiries.tapToRetry">Tap to retry</a></div>
 
   <nav class="iqh-tabs" id="iqhTabs" aria-label="Inquiry sections" data-i18n-aria-label="inquiries.tabsAria">
-    <button type="button" class="iqh-tab active" data-tab="report">📄 <span data-i18n="inquiries.tabReport">Report</span></button>
-    <button type="button" class="iqh-tab" data-tab="verify">🕵️ <span data-i18n="inquiries.tabVerify">Verify</span><span id="iqhBadge" class="iqh-badge hidden">0</span></button>
-    <button type="button" class="iqh-tab" data-tab="share">🔗 <span data-i18n="inquiries.tabShare">Share</span></button>
+    <button type="button" class="iqh-tab nav-has-icon active" data-tab="report"><img src="icons/ui-doc.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="inquiries.tabReport">Report</span></button>
+    <button type="button" class="iqh-tab nav-has-icon" data-tab="verify"><img src="icons/ui-verify.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="inquiries.tabVerify">Verify</span><span id="iqhBadge" class="iqh-badge hidden">0</span></button>
+    <button type="button" class="iqh-tab nav-has-icon" data-tab="share"><img src="icons/ui-links.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="inquiries.tabShare">Share</span></button>
     <span class="iqh-tabs-note" id="iqhTabsNote" data-i18n="inquiries.tabsNote">Public form → Verify → database</span>
   </nav>
 

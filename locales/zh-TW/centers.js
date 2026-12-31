@@ -3,7 +3,7 @@ export default {
     documentTitle: "選擇中心 - Kumon DB ",
     headerTitle: "中心管理 ",
     selectYourCenter: "選擇您的中心 ",
-    loading: "⏳ 載入中心... ",
+    loading: "載入中心... ",
     noCenters: "資料庫中沒有中心。請聯絡管理員。 ",
     cardDescription: "管理學生、報表與日常營運 ",
     noAccessTitle: "未獲指派中心 ",
@@ -138,7 +138,7 @@ export default {
     denyFailed: "拒絕請求失敗。 "
   },
   bulletin: {
-    title: "佈告欄 ‼️📣 ",
+    title: "佈告欄 ",
     viewAll: "查看全部 → ",
     readMore: "閱讀全文 → ",
     empty: "目前沒有公告。 ",

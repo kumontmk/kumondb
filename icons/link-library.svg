@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Kumon Library: Open Book with signature Kumon rising pages -->
+  <path d="M7.5 14C7.5 12.6 8.6 11.5 10 11.5H19.5C22 11.5 24 13.5 24 16V37.5C24 35.6 22.2 34 20 34H10C8.6 34 7.5 32.9 7.5 31.5V14Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M40.5 14C40.5 12.6 39.4 11.5 38 11.5H28.5C26 11.5 24 13.5 24 16V37.5C24 35.6 25.8 34 28 34H38C39.4 34 40.5 32.9 40.5 31.5V14Z" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Pages lines -->
+  <path d="M12.5 18.5H19.5M12.5 24H19.5M28.5 18.5H35.5M28.5 24H35.5M28.5 29H33.5" stroke="#41A5E1" stroke-width="2.1" stroke-linecap="round"/>
+</svg>

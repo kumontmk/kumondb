@@ -5,7 +5,7 @@ export default {
     accessDeniedMsg: "You do not have permission to view Student Management.",
     backToDashboard: "← Back to Dashboard",
     backToDashboardLink: "← Dashboard",
-    studentManagement: "👥 Student Management",
+    studentManagement: "Student Management",
     addStudent: "+ Add Student",
     importExcel: "📥 Import Excel",
     exportExcel: "📤 Export Excel",

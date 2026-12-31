@@ -21,6 +21,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
   <link rel="stylesheet" href="student-form.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <div id="page-loader"><div class="spinner"></div></div>
@@ -40,7 +41,7 @@
       <nav>
         <a href="students.html" id="backToStudents" data-i18n="studentForm.backToStudentsList">← Students</a>
       </nav>
-      <h2 id="formTitle" data-i18n="studentForm.addStudent">✏️ Add Student</h2>
+      <h2 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/edit-student.svg" alt=""></span><span id="formTitle" data-i18n="studentForm.addStudent">Add Student</span></h2>
     </header>
 
     <!-- Search and Navigation -->
@@ -197,13 +198,13 @@
         </section>
 
         <div class="tabs">
-          <button type="button" class="tab-btn active" data-tab="contact" data-i18n="studentForm.contactInfo">📞 Contact Info</button>
-          <button type="button" class="tab-btn" data-tab="subjects" data-i18n="studentForm.subjectsTitle">📚 Subjects (Max 3)</button>
-          <button type="button" class="tab-btn" data-tab="schedule" data-i18n="studentForm.scheduleTab">📅 Schedule</button>
-          <button type="button" class="tab-btn" data-tab="dt-at" data-i18n="studentForm.dtAtTab">📝 DT & AT</button>
-          <button type="button" class="tab-btn" data-tab="qr" data-i18n="studentForm.qrTab">📷 QR Code</button>
-          <button type="button" class="tab-btn" data-tab="family" data-i18n="studentForm.familyTab">👨‍👩‍👧 Family</button>
-          <button type="button" class="tab-btn" data-tab="audio" data-i18n="studentForm.audioTab">🎓 My Kumon</button>
+          <button type="button" class="tab-btn nav-has-icon active" data-tab="contact"><img src="icons/ui-phone.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="studentForm.contactInfo">Contact Info</span></button>
+          <button type="button" class="tab-btn nav-has-icon" data-tab="subjects"><img src="icons/ui-books.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="studentForm.subjectsTitle">Subjects (Max 3)</span></button>
+          <button type="button" class="tab-btn nav-has-icon" data-tab="schedule"><img src="icons/ui-calendar.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="studentForm.scheduleTab">Schedule</span></button>
+          <button type="button" class="tab-btn nav-has-icon" data-tab="dt-at"><img src="icons/ui-schedule-dt.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="studentForm.dtAtTab">DT & AT</span></button>
+          <button type="button" class="tab-btn nav-has-icon" data-tab="qr"><img src="icons/ui-qr.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="studentForm.qrTab">QR Code</span></button>
+          <button type="button" class="tab-btn nav-has-icon" data-tab="family"><img src="icons/ui-schedule-po.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="studentForm.familyTab">Family</span></button>
+          <button type="button" class="tab-btn nav-has-icon" data-tab="audio"><img src="icons/ui-grad.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="studentForm.audioTab">My Kumon</span></button>
         </div>
 
         <!-- ✅ WRAPPER FOR ALL TAB CONTENTS (Creates the unified folder effect) -->

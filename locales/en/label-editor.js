@@ -3,7 +3,7 @@ export default {
   labelEditor: {
     docTitle: "Label Editor - Kumon DB",
     backToDashboard: "← Dashboard",
-    pageTitle: "🏷️ Label Editor",
+    pageTitle: "Label Editor",
     accessRestricted: "🔐 Access Restricted",
     accessDeniedMsg: "You do not have permission to use the Label Editor.",
     backToDashboardBtn: "Back to Dashboard",

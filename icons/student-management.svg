@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Second student behind -->
+  <circle cx="32.5" cy="15.5" r="5" fill="#EBF7FF" stroke="#1E2A78" stroke-width="2.1"/>
+  <path d="M27.5 34C28.2 29.4 31 26.8 34.5 26.8C38 26.8 40.6 29.4 41.3 34" fill="#EBF7FF" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <!-- Primary student -->
+  <circle cx="18.5" cy="15.5" r="6" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M7.5 36.5C8.3 29.8 12.6 26 18.5 26C24.4 26 28.7 29.8 29.5 36.5H7.5Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Open Kumon worksheet book in front -->
+  <path d="M21 31.5C23.5 30.2 26.5 30.2 29 31.5V40.5C26.5 39.2 23.5 39.2 21 40.5V31.5Z" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M29 31.5C31.5 30.2 34.5 30.2 37 31.5V40.5C34.5 39.2 31.5 39.2 29 40.5V31.5Z" fill="#41A5E1" stroke="#1E2A78" stroke-width="1.9" stroke-linejoin="round"/>
+</svg>

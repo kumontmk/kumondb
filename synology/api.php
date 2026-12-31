@@ -24,6 +24,7 @@ $CFG = require $configPath;
 
 $AUDIO_ROOT      = rtrim($CFG['audio_root'] ?? '/volume1/KumonAudio', '/');
 $FIREBASE_DB_URL = rtrim($CFG['firebase_db_url'] ?? 'https://kumondb-f4377-default-rtdb.firebaseio.com', '/');
+$FIREBASE_API_KEY = trim((string)($CFG['firebase_api_key'] ?? 'AIzaSyB1VhQwGotEI8BHt8wp8FvtPpUY5FsI0qA'));
 $STREAM_SECRET   = (string)($CFG['stream_secret'] ?? '');
 $ALLOWED_ORIGINS = $CFG['allowed_origins'] ?? [
     'https://kumontmk.github.io',
@@ -274,12 +275,101 @@ function get_unlocked_levels(array $ladder, string $assignedLevel): array {
     return array_slice($ladder, 0, $idx + 1);
 }
 
-function get_bearer_or_param(string $paramName): string {
-    $hdr = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+function http_post_json(string $url, array $payload): array {
+    $encoded = json_encode($payload);
+    if ($encoded === false) {
+        return ['ok' => false, 'status' => 0, 'error' => 'JSON encode failed', 'data' => null];
+    }
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $encoded,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_TIMEOUT        => 8,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+        ]);
+        $body = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err  = curl_error($ch);
+        curl_close($ch);
+        if ($body === false) {
+            return ['ok' => false, 'status' => 0, 'error' => $err ?: 'cURL failed', 'data' => null];
+        }
+        return ['ok' => $code >= 200 && $code < 300, 'status' => $code, 'data' => json_decode($body, true)];
+    }
+    $ctx = stream_context_create([
+        'http' => [
+            'method'        => 'POST',
+            'header'        => "Content-Type: application/json\r\n",
+            'content'       => $encoded,
+            'timeout'       => 8,
+            'ignore_errors' => true,
+        ],
+        'ssl'  => ['verify_peer' => true, 'verify_peer_name' => true],
+    ]);
+    $body = @file_get_contents($url, false, $ctx);
+    $status = 0;
+    if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
+        $status = (int)$m[1];
+    }
+    if ($body === false) {
+        return ['ok' => false, 'status' => $status, 'error' => 'HTTP post failed', 'data' => null];
+    }
+    return ['ok' => $status >= 200 && $status < 300, 'status' => $status, 'data' => json_decode($body, true)];
+}
+
+/**
+ * Cryptographically verifies a Firebase ID token against Google Identity Toolkit
+ * (accounts:lookup) and returns the verified account record or null.
+ */
+function verify_firebase_id_token(string $idToken, string $apiKey): ?array {
+    if ($idToken === '' || $apiKey === '') return null;
+    $url = 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' . rawurlencode($apiKey);
+    $res = http_post_json($url, ['idToken' => $idToken]);
+    if (!$res['ok'] || !is_array($res['data'])) return null;
+    $users = $res['data']['users'] ?? null;
+    if (!is_array($users) || empty($users[0]) || !is_array($users[0])) return null;
+    return $users[0];
+}
+
+function get_bearer_token(): string {
+    $hdr = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if ($hdr === '' && function_exists('apache_request_headers')) {
+        $headers = apache_request_headers();
+        if (is_array($headers)) {
+            foreach ($headers as $k => $v) {
+                if (strcasecmp((string)$k, 'Authorization') === 0) {
+                    $hdr = (string)$v;
+                    break;
+                }
+            }
+        }
+    }
     if (preg_match('/^Bearer\s+(.+)$/i', $hdr, $m)) {
         return trim($m[1]);
     }
-    return trim((string)($_GET[$paramName] ?? ''));
+    return '';
+}
+
+function is_manager_user(string $emailLower, array $userData): bool {
+    if ($emailLower === 'kumonchamps@gmail.com') return true;
+    $roles = [];
+    if (!empty($userData['positions']) && is_array($userData['positions'])) {
+        $roles = $userData['positions'];
+    } elseif (!empty($userData['position']) && is_string($userData['position'])) {
+        $roles = [$userData['position']];
+    }
+    foreach ($roles as $r) {
+        $norm = strtolower(trim((string)$r));
+        if ($norm === 'manager' || $norm === 'master admin') {
+            return true;
+        }
+    }
+    return false;
 }
 
 // -----------------------------------------------------------------------------
@@ -308,7 +398,7 @@ if (strlen($STREAM_SECRET) < 32) {
 if ($action === 'catalog') {
     $loginKey    = preg_replace('/[^a-f0-9]/', '', strtolower((string)($_GET['key'] ?? '')));
     $studentId   = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_GET['sid'] ?? ''));
-    $idToken     = get_bearer_or_param('token');
+    $idToken     = get_bearer_token();
     $bypassCache = !empty($_GET['nocache']);
 
     if (strlen($loginKey) !== 64 || $studentId === '' || $idToken === '') {
@@ -382,40 +472,47 @@ if ($action === 'catalog') {
     ]);
 }
 
-// 3. Admin Library Catalog (verifies non-anonymous staff Firebase token)
+// 3. Admin Library Catalog (verifies non-anonymous, verified, active staff Firebase token)
 if ($action === 'admin_catalog') {
-    $idToken = get_bearer_or_param('token');
+    $idToken = get_bearer_token();
     if ($idToken === '') {
-        json_out(['ok' => false, 'error' => 'Missing admin token'], 401);
+        json_out(['ok' => false, 'error' => 'Missing Authorization Bearer token'], 401);
     }
 
-    // Verify caller has staff access to `centers` in Firebase RTDB
-    // Decode JWT payload lightly just to ensure it's not an anonymous Firebase token
-    $jwtParts = explode('.', $idToken);
-    if (count($jwtParts) !== 3) {
-        json_out(['ok' => false, 'error' => 'Invalid token format'], 401);
+    // Cryptographically verify token with Firebase Identity Toolkit
+    $acct = verify_firebase_id_token($idToken, $FIREBASE_API_KEY);
+    if ($acct === null) {
+        json_out(['ok' => false, 'error' => 'Invalid or expired Firebase token'], 401);
     }
-    $jwtPayload = json_decode((string)b64url_decode($jwtParts[1]), true);
-    $provider   = $jwtPayload['firebase']['sign_in_provider'] ?? '';
-    $uid        = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($jwtPayload['user_id'] ?? $jwtPayload['sub'] ?? ''));
-    if ($uid === '' || $provider === '' || $provider === 'anonymous') {
+    if (!empty($acct['disabled'])) {
+        json_out(['ok' => false, 'error' => 'Account disabled'], 403);
+    }
+
+    $uid = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($acct['localId'] ?? ''));
+    $verifiedEmail = strtolower(trim((string)($acct['email'] ?? '')));
+    $providerInfo = $acct['providerUserInfo'] ?? [];
+    // Reject anonymous accounts (they have no email and empty providerUserInfo)
+    if ($uid === '' || ($verifiedEmail === '' && (!is_array($providerInfo) || count($providerInfo) === 0))) {
         json_out(['ok' => false, 'error' => 'Staff login required'], 403);
     }
 
-    // Confirm token is accepted by Firebase RTDB on staff-only `users/{uid}` node & inspect role
+    // Confirm staff user record in Firebase RTDB (strict fail-closed verification & disabled check)
     $verifyUrl = $FIREBASE_DB_URL . '/users/' . rawurlencode($uid) . '.json?auth=' . rawurlencode($idToken);
     $verifyRes = http_get_json($verifyUrl);
     if (!$verifyRes['ok'] || !is_array($verifyRes['data'])) {
-        json_out(['ok' => false, 'error' => 'Admin authorization failed'], 403);
+        json_out(['ok' => false, 'error' => 'Staff authorization failed'], 403);
     }
 
-    $userData  = $verifyRes['data'];
-    $jwtEmail  = strtolower(trim((string)($jwtPayload['email'] ?? $userData['email'] ?? '')));
-    // Allow all verified Kumon DB Firebase teacher/staff users (never anonymous students)
-    $isStaffOk = ($jwtEmail === 'kumonchamps@gmail.com') || (!isset($userData['isVerified']) || $userData['isVerified'] !== false);
-    if (!$isStaffOk) {
-        json_out(['ok' => false, 'error' => 'Account not verified'], 403);
+    $userData   = $verifyRes['data'];
+    $isMaster   = ($verifiedEmail === 'kumonchamps@gmail.com');
+    $isVerified = (($userData['isVerified'] ?? false) === true);
+    $isDisabled = (($userData['isDisabled'] ?? false) === true);
+
+    if (!$isMaster && (!$isVerified || $isDisabled)) {
+        json_out(['ok' => false, 'error' => 'Account not verified or disabled'], 403);
     }
+
+    $isManager = is_manager_user($verifiedEmail, $userData);
 
     $folders = [];
     if (is_dir($AUDIO_ROOT)) {
@@ -427,6 +524,8 @@ if ($action === 'admin_catalog') {
             if (!is_dir($folderAbs)) continue;
 
             $adminOnly = is_admin_only_folder($folder);
+            // Server-side enforcement: never expose AT-DT test audio folders or signed URLs to non-managers
+            if ($adminOnly && !$isManager) continue;
 
             $levelEntries = @scandir($folderAbs) ?: [];
             natcasesort($levelEntries);
@@ -468,6 +567,7 @@ if ($action === 'admin_catalog') {
     json_out([
         'ok'         => true,
         'isStaff'    => true,
+        'isManager'  => $isManager,
         'folders'    => $folders,
         'serverTime' => gmdate('c'),
     ]);

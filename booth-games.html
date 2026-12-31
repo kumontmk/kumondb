@@ -13,6 +13,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module" src="booth-games-i18n.js"></script>
 <script type="module" src="booth-games.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -25,7 +26,7 @@
   <nav>
     <a href="centers.html" data-i18n="boothGames.header.backToCenters">← Centers</a>
   </nav>
-  <h1 data-i18n="boothGames.header.title">🎪 Booth Games Registration</h1>
+  <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/booth-games.svg" alt=""></span><span data-i18n="boothGames.header.title">Booth Games Registration</span></h1>
 </header>
 
 <main id="mainContent" class="dashboard hidden">
@@ -52,13 +53,13 @@
   </div>
 
   <nav class="tabs" id="tabsBar">
-    <button class="tab-btn active" data-tab="dashboard" data-i18n="boothGames.tabs.dashboard">📊 Dashboard</button>
-    <button class="tab-btn" data-tab="regs" data-i18n="boothGames.tabs.regs">📋 Registrations</button>
-    <button class="tab-btn" data-tab="builder" data-i18n="boothGames.tabs.builder">🛠️ Form &amp; Games</button>
-    <button class="tab-btn" data-tab="results" data-i18n="boothGames.tabs.results">🏆 Results</button>
-    <button class="tab-btn" data-tab="share" data-i18n="boothGames.tabs.share">🔗 Share &amp; QR</button>
-    <button class="tab-btn" data-tab="checkin" data-i18n="boothGames.tabs.checkin">🎟️ Check-in</button>
-    <button class="tab-btn" data-tab="followups" data-i18n="boothGames.tabs.followups">📞 Follow Ups</button>
+    <button class="tab-btn nav-has-icon active" data-tab="dashboard"><img src="icons/ui-reports.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="boothGames.tabs.dashboard">Dashboard</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="regs"><img src="icons/ui-clipboard.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="boothGames.tabs.regs">Registrations</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="builder"><img src="icons/ui-wrench.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="boothGames.tabs.builder">Form &amp; Games</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="results"><img src="icons/ui-trophy.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="boothGames.tabs.results">Results</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="share"><img src="icons/ui-links.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="boothGames.tabs.share">Share &amp; QR</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="checkin"><img src="icons/ui-ticket.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="boothGames.tabs.checkin">Check-in</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="followups"><img src="icons/ui-phone.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="boothGames.tabs.followups">Follow Ups</span></button>
   </nav>
 
   <!-- ================= DASHBOARD ================= -->

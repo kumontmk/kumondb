@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Soft chart card background -->
+  <rect x="7.5" y="8.5" width="33" height="31" rx="5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Area fill under curve -->
+  <path d="M12.5 33.5L19 26.5L25.5 29L35 16.5V34.5H12.5V33.5Z" fill="#CFEAFB"/>
+  <!-- Grid baseline -->
+  <path d="M12 34.5H36" stroke="#1E2A78" stroke-width="2" stroke-linecap="round"/>
+  <!-- Upward growth line -->
+  <path d="M12.5 32.5L19 25.5L25.5 28L35 15.5" stroke="#41A5E1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30.5 15.5H35V20" stroke="#1E2A78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Data nodes -->
+  <circle cx="19" cy="25.5" r="2.3" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2"/>
+  <circle cx="25.5" cy="28" r="2.3" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2"/>
+  <circle cx="35" cy="15.5" r="2.3" fill="#10B981" stroke="#1E2A78" stroke-width="1.8"/>
+</svg>

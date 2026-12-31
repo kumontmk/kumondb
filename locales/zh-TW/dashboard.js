@@ -18,7 +18,7 @@ export default {
     },
     calendarNav: {
       today: "今天",
-      reports: "📊 報告",
+      reports: "報告",
       prevTip: "上個月 (←)",
       nextTip: "下個月 (→)",
       todayTip: "回到本月 (T)",
@@ -244,7 +244,7 @@ export default {
     },
 
     links: {
-      title: "🛟 實用連結",
+      title: "實用連結",
       subtitle: "快速存取必要的 KUMON 工具與資源。",
       ksis: "學生 KSIS",
       ksisDesc: "存取 KUMON 學生資訊系統",

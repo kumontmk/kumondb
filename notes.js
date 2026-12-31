@@ -88,7 +88,7 @@ function initNotesPage(uid) {
         if (note) {
             document.getElementById('noteId').value = note.id;
             document.getElementById('noteTitleInput').value = note.title;
-            document.getElementById('noteBodyInput').innerHTML = note.body; // Load HTML
+            document.getElementById('noteBodyInput').innerHTML = sanitizeNoteHtml(note.body); // Sanitized HTML
             document.getElementById('modalTitle').textContent = t('notes.modalEditTitle');
             closeViewModal();
             openModal();
@@ -110,9 +110,9 @@ function initNotesPage(uid) {
         const noteId = document.getElementById('noteId').value;
         const title = document.getElementById('noteTitleInput').value.trim();
         
-        // Get HTML from contenteditable div
+        // Get & sanitize HTML from contenteditable div
         const bodyEl = document.getElementById('noteBodyInput');
-        const body = bodyEl.innerHTML.trim();
+        const body = sanitizeNoteHtml(bodyEl.innerHTML.trim());
 
         // Check if body is actually empty (contenteditable might leave <br> tags)
         const tempDiv = document.createElement('div');
@@ -165,14 +165,14 @@ function initNotesPage(uid) {
             card.className = 'note-card';
             const updatedDate = new Date(note.updatedAt || note.createdAt).toLocaleString(dateLocale);
 
-            // Note: We DO NOT escape note.body here because it contains HTML tags from the rich text editor
+            const safeBody = sanitizeNoteHtml(note.body);
             card.innerHTML = `
                 <div class="note-title">${escapeHtml(note.title)}</div>
-                <div class="note-body">${note.body}</div>
+                <div class="note-body">${safeBody}</div>
                 <div class="note-meta">${escapeHtml(t('notes.lastUpdated', { date: updatedDate }))}</div>
                 <div class="note-actions">
-                    <button class="secondary edit-btn" data-id="${note.id}">${escapeHtml(t('notes.editBtn'))}</button>
-                    <button class="danger delete-btn" data-id="${note.id}">${escapeHtml(t('notes.deleteBtn'))}</button>
+                    <button class="secondary edit-btn" data-id="${escapeHtml(note.id)}">${escapeHtml(t('notes.editBtn'))}</button>
+                    <button class="danger delete-btn" data-id="${escapeHtml(note.id)}">${escapeHtml(t('notes.deleteBtn'))}</button>
                 </div>
             `;
             
@@ -184,7 +184,7 @@ function initNotesPage(uid) {
                 currentViewNoteId = note.id;
                 viewTitle.textContent = note.title;
                 viewMeta.textContent = t('notes.lastUpdated', { date: updatedDate });
-                viewBody.innerHTML = note.body; // Render full HTML
+                viewBody.innerHTML = safeBody; // Render sanitized HTML
                 openViewModal();
             });
 
@@ -199,7 +199,7 @@ function initNotesPage(uid) {
                 if (note) {
                     document.getElementById('noteId').value = note.id;
                     document.getElementById('noteTitleInput').value = note.title;
-                    document.getElementById('noteBodyInput').innerHTML = note.body;
+                    document.getElementById('noteBodyInput').innerHTML = sanitizeNoteHtml(note.body);
                     document.getElementById('modalTitle').textContent = t('notes.modalEditTitle');
                     openModal();
                 }
@@ -218,6 +218,21 @@ function initNotesPage(uid) {
     }
 
     // Basic XSS prevention for Titles and Dates (NOT for the note body)
+    function sanitizeNoteHtml(html) {
+        const raw = String(html || '');
+        if (!window.DOMPurify) return escapeHtml(raw);
+        return window.DOMPurify.sanitize(raw, {
+            ALLOWED_TAGS: [
+                'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike',
+                'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                'ul', 'ol', 'li', 'blockquote', 'div', 'span', 'pre', 'code', 'hr', 'a'
+            ],
+            ALLOWED_ATTR: ['href', 'target', 'rel'],
+            FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'svg'],
+            ALLOW_DATA_ATTR: false
+        });
+    }
+
     function escapeHtml(text) {
         if (!text) return '';
         const div = document.createElement('div');

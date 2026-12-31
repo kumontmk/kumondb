@@ -21,6 +21,7 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
   <link rel="stylesheet" href="students.css">
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <div id="page-loader"><div class="spinner"></div></div>
@@ -39,7 +40,7 @@
       <nav>
         <a href="dashboard.html" data-i18n="students.backToDashboardLink">← Dashboard</a>
       </nav>
-      <h1 data-i18n="students.studentManagement">👥 Student Management</h1>
+      <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/student-management.svg" alt=""></span><span data-i18n="students.studentManagement">Student Management</span></h1>
     </header>
 
     <div class="students-page">

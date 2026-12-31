@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Orientation Card -->
+  <rect x="8" y="13" width="32" height="26.5" rx="5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M8 18C8 15.2 10.2 13 13 13H35C37.8 13 40 15.2 40 18V20H8V18Z" fill="#CFEAFB"/>
+  <!-- Pushpin at top center -->
+  <circle cx="24" cy="11.5" r="4" fill="#41A5E1" stroke="#1E2A78" stroke-width="2"/>
+  <path d="M24 15.5V19" stroke="#1E2A78" stroke-width="2" stroke-linecap="round"/>
+  <!-- Parent & child figures inside -->
+  <circle cx="19" cy="25.8" r="2.7" fill="#CFEAFB" stroke="#1E2A78" stroke-width="1.9"/>
+  <path d="M14.2 35C14.8 31.8 16.6 30.2 19 30.2C21.4 30.2 23.2 31.8 23.8 35" stroke="#1E2A78" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="29.5" cy="27" r="2.2" fill="#FEF3C7" stroke="#1E2A78" stroke-width="1.9"/>
+  <path d="M25.8 35C26.3 32.5 27.6 31.3 29.5 31.3C31.4 31.3 32.7 32.5 33.2 35" stroke="#1E2A78" stroke-width="2" stroke-linecap="round"/>
+</svg>

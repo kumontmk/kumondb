@@ -3,7 +3,7 @@ export default {
   notes: {
     docTitle: "我的備註 - Kumon DB",
     backToDashboard: "← 儀表板",
-    pageTitle: "📝 我的備註",
+    pageTitle: "我的備註",
     userNotesHeader: "{{name}} 的備註",
     sectionTitle: "個人備註與記事",
     addNoteBtn: "+ 新增備註",

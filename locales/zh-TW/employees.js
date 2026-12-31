@@ -3,7 +3,7 @@ export default {
   emp: {
     docTitle: '員工管理 - Kumon DB',
     backToCenters: '← 中心列表',
-    pageTitle: '👥 員工管理',
+    pageTitle: '員工管理',
 
     access: {
       restrictedTitle: '🔐 存取受限',
@@ -23,10 +23,10 @@ export default {
     },
 
     tabs: {
-      employees: '👥 員工列表',
-      verifications: '✅ 帳號審核',
-      incomplete: '⚠️ 未完成考勤',
-      permissions: '🔐 權限設定',
+      employees: '員工列表',
+      verifications: '帳號審核',
+      incomplete: '未完成考勤',
+      permissions: '權限設定',
       approvals: '⏱️ 待審核考勤補登'
     },
 
@@ -237,10 +237,10 @@ export default {
       titleAdd: '新增員工',
       titleEdit: '編輯員工',
       titleView: '檢視員工',
-      tabDetails: '📋 基本資料與 QR',
-      tabTimeclock: '⏰ 打卡紀錄',
-      tabPermissions: '🔒 權限設定',
-      tabLeave: '🏖️ 休假額度',
+      tabDetails: '基本資料與 QR',
+      tabTimeclock: '打卡紀錄',
+      tabPermissions: '權限設定',
+      tabLeave: '休假額度',
       lblEnglishName: '英文姓名 *',
       lblChineseName: '中文姓名',
       lblEmail: '電子郵件 *',

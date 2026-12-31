@@ -2,7 +2,7 @@ export default {
   payslip: {
     pageTitle: "Pay Slip Generator - Kumon DB",
     backToCenters: "← Centers",
-    headerTitle: "💵 Pay Slip Generator",
+    headerTitle: "Pay Slip Generator",
     accessRestrictedTitle: "🔐 Access Restricted",
     checkingAccess: "Checking your access…",
     backToCentersBtn: "← Back to Centers",

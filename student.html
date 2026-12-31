@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="student-icon-180.png">
   <title>My Kumon</title>
   <link rel="stylesheet" href="student.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <!-- Subtle ambient gradient background -->
@@ -129,13 +130,13 @@
         </div>
       </div>
       <div class="app-header-right">
-        <button type="button" id="switchProfileBtn" class="hdr-chip hidden" data-i18n="switchChild">👥 Switch</button>
+        <button type="button" id="switchProfileBtn" class="hdr-chip nav-has-icon hidden"><img src="icons/ui-users.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="switchChild">Switch</span></button>
         <div class="lang-switch compact" role="group" aria-label="Language">
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="zh-TW">繁</button>
           <button type="button" class="lang-btn" data-lang="zh-CN">简</button>
         </div>
-        <button type="button" id="logoutBtn" class="hdr-chip" title="Sign Out" aria-label="Sign Out">🚪</button>
+        <button type="button" id="logoutBtn" class="hdr-chip nav-has-icon" title="Sign Out" aria-label="Sign Out"><img src="icons/ui-logout.svg" alt="" class="nav-icon" aria-hidden="true"></button>
       </div>
     </header>
 
@@ -303,15 +304,15 @@
     <!-- ================= BOTTOM NAVIGATION BAR ================= -->
     <nav id="bottomNav" class="bottom-nav" aria-label="Student Portal Navigation">
       <button type="button" class="bnav-btn active" data-tab="home">
-        <span class="bnav-icon">🏠</span>
+        <span class="bnav-icon"><img src="icons/ui-home.svg" alt="" aria-hidden="true"></span>
         <span class="bnav-lbl" data-i18n="navHome">Home</span>
       </button>
       <button type="button" class="bnav-btn" data-tab="progress">
-        <span class="bnav-icon">📈</span>
+        <span class="bnav-icon"><img src="icons/ui-chart-up.svg" alt="" aria-hidden="true"></span>
         <span class="bnav-lbl" data-i18n="navProgress">Progress</span>
       </button>
       <button type="button" class="bnav-btn" data-tab="audio" id="bnavAudioBtn">
-        <span class="bnav-icon">🎧</span>
+        <span class="bnav-icon"><img src="icons/ui-headphones.svg" alt="" aria-hidden="true"></span>
         <span class="bnav-lbl" data-i18n="navAudio">Audio</span>
       </button>
     </nav>

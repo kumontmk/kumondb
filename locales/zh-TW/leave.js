@@ -1,9 +1,9 @@
 // locales/zh-TW/leave.js
 export default {
-  documentTitle: "請假 - Kumon DB", pageTitle: "🏖️ 請假", logout: "登出", backToCenters: "← 中心",
+  documentTitle: "請假 - Kumon DB", pageTitle: "請假", logout: "登出", backToCenters: "← 中心",
   loginFirst: "🔐 請先登入", noSession: "找不到使用者工作階段。", noProfile: "⛔ 無員工檔案",
   noProfileMsg: "{{email}} 沒有員工記錄。", loadingRecords: "⏳ 正在載入請假記錄...",
-  tabApplication: "📝 請假申請", tabOverview: "📅 行事曆總覽",
+  tabApplication: "請假申請", tabOverview: "行事曆總覽",
   applyForLeave: "＋ 申請請假", allMonths: "所有月份 · {{year}}", monthOnly: "{{month}} · {{year}}",
   allMonthsBtn: "所有月份", done: "完成", cancel: "取消",
   all: "全部", statusPending: "待審核", statusApproved: "已核准", statusRejected: "已拒絕", statusCancelled: "已取消",
@@ -77,7 +77,7 @@ export default {
   dowShort: ["日","一","二","三","四","五","六"],
   dowNames: ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"],
   today: "今天",
-  tabEntitlements: "🔎 休假額度",
+  tabEntitlements: "休假額度",
   thEntAnnual: "年假 (應得 / 已用 / 餘額)",
   thEntSick: "病假 (應得 / 已用 / 餘額)",
   thEntPT: "PT / 休假 (應得 / 已用 / 餘額)",
@@ -101,7 +101,7 @@ export default {
   splitLeaveSuccess: "✅ 休假已提交！已拆分為 {{paid}} 天 {{type}} 和 {{unpaid}} 天無薪假。",
   splitLeaveSuccessParts: "✅ 假已送出！已拆分為：{{parts}}。",
   splitNoShiftAlert: "⚠️ {{name}} 在 {{date}} 沒有排班，無法自動將剩餘帶薪餘額轉換為小時。請改以「小時」手動申請該時段。",
-  tabWeeklyReports: "📋 每週報告",
+  tabWeeklyReports: "每週報告",
   wrThisWeekBtn: "本週",
   wrCopy: "📋 複製",
   wrCopyAll: "📋 複製完整報告",
@@ -111,7 +111,7 @@ export default {
   wrNextWeekTitle: "下週的休假申請（{{start}} – {{end}}）：",
   wrNoLeaves: "此時段沒有休假申請。🎉",
   wrPendingTag: "（待審批）",
-  tabCancelRequests: "🚫 取消申請",
+  tabCancelRequests: "取消申請",
   cx_queueTitle: "⏳ 待審理的取消申請", cx_myTitle: "🗓️ 我已核准的休假", cx_historyTitle: "🕓 申請紀錄",
   cx_noPending: "目前沒有待審理的取消申請。🎉", cx_noApproved: "沒有可取消的已核准休假。",
   cx_requestBtn: "申請取消", cx_withdraw: "撤回", cx_withdrawConfirm: "確定要撤回你的取消申請嗎？",
@@ -236,7 +236,7 @@ export default {
   copyAutoDone: "✅ 摘要已複製到剪貼簿。",
 
   // 🎌 假期分頁
-  tabHolidays: "🎌 假期",
+  tabHolidays: "假期",
   holThisYear: "今年",
   holCenterLabel: "中心",
   holAllCenters: "所有中心",

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Clipboard roster -->
+  <rect x="9.5" y="9.5" width="26" height="32.5" rx="4.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <rect x="16.5" y="6" width="12" height="6.5" rx="2.5" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.1"/>
+  <!-- Student rows -->
+  <circle cx="15.5" cy="19.5" r="2" fill="#41A5E1"/>
+  <path d="M20.5 19.5H30" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="15.5" cy="26.5" r="2" fill="#41A5E1"/>
+  <path d="M20.5 26.5H28.5" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="15.5" cy="33.5" r="2" fill="#41A5E1"/>
+  <path d="M20.5 33.5H26" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <!-- New '+' enrollment badge -->
+  <circle cx="35.5" cy="34.5" r="7.2" fill="#41A5E1" stroke="#1E2A78" stroke-width="2.1"/>
+  <path d="M35.5 31V38M32 34.5H39" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

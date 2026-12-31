@@ -1462,21 +1462,24 @@ function openPOModal(dateStr) {
     date: dateObj.toLocaleDateString(dateLocale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
   });
   list.innerHTML = '';
+  const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
   const students = poDataMap[dateStr] || [];
   if (students.length === 0) {
-    list.innerHTML = `<p style="text-align:center; color:#666;">${t('dashboard.noOrientations')}</p>`;
+    list.innerHTML = `<p style="text-align:center; color:#666;">${escHtml(t('dashboard.noOrientations'))}</p>`;
   } else {
     students.forEach(student => {
       const card = document.createElement('div');
       card.className = 'po-student-card';
       const nameParts = [];
-      if (student.nameCn) nameParts.push(`<span class="student-name-cn">${student.nameCn}</span>`);
-      if (student.namePinyin) nameParts.push(`<span class="student-name-pinyin">(${student.namePinyin})</span>`);
-      if (student.nickname) nameParts.push(`<span class="student-name-nickname">"${student.nickname}"</span>`);
-      const fullNameHtml = nameParts.length > 0 ? nameParts.join(' ') : t('dashboard.unknownStudent');
+      if (student.nameCn) nameParts.push(`<span class="student-name-cn">${escHtml(student.nameCn)}</span>`);
+      if (student.namePinyin) nameParts.push(`<span class="student-name-pinyin">(${escHtml(student.namePinyin)})</span>`);
+      if (student.nickname) nameParts.push(`<span class="student-name-nickname">"${escHtml(student.nickname)}"</span>`);
+      const fullNameHtml = nameParts.length > 0 ? nameParts.join(' ') : escHtml(t('dashboard.unknownStudent'));
       const subjectsHtml = student.subjects.length > 0 
-        ? student.subjects.map(s => `<span class="po-subject-tag">${s.name} (Current: ${s.currentLevel})</span>`).join('')
-        : `<span style="color:#999; font-size:0.85rem;">${t('dashboard.noActiveSubjects')}</span>`;
+        ? student.subjects.map(s => `<span class="po-subject-tag">${escHtml(s.name)} (Current: ${escHtml(s.currentLevel)})</span>`).join('')
+        : `<span style="color:#999; font-size:0.85rem;">${escHtml(t('dashboard.noActiveSubjects'))}</span>`;
         let dtHtml = '';
 
         if (student.diagnosticTests && student.diagnosticTests.length > 0) {
@@ -1485,14 +1488,14 @@ function openPOModal(dateStr) {
               <table class="dt-mini-table">
                 <thead>
                   <tr>
-                    <th>${t('dashboard.poTable.date')}</th>
-                    <th>${t('dashboard.poTable.subject')}</th>
-                    <th>${t('dashboard.poTable.timeslot')}</th>
-                    <th>${t('dashboard.poTable.testAt')}</th>
-                    <th>${t('dashboard.poTable.score')}</th>
-                    <th>${t('dashboard.poTable.time')}</th>
-                    <th>${t('dashboard.poTable.startLvl')}</th>
-                    <th>${t('dashboard.poTable.startWS')}</th>
+                    <th>${escHtml(t('dashboard.poTable.date'))}</th>
+                    <th>${escHtml(t('dashboard.poTable.subject'))}</th>
+                    <th>${escHtml(t('dashboard.poTable.timeslot'))}</th>
+                    <th>${escHtml(t('dashboard.poTable.testAt'))}</th>
+                    <th>${escHtml(t('dashboard.poTable.score'))}</th>
+                    <th>${escHtml(t('dashboard.poTable.time'))}</th>
+                    <th>${escHtml(t('dashboard.poTable.startLvl'))}</th>
+                    <th>${escHtml(t('dashboard.poTable.startWS'))}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1503,14 +1506,14 @@ function openPOModal(dateStr) {
 
                     return `
                       <tr>
-                        <td>${dt.date || '-'}</td>
-                        <td>${dt.subject || '-'}</td>
-                        <td>${dt.DTtimeslot ? dt.DTtimeslot : t('dashboard.noTime')}</td>
-                        <td>${dt.test || '-'}</td>
-                        <td>${dt.score || '-'}</td>
-                        <td>${dt.time ? dt.time : '-'}</td>
-                        <td>${startLvl}</td>
-                        <td>${startWs}</td>
+                        <td>${escHtml(dt.date || '-')}</td>
+                        <td>${escHtml(dt.subject || '-')}</td>
+                        <td>${escHtml(dt.DTtimeslot ? dt.DTtimeslot : t('dashboard.noTime'))}</td>
+                        <td>${escHtml(dt.test || '-')}</td>
+                        <td>${escHtml(dt.score || '-')}</td>
+                        <td>${escHtml(dt.time ? dt.time : '-')}</td>
+                        <td>${escHtml(startLvl)}</td>
+                        <td>${escHtml(startWs)}</td>
                       </tr>
                     `;
                   }).join('')}
@@ -1519,16 +1522,17 @@ function openPOModal(dateStr) {
             </div>
           `;
         } else {
-          dtHtml = `<p style="font-size:0.85rem; color:#999; margin-top:0.5rem;">${t('dashboard.noDTRecorded')}</p>`;
+          dtHtml = `<p style="font-size:0.85rem; color:#999; margin-top:0.5rem;">${escHtml(t('dashboard.noDTRecorded'))}</p>`;
         }
+      const safeId = escHtml(student.id);
       card.innerHTML = `
         <h4>
           <span> ${fullNameHtml}</span>
-          <span class="grade-school-badge">${t('dashboard.gradeSchool', { grade: student.grade, school: student.school })}</span>
+          <span class="grade-school-badge">${escHtml(t('dashboard.gradeSchool', { grade: student.grade, school: student.school }))}</span>
         </h4>
         <div class="po-detail-grid">
           <div class="po-detail-item">
-            <strong>${t('dashboard.subjectsLevels')}</strong>
+            <strong>${escHtml(t('dashboard.subjectsLevels'))}</strong>
             <div>${subjectsHtml}</div>
           </div>
         </div>
@@ -1537,18 +1541,21 @@ function openPOModal(dateStr) {
           <div class="po-lang-tags">${poLangTagsHtml(student.poLanguages)}</div>
         </div>
         <div class="po-detail-item">
-          <strong>${t('dashboard.dtResults')}</strong>
+          <strong>${escHtml(t('dashboard.dtResults'))}</strong>
           ${dtHtml}
         </div>
         <div class="po-note-wrapper">
-          <label for="note-${student.id}">${t('dashboard.instructorNotes')}</label>
-          <textarea id="note-${student.id}" class="po-note-area" placeholder="${t('dashboard.poNotePlaceholder')}">${student.poNote}</textarea>
+          <label for="note-${safeId}">${escHtml(t('dashboard.instructorNotes'))}</label>
+          <textarea id="note-${safeId}" class="po-note-area" placeholder="${escHtml(t('dashboard.poNotePlaceholder'))}">${escHtml(student.poNote || '')}</textarea>
           <div style="display:flex; align-items:center; margin-top: 0.5rem;">
-            <button class="save-note-btn" onclick="savePoNote('${student.id}', 'note-${student.id}', this)">${t('common.saveNote')}</button>
-            <span class="save-status" id="status-${student.id}">${t('common.saved')}</span>
+            <button type="button" class="save-note-btn js-save-po-note">${escHtml(t('common.saveNote'))}</button>
+            <span class="save-status" id="status-${safeId}">${escHtml(t('common.saved'))}</span>
           </div>
         </div>
       `;
+      card.querySelector('.js-save-po-note')?.addEventListener('click', function() {
+        window.savePoNote(student.id, `note-${student.id}`, this);
+      });
       list.appendChild(card);
     });
   }
@@ -1928,6 +1935,9 @@ function openDTModal(dateStr) {
       groupedByStudent[entry.id].push(entry);
     });
 
+    const escDt = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
     Object.entries(groupedByStudent).forEach(([studentId, studentEntries]) => {
       const s = studentEntries[0].studentData;
       const card = document.createElement('div');
@@ -1935,33 +1945,33 @@ function openDTModal(dateStr) {
       card.style.borderLeftColor = '#FF8C00';
 
       const nameParts = [];
-      if (s.nameCn) nameParts.push(`<span class="student-name-cn">${s.nameCn}</span>`);
-      if (s.namePinyin) nameParts.push(`<span class="student-name-pinyin">(${s.namePinyin})</span>`);
-      if (s.nickname) nameParts.push(`<span class="student-name-nickname">"${s.nickname}"</span>`);
-      const fullNameHtml = nameParts.length > 0 ? nameParts.join(' ') : t('dashboard.unknownStudent');
+      if (s.nameCn) nameParts.push(`<span class="student-name-cn">${escDt(s.nameCn)}</span>`);
+      if (s.namePinyin) nameParts.push(`<span class="student-name-pinyin">(${escDt(s.namePinyin)})</span>`);
+      if (s.nickname) nameParts.push(`<span class="student-name-nickname">"${escDt(s.nickname)}"</span>`);
+      const fullNameHtml = nameParts.length > 0 ? nameParts.join(' ') : escDt(t('dashboard.unknownStudent'));
       
       const phone = s.phone ? `${s.phone.mom || ''} ${s.phone.dad ? '| ' + s.phone.dad : ''} ${s.phone.own ? '| ' + s.phone.own : ''}`.trim().replace(/^\| /, '') : 'N/A';
       
       const subjectsArray = Array.isArray(s.subjects) ? s.subjects : Object.values(s.subjects || {});
       const activeSubjects = subjectsArray.filter(sub => sub.status !== 'drop').map(sub => sub.name);
       const subjectsHtml = activeSubjects.length > 0 
-        ? activeSubjects.map(name => `<span class="po-subject-tag">${name}</span>`).join('')
-        : `<span style="color:#999; font-size:0.85rem;">${t('dashboard.noActiveSubjects')}</span>`;
+        ? activeSubjects.map(name => `<span class="po-subject-tag">${escDt(name)}</span>`).join('')
+        : `<span style="color:#999; font-size:0.85rem;">${escDt(t('dashboard.noActiveSubjects'))}</span>`;
 
       let dtTableHtml = `
         <div class="dt-table-wrapper">
           <table class="dt-mini-table">
             <thead>
               <tr>
-                <th>${t('dashboard.dtTable.subject')}</th>
-                <th>${t('dashboard.dtTable.timeslot')}</th>
-                <th>${t('dashboard.dtTable.test')}</th>
-                <th>${t('dashboard.dtTable.score')}</th>
-                <th>${t('dashboard.dtTable.time')}</th>
-                <th>${t('dashboard.dtTable.suggested')}</th>
-                <th>${t('dashboard.dtTable.actual')}</th>
-                <th>${t('dashboard.dtTable.note')}</th>
-                <th>${t('dashboard.dtTable.action')}</th>
+                <th>${escDt(t('dashboard.dtTable.subject'))}</th>
+                <th>${escDt(t('dashboard.dtTable.timeslot'))}</th>
+                <th>${escDt(t('dashboard.dtTable.test'))}</th>
+                <th>${escDt(t('dashboard.dtTable.score'))}</th>
+                <th>${escDt(t('dashboard.dtTable.time'))}</th>
+                <th>${escDt(t('dashboard.dtTable.suggested'))}</th>
+                <th>${escDt(t('dashboard.dtTable.actual'))}</th>
+                <th>${escDt(t('dashboard.dtTable.note'))}</th>
+                <th>${escDt(t('dashboard.dtTable.action'))}</th>
               </tr>
             </thead>
             <tbody>
@@ -1969,32 +1979,32 @@ function openDTModal(dateStr) {
 
       studentEntries.forEach(entry => {
         const dt = entry.dtData;
-        const safeSubject = (dt.subject || '').replace(/'/g, "\\'");
-        const safeTime = dt.DTtimeslot || '';
+        const safeSubject = escDt(dt.subject || '');
+        const safeTime = escDt(dt.DTtimeslot || '');
 
         dtTableHtml += `
           <tr>
-            <td>${dt.subject || '-'}</td>
-            <td>${dt.DTtimeslot ? dt.DTtimeslot : t('dashboard.noTime')}</td>
-            <td>${dt.test || '-'}</td>
-            <td>${dt.score || '-'}</td>
-            <td>${dt.time || '-'}</td>
-            <td>${dt.suggestedStart || '-'}</td>
-            <td>${dt.actualStart || '-'}</td>
-            <td>${dt.dtNote || '-'}</td>
+            <td>${escDt(dt.subject || '-')}</td>
+            <td>${escDt(dt.DTtimeslot ? dt.DTtimeslot : t('dashboard.noTime'))}</td>
+            <td>${escDt(dt.test || '-')}</td>
+            <td>${escDt(dt.score || '-')}</td>
+            <td>${escDt(dt.time || '-')}</td>
+            <td>${escDt(dt.suggestedStart || '-')}</td>
+            <td>${escDt(dt.actualStart || '-')}</td>
+            <td>${escDt(dt.dtNote || '-')}</td>
             <td style="white-space: nowrap;">
               <button class="dt-action-btn cancel"
-                data-student="${studentId}"
-                data-date="${dateStr}"
+                data-student="${escDt(studentId)}"
+                data-date="${escDt(dateStr)}"
                 data-subject="${safeSubject}"
-                title="${t('dashboard.cancelDT.tooltip')}">❌</button>
+                title="${escDt(t('dashboard.cancelDT.tooltip'))}">❌</button>
 
               <button class="dt-action-btn reschedule"
-                data-student="${studentId}"
-                data-date="${dateStr}"
+                data-student="${escDt(studentId)}"
+                data-date="${escDt(dateStr)}"
                 data-subject="${safeSubject}"
                 data-time="${safeTime}"
-                title="${t('dashboard.rescheduleDT.tooltip')}">📅</button>
+                title="${escDt(t('dashboard.rescheduleDT.tooltip'))}">📅</button>
             </td>
           </tr>
         `;
@@ -2004,30 +2014,35 @@ function openDTModal(dateStr) {
 
       const firstDt = studentEntries[0].dtData;
       const noteId = `dt-note-${studentId}`;
+      const safeNoteId = escDt(noteId);
+      const safeSid = escDt(studentId);
       
       card.innerHTML = `
         <h4>
           <span>${fullNameHtml}</span>
-          <span class="grade-school-badge">${t('dashboard.gradeSchool', { grade: s.grade || 'N/A', school: s.school || 'N/A' })}</span>
+          <span class="grade-school-badge">${escDt(t('dashboard.gradeSchool', { grade: s.grade || 'N/A', school: s.school || 'N/A' }))}</span>
         </h4>
         <div class="po-detail-grid">
-          <div class="po-detail-item"><strong>${t('dashboard.birthday')}</strong><div>${s.birthday || s.dob || 'N/A'}</div></div>
-          <div class="po-detail-item"><strong>${t('dashboard.contact')}</strong><div>${phone}</div></div>
-          <div class="po-detail-item"><strong>${t('dashboard.subjects')}</strong><div>${subjectsHtml}</div></div>
+          <div class="po-detail-item"><strong>${escDt(t('dashboard.birthday'))}</strong><div>${escDt(s.birthday || s.dob || 'N/A')}</div></div>
+          <div class="po-detail-item"><strong>${escDt(t('dashboard.contact'))}</strong><div>${escDt(phone)}</div></div>
+          <div class="po-detail-item"><strong>${escDt(t('dashboard.subjects'))}</strong><div>${subjectsHtml}</div></div>
         </div>
         <div class="po-detail-item">
-          <strong>${t('dashboard.dtDetails')}</strong>
+          <strong>${escDt(t('dashboard.dtDetails'))}</strong>
           ${dtTableHtml}
         </div>
         <div class="po-note-wrapper">
-          <label for="${noteId}">${t('dashboard.dtNotes')}</label>
-          <textarea id="${noteId}" class="po-note-area" placeholder="${t('dashboard.dtNotePlaceholder')}">${firstDt.dtNote || ''}</textarea>
+          <label for="${safeNoteId}">${escDt(t('dashboard.dtNotes'))}</label>
+          <textarea id="${safeNoteId}" class="po-note-area" placeholder="${escDt(t('dashboard.dtNotePlaceholder'))}">${escDt(firstDt.dtNote || '')}</textarea>
           <div style="display:flex; align-items:center; margin-top: 0.5rem;">
-            <button class="save-note-btn" onclick="saveDtNote('${studentId}', '${dateStr}', '${noteId}', this)">${t('common.saveNote')}</button>
-            <span class="save-status" id="dt-status-${studentId}">${t('common.saved')}</span>
+            <button type="button" class="save-note-btn js-save-dt-note">${escDt(t('common.saveNote'))}</button>
+            <span class="save-status" id="dt-status-${safeSid}">${escDt(t('common.saved'))}</span>
           </div>
         </div>
       `;
+      card.querySelector('.js-save-dt-note')?.addEventListener('click', function() {
+        window.saveDtNote(studentId, dateStr, noteId, this);
+      });
       list.appendChild(card);
 
       card.querySelectorAll('.dt-action-btn.cancel').forEach(btn => {
@@ -5909,8 +5924,11 @@ function updateCalendarStats() {
     if (todayChip.classList.contains('is-skeleton')) {
       todayChip.classList.remove('is-skeleton');
       todayChip.innerHTML = '';
-      const icon = document.createElement('span');
-      icon.textContent = '🗓️';
+      const icon = document.createElement('img');
+      icon.src = 'icons/ui-calendar-white.svg';
+      icon.alt = '';
+      icon.className = 'ui-icon ui-icon-sm';
+      icon.setAttribute('aria-hidden', 'true');
       const lbl = document.createElement('span');
       lbl.className = 'cal-today-label';
       const counts = document.createElement('span');

@@ -22,18 +22,19 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" crossorigin="anonymous">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
   <header>
-    <h1 data-i18n="centers.headerTitle">Centers Management</h1>
+    <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/center.svg" alt=""></span><span data-i18n="centers.headerTitle">Centers Management</span></h1>
       <nav>
         <span id="userEmail" data-i18n="common.loading">Loading...</span>
 
         <!-- 🔔 NEW: Flex container for bell + language switch -->
         <div class="notif-and-lang">
           <button id="leaveNotifBtn" class="notif-btn" title="Notifications" data-i18n-title="notifications.title">
-            🔔
+            <img src="icons/ui-bell.svg" alt="" class="ui-icon" aria-hidden="true">
             <span id="leaveNotifBadge" class="notif-badge" style="display:none;">0</span>
           </button>
 
@@ -90,7 +91,7 @@
     <!-- 📢 BULLETIN BOARD — visible to ALL employees (latest 3 announcements) -->
     <section class="bulletin-preview" aria-labelledby="bulletinPreviewTitle">
       <div class="bulletin-preview-header">
-        <h2 id="bulletinPreviewTitle" data-i18n="bulletin.title">Bulletin Board ‼️📣</h2>
+        <h2 id="bulletinPreviewTitle"><img src="icons/ui-bulletin.svg" alt="" class="ui-icon ui-icon-heading" aria-hidden="true"><span data-i18n="bulletin.title">Bulletin Board</span></h2>
         <a class="bulletin-view-all" href="announcements.html" data-i18n="bulletin.viewAll">View all →</a>
       </div>
       <div id="bulletinPreviewGrid" class="bulletin-preview-grid">
@@ -122,7 +123,7 @@
         </div>
         <div class="tools-controls">
           <div class="tool-search-wrap">
-            <span class="tool-search-ico" aria-hidden="true">🔍</span>
+            <span class="tool-search-ico" aria-hidden="true"><img src="icons/ui-search.svg" alt="" class="ui-icon"></span>
             <input
               type="search"
               id="toolSearchInput"
@@ -141,7 +142,7 @@
       <div class="tool-category-bar" id="toolCategoryBar" role="tablist" aria-label="Tool categories">
         <button type="button" class="tool-cat-pill active" data-cat="all" data-i18n="hub.catAll">All</button>
         <button type="button" class="tool-cat-pill" data-cat="pinned" id="catPinnedPill">
-          ⭐ <span data-i18n="hub.catPinned">Pinned</span> <span id="pinnedCountBadge" class="cat-mini-count">0</span>
+          <img src="icons/ui-star.svg" alt="" class="ui-icon" aria-hidden="true"> <span data-i18n="hub.catPinned">Pinned</span> <span id="pinnedCountBadge" class="cat-mini-count">0</span>
         </button>
         <button type="button" class="tool-cat-pill" data-cat="people" data-i18n="hub.catPeople">Staff &amp; HR</button>
         <button type="button" class="tool-cat-pill" data-cat="operations" data-i18n="hub.catOperations">Operations</button>
@@ -151,7 +152,7 @@
       <div class="center-grid" id="toolsGrid">
         <!-- Added 'admin-only-card' class -->
           <a href="employees.html" class="center-card admin-only-card" data-tool-id="employees" data-tool-cat="people">
-            <div class="card-icon">👤</div>
+            <div class="card-icon"><img src="icons/employee-management.svg" alt="" class="card-icon-img" decoding="async"></div>
             <h3 data-i18n="admin.employeeManagement">Employee Management</h3>
             <p data-i18n="admin.employeeManagementDesc">
               Add/edit staff, QR codes & timeclock records
@@ -159,7 +160,7 @@
           </a>
           <a href="teacher-profiles.html" class="center-card" id="card-teacherProfiles" data-tool-id="teacher-profiles" data-tool-cat="people">
             <span id="teacherProfilePendingBadge" class="card-pending-badge manager-only" style="display:none;">0</span>
-            <div class="card-icon">🪪</div>
+            <div class="card-icon"><img src="icons/teacher-profiles.svg" alt="" class="card-icon-img" decoding="async"></div>
             <h3>
               <span class="manager-only" data-i18n="admin.teacherProfiles">Teacher Profiles</span>
               <span class="non-manager-only" data-i18n="admin.myProfile">My Profile</span>
@@ -170,33 +171,33 @@
             </p>
           </a>
           <a href="todo.html" class="center-card admin-only-card" data-tool-id="todo" data-tool-cat="operations">
-            <div class="card-icon">📋✅</div>
+            <div class="card-icon"><img src="icons/todo.svg" alt="" class="card-icon-img" decoding="async"></div>
             <h3 data-i18n="admin.todo">To Do List</h3>
             <p data-i18n="admin.todoDesc">Team &amp; personal Kanban boards with labels, checklists, due dates, comments, attachments &amp; live reports</p>
           </a>
           <a href="calendar.html" class="center-card admin-only-card" id="card-manageCenterCalendar" data-tool-id="calendar" data-tool-cat="operations">
-            <div class="card-icon">⚙️️🗓</div>
+            <div class="card-icon"><img src="icons/manage-calendar.svg" alt="" class="card-icon-img" decoding="async"></div>
             <h3 data-i18n="admin.manageCenterCalendar">Manage Center Calendar</h3>
             <p data-i18n="admin.manageCenterCalendarDesc">
               Holidays, annual calendar & class schedules
             </p>
           </a>
         <a href="center-management.html" class="center-card admin-only-card" data-tool-id="center-management" data-tool-cat="operations">
-          <div class="card-icon">💼 🏢</div>
+          <div class="card-icon"><img src="icons/center-management.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.centerManagement">Center Management</h3>
           <p data-i18n="admin.centerManagementDesc">
             Add/edit centers, GPS coordinates, and register NFC tags
           </p>
         </a>
         <a href="employee-activity-log.html" class="center-card admin-only-card" id="card-employeeActivityLog" data-tool-id="activity-log" data-tool-cat="operations">
-          <div class="card-icon">🔎︎📜</div>
+          <div class="card-icon"><img src="icons/activity-log.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.employeeActivityLog">Employee Activity Log</h3>
           <p data-i18n="admin.employeeActivityLogDesc">
             View employee name, date/time, center, page, and action
           </p>
         </a>
         <a href="qr-generator.html" class="center-card admin-only-card" id="card-qrGenerator" data-tool-id="qr-generator" data-tool-cat="events">
-          <div class="card-icon">📱</div>
+          <div class="card-icon"><img src="icons/qr-generator.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.qrGenerator">QR Code Generator</h3>
           <p data-i18n="admin.qrGeneratorDesc">
             Create dynamic QR codes, edit links anytime &amp; track live scan analytics
@@ -205,7 +206,7 @@
         <!-- END 'admin-only-card' class -->
 
         <a href="timecard.html" class="center-card" data-tool-id="timecard" data-tool-cat="people">
-          <div class="card-icon">⏱️</div>
+          <div class="card-icon"><img src="icons/timecard.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.employeeTimecard">Employee Timecard</h3>
           <p data-i18n="admin.employeeTimecardDesc">
             QR scanning, geolocation verification & CSV export
@@ -213,51 +214,51 @@
         </a>
 
         <a href="employee-schedule.html" class="center-card" data-tool-id="schedule" data-tool-cat="people">
-          <div class="card-icon">📆👥</div>
+          <div class="card-icon"><img src="icons/employee-schedule.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.employeeSchedule">Employee Schedule</h3>
           <p data-i18n="admin.employeeScheduleDesc">See weekly shifts</p>
         </a>
 
         <!-- 🏖️ LEAVE MODULE CARD -->
         <a href="leave.html" class="center-card" data-tool-id="leave" data-tool-cat="people">
-          <div class="card-icon">🏝️🌞</div>
+          <div class="card-icon"><img src="icons/leave.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.employeeLeave">Leave</h3>
             <p data-i18n="admin.employeeLeaveDesc">Apply for leave &amp; view the monthly leave calendar for all centers</p>
         </a>
 
         <a class="center-card" href="announcements.html" data-tool-id="announcements" data-tool-cat="operations">
-          <div class="card-icon">‼️📣</div>
+          <div class="card-icon"><img src="icons/announcements.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="bulletin.cardTitle">Announcements</h3>
           <p data-i18n="bulletin.cardDescription">View announcements and join the discussion</p>
         </a>
 
         <!-- 💵 Pay Slip Generator (same wrapper class as Employee Management so it hides for non-managers) -->
         <a href="payslip.html" class="center-card admin-only-card" data-tool-id="payslip" data-tool-cat="people">
-          <div class="card-icon">💵</div>
+          <div class="card-icon"><img src="icons/payslip.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.payslipGenerator">Pay Slip Generator</h3>
           <p data-i18n="admin.payslipGeneratorDesc">Generate & export A4 payslips (Word) for non-resident workers</p>
         </a>
 
         <a class="center-card" href="ashr.html" data-tool-id="ashr" data-tool-cat="events">
-          <div class="card-icon">🏅</div>
+          <div class="card-icon"><img src="icons/ashr.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.ashr">ASHR</h3>
           <p data-i18n="admin.ashrDesc">Advanced Student Honour Roll ceremony management</p>
         </a>
 
         <a href="ashr-present.html" class="center-card" data-tool-id="ashr-present" data-tool-cat="events">
-          <div class="card-icon">🎬🏅</div>
+          <div class="card-icon"><img src="icons/ashr-presenter.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.ashrPres">ASHR Stage Presenter</h3>
           <p data-i18n="admin.ashrPresDesc">Live ceremony screen — scan a honoree's barcode to show their name, center & awards on the big screen in real time</p>
         </a>
 
         <a href="eventSchedule.html" class="center-card admin-only-card" data-tool-id="event-schedule" data-tool-cat="events">
-          <div class="card-icon">📊</div>
+          <div class="card-icon"><img src="icons/event-schedule.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.eventSchedule">Event Schedule</h3>
           <p data-i18n="admin.eventScheduleDesc">Visual drag & drop event schedule with timeline bars</p>
         </a>
 
         <a href="booth-games.html" class="center-card" data-tool-id="booth-games" data-tool-cat="events">
-          <div class="card-icon">🎪</div>
+          <div class="card-icon"><img src="icons/booth-games.svg" alt="" class="card-icon-img" decoding="async"></div>
           <h3 data-i18n="admin.boothGames">Booth Games Registration</h3>
           <p data-i18n="admin.boothGamesDesc">Public sign-up forms with banner, grade rules, time slots, short links, QR posters &amp; live reports</p>
         </a>
@@ -274,7 +275,7 @@
         <h3 data-i18n="centers.selectYourCenter">Select Your Center</h3>
           <div id="centersLoader" class="centers-loader">
             <div class="spinner"></div>
-            <p data-i18n="centers.loading">⏳ Loading centers...</p>
+            <p data-i18n="centers.loading">Loading centers...</p>
           </div>
           <div id="centerGrid" class="center-grid"></div>
       </section>

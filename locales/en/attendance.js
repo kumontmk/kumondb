@@ -2,7 +2,7 @@ export default {
   attendance: {
     documentTitle: "Attendance - Kumon DB",
     backToDashboard: "← Dashboard",
-    pageTitle: "📅 Student Attendance",
+    pageTitle: "Student Attendance",
     accessRestricted: "🔐 Access Restricted",
     accessDeniedBody: "You do not have permission to view Attendance.",
     backToDashboardBtn: "← Back to Dashboard",

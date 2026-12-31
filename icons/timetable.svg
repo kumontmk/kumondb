@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Calendar grid -->
+  <rect x="7.5" y="10.5" width="33" height="30" rx="5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M7.5 15.5C7.5 12.7 9.7 10.5 12.5 10.5H35.5C38.3 10.5 40.5 12.7 40.5 15.5V19H7.5V15.5Z" fill="#CFEAFB"/>
+  <path d="M7.5 19H40.5" stroke="#1E2A78" stroke-width="2"/>
+  <path d="M16 7V13M32 7V13" stroke="#1E2A78" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Class slot blocks -->
+  <rect x="11.5" y="23" width="7" height="5" rx="1.4" fill="#41A5E1"/>
+  <rect x="20.5" y="23" width="7" height="5" rx="1.4" fill="#CFEAFB" stroke="#1E2A78" stroke-width="1.4"/>
+  <rect x="29.5" y="23" width="7" height="5" rx="1.4" fill="#41A5E1"/>
+  <rect x="11.5" y="31" width="7" height="5" rx="1.4" fill="#CFEAFB" stroke="#1E2A78" stroke-width="1.4"/>
+  <rect x="20.5" y="31" width="16" height="5" rx="1.4" fill="#1E2A78"/>
+</svg>

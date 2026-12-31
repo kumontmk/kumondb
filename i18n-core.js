@@ -22,7 +22,9 @@ const common = {
     close: "Close",
     forcePw: {
       title: "🔒 Security Requirement",
-      body: "For your security, you must change your default password before accessing the system.",
+      body: "For your security, you must change your temporary password before accessing the system.",
+      currentLabel: "Current / Temporary Password",
+      currentPlaceholder: "Enter current password",
       newLabel: "New Password",
       newPlaceholder: "Min 6 characters",
       confirmLabel: "Confirm New Password",
@@ -31,6 +33,8 @@ const common = {
       updating: "Updating...",
       errShort: "Password must be at least 6 characters.",
       errMismatch: "Passwords do not match.",
+      errCurrentRequired: "Please enter your current / temporary password to confirm this change.",
+      errWrongCurrent: "Current password is incorrect.",
       errFailed: "Failed to update password. Please contact admin."
     }
   },
@@ -48,7 +52,9 @@ const common = {
     close: "關閉",
     forcePw: {
       title: "🔒 安全要求",
-      body: "為了保障帳號安全，進入系統前您必須先更改預設密碼。",
+      body: "為了保障帳號安全，進入系統前您必須先更改臨時密碼。",
+      currentLabel: "目前／臨時密碼",
+      currentPlaceholder: "請輸入目前密碼",
       newLabel: "新密碼",
       newPlaceholder: "至少 6 個字元",
       confirmLabel: "確認新密碼",
@@ -57,6 +63,8 @@ const common = {
       updating: "更新中...",
       errShort: "密碼至少需為 6 個字元。",
       errMismatch: "兩次輸入的密碼不一致。",
+      errCurrentRequired: "請輸入您目前的臨時密碼以確認變更。",
+      errWrongCurrent: "目前密碼不正確。",
       errFailed: "更新密碼失敗，請聯絡管理員。"
     }
   }

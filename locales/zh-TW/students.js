@@ -5,7 +5,7 @@ export default {
     accessDeniedMsg: "您沒有權限檢視學生管理。",
     backToDashboard: "← 返回主控台",
     backToDashboardLink: "← 主控台",
-    studentManagement: "👥 學生管理",
+    studentManagement: "學生管理",
     addStudent: "+ 新增學生",
     importExcel: "📥 匯入 Excel",
     exportExcel: "📤 匯出 Excel",

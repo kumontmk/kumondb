@@ -3,7 +3,7 @@ export default {
   notes: {
     docTitle: "My Notes - Kumon DB",
     backToDashboard: "← Dashboard",
-    pageTitle: "📝 My Notes",
+    pageTitle: "My Notes",
     userNotesHeader: "{{name}} Notes",
     sectionTitle: "Personal Notes & Memos",
     addNoteBtn: "+ Add New Note",

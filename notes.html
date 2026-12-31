@@ -13,11 +13,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="notes.docTitle">My Notes - Kumon DB</title>
     <link rel="stylesheet" href="notes.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body class="notes-page">
     <header class="app-header">
         <a href="dashboard.html" class="back-link" data-i18n="notes.backToDashboard">← Dashboard</a>
-        <h1 data-i18n="notes.pageTitle">📝 My Notes</h1>
+        <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/my-notes.svg" alt=""></span><span data-i18n="notes.pageTitle">My Notes</span></h1>
         <div id="userInfo"></div>
     </header>
 

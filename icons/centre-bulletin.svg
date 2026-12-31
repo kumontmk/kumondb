@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Newsletter / Bulletin sheet -->
+  <rect x="8" y="8.5" width="32" height="31" rx="4.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Masthead banner -->
+  <rect x="12" y="12.5" width="24" height="5.5" rx="2" fill="#41A5E1" stroke="#1E2A78" stroke-width="1.6"/>
+  <!-- Featured photo block -->
+  <rect x="12" y="21.5" width="11" height="13.5" rx="2" fill="#CFEAFB" stroke="#1E2A78" stroke-width="1.8"/>
+  <!-- Article text columns -->
+  <path d="M26.5 23H35.5M26.5 28H35.5M26.5 33H33" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+</svg>

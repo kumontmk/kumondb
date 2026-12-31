@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Back staff member -->
+  <circle cx="32.5" cy="15.5" r="5" fill="#CCFBF1" stroke="#1E2A78" stroke-width="2.1"/>
+  <path d="M26.5 34.5C27.2 29.5 30.2 26.5 34.5 26.5C38.5 26.5 41.2 29.2 42 33.5" fill="#CCFBF1" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <!-- Primary staff member -->
+  <circle cx="19" cy="15" r="6.2" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M7.5 37.5C8.2 30.2 12.8 26 19 26C25.2 26 29.8 30.2 30.5 37.5H7.5Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Collar / tie detail -->
+  <path d="M16.5 26.3L19 30.5L21.5 26.3" stroke="#41A5E1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Management badge gear -->
+  <circle cx="35.5" cy="34.5" r="6.8" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.1"/>
+  <circle cx="35.5" cy="34.5" r="2.6" fill="#14B8A6" stroke="#1E2A78" stroke-width="1.8"/>
+  <path d="M35.5 26.4V28.2M35.5 40.8V42.6M27.4 34.5H29.2M41.8 34.5H43.6" stroke="#1E2A78" stroke-width="2" stroke-linecap="round"/>
+</svg>

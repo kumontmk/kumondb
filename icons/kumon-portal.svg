@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Graduation Cap -->
+  <path d="M24 9.5L40 17L24 24.5L8 17L24 9.5Z" fill="#41A5E1" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M14 20V28.5C14 31 18.5 33 24 33C29.5 33 34 31 34 28.5V20" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <!-- Tassel -->
+  <path d="M38 18V27" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="38" cy="28.5" r="2" fill="#F59E0B" stroke="#1E2A78" stroke-width="1.5"/>
+  <!-- Audio / Portal Wave Bars below -->
+  <path d="M17.5 38V40M21.8 36.5V41.5M26.2 36.5V41.5M30.5 38V40" stroke="#41A5E1" stroke-width="2.3" stroke-linecap="round"/>
+</svg>

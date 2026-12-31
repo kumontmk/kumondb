@@ -1,6 +1,6 @@
 export default {
   page: {
-    title: '🏅 Kumon ASHR',
+    title: 'Kumon ASHR',
     docTitle: 'ASHR - Kumon DB',
     back: '← Centers',
     loading: 'Loading ASHR...',
@@ -9,11 +9,11 @@ export default {
     newEventPrompt: 'Enter event year/ID (e.g. 2027):'
   },
   tabs: {
-    control: '⚙️ Control Panel',
-    honorees: '🏆 Honorees',
-    links: '🔗 Links',
-    rsvps: '📊 RSVPs & Reports',
-    checkin: '✅ Check-in'
+    control: 'Control Panel',
+    honorees: 'Honorees',
+    links: 'Links',
+    rsvps: 'RSVPs & Reports',
+    checkin: 'Check-in'
   },
   cp: {
     title: 'Event Settings',
@@ -323,8 +323,8 @@ export default {
   pres: {
     docTitle: 'ASHR Stage Presenter — Kumon DB',
     pageLoading: 'Loading Stage Presenter…',
-    pageTitle: '🎬 ASHR Stage Presenter',
-    openDisplay: '🖥 Open Audience Display',
+    pageTitle: 'ASHR Stage Presenter',
+    openDisplay: 'Open Audience Display',
     connTitle: 'Realtime connection',
     liveControl: '🎛 Live Control',
     onScreenLabel: 'ON SCREEN',

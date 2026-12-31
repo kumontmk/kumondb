@@ -43,10 +43,11 @@
 
     // Icon
     const icon = tile.querySelector('[class*="icon"]');
-    if (icon) icon.textContent = '🎪';
+    const iconHtml = '<img src="icons/booth-games.svg" alt="" class="card-icon-img" decoding="async">';
+    if (icon) icon.innerHTML = iconHtml;
     else {
       const first = tile.firstElementChild;
-      if (first && (first.textContent || '').trim().length <= 6) first.textContent = '🎪';
+      if (first && (first.textContent || '').trim().length <= 6) first.innerHTML = iconHtml;
     }
 
     // Title

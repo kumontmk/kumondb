@@ -11,10 +11,10 @@ export default {
 
     header: {
       backDashboard: '← 主控台',
-      title: '📊 中心統計',
+      title: '中心統計',
       centerFallback: '中心',
       sampleCenterName: '範例中心（展示資料）',
-      demoBtn: '🧪 範例資料',
+      demoBtn: '範例資料',
       demoBtnTitle: '使用系統產生的範例資料預覽此頁面',
       refreshTitle: '重新載入資料',
       printTitle: '列印報表',

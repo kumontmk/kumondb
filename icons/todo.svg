@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Clipboard base -->
+  <rect x="9.5" y="9.5" width="26" height="33" rx="5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <rect x="13" y="13.5" width="19" height="25" rx="2.5" fill="#EBF7FF"/>
+  <!-- Top clip -->
+  <rect x="16.5" y="6" width="12" height="6.5" rx="2.5" fill="#41A5E1" stroke="#1E2A78" stroke-width="2.1"/>
+  <!-- Checklist rows -->
+  <path d="M15.5 20.5L17.2 22.2L20.5 18.8" stroke="#41A5E1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M23.5 20.5H30" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M15.5 27.5L17.2 29.2L20.5 25.8" stroke="#41A5E1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M23.5 27.5H29" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="17.5" cy="34" r="1.6" fill="#41A5E1"/>
+  <path d="M23.5 34H27.5" stroke="#1E2A78" stroke-width="2.1" stroke-linecap="round"/>
+  <!-- Floating check badge -->
+  <circle cx="35.5" cy="34.5" r="7.5" fill="#D1FAE5" stroke="#1E2A78" stroke-width="2.1"/>
+  <path d="M32 34.6L34.4 37L39.2 32.1" stroke="#10B981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

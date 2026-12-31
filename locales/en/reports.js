@@ -5,7 +5,7 @@ export default {
     accessDeniedMsg: "You do not have permission to view Monthly Reports.",
     backToDashboard: "← Back to Dashboard",
     backToDashboardLink: "← Dashboard",
-    pageTitle: "📊 Monthly Reports",
+    pageTitle: "Monthly Reports",
     allSubjects: "📚 All Subjects",
     math: "🔢 Math",
     chinese: "🀄 Chinese",

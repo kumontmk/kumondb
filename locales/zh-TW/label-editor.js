@@ -3,7 +3,7 @@ export default {
   labelEditor: {
     docTitle: "標籤編輯器 - Kumon DB",
     backToDashboard: "← 儀表板",
-    pageTitle: "🏷️ 標籤編輯器",
+    pageTitle: "標籤編輯器",
     accessRestricted: "🔐 存取受限",
     accessDeniedMsg: "您沒有權限使用標籤編輯器。",
     backToDashboardBtn: "返回儀表板",

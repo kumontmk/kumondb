@@ -75,15 +75,36 @@ async function loadCenterDetails() {
     }
 }
 
+function escapeBulletinHtml(text) {
+    return String(text ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+function sanitizeBulletinHtml(html) {
+    const raw = String(html || '');
+    if (!window.DOMPurify) return escapeBulletinHtml(raw);
+    return window.DOMPurify.sanitize(raw, {
+        ALLOWED_TAGS: [
+            'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike',
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+            'ul', 'ol', 'li', 'div', 'span', 'font', 'small', 'sub', 'sup', 'center', 'hr'
+        ],
+        ALLOWED_ATTR: ['style', 'class', 'color', 'size', 'face', 'align'],
+        FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'svg', 'link', 'meta'],
+        ALLOW_DATA_ATTR: false
+    });
+}
+
 async function loadSavedContent() {
     const snap = await get(ref(db, `centers/${centerId}/bulletinText`));
     if (snap.exists()) {
         const data = snap.val();
-        if (data.leftBox) document.getElementById('leftBox').innerHTML = data.leftBox;
-        if (data.rightBox) document.getElementById('rightBox').innerHTML = data.rightBox;
-        if (data.calendarTitle) document.getElementById('calendarTitle').innerHTML = data.calendarTitle;
-        if (data.bulletinTitle) document.getElementById('bulletinTitle').innerHTML = data.bulletinTitle;
-        if (data.bulletinSubtitle) document.getElementById('bulletinSubtitle').innerHTML = data.bulletinSubtitle;
+        if (data.leftBox) document.getElementById('leftBox').innerHTML = sanitizeBulletinHtml(data.leftBox);
+        if (data.rightBox) document.getElementById('rightBox').innerHTML = sanitizeBulletinHtml(data.rightBox);
+        if (data.calendarTitle) document.getElementById('calendarTitle').innerHTML = sanitizeBulletinHtml(data.calendarTitle);
+        if (data.bulletinTitle) document.getElementById('bulletinTitle').innerHTML = sanitizeBulletinHtml(data.bulletinTitle);
+        if (data.bulletinSubtitle) document.getElementById('bulletinSubtitle').innerHTML = sanitizeBulletinHtml(data.bulletinSubtitle);
     }
 }
 
@@ -320,11 +341,11 @@ async function saveTextContent() {
     btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${t('common.saving')}`;
     try {
         await set(ref(db, `centers/${centerId}/bulletinText`), {
-            leftBox: document.getElementById('leftBox').innerHTML,
-            rightBox: document.getElementById('rightBox').innerHTML,
-            calendarTitle: document.getElementById('calendarTitle').innerHTML,
-            bulletinTitle: document.getElementById('bulletinTitle').innerHTML,
-            bulletinSubtitle: document.getElementById('bulletinSubtitle').innerHTML,
+            leftBox: sanitizeBulletinHtml(document.getElementById('leftBox').innerHTML),
+            rightBox: sanitizeBulletinHtml(document.getElementById('rightBox').innerHTML),
+            calendarTitle: sanitizeBulletinHtml(document.getElementById('calendarTitle').innerHTML),
+            bulletinTitle: sanitizeBulletinHtml(document.getElementById('bulletinTitle').innerHTML),
+            bulletinSubtitle: sanitizeBulletinHtml(document.getElementById('bulletinSubtitle').innerHTML),
             updatedAt: new Date().toISOString()
         });
         alert(t('bulletin.saveSuccess'));

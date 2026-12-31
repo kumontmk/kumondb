@@ -71,14 +71,18 @@ function showForcePasswordChangeModal(user) {
   modal.innerHTML = `
     <div class="modal-content" style="max-width: 400px; text-align: left;">
       <h3 style="text-align: center; color: #dc3545; margin-bottom: 1rem;">${tr('common.forcePw.title', '🔒 Security Requirement')}</h3>
-      <p style="margin-bottom: 1rem; color: #666;">${tr('common.forcePw.body', 'For your security, you must change your default password before accessing the system.')}</p>
+      <p style="margin-bottom: 1rem; color: #666;">${tr('common.forcePw.body', 'For your security, you must change your temporary password before accessing the system.')}</p>
+      <div style="margin-bottom: 1rem;">
+        <label style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem;">${tr('common.forcePw.currentLabel', 'Current / Temporary Password')}</label>
+        <input type="password" id="currentPwInput" autocomplete="current-password" placeholder="${tr('common.forcePw.currentPlaceholder', 'Enter current password')}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
+      </div>
       <div style="margin-bottom: 1rem;">
         <label style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem;">${tr('common.forcePw.newLabel', 'New Password')}</label>
-        <input type="password" id="newPwInput" placeholder="${tr('common.forcePw.newPlaceholder', 'Min 6 characters')}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
+        <input type="password" id="newPwInput" autocomplete="new-password" placeholder="${tr('common.forcePw.newPlaceholder', 'Min 6 characters')}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
       </div>
       <div style="margin-bottom: 1.5rem;">
         <label style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.3rem;">${tr('common.forcePw.confirmLabel', 'Confirm New Password')}</label>
-        <input type="password" id="confirmPwInput" placeholder="${tr('common.forcePw.confirmPlaceholder', 'Re-enter password')}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
+        <input type="password" id="confirmPwInput" autocomplete="new-password" placeholder="${tr('common.forcePw.confirmPlaceholder', 'Re-enter password')}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 6px;">
       </div>
       <p id="forcePwError" style="color: #dc3545; font-size: 0.85rem; min-height: 1.2em; margin-bottom: 0.5rem;"></p>
       <button id="submitForcePwBtn" class="primary" style="width: 100%; padding: 0.75rem; font-weight: 600;">${tr('common.forcePw.updateBtn', 'Update Password')}</button>
@@ -87,6 +91,7 @@ function showForcePasswordChangeModal(user) {
   document.body.appendChild(modal);
 
   document.getElementById('submitForcePwBtn').addEventListener('click', async () => {
+    const currentPw = document.getElementById('currentPwInput').value;
     const newPw = document.getElementById('newPwInput').value;
     const confirmPw = document.getElementById('confirmPwInput').value;
     const errEl = document.getElementById('forcePwError');
@@ -98,22 +103,25 @@ function showForcePasswordChangeModal(user) {
     try {
       document.getElementById('submitForcePwBtn').disabled = true;
       document.getElementById('submitForcePwBtn').textContent = tr('common.forcePw.updating', 'Updating...');
-      
-      // Reauthenticate if needed
-      const credential = EmailAuthProvider.credential(user.email, 'Kumon123');
-      try {
+
+      if (currentPw) {
+        const credential = EmailAuthProvider.credential(user.email, currentPw);
         await reauthenticateWithCredential(user, credential);
-      } catch (e) {
-        // Ignore if reauth fails
       }
 
       await updatePassword(user, newPw);
       await update(ref(db, `users/${user.uid}`), { mustChangePassword: false });
-      
+
       modal.remove();
-      window.location.reload(); 
+      window.location.reload();
     } catch (error) {
-      errEl.textContent = tr('common.forcePw.errFailed', 'Failed to update password. Please contact admin.');
+      if (error?.code === 'auth/requires-recent-login') {
+        errEl.textContent = tr('common.forcePw.errCurrentRequired', 'Please enter your current / temporary password to confirm this change.');
+      } else if (error?.code === 'auth/wrong-password' || error?.code === 'auth/invalid-credential') {
+        errEl.textContent = tr('common.forcePw.errWrongCurrent', 'Current password is incorrect.');
+      } else {
+        errEl.textContent = tr('common.forcePw.errFailed', 'Failed to update password. Please contact admin.');
+      }
       document.getElementById('submitForcePwBtn').disabled = false;
       document.getElementById('submitForcePwBtn').textContent = tr('common.forcePw.updateBtn', 'Update Password');
     }

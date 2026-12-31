@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="todo.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -24,10 +25,10 @@
   <nav>
     <a class="back-link" href="centers.html" data-i18n="todo.back">← Centers</a>
   </nav>
-  <h1 id="pageTitle">📋 <span data-i18n="todo.title">To Do List</span></h1>
+  <h1 id="pageTitle" class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/todo.svg" alt=""></span><span data-i18n="todo.title">To Do List</span></h1>
   <div class="header-right notif-and-lang">
     <span id="userEmail" title=""></span>
-    <button id="notifBtn" class="notif-btn" type="button" aria-label="Notifications">🔔<span id="notifBadge" class="notif-badge" style="display:none">0</span></button>
+    <button id="notifBtn" class="notif-btn" type="button" aria-label="Notifications"><img src="icons/ui-bell.svg" alt="" class="nav-icon" aria-hidden="true"><span id="notifBadge" class="notif-badge" style="display:none">0</span></button>
     <div id="notifDropdown" class="notif-dropdown hidden" role="menu">
       <div class="notif-header">
         <h4 data-i18n="todo.notifTitle">Notifications</h4>
@@ -46,18 +47,18 @@
   <div id="controlDeck" class="control-deck">
     <div class="deck-row deck-row-1">
       <div class="board-switch" role="tablist">
-        <button id="teamTab" class="board-tab active" type="button" data-board="team">👥 <span data-i18n="todo.team">Team</span></button>
-        <button id="personalTab" class="board-tab" type="button" data-board="personal">🙋 <span data-i18n="todo.personal">Personal</span></button>
+        <button id="teamTab" class="board-tab nav-has-icon active" type="button" data-board="team"><img src="icons/ui-users.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="todo.team">Team</span></button>
+        <button id="personalTab" class="board-tab nav-has-icon" type="button" data-board="personal"><img src="icons/ui-personal.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="todo.personal">Personal</span></button>
       </div>
       <div class="board-meta">
         <h2 id="boardTitle" data-i18n="todo.teamBoard">Team Board</h2>
         <div id="memberStack" class="member-stack" title=""></div>
       </div>
       <div class="view-tabs" role="tablist">
-        <button class="view-tab active" type="button" data-view="board">🗂 <span data-i18n="todo.viewBoard">Board</span></button>
-        <button class="view-tab" type="button" data-view="table">📋 <span data-i18n="todo.viewTable">Table</span></button>
-        <button class="view-tab" type="button" data-view="calendar">📅 <span data-i18n="todo.viewCalendar">Calendar</span></button>
-        <button class="view-tab" type="button" data-view="reports">📊 <span data-i18n="todo.viewReports">Reports</span></button>
+        <button class="view-tab nav-has-icon active" type="button" data-view="board"><img src="icons/ui-folder.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="todo.viewBoard">Board</span></button>
+        <button class="view-tab nav-has-icon" type="button" data-view="table"><img src="icons/ui-clipboard.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="todo.viewTable">Table</span></button>
+        <button class="view-tab nav-has-icon" type="button" data-view="calendar"><img src="icons/ui-calendar.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="todo.viewCalendar">Calendar</span></button>
+        <button class="view-tab nav-has-icon" type="button" data-view="reports"><img src="icons/ui-reports.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="todo.viewReports">Reports</span></button>
       </div>
       <div class="deck-actions">
         <button id="saveViewBtn" class="btn ghost small" type="button">💾 <span data-i18n="todo.saveView">Save view</span></button>

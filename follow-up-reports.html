@@ -6,6 +6,7 @@
 <title data-i18n="documentTitle">Student Follow-Up Reports - Kumon DB</title>
 <link rel="stylesheet" href="follow-up-reports.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -24,7 +25,7 @@
   <nav>
     <button id="backToDashboardBtn" data-i18n="backToDashboard">← Dashboard</button>
   </nav>
-  <div class="page-title" data-i18n="pageTitle">📣 Student Follow-Ups</div>
+  <div class="page-title hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/follow-up-reports.svg" alt=""></span><span data-i18n="pageTitle">Student Follow-Ups</span></div>
   <div id="dataStatus" class="status-chip loading" data-i18n="loadingStudents">⏳ Loading students…</div>
 </header>
 
@@ -43,11 +44,11 @@
   <div id="statStrip" class="balance-strip"></div>
 
   <div class="tabs">
-    <button class="tab-btn active" data-tab="tracker" data-i18n="tabTracker">📋 Follow-Up Tracker</button>
-    <button class="tab-btn" data-tab="log" data-i18n="tabLog">➕ Log Follow-Up</button>
-    <button class="tab-btn" data-tab="report" data-i18n="tabReport">📈 Monthly Report</button>
-    <button class="tab-btn" data-tab="logs" data-i18n="tabLogs">🗂️ Follow-Ups Logged</button>
-    <button class="tab-btn" data-tab="studentHistory" data-i18n="pshTab">👤 Per Student History</button>
+    <button class="tab-btn nav-has-icon active" data-tab="tracker"><img src="icons/ui-clipboard.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabTracker">Follow-Up Tracker</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="log"><img src="icons/ui-plus.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabLog">Log Follow-Up</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="report"><img src="icons/ui-chart-up.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabReport">Monthly Report</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="logs"><img src="icons/ui-folder.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabLogs">Follow-Ups Logged</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="studentHistory"><img src="icons/ui-user.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="pshTab">Per Student History</span></button>
   </div>
 
   <!-- ============ TRACKER ============ -->

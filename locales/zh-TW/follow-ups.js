@@ -4,7 +4,7 @@ export default {
     loading: "正在載入家長說明會…",
     backToDashboard: "← 儀表板",
     backToDashboardFull: "← 返回儀表板",
-    pageTitle: "📋 家長說明會",
+    pageTitle: "家長說明會",
     missingJs: "📄 follow-ups.js 載入失敗。請確保 follow-ups.js 與 auth.js 位於此頁面的同一資料夾中，儲存後按 Ctrl+Shift+R 重新整理。",
     accessDeniedTitle: "存取受限",
     accessDeniedMsg: "您沒有權限檢視家長說明會報告。",

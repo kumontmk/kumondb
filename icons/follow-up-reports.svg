@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Parent chat bubble -->
+  <path d="M9 12.5C9 9.7 11.2 7.5 14 7.5H34C36.8 7.5 39 9.7 39 12.5V25.5C39 28.3 36.8 30.5 34 30.5H20L12.5 36.5V30.5H14C11.2 30.5 9 28.3 9 25.5V12.5Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Message lines inside -->
+  <path d="M15.5 16H32.5" stroke="#1E2A78" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M15.5 22H26.5" stroke="#41A5E1" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Followed-up status badge -->
+  <circle cx="35" cy="33.5" r="7.2" fill="#D1FAE5" stroke="#1E2A78" stroke-width="2.1"/>
+  <path d="M31.8 33.6L34 35.8L38.4 31.2" stroke="#10B981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

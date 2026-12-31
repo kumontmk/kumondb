@@ -271,6 +271,9 @@ header #userEmail {
   font-size: 1.15rem;
   color: var(--primary-dark);
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .bulletin-view-all {
@@ -385,6 +388,9 @@ header #userEmail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
 }
 
 .bulletin-card-cta {
@@ -1540,8 +1546,8 @@ body.is-manager-or-admin .non-manager-only { display: none !important; }
 }
 
 .center-card .card-icon {
-  width: 50px;
-  height: 50px;
+  width: 52px;
+  height: 52px;
   border-radius: 13px;
   background: #eff7fd;
   border: 1px solid #dbeafe;
@@ -1551,6 +1557,79 @@ body.is-manager-or-admin .non-manager-only { display: none !important; }
   font-size: 1.45rem;
   margin-bottom: 0.15rem;
   flex-shrink: 0;
+}
+
+.center-card .card-icon img.card-icon-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.center-card:hover .card-icon img.card-icon-img {
+  transform: scale(1.08);
+}
+
+/* Custom Kumon Duotone inline UI icons */
+.ui-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ui-icon-heading {
+  width: 22px;
+  height: 22px;
+}
+
+.ui-icon-sm {
+  width: 15px;
+  height: 15px;
+}
+
+.ui-icon-xs {
+  width: 13px;
+  height: 13px;
+}
+
+.notif-btn .ui-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.notif-icon .ui-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.tool-search-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tool-search-ico .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.tool-cat-pill .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.tool-pin-btn .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.hero-center-pill .ui-icon {
+  width: 15px;
+  height: 15px;
 }
 
 .center-card[data-tool-cat="people"] .card-icon {
@@ -1653,6 +1732,11 @@ body.is-manager-or-admin .non-manager-only { display: none !important; }
   font-size: 1.2rem;
   border-radius: 10px;
   margin-bottom: 0;
+}
+
+#toolsGrid.compact-tools .center-card .card-icon img.card-icon-img {
+  width: 26px;
+  height: 26px;
 }
 
 #toolsGrid.compact-tools .center-card h3 {

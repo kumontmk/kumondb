@@ -4,7 +4,7 @@ export default {
     loading: '載入攤位遊戲中…',
     header: {
       backToCenters: '← 返回中心',
-      title: '🎪 攤位遊戲報名管理'
+      title: '攤位遊戲報名管理'
     },
     eventBar: {
       eventLabel: '活動',
@@ -27,13 +27,13 @@ export default {
       demoBtn: '✨ 試用示範活動'
     },
     tabs: {
-      dashboard: '📊 儀表板',
-      regs: '📋 報名名單',
-      builder: '🛠️ 表單與遊戲',
-      results: '🏆 比賽成績',
-      share: '🔗 分享與 QR',
-      checkin: '🎟️ 現場報到',
-      followups: '📞 學生跟進'
+      dashboard: '儀表板',
+      regs: '報名名單',
+      builder: '表單與遊戲',
+      results: '比賽成績',
+      share: '分享與 QR',
+      checkin: '現場報到',
+      followups: '學生跟進'
     },
     dashboard: {
       stats: {

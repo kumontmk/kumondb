@@ -8,6 +8,12 @@ await i18nReady.catch(() => {});
 
 const REQUIRED_PERMISSION = 'studentManagement';
 
+function escapeHtml(val) {
+    return String(val ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 // ==========================================
 // 🔐 PERMISSION CHECK
 // ==========================================
@@ -347,7 +353,7 @@ async function initializePage(isAdmin = false) {
             renderPagination();
         } catch (error) {
             console.error('Error loading students:', error);
-            tbody.innerHTML = `<tr><td colspan="10" class="error">${t('students.errorPrefix', { message: error.message })}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" class="error">${escapeHtml(t('students.errorPrefix', { message: error.message }))}</td></tr>`;
         } finally {
             if (loader) setTimeout(() => loader.classList.add('hidden'), 300);
         }
@@ -390,19 +396,19 @@ async function initializePage(isAdmin = false) {
                 const isKC = row.worksheetType === 'Kumon Connect';
                 const kcBadge = isKC ? '<span class="kc-badge" title="Kumon Connect">KC</span>' : '';
                 const status = row.subjectStatus || 'Current';
-                const statusClass = 'status-' + String(status).toLowerCase();
+                const statusClass = 'status-' + String(status).toLowerCase().replace(/[^a-z0-9_-]/g, '');
                 const tr = document.createElement('tr');
                 tr.className = 'student-row';
                 tr.innerHTML = `
-                    <td data-label="${t('students.thName')}" class="cell-name">${row.namePinyin || '-'}</td>
-                    <td data-label="${t('students.thNameCn')}" class="cell-name-cn">${row.nameCn || '-'}</td>
-                    <td data-label="${t('students.thStatus')}"><span class="status-pill ${statusClass}">${statusLabel(status)}</span></td>
-                    <td data-label="${t('students.thSubject')}"><span class="subject-chip">${subjectLabel(row.subjectName)}</span>${kcBadge}</td>
-                    <td data-label="${t('students.thLevel')}"><span class="level-badge">${row.level}</span></td>
-                    <td data-label="${t('students.thStudentId')}">${row.studentNumber || '-'}</td>
-                    <td data-label="${t('students.thGrade')}">${row.grade || '-'}</td>
-                    <td data-label="${t('students.thDob')}">${dobDisplay}</td>
-                    <td data-label="${t('students.thEnrolDate')}">${enrolDisplay}</td>
+                    <td data-label="${escapeHtml(t('students.thName'))}" class="cell-name">${escapeHtml(row.namePinyin || '-')}</td>
+                    <td data-label="${escapeHtml(t('students.thNameCn'))}" class="cell-name-cn">${escapeHtml(row.nameCn || '-')}</td>
+                    <td data-label="${escapeHtml(t('students.thStatus'))}"><span class="status-pill ${statusClass}">${escapeHtml(statusLabel(status))}</span></td>
+                    <td data-label="${escapeHtml(t('students.thSubject'))}"><span class="subject-chip">${escapeHtml(subjectLabel(row.subjectName))}</span>${kcBadge}</td>
+                    <td data-label="${escapeHtml(t('students.thLevel'))}"><span class="level-badge">${escapeHtml(row.level)}</span></td>
+                    <td data-label="${escapeHtml(t('students.thStudentId'))}">${escapeHtml(row.studentNumber || '-')}</td>
+                    <td data-label="${escapeHtml(t('students.thGrade'))}">${escapeHtml(row.grade || '-')}</td>
+                    <td data-label="${escapeHtml(t('students.thDob'))}">${escapeHtml(dobDisplay)}</td>
+                    <td data-label="${escapeHtml(t('students.thEnrolDate'))}">${escapeHtml(enrolDisplay)}</td>
                 <td class="actions-cell"><button class="secondary">✏️</button></td>
                 `;
                 tr.style.cursor = 'pointer';

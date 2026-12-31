@@ -13,6 +13,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
   <link rel="stylesheet" href="payslip.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -20,7 +21,7 @@
     <nav>
       <button id="backToDashboard" type="button" data-i18n="payslip.backToCenters">← Centers</button>
     </nav>
-    <h1 class="page-title" data-i18n="payslip.headerTitle">💵 Pay Slip Generator</h1>
+    <h1 class="page-title hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/payslip.svg" alt=""></span><span data-i18n="payslip.headerTitle">Pay Slip Generator</span></h1>
   </header>
 
   <!-- Loading state while verifying session -->

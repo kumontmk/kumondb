@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Board frame -->
+  <rect x="7" y="9.5" width="34" height="29" rx="5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Vertical grid guides -->
+  <path d="M17.5 10V38M28.5 10V38" stroke="#CFEAFB" stroke-width="1.6" stroke-dasharray="2.5 2.5"/>
+  <!-- Timeline bars -->
+  <rect x="11" y="14.5" width="14" height="4.8" rx="2.4" fill="#41A5E1" stroke="#1E2A78" stroke-width="1.7"/>
+  <rect x="19" y="21.6" width="17.5" height="4.8" rx="2.4" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.7"/>
+  <rect x="13" y="28.7" width="15" height="4.8" rx="2.4" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.7"/>
+  <!-- Current time marker -->
+  <path d="M23.5 7V41" stroke="#1E2A78" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="23.5" cy="7.5" r="2.2" fill="#7C3AED" stroke="#1E2A78" stroke-width="1.5"/>
+</svg>

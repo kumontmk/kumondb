@@ -4,7 +4,7 @@ export default {
     loading: "Loading Parent Orientation…",
     backToDashboard: "← Dashboard",
     backToDashboardFull: "← Back to Dashboard",
-    pageTitle: "📋 Parent Orientation",
+    pageTitle: "Parent Orientation",
     missingJs: "📄 follow-ups.js failed to load. Keep follow-ups.js and auth.js in the same folder as this page, save, then refresh with Ctrl+Shift+R.",
     accessDeniedTitle: "Access Restricted",
     accessDeniedMsg: "You do not have permission to view the Parent Orientation report.",

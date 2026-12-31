@@ -4,7 +4,7 @@ export default {
     loading: "Loading Inquiries…",
     bootFailBanner: "📄 inquiries.js failed to load. Keep inquiries.js and auth.js in the same folder as this page, save, then refresh with Ctrl+Shift+R.",
     backToDashboard: "← Dashboard",
-    pageTitle: "📨 Inquiries",
+    pageTitle: "Inquiries",
     loadErrorPrefix: "⚠ Could not load inquiry data.",
     tapToRetry: "Tap to retry",
 

@@ -1,6 +1,6 @@
 export default {
   documentTitle: "Announcements - Kumon DB",
-  headerTitle: "📢 Announcements",
+  headerTitle: "Announcements",
   loading: "Loading announcements...",
   backToCenters: "← Back to Centers",
   announcements: "Announcements",

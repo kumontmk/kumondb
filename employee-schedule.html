@@ -21,21 +21,22 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
   <link rel="stylesheet" href="employee-schedule.css">
   <script defer src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <div id="page-loader"><div class="spinner"></div></div>
 
   <header>
     <nav><a href="centers.html" data-i18n="schedule.backToCenters">← Centers</a></nav>
-    <h2 data-i18n="schedule.pageTitle">📅 Employee Schedule</h2>
+    <h2 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/employee-schedule.svg" alt=""></span><span data-i18n="schedule.pageTitle">Employee Schedule</span></h2>
   </header>
 
   <div class="schedule-dashboard">
     <div class="schedule-tabs">
-      <button class="tab-btn active" data-tab="admin" data-i18n="schedule.tabAdmin">📋 Admin View</button>
-      <button class="tab-btn" data-tab="center" data-i18n="schedule.tabCenter">🏢 Per Center</button>
-      <button class="tab-btn" data-tab="subject" data-i18n="schedule.tabSubject">📚 Per Subject</button>
-      <button class="tab-btn" data-tab="employee" data-i18n="schedule.tabEmployee">👤 Employee View</button>
+      <button class="tab-btn nav-has-icon active" data-tab="admin"><img src="icons/ui-clipboard.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="schedule.tabAdmin">Admin View</span></button>
+      <button class="tab-btn nav-has-icon" data-tab="center"><img src="icons/ui-building.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="schedule.tabCenter">Per Center</span></button>
+      <button class="tab-btn nav-has-icon" data-tab="subject"><img src="icons/ui-books.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="schedule.tabSubject">Per Subject</span></button>
+      <button class="tab-btn nav-has-icon" data-tab="employee"><img src="icons/ui-user.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="schedule.tabEmployee">Employee View</span></button>
     </div>
 
     <!-- ADMIN VIEW -->

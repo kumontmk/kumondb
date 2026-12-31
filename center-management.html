@@ -21,6 +21,7 @@
 
   <link rel="stylesheet" href="center-management.css">
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
   <!-- LOADER -->
@@ -34,7 +35,7 @@
     <nav>
       <a href="centers.html" data-i18n="cm.backToCenters">← Centers</a>
     </nav>
-    <h1 data-i18n="cm.headerTitle">🏢 Center Management</h1>
+    <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/center-management.svg" alt=""></span><span data-i18n="cm.headerTitle">Center Management</span></h1>
     <div class="header-right">
       <span id="userEmail" title=""></span>
     </div>
@@ -109,19 +110,19 @@
     <!-- NAVIGATION TABS & ACTION BAR -->
     <div class="cm-nav-bar">
       <div class="cm-tabs" role="tablist">
-        <button type="button" class="cm-tab active" data-tab="kumon" role="tab" aria-selected="true">
-          🏢 <span data-i18n="cm.tabKumon">Kumon Centers</span>
+        <button type="button" class="cm-tab nav-has-icon active" data-tab="kumon" role="tab" aria-selected="true">
+          <img src="icons/ui-building.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.tabKumon">Kumon Centers</span>
           <span class="cm-tab-count" id="tabCountKumon">0</span>
         </button>
-        <button type="button" class="cm-tab" data-tab="directory" role="tab" aria-selected="false">
-          🗂️ <span data-i18n="cm.tabDirectory">Full Directory</span>
+        <button type="button" class="cm-tab nav-has-icon" data-tab="directory" role="tab" aria-selected="false">
+          <img src="icons/ui-folder.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.tabDirectory">Full Directory</span>
           <span class="cm-tab-count" id="tabCountDirectory">0</span>
         </button>
-        <button type="button" class="cm-tab" data-tab="vault" role="tab" aria-selected="false">
-          🔐 <span data-i18n="cm.tabVault">Accounts Vault</span>
+        <button type="button" class="cm-tab nav-has-icon" data-tab="vault" role="tab" aria-selected="false">
+          <img src="icons/ui-lock.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.tabVault">Accounts Vault</span>
         </button>
-        <button type="button" class="cm-tab" data-tab="shared" role="tab" aria-selected="false">
-          ☁️ <span data-i18n="cm.tabShared">Shared IT &amp; Devices</span>
+        <button type="button" class="cm-tab nav-has-icon" data-tab="shared" role="tab" aria-selected="false">
+          <img src="icons/ui-cloud.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.tabShared">Shared IT &amp; Devices</span>
         </button>
       </div>
 
@@ -238,9 +239,9 @@
       </div>
 
       <div class="cm-detail-tabs" role="tablist">
-        <button type="button" class="cm-detail-tab active" data-dtab="overview" data-i18n="cm.detailTabOverview">📋 Overview &amp; Legal</button>
-        <button type="button" class="cm-detail-tab" data-dtab="credentials" data-i18n="cm.detailTabCredentials">🔐 Accounts &amp; Logins</button>
-        <button type="button" class="cm-detail-tab" data-dtab="nfc" data-i18n="cm.detailTabNfc">📡 GPS &amp; NFC</button>
+        <button type="button" class="cm-detail-tab nav-has-icon active" data-dtab="overview"><img src="icons/ui-clipboard.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.detailTabOverview">Overview &amp; Legal</span></button>
+        <button type="button" class="cm-detail-tab nav-has-icon" data-dtab="credentials"><img src="icons/ui-lock.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.detailTabCredentials">Accounts &amp; Logins</span></button>
+        <button type="button" class="cm-detail-tab nav-has-icon" data-dtab="nfc"><img src="icons/ui-signal.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.detailTabNfc">GPS &amp; NFC</span></button>
       </div>
 
       <div id="detailBody" class="cm-modal-body" data-no-activity></div>
@@ -269,10 +270,10 @@
       </div>
 
       <div class="cm-form-tabs" role="tablist">
-        <button type="button" class="cm-form-tab active" data-ftab="basic" data-i18n="cm.formTabBasic">🏢 Basic &amp; Location</button>
-        <button type="button" class="cm-form-tab" data-ftab="legal" data-i18n="cm.formTabLegal">📜 Registration</button>
-        <button type="button" class="cm-form-tab" data-ftab="accounts" data-i18n="cm.formTabAccounts">🔐 Credentials</button>
-        <button type="button" class="cm-form-tab" data-ftab="nfc" data-i18n="cm.formTabNfc">📡 GPS &amp; NFC</button>
+        <button type="button" class="cm-form-tab nav-has-icon active" data-ftab="basic"><img src="icons/ui-building.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.formTabBasic">Basic &amp; Location</span></button>
+        <button type="button" class="cm-form-tab nav-has-icon" data-ftab="legal"><img src="icons/ui-scroll.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.formTabLegal">Registration</span></button>
+        <button type="button" class="cm-form-tab nav-has-icon" data-ftab="accounts"><img src="icons/ui-lock.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.formTabAccounts">Credentials</span></button>
+        <button type="button" class="cm-form-tab nav-has-icon" data-ftab="nfc"><img src="icons/ui-signal.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="cm.formTabNfc">GPS &amp; NFC</span></button>
       </div>
 
       <form id="centerForm" class="cm-modal-body" data-no-activity novalidate>

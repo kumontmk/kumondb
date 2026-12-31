@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Personalized Kumon Learning Center Building -->
+  <!-- Subtle Kumon cloud backdrop -->
+  <path d="M12 17.5C9.5 17.5 8 15.8 8 13.8C8 11.9 9.5 10.4 11.4 10.3C12.3 7.8 14.8 6 17.7 6C21 6 23.7 8.4 24.2 11.5" fill="#EBF7FF" stroke="#41A5E1" stroke-width="1.9" stroke-linecap="round"/>
+  <!-- Center Building -->
+  <rect x="10" y="15.5" width="28" height="24.5" rx="3.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <!-- Signature Kumon Sky Blue Canopy Roof -->
+  <path d="M8 16.5C8 14.2 9.8 12.5 12 12.5H36C38.2 12.5 40 14.2 40 16.5V19H8V16.5Z" fill="#41A5E1" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <!-- Classroom windows -->
+  <rect x="14" y="23" width="6" height="5.5" rx="1.4" fill="#CFEAFB" stroke="#1E2A78" stroke-width="1.8"/>
+  <rect x="28" y="23" width="6" height="5.5" rx="1.4" fill="#CFEAFB" stroke="#1E2A78" stroke-width="1.8"/>
+  <!-- Main welcoming doors -->
+  <rect x="20.5" y="29.5" width="7" height="10.5" rx="1.5" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2"/>
+  <path d="M24 29.5V40" stroke="#1E2A78" stroke-width="1.6"/>
+  <!-- Ground line -->
+  <path d="M6.5 40H41.5" stroke="#1E2A78" stroke-width="2.3" stroke-linecap="round"/>
+</svg>

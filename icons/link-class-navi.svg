@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Class Navi: Precision Compass -->
+  <circle cx="24" cy="24" r="15.5" fill="#EBF7FF" stroke="#1E2A78" stroke-width="2.2"/>
+  <circle cx="24" cy="24" r="11.5" fill="#FFFFFF" stroke="#41A5E1" stroke-width="1.6"/>
+  <!-- Compass needle -->
+  <path d="M30.5 17.5L26.5 26.5L17.5 30.5L21.5 21.5L30.5 17.5Z" fill="#41A5E1" stroke="#1E2A78" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M21.5 21.5L26.5 26.5L17.5 30.5L21.5 21.5Z" fill="#1E2A78"/>
+  <circle cx="24" cy="24" r="2" fill="#FFFFFF"/>
+</svg>

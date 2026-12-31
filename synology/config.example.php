@@ -7,10 +7,12 @@ if (!defined('KUMON_AUDIO_API')) {
 }
 
 return [
-    'audio_root'      => '/volume1/KumonAudio',
-    'firebase_db_url' => 'https://kumondb-f4377-default-rtdb.firebaseio.com',
+    'audio_root'       => '/volume1/KumonAudio',
+    'firebase_db_url'  => 'https://kumondb-f4377-default-rtdb.firebaseio.com',
+    // Public Firebase Web API key used for server-side ID token verification (accounts:lookup)
+    'firebase_api_key' => 'AIzaSyB1VhQwGotEI8BHt8wp8FvtPpUY5FsI0qA',
     // Generate a 64-char random hex secret (e.g. openssl rand -hex 32)
-    'stream_secret'   => 'REPLACE_WITH_64_CHAR_RANDOM_HEX_SECRET',
+    'stream_secret'    => 'REPLACE_WITH_64_CHAR_RANDOM_HEX_SECRET',
     'ticket_ttl_sec'  => 43200, // 12 hours
     'allowed_origins' => [
         'https://kumontmk.github.io',

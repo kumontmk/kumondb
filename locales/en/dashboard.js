@@ -18,7 +18,7 @@ export default {
     },
     calendarNav: {
       today: "Today",
-      reports: "📊 Reports",
+      reports: "Reports",
       prevTip: "Previous month (←)",
       nextTip: "Next month (→)",
       todayTip: "Back to current month (T)",
@@ -245,7 +245,7 @@ export default {
     },
 
     links: {
-      title: "🛟 Helpful Links",
+      title: "Helpful Links",
       subtitle: "Quick access to essential Kumon tools and resources.",
       ksis: "Student KSIS",
       ksisDesc: "Access the Kumon Student Information System",

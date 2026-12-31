@@ -5,7 +5,7 @@ export default {
     accessDeniedMsg: "You do not have permission to view the New Student List.",
     backToDashboard: "← Back to Dashboard",
     backToDashboardLink: "← Dashboard",
-    pageTitle: "📋 New Student List",
+    pageTitle: "New Student List",
     viewMode: "View Mode:",
     singleMonth: "Single Month",
     wholeYear: "Whole Year",

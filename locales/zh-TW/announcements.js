@@ -1,6 +1,6 @@
 export default {
   documentTitle: "佈告欄 - Kumon DB",
-  headerTitle: "📢 佈告欄",
+  headerTitle: "佈告欄",
   loading: "載入佈告欄...",
   backToCenters: "← 返回中心",
   announcements: "公告",

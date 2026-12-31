@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="eventSchedule.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -22,7 +23,7 @@
   <nav>
     <a href="centers.html" id="backToCenters" data-i18n="evSched.backToCenters">← Centers</a>
   </nav>
-  <h1 data-i18n="evSched.headerTitle">📊 Event Timetable</h1>
+  <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/event-schedule.svg" alt=""></span><span data-i18n="evSched.headerTitle">Event Timetable</span></h1>
 </header>
 
 <!-- 🔐 ACCESS DENIED -->
@@ -138,8 +139,8 @@
     <span class="close-btn" data-close="staffModal">×</span>
     <h3 id="staffModalTitle" data-i18n="evSched.modalAddStaff">Add Staff</h3>
     <div class="tabs" id="staffTabs">
-      <button class="tab-btn active" data-stab="emp" data-i18n="evSched.tabFullTime">🏢 Full-time</button>
-      <button class="tab-btn" data-stab="pt" data-i18n="evSched.tabPartTimers">🧩 Part-timers</button>
+      <button class="tab-btn nav-has-icon active" data-stab="emp"><img src="icons/ui-building.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="evSched.tabFullTime">Full-time</span></button>
+      <button class="tab-btn nav-has-icon" data-stab="pt"><img src="icons/ui-puzzle.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="evSched.tabPartTimers">Part-timers</span></button>
     </div>
     <div class="edit-info hidden" id="staffEditInfo"></div>
     <input type="search" id="empSearch" placeholder="🔍 Search employees..." data-i18n-placeholder="evSched.searchEmployeesPlaceholder" style="margin-bottom:.5rem">

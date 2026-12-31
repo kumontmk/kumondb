@@ -6,6 +6,7 @@
 <title data-i18n="page.docTitle">ASHR - Kumon DB</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏅</text></svg>">
 <link rel="stylesheet" href="ashr.css">
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
 
@@ -17,7 +18,7 @@
 <header>
   <div>
     <a href="centers.html" data-i18n="page.back">← Centers</a>
-    <span class="page-title" data-i18n="page.title">🏅 Kumon ASHR</span>
+    <span class="page-title hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/ashr.svg" alt=""></span><span data-i18n="page.title">Kumon ASHR</span></span>
   </div>
   <nav>
     <label>
@@ -32,11 +33,11 @@
 <main id="mainContent" class="dashboard" style="display:none">
 
   <div class="tabs">
-    <button class="tab-btn active" data-tab="control" data-i18n="tabs.control">⚙️ Control Panel</button>
-    <button class="tab-btn" data-tab="honorees" data-i18n="tabs.honorees">🏆 Honorees</button>
-    <button class="tab-btn" data-tab="links" data-i18n="tabs.links">🔗 Links</button>
-    <button class="tab-btn" data-tab="rsvps" data-i18n="tabs.rsvps">📊 RSVPs &amp; Reports</button>
-    <button class="tab-btn" data-tab="checkin" data-i18n="tabs.checkin">✅ Check-in</button>
+    <button class="tab-btn nav-has-icon active" data-tab="control"><img src="icons/ui-gear.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabs.control">Control Panel</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="honorees"><img src="icons/ui-trophy.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabs.honorees">Honorees</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="links"><img src="icons/ui-links.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabs.links">Links</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="rsvps"><img src="icons/ui-reports.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabs.rsvps">RSVPs &amp; Reports</span></button>
+    <button class="tab-btn nav-has-icon" data-tab="checkin"><img src="icons/ui-check.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabs.checkin">Check-in</span></button>
   </div>
 
   <!-- ================= CONTROL PANEL ================= -->

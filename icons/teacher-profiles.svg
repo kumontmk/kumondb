@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Lanyard clip -->
+  <path d="M20 7.5H28V12.5C28 13.6 27.1 14.5 26 14.5H22C20.9 14.5 20 13.6 20 12.5V7.5Z" fill="#14B8A6" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M24 5V7.5" stroke="#1E2A78" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- ID Card frame -->
+  <rect x="7.5" y="11.5" width="33" height="29" rx="5.5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M7.5 17C7.5 14 9.9 11.5 13 11.5H35C38.1 11.5 40.5 14 40.5 17V18.5H7.5V17Z" fill="#CCFBF1"/>
+  <path d="M7.5 18.5H40.5" stroke="#1E2A78" stroke-width="1.8"/>
+  <!-- Teacher portrait -->
+  <rect x="11.5" y="22.5" width="11.5" height="13.5" rx="3" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2"/>
+  <circle cx="17.25" cy="27.2" r="2.4" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.8"/>
+  <path d="M13.5 34.2C14 31.8 15.5 30.8 17.25 30.8C19 30.8 20.5 31.8 21 34.2" stroke="#1E2A78" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Profile info lines -->
+  <path d="M27 25H36" stroke="#1E2A78" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M27 29.8H34.5" stroke="#41A5E1" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M27 34.5H32.5" stroke="#14B8A6" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

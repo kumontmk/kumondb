@@ -23,12 +23,13 @@
     <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
 </head>
 <body>
     <header>
         <a href="centers.html" class="back-link" data-i18n="backToCenters">← Centers</a>
         <nav>
-            <h1 class="page-title" data-i18n="pageTitle">🏖️ Leave</h1>
+            <h1 class="page-title hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/leave.svg" alt=""></span><span data-i18n="pageTitle">Leave</span></h1>
         </nav>
     </header>
 
@@ -38,12 +39,12 @@
 
     <div id="mainContent" class="leave-page hidden">
         <div class="tabs" role="tablist">
-            <button class="tab-btn active" type="button" data-main-tab="application" data-i18n="tabApplication">📝 Application</button>
-            <button class="tab-btn" type="button" data-main-tab="overview" data-i18n="tabOverview">📅 Overview</button>
-            <button class="tab-btn" type="button" data-main-tab="holidays" id="tabHolidays" data-i18n="tabHolidays">🎌 Holidays</button>
-            <button class="tab-btn" type="button" data-main-tab="entitlements" id="tabEntitlements" data-i18n="tabEntitlements">Leave Entitlements</button>
-            <button class="tab-btn" type="button" data-main-tab="weeklyreports" id="tabWeeklyReports" data-i18n="tabWeeklyReports">📋 Weekly Reports</button>
-            <button class="tab-btn" type="button" data-main-tab="cancelrequests"><span data-i18n="tabCancelRequests">🚫 Cancel Request</span></button>
+            <button class="tab-btn nav-has-icon active" type="button" data-main-tab="application"><img src="icons/ui-notif-leave.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabApplication">Application</span></button>
+            <button class="tab-btn nav-has-icon" type="button" data-main-tab="overview"><img src="icons/ui-calendar.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabOverview">Overview</span></button>
+            <button class="tab-btn nav-has-icon" type="button" data-main-tab="holidays" id="tabHolidays"><img src="icons/ui-flag.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabHolidays">Holidays</span></button>
+            <button class="tab-btn nav-has-icon" type="button" data-main-tab="entitlements" id="tabEntitlements"><img src="icons/ui-entitlements.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabEntitlements">Leave Entitlements</span></button>
+            <button class="tab-btn nav-has-icon" type="button" data-main-tab="weeklyreports" id="tabWeeklyReports"><img src="icons/ui-clipboard.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabWeeklyReports">Weekly Reports</span></button>
+            <button class="tab-btn nav-has-icon" type="button" data-main-tab="cancelrequests"><img src="icons/ui-cancel.svg" alt="" class="nav-icon" aria-hidden="true"><span data-i18n="tabCancelRequests">Cancel Request</span></button>
         </div>
 
         <!-- APPLICATION TAB -->

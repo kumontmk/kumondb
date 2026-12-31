@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<!-- Weekly Schedule Board -->
+  <rect x="7" y="10.5" width="34" height="30" rx="5" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2.2"/>
+  <path d="M7 15.5C7 12.7 9.2 10.5 12 10.5H36C38.8 10.5 41 12.7 41 15.5V19H7V15.5Z" fill="#CCFBF1"/>
+  <path d="M7 19H41" stroke="#1E2A78" stroke-width="2"/>
+  <path d="M16 7V13M32 7V13" stroke="#1E2A78" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Shift bars -->
+  <rect x="11.5" y="23" width="14" height="4.2" rx="2.1" fill="#41A5E1" />
+  <rect x="20" y="29.5" width="16.5" height="4.2" rx="2.1" fill="#14B8A6"/>
+  <rect x="11.5" y="29.5" width="5.5" height="4.2" rx="2.1" fill="#CFEAFB"/>
+  <circle cx="33" cy="25.1" r="2.2" fill="#1E2A78"/>
+</svg>

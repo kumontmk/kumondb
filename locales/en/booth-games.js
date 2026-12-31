@@ -4,7 +4,7 @@ export default {
     loading: 'Loading booth games…',
     header: {
       backToCenters: '← Centers',
-      title: '🎪 Booth Games Registration'
+      title: 'Booth Games Registration'
     },
     eventBar: {
       eventLabel: 'Event',
@@ -27,13 +27,13 @@ export default {
       demoBtn: '✨ Try a sample event'
     },
     tabs: {
-      dashboard: '📊 Dashboard',
-      regs: '📋 Registrations',
-      builder: '🛠️ Form & Games',
-      results: '🏆 Results',
-      share: '🔗 Share & QR',
-      checkin: '🎟️ Check-in',
-      followups: '📞 Follow Ups'
+      dashboard: 'Dashboard',
+      regs: 'Registrations',
+      builder: 'Form & Games',
+      results: 'Results',
+      share: 'Share & QR',
+      checkin: 'Check-in',
+      followups: 'Follow Ups'
     },
     dashboard: {
       stats: {

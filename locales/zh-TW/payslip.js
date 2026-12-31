@@ -2,7 +2,7 @@ export default {
   payslip: {
     pageTitle: "薪資單產生器 - Kumon DB",
     backToCenters: "← 中心列表",
-    headerTitle: "💵 薪資單產生器",
+    headerTitle: "薪資單產生器",
     accessRestrictedTitle: "🔐 存取受限",
     checkingAccess: "正在檢查您的權限…",
     backToCentersBtn: "← 返回中心列表",
