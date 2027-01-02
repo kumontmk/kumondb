@@ -1,11 +1,21 @@
 // centers.js
-import { db, logout, getCentersMeta, syncStoredUserDisplayName } from './auth.js';
+import {
+  db,
+  logout,
+  getCentersMeta,
+  syncStoredUserDisplayName,
+  DISABLED_TOOLS_DB_PATH,
+  isToolEntryDisabled,
+  readDisabledToolsCache,
+  writeDisabledToolsCache
+} from './auth.js';
 import {
   ref,
   get,
   push,
   set,
   update,
+  remove,
   onValue,
   query,
   orderByChild,
@@ -37,8 +47,12 @@ const i18nSettled = i18nReady.catch((err) => {
   console.error('i18n failed, continuing anyway:', err);
 });
 
+let serverTimeOffsetMs = 0;
 try {
-  onValue(ref(db, '.info/serverTimeOffset'), () => {}, { onlyOnce: true });
+  onValue(ref(db, '.info/serverTimeOffset'), (snap) => {
+    const val = Number(snap.val());
+    if (Number.isFinite(val)) serverTimeOffsetMs = val;
+  });
 } catch (e) { /* non-fatal */ }
 
 /* =========================================
@@ -275,7 +289,6 @@ async function findEmployeeByEmail(rawEmail) {
 
 async function resolveIdentity(user, userData, empPromise, preferredEmpId) {
   const email = String(user.email || '').toLowerCase();
-  const isAdmin = email === MASTER_ADMIN_EMAIL;
   const userEmailNorm = normalizeText(user.email);
 
   let employeeId = preferredEmpId || user.uid;
@@ -293,20 +306,23 @@ async function resolveIdentity(user, userData, empPromise, preferredEmpId) {
     }
   }
 
+  let isAdmin = email === MASTER_ADMIN_EMAIL;
   let isManager = isAdmin;
-  if (!isManager && userData?.isDisabled !== true) {
+  if (userData?.isDisabled !== true) {
     const userPositions = getEmpPositions(userData).map((p) =>
       String(p).trim().toLowerCase()
     );
-    if (hasManagementPosition(userPositions)) {
-      isManager = true;
-    } else if (empRecord && empRecord.isDisabled !== true) {
-      const empPositions = getEmpPositions(empRecord).map((p) =>
-        String(p).trim().toLowerCase()
-      );
-      if (hasManagementPosition(empPositions)) isManager = true;
-    }
+    if (userPositions.includes('master admin')) isAdmin = true;
+    if (hasManagementPosition(userPositions)) isManager = true;
   }
+  if (empRecord && empRecord.isDisabled !== true) {
+    const empPositions = getEmpPositions(empRecord).map((p) =>
+      String(p).trim().toLowerCase()
+    );
+    if (empPositions.includes('master admin')) isAdmin = true;
+    if (hasManagementPosition(empPositions)) isManager = true;
+  }
+  if (isAdmin) isManager = true;
 
   return { isAdmin, isManager, employeeId, empRecord };
 }
@@ -478,7 +494,9 @@ function paintHeaderFromCache(user) {
 
   const mgr = idc ? !!idc.isManager : !!c?.isManager;
   const adm = idc ? !!idc.isAdmin : !!c?.isAdmin;
+  currentUserIsAdmin = adm;
   document.body.classList.toggle('is-manager-or-admin', mgr);
+  document.body.classList.toggle('is-master-admin', adm);
   updateWelcomeHero(name, mgr, adm);
   applyToolsFilter();
 
@@ -1134,6 +1152,74 @@ let unifiedNotificationState = {};
 let unifiedCurrentUserUid = null;
 let unifiedNotifSubscribed = false;
 let unifiedNotifUiBound = false;
+let notifDbWriteDenied = false;
+
+function notifStateStorageKey(uid) {
+  return `kumonNotifState:${uid || unifiedCurrentUserUid || 'default'}`;
+}
+
+function normalizeNotifState(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const read = {};
+  if (src.read && typeof src.read === 'object') {
+    Object.entries(src.read).forEach(([k, v]) => {
+      if (v === true) read[k] = true;
+    });
+  }
+  const clearedAt = Number(src.clearedAt) || 0;
+  return {
+    clearedAt,
+    readAllAt_leave: Math.max(Number(src.readAllAt_leave) || 0, clearedAt),
+    readAllAt_announcement: Math.max(Number(src.readAllAt_announcement) || 0, clearedAt),
+    readAllAt_profileEdit: Math.max(Number(src.readAllAt_profileEdit) || 0, clearedAt),
+    read
+  };
+}
+
+function readLocalNotifState(uid) {
+  try {
+    const raw = localStorage.getItem(notifStateStorageKey(uid));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? normalizeNotifState(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalNotifState(uid, state) {
+  if (!uid) return;
+  try {
+    localStorage.setItem(notifStateStorageKey(uid), JSON.stringify(normalizeNotifState(state)));
+  } catch { /* non-fatal */ }
+}
+
+function mergeNotifStates(a, b) {
+  const sA = normalizeNotifState(a);
+  const sB = normalizeNotifState(b);
+  const clearedAt = Math.max(sA.clearedAt, sB.clearedAt);
+  return {
+    clearedAt,
+    readAllAt_leave: Math.max(sA.readAllAt_leave, sB.readAllAt_leave, clearedAt),
+    readAllAt_announcement: Math.max(sA.readAllAt_announcement, sB.readAllAt_announcement, clearedAt),
+    readAllAt_profileEdit: Math.max(sA.readAllAt_profileEdit, sB.readAllAt_profileEdit, clearedAt),
+    read: { ...sA.read, ...sB.read }
+  };
+}
+
+function getNotifActionTimestamp() {
+  const maxItemTime = unifiedNotifications.reduce(
+    (max, item) => Math.max(max, Number(item?.time) || 0),
+    0
+  );
+  return Math.max(Date.now() + serverTimeOffsetMs, maxItemTime);
+}
+
+function isPermissionDeniedError(err) {
+  const code = String(err?.code || '').toUpperCase();
+  const msg = String(err?.message || '').toUpperCase();
+  return code.includes('PERMISSION_DENIED') || msg.includes('PERMISSION_DENIED') || msg.includes('PERMISSION DENIED');
+}
 
 function notifText(key, fallback) {
   try {
@@ -1428,36 +1514,47 @@ async function handleNotificationClick(notification) {
 async function markSingleNotificationRead(notificationId, notificationTime, category) {
   const key = safeNotificationKey(notificationId);
   if (notificationTime <= getNotificationReadAllAt(category)) return;
-  unifiedNotificationState = {
-    ...unifiedNotificationState,
-    read: { ...(unifiedNotificationState?.read || {}), [key]: true }
-  };
+  unifiedNotificationState = mergeNotifStates(unifiedNotificationState, {
+    read: { [key]: true }
+  });
+  writeLocalNotifState(unifiedCurrentUserUid, unifiedNotificationState);
   processUnifiedNotifications();
-  if (!unifiedCurrentUserUid) return;
+  if (!unifiedCurrentUserUid || notifDbWriteDenied) return;
   try {
     await update(ref(db, `users/${unifiedCurrentUserUid}/notificationState`), {
       [`read/${key}`]: true
     });
   } catch (err) {
-    console.error('Error marking notification as read:', err);
+    if (isPermissionDeniedError(err)) {
+      notifDbWriteDenied = true;
+      console.warn('Notification state saved locally; RTDB write to users/<uid>/notificationState was denied by security rules.');
+    } else {
+      console.error('Error marking notification as read:', err);
+    }
   }
 }
 
 async function markAllNotificationsRead() {
-  const now = Date.now();
+  const now = getNotifActionTimestamp();
   const updates = { readAllAt_leave: now, readAllAt_announcement: now, readAllAt_profileEdit: now };
-  unifiedNotificationState = { ...unifiedNotificationState, ...updates };
+  unifiedNotificationState = mergeNotifStates(unifiedNotificationState, updates);
+  writeLocalNotifState(unifiedCurrentUserUid, unifiedNotificationState);
   processUnifiedNotifications();
-  if (!unifiedCurrentUserUid) return;
+  if (!unifiedCurrentUserUid || notifDbWriteDenied) return;
   try {
     await update(ref(db, `users/${unifiedCurrentUserUid}/notificationState`), updates);
   } catch (err) {
-    console.error('Error marking all notifications as read:', err);
+    if (isPermissionDeniedError(err)) {
+      notifDbWriteDenied = true;
+      console.warn('Notification state saved locally; RTDB write to users/<uid>/notificationState was denied by security rules.');
+    } else {
+      console.error('Error marking all notifications as read:', err);
+    }
   }
 }
 
 async function clearAllNotifications() {
-  const now = Date.now();
+  const now = getNotifActionTimestamp();
   const updates = {
     clearedAt: now,
     readAllAt_leave: now,
@@ -1466,19 +1563,24 @@ async function clearAllNotifications() {
     read: null
   };
   unifiedNotificationState = {
-    ...unifiedNotificationState,
     clearedAt: now,
     readAllAt_leave: now,
     readAllAt_announcement: now,
     readAllAt_profileEdit: now,
     read: {}
   };
+  writeLocalNotifState(unifiedCurrentUserUid, unifiedNotificationState);
   processUnifiedNotifications();
-  if (!unifiedCurrentUserUid) return;
+  if (!unifiedCurrentUserUid || notifDbWriteDenied) return;
   try {
     await update(ref(db, `users/${unifiedCurrentUserUid}/notificationState`), updates);
   } catch (err) {
-    console.error('Error clearing notifications:', err);
+    if (isPermissionDeniedError(err)) {
+      notifDbWriteDenied = true;
+      console.warn('Notification state saved locally; RTDB write to users/<uid>/notificationState was denied by security rules.');
+    } else {
+      console.error('Error clearing notifications:', err);
+    }
   }
 }
 
@@ -1542,6 +1644,11 @@ function setupUnifiedNotifUI() {
 function initUnifiedNotifications(user) {
   if (!user) return;
   unifiedCurrentUserUid = user.uid;
+  notifDbWriteDenied = false;
+  const cachedLocal = readLocalNotifState(user.uid);
+  if (cachedLocal) {
+    unifiedNotificationState = mergeNotifStates(unifiedNotificationState, cachedLocal);
+  }
   setupUnifiedNotifUI();
   processUnifiedNotifications();
 
@@ -1584,14 +1691,16 @@ function initUnifiedNotifications(user) {
     ref(db, `users/${user.uid}/notificationState`),
     (snapshot) => {
       const existing = snapshot.val() || {};
-      const now = Date.now();
+      const localSaved = readLocalNotifState(user.uid);
+      const now = Date.now() + serverTimeOffsetMs;
       const updates = {};
-      if (!snapshot.exists()) {
+
+      if (!snapshot.exists() && !localSaved) {
         const oldLeaveLastSeen = parseInt(localStorage.getItem('leaveNotifLastSeen') || '0', 10);
         updates.readAllAt_leave = oldLeaveLastSeen || now;
         updates.readAllAt_announcement = now;
         updates.readAllAt_profileEdit = 0;
-      } else {
+      } else if (!localSaved) {
         if (typeof existing.readAllAt_leave !== 'number') {
           const oldLeaveLastSeen = parseInt(localStorage.getItem('leaveNotifLastSeen') || '0', 10);
           updates.readAllAt_leave = oldLeaveLastSeen || now;
@@ -1603,15 +1712,28 @@ function initUnifiedNotifications(user) {
           updates.readAllAt_profileEdit = 0;
         }
       }
-      if (Object.keys(updates).length > 0) {
-        unifiedNotificationState = { ...existing, ...updates };
-        processUnifiedNotifications();
+
+      // Always merge monotonically with local state so failed/delayed RTDB writes
+      // never roll back cleared or read notifications for employees.
+      const serverPlusBootstrap = { ...existing, ...updates };
+      const merged = mergeNotifStates(
+        mergeNotifStates(unifiedNotificationState, localSaved),
+        serverPlusBootstrap
+      );
+      unifiedNotificationState = merged;
+      writeLocalNotifState(user.uid, merged);
+      processUnifiedNotifications();
+
+      if (Object.keys(updates).length > 0 && !notifDbWriteDenied) {
         update(ref(db, `users/${user.uid}/notificationState`), updates)
           .then(() => localStorage.removeItem('leaveNotifLastSeen'))
-          .catch((err) => console.error('Error bootstrapping notification state:', err));
-      } else {
-        unifiedNotificationState = existing;
-        processUnifiedNotifications();
+          .catch((err) => {
+            if (isPermissionDeniedError(err)) {
+              notifDbWriteDenied = true;
+            } else {
+              console.error('Error bootstrapping notification state:', err);
+            }
+          });
       }
     },
     (error) => console.error('Error loading notification state:', error)
@@ -1711,6 +1833,7 @@ async function handleUser(user) {
   const nickP = getOnce(`teacherProfiles/${empPathId}/nickname`).catch(() => null);
   subscribeCenters();
   subscribeAnnouncements();
+  subscribeDisabledTools();
 
   paintHeaderFromCache(user);
 
@@ -1780,8 +1903,10 @@ async function handleUser(user) {
     syncStoredUserDisplayName(user.uid, currentDisplayName);
 
     document.body.classList.toggle('is-manager-or-admin', identity.isManager);
+    document.body.classList.toggle('is-master-admin', identity.isAdmin);
     loadPinnedTools(user.uid);
     updateWelcomeHero(currentDisplayName, identity.isManager, identity.isAdmin);
+    syncDisabledToolCards();
     applyToolsFilter();
 
     writeIdentityCache(user.uid, {
@@ -1818,6 +1943,224 @@ let activeToolCategory = 'all';
 let activeToolSearch = '';
 let pinnedToolIds = new Set();
 let toolsUiInitialized = false;
+let disabledToolsMap = readDisabledToolsCache();
+let disabledToolsSubscribed = false;
+
+function isToolDisabledById(toolId) {
+  return !!(toolId && isToolEntryDisabled(disabledToolsMap?.[toolId]));
+}
+
+let centersToastTimer = null;
+let pendingConfirmResolve = null;
+
+function dismissCentersToast(confirmResult = false) {
+  clearTimeout(centersToastTimer);
+  centersToastTimer = null;
+  const toast = document.getElementById('centersActionToast');
+  if (toast) {
+    toast.classList.remove('visible');
+  }
+  if (pendingConfirmResolve) {
+    const resolve = pendingConfirmResolve;
+    pendingConfirmResolve = null;
+    resolve(confirmResult);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && pendingConfirmResolve) {
+    dismissCentersToast(false);
+  }
+});
+
+function getCentersToastEl() {
+  let toast = document.getElementById('centersActionToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'centersActionToast';
+    toast.className = 'centers-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+  return toast;
+}
+
+function showCentersToast(input, options = {}) {
+  const opts = typeof input === 'string' ? { message: input, ...options } : (input || {});
+  const {
+    type = 'info',
+    title = '',
+    message = '',
+    icon = '',
+    actionLabel = '',
+    onAction = null,
+    duration = 4200
+  } = opts;
+  if (!title && !message) return;
+
+  if (pendingConfirmResolve) {
+    dismissCentersToast(false);
+  }
+
+  const toast = getCentersToastEl();
+  clearTimeout(centersToastTimer);
+  toast.className = `centers-toast centers-toast--${type}`;
+  toast.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
+
+  const iconSrc = icon || (
+    type === 'success' ? 'icons/ui-tool-enable.svg' :
+    type === 'error' || type === 'danger' ? 'icons/ui-tool-disable.svg' :
+    'icons/ui-cancel.svg'
+  );
+
+  toast.innerHTML = `
+    <div class="centers-toast-icon"><img src="${escapeHtml(iconSrc)}" alt="" aria-hidden="true"></div>
+    <div class="centers-toast-body">
+      ${title ? `<div class="centers-toast-title">${escapeHtml(title)}</div>` : ''}
+      ${message ? `<div class="centers-toast-msg">${escapeHtml(message)}</div>` : ''}
+    </div>
+    <div class="centers-toast-actions">
+      ${actionLabel ? `<button type="button" class="centers-toast-btn centers-toast-btn--action" id="centersToastActionBtn">${escapeHtml(actionLabel)}</button>` : ''}
+      <button type="button" class="centers-toast-close" id="centersToastCloseBtn" aria-label="${escapeHtml(t('common.close'))}">&times;</button>
+    </div>
+  `;
+
+  toast.querySelector('#centersToastCloseBtn')?.addEventListener('click', () => dismissCentersToast(false));
+  if (actionLabel && typeof onAction === 'function') {
+    toast.querySelector('#centersToastActionBtn')?.addEventListener('click', () => {
+      dismissCentersToast(false);
+      onAction();
+    });
+  }
+
+  requestAnimationFrame(() => toast.classList.add('visible'));
+  if (duration > 0) {
+    centersToastTimer = setTimeout(() => dismissCentersToast(false), duration);
+  }
+}
+
+function showDisableConfirmToast(cardTitle) {
+  if (pendingConfirmResolve) {
+    dismissCentersToast(false);
+  }
+  return new Promise((resolve) => {
+    pendingConfirmResolve = resolve;
+    const toast = getCentersToastEl();
+    clearTimeout(centersToastTimer);
+    toast.className = 'centers-toast centers-toast--confirm';
+    toast.setAttribute('role', 'alertdialog');
+
+    const titleText = t('hub.confirmDisableTitle', { name: cardTitle });
+    const bodyText = t('hub.confirmDisableBody');
+    const cancelText = t('common.cancel');
+    const confirmText = t('hub.disableShort');
+
+    toast.innerHTML = `
+      <div class="centers-toast-icon"><img src="icons/ui-tool-disable.svg" alt="" aria-hidden="true"></div>
+      <div class="centers-toast-body">
+        <div class="centers-toast-title">${escapeHtml(titleText)}</div>
+        <div class="centers-toast-msg">${escapeHtml(bodyText)}</div>
+      </div>
+      <div class="centers-toast-actions">
+        <button type="button" class="centers-toast-btn centers-toast-btn--cancel" id="centersToastCancelBtn">${escapeHtml(cancelText)}</button>
+        <button type="button" class="centers-toast-btn centers-toast-btn--danger" id="centersToastConfirmBtn">${escapeHtml(confirmText)}</button>
+      </div>
+    `;
+
+    toast.querySelector('#centersToastCancelBtn')?.addEventListener('click', () => dismissCentersToast(false));
+    toast.querySelector('#centersToastConfirmBtn')?.addEventListener('click', () => dismissCentersToast(true));
+
+    requestAnimationFrame(() => toast.classList.add('visible'));
+  });
+}
+
+function subscribeDisabledTools() {
+  if (disabledToolsSubscribed) return;
+  disabledToolsSubscribed = true;
+  onValue(
+    ref(db, DISABLED_TOOLS_DB_PATH),
+    (snapshot) => {
+      const raw = snapshot.exists() ? (snapshot.val() || {}) : {};
+      const next = {};
+      Object.entries(raw).forEach(([id, entry]) => {
+        if (isToolEntryDisabled(entry)) next[id] = true;
+      });
+      disabledToolsMap = next;
+      writeDisabledToolsCache(next);
+      syncDisabledToolCards();
+      applyToolsFilter();
+    },
+    (error) => {
+      console.warn('Error listening to disabled tools:', error);
+    }
+  );
+}
+
+async function toggleToolDisabled(toolId, cardTitle, { skipConfirm = false } = {}) {
+  if (!currentUserIsAdmin || !toolId) return;
+  const currentlyDisabled = isToolDisabledById(toolId);
+  if (!currentlyDisabled && !skipConfirm) {
+    const ok = await showDisableConfirmToast(cardTitle || toolId);
+    if (!ok) return;
+  }
+
+  const targetRef = ref(db, `${DISABLED_TOOLS_DB_PATH}/${toolId}`);
+  const prevState = { ...disabledToolsMap };
+  if (currentlyDisabled) {
+    delete disabledToolsMap[toolId];
+  } else {
+    disabledToolsMap[toolId] = true;
+  }
+  writeDisabledToolsCache(disabledToolsMap);
+  syncDisabledToolCards();
+  applyToolsFilter();
+
+  try {
+    if (currentlyDisabled) {
+      await remove(targetRef);
+      showCentersToast({
+        type: 'success',
+        message: t('hub.toolEnabledToast', { name: cardTitle || toolId })
+      });
+    } else {
+      await set(targetRef, {
+        disabled: true,
+        disabledAt: new Date().toISOString(),
+        disabledBy: auth.currentUser?.email || MASTER_ADMIN_EMAIL
+      });
+      showCentersToast({
+        type: 'danger',
+        message: t('hub.toolDisabledToast', { name: cardTitle || toolId }),
+        actionLabel: t('hub.undoAction'),
+        onAction: () => toggleToolDisabled(toolId, cardTitle, { skipConfirm: true }),
+        duration: 5500
+      });
+    }
+  } catch (err) {
+    console.error('Failed to toggle tool disabled state:', err);
+    disabledToolsMap = prevState;
+    writeDisabledToolsCache(prevState);
+    syncDisabledToolCards();
+    applyToolsFilter();
+    showCentersToast({
+      type: 'error',
+      message: isPermissionDeniedError(err)
+        ? t('hub.disablePermissionDenied')
+        : t('hub.disableToggleFailed'),
+      duration: 6500
+    });
+  }
+}
+
+function getToolCardTitle(card) {
+  const h3 = card.querySelector('h3');
+  if (!h3) return card.dataset.toolId || '';
+  const visibleSpan = Array.from(h3.querySelectorAll('span')).find(
+    (s) => window.getComputedStyle(s).display !== 'none'
+  );
+  return (visibleSpan ? visibleSpan.textContent : h3.textContent || '').trim();
+}
 
 function pinnedStorageKey(uid) {
   return `kumonPinnedTools:${uid || activeUid || 'default'}`;
@@ -1891,7 +2234,25 @@ function decorateToolCards() {
   const cards = Array.from(grid.querySelectorAll(':scope > .center-card'));
   cards.forEach((card) => {
     const toolId = card.dataset.toolId || card.getAttribute('href') || '';
-    if (toolId && !card.querySelector('.tool-pin-btn')) {
+    let actionsWrap = card.querySelector('.tool-card-actions');
+    if (toolId && !actionsWrap) {
+      actionsWrap = document.createElement('div');
+      actionsWrap.className = 'tool-card-actions';
+
+      const disableBtn = document.createElement('button');
+      disableBtn.type = 'button';
+      disableBtn.className = 'tool-disable-btn';
+      disableBtn.dataset.disableTool = toolId;
+      disableBtn.setAttribute('aria-label', t('hub.disableTool'));
+      disableBtn.title = t('hub.disableTool');
+      disableBtn.innerHTML = '<img src="icons/ui-tool-disable.svg" alt="" class="ui-icon" aria-hidden="true">';
+      disableBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleToolDisabled(toolId, getToolCardTitle(card));
+      });
+      actionsWrap.appendChild(disableBtn);
+
       const pinBtn = document.createElement('button');
       pinBtn.type = 'button';
       pinBtn.className = 'tool-pin-btn';
@@ -1908,7 +2269,28 @@ function decorateToolCards() {
         syncPinnedToolCards();
         applyToolsFilter();
       });
-      card.appendChild(pinBtn);
+      actionsWrap.appendChild(pinBtn);
+
+      card.appendChild(actionsWrap);
+    }
+
+    if (!card.dataset.disableGuardBound) {
+      card.dataset.disableGuardBound = '1';
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.tool-card-actions')) return;
+        if (isToolDisabledById(toolId)) {
+          e.preventDefault();
+          e.stopPropagation();
+          showCentersToast(t('hub.toolDisabledClickHint'));
+        }
+      });
+    }
+
+    if (!card.querySelector('.card-disabled-badge')) {
+      const disabledBadge = document.createElement('span');
+      disabledBadge.className = 'card-disabled-badge';
+      disabledBadge.innerHTML = `<img src="icons/ui-cancel.svg" alt="" class="ui-icon ui-icon-xs" aria-hidden="true"> <span data-i18n="hub.disabledBadge">${escapeHtml(t('hub.disabledBadge'))}</span>`;
+      card.appendChild(disabledBadge);
     }
 
     if (card.classList.contains('admin-only-card') && !card.querySelector('.card-manager-tag')) {
@@ -1918,7 +2300,152 @@ function decorateToolCards() {
       card.appendChild(tag);
     }
   });
+  syncDisabledToolCards();
   syncPinnedToolCards();
+}
+
+function getToolCardDesc(card) {
+  const p = card.querySelector('p');
+  if (!p) return '';
+  const visibleSpan = Array.from(p.querySelectorAll('span')).find(
+    (s) => window.getComputedStyle(s).display !== 'none'
+  );
+  return (visibleSpan ? visibleSpan.textContent : p.textContent || '').trim();
+}
+
+function getToolCardIconSrc(card) {
+  return card.querySelector('.card-icon img')?.getAttribute('src') || 'icons/center.svg';
+}
+
+function openDisabledToolsModal() {
+  const modal = document.getElementById('disabledToolsModal');
+  if (!modal) return;
+  renderDisabledToolsModalList();
+  modal.classList.remove('hidden');
+}
+
+function closeDisabledToolsModal() {
+  document.getElementById('disabledToolsModal')?.classList.add('hidden');
+}
+
+function renderDisabledToolsModalList() {
+  const listEl = document.getElementById('disabledToolsList');
+  const enableAllBtn = document.getElementById('enableAllToolsBtn');
+  const grid = document.getElementById('toolsGrid');
+  if (!listEl || !grid) return;
+
+  const disabledCards = Array.from(grid.querySelectorAll(':scope > .center-card')).filter((card) =>
+    isToolDisabledById(card.dataset.toolId || '')
+  );
+
+  if (enableAllBtn) {
+    enableAllBtn.classList.toggle('hidden', disabledCards.length < 2);
+  }
+
+  if (!disabledCards.length) {
+    listEl.innerHTML = `<div class="dtm-empty">${escapeHtml(t('hub.disabledModalEmpty'))}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = '';
+  disabledCards.forEach((card) => {
+    const toolId = card.dataset.toolId || '';
+    const title = getToolCardTitle(card);
+    const desc = getToolCardDesc(card);
+    const iconSrc = getToolCardIconSrc(card);
+
+    const row = document.createElement('div');
+    row.className = 'dtm-item';
+    row.innerHTML = `
+      <div class="dtm-item-ico"><img src="${escapeHtml(iconSrc)}" alt="" aria-hidden="true"></div>
+      <div class="dtm-item-info">
+        <div class="dtm-item-title">${escapeHtml(title)}</div>
+        ${desc ? `<div class="dtm-item-desc">${escapeHtml(desc)}</div>` : ''}
+      </div>
+      <button type="button" class="dtm-enable-btn">
+        <img src="icons/ui-tool-enable.svg" alt="" class="ui-icon" aria-hidden="true">
+        <span>${escapeHtml(t('hub.enableShort'))}</span>
+      </button>
+    `;
+    row.querySelector('.dtm-enable-btn')?.addEventListener('click', () => {
+      toggleToolDisabled(toolId, title, { skipConfirm: true });
+    });
+    listEl.appendChild(row);
+  });
+}
+
+async function enableAllDisabledTools() {
+  if (!currentUserIsAdmin) return;
+  const ids = Object.keys(disabledToolsMap || {}).filter((id) => isToolDisabledById(id));
+  if (!ids.length) return;
+  const prevState = { ...disabledToolsMap };
+  disabledToolsMap = {};
+  writeDisabledToolsCache({});
+  syncDisabledToolCards();
+  applyToolsFilter();
+  closeDisabledToolsModal();
+
+  try {
+    await remove(ref(db, DISABLED_TOOLS_DB_PATH));
+    showCentersToast({
+      type: 'success',
+      message: t('hub.allToolsEnabledToast')
+    });
+  } catch (err) {
+    console.error('Failed to enable all tools:', err);
+    disabledToolsMap = prevState;
+    writeDisabledToolsCache(prevState);
+    syncDisabledToolCards();
+    applyToolsFilter();
+    showCentersToast({
+      type: 'error',
+      message: isPermissionDeniedError(err)
+        ? t('hub.disablePermissionDenied')
+        : t('hub.disableToggleFailed'),
+      duration: 6500
+    });
+  }
+}
+
+function syncDisabledToolCards() {
+  const grid = document.getElementById('toolsGrid');
+  if (!grid) return;
+  const isMaster = currentUserIsAdmin || document.body.classList.contains('is-master-admin');
+  let disabledCount = 0;
+
+  grid.querySelectorAll(':scope > .center-card').forEach((card) => {
+    const toolId = card.dataset.toolId || '';
+    const disabled = isToolDisabledById(toolId);
+    if (disabled) disabledCount++;
+
+    // Hide disabled cards from the main grid for everyone (Master Admin manages them in the Disabled Tools modal)
+    card.classList.toggle('is-tool-disabled', disabled);
+    card.classList.toggle('tool-disabled-hidden', disabled);
+    card.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+
+    const disableBtn = card.querySelector('.tool-disable-btn');
+    if (disableBtn) {
+      const lbl = t('hub.disableTool');
+      disableBtn.title = lbl;
+      disableBtn.setAttribute('aria-label', lbl);
+    }
+  });
+
+  const mgrBtn = document.getElementById('disabledToolsBtn');
+  const countBadge = document.getElementById('disabledToolsCountBadge');
+  if (countBadge) countBadge.textContent = String(disabledCount);
+  if (mgrBtn) {
+    mgrBtn.classList.toggle('hidden', !isMaster || disabledCount === 0);
+  }
+
+  const modal = document.getElementById('disabledToolsModal');
+  if (modal && !modal.classList.contains('hidden')) {
+    if (disabledCount === 0 || !isMaster) {
+      closeDisabledToolsModal();
+    } else {
+      renderDisabledToolsModalList();
+    }
+  }
 }
 
 function syncPinnedToolCards() {
@@ -1945,7 +2472,8 @@ function syncPinnedToolCards() {
       btn.title = lbl;
       btn.setAttribute('aria-label', lbl);
     }
-    const allowed = isMgr || !card.classList.contains('admin-only-card');
+    const disabled = isToolDisabledById(toolId);
+    const allowed = (isMgr || !card.classList.contains('admin-only-card')) && !disabled;
     if (isPinned && allowed) visiblePinned++;
   });
 
@@ -1961,17 +2489,19 @@ function applyToolsFilter() {
   let totalAvailable = 0;
   let totalShown = 0;
 
+  syncDisabledToolCards();
   syncPinnedToolCards();
 
   grid.querySelectorAll(':scope > .center-card').forEach((card) => {
-    const allowed = isMgr || !card.classList.contains('admin-only-card');
+    const toolId = card.dataset.toolId || card.getAttribute('href') || '';
+    const disabled = isToolDisabledById(toolId);
+    const allowed = (isMgr || !card.classList.contains('admin-only-card')) && !disabled;
     if (!allowed) {
       card.classList.remove('tool-filtered-out');
       return;
     }
     totalAvailable++;
 
-    const toolId = card.dataset.toolId || card.getAttribute('href') || '';
     const cat = card.dataset.toolCat || 'other';
     let match = true;
 
@@ -2059,8 +2589,23 @@ function initToolsEnhancements() {
     document.getElementById('leaveNotifDropdown')?.classList.toggle('hidden');
   });
 
+  document.getElementById('disabledToolsBtn')?.addEventListener('click', openDisabledToolsModal);
+  document.getElementById('closeDisabledToolsModalBtn')?.addEventListener('click', closeDisabledToolsModal);
+  document.getElementById('doneDisabledToolsBtn')?.addEventListener('click', closeDisabledToolsModal);
+  document.getElementById('enableAllToolsBtn')?.addEventListener('click', enableAllDisabledTools);
+  document.getElementById('disabledToolsModal')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeDisabledToolsModal();
+  });
+
   // Press '/' to jump directly to tool search
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const dtm = document.getElementById('disabledToolsModal');
+      if (dtm && !dtm.classList.contains('hidden')) {
+        closeDisabledToolsModal();
+        return;
+      }
+    }
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
       if (searchInput) {
         e.preventDefault();

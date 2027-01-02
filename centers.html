@@ -133,6 +133,11 @@
               autocomplete="off"
             >
           </div>
+          <button type="button" id="disabledToolsBtn" class="tool-disabled-mgr-btn hidden" title="View &amp; re-enable disabled tools">
+            <img src="icons/ui-cancel.svg" alt="" class="ui-icon" aria-hidden="true">
+            <span data-i18n="hub.disabledToolsBtn">Disabled</span>
+            <span id="disabledToolsCountBadge" class="cat-mini-count">0</span>
+          </button>
           <button type="button" id="toolDensityBtn" class="tool-density-btn" title="Toggle compact view">
             <span id="toolDensityLabel" data-i18n="hub.densityCompact">Compact</span>
           </button>
@@ -280,6 +285,25 @@
           <div id="centerGrid" class="center-grid"></div>
       </section>
     </main>
+
+  <!-- Master Admin: Disabled Tools Manager Modal -->
+  <div id="disabledToolsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="disabledToolsModalTitle">
+    <div class="modal-content disabled-tools-modal">
+      <button type="button" class="close-btn" id="closeDisabledToolsModalBtn" aria-label="Close">&times;</button>
+      <div class="dtm-header">
+        <div class="dtm-header-ico"><img src="icons/ui-cancel.svg" alt="" aria-hidden="true"></div>
+        <div>
+          <h3 id="disabledToolsModalTitle" data-i18n="hub.disabledModalTitle">Disabled Tools</h3>
+          <p class="dtm-sub" data-i18n="hub.disabledModalDesc">These tools are hidden from everyone and blocked even via direct URL until re-enabled.</p>
+        </div>
+      </div>
+      <div id="disabledToolsList" class="dtm-list"></div>
+      <div class="dtm-footer">
+        <button type="button" id="enableAllToolsBtn" class="dtm-enable-all-btn hidden" data-i18n="hub.enableAllTools">Enable All</button>
+        <button type="button" id="doneDisabledToolsBtn" class="secondary" data-i18n="common.close">Close</button>
+      </div>
+    </div>
+  </div>
   <script type="module" src="centers-i18n.js"></script>
   <script type="module" src="centers.js"></script>
   <script type="module" src="./activity-logger-init.js"></script>

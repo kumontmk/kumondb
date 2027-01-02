@@ -36,6 +36,11 @@ const common = {
       errCurrentRequired: "Please enter your current / temporary password to confirm this change.",
       errWrongCurrent: "Current password is incorrect.",
       errFailed: "Failed to update password. Please contact admin."
+    },
+    toolDisabled: {
+      title: "Tool Currently Disabled",
+      body: "This tool has been disabled by the Master Admin and cannot be accessed right now.",
+      backBtn: "← Back to Centers"
     }
   },
   "zh-TW": {
@@ -66,6 +71,11 @@ const common = {
       errCurrentRequired: "請輸入您目前的臨時密碼以確認變更。",
       errWrongCurrent: "目前密碼不正確。",
       errFailed: "更新密碼失敗，請聯絡管理員。"
+    },
+    toolDisabled: {
+      title: "此功能目前已停用",
+      body: "此工具已被系統管理員停用，目前無法存取。",
+      backBtn: "← 返回中心頁面"
     }
   }
 };

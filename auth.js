@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, set, get, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, 
@@ -29,6 +29,270 @@ export const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app);
 export const auth = getAuth(app);
+
+// ==========================================
+// 🚫 CENTER TOOL DISABLE GUARD (ALL TOOL PAGES)
+// Blocks access even via direct address-bar navigation
+// ==========================================
+export const DISABLED_TOOLS_DB_PATH = 'siteConfig/disabledTools';
+export const DISABLED_TOOLS_CACHE_KEY = 'kumonDisabledToolsCache';
+
+export const CENTER_TOOL_PAGES = {
+  'employees.html': 'employees',
+  'teacher-profiles.html': 'teacher-profiles',
+  'todo.html': 'todo',
+  'calendar.html': 'calendar',
+  'center-management.html': 'center-management',
+  'employee-activity-log.html': 'activity-log',
+  'qr-generator.html': 'qr-generator',
+  'timecard.html': 'timecard',
+  'employee-schedule.html': 'schedule',
+  'leave.html': 'leave',
+  'announcements.html': 'announcements',
+  'payslip.html': 'payslip',
+  'ashr.html': 'ashr',
+  'ashr-present.html': 'ashr-present',
+  'ashr-display.html': 'ashr-present',
+  'eventschedule.html': 'event-schedule',
+  'booth-games.html': 'booth-games'
+};
+
+export function isToolEntryDisabled(entry) {
+  return entry === true || entry?.disabled === true;
+}
+
+export function readDisabledToolsCache() {
+  try {
+    const raw = localStorage.getItem(DISABLED_TOOLS_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeDisabledToolsCache(map) {
+  try {
+    const clean = {};
+    if (map && typeof map === 'object') {
+      Object.entries(map).forEach(([k, v]) => {
+        if (isToolEntryDisabled(v)) clean[k] = true;
+      });
+    }
+    localStorage.setItem(DISABLED_TOOLS_CACHE_KEY, JSON.stringify(clean));
+  } catch { /* non-fatal */ }
+}
+
+function getCurrentGuardedToolId() {
+  const file = (window.location.pathname.split('/').pop() || '').toLowerCase();
+  return CENTER_TOOL_PAGES[file] || null;
+}
+
+const CURRENT_GUARDED_TOOL_ID = getCurrentGuardedToolId();
+let toolGuardUnsub = null;
+let toolGuardVerifyTimer = null;
+
+function ensureToolGuardStyles() {
+  if (document.getElementById('kumonToolGuardStyle')) return;
+  const style = document.createElement('style');
+  style.id = 'kumonToolGuardStyle';
+  style.textContent = `
+    html.kumon-tool-verifying body > *:not(#kumonToolDisabledOverlay) {
+      visibility: hidden !important;
+    }
+    html.kumon-tool-locked,
+    html.kumon-tool-locked body {
+      overflow: hidden !important;
+      height: 100% !important;
+    }
+    html.kumon-tool-locked body > *:not(#kumonToolDisabledOverlay) {
+      display: none !important;
+    }
+    #kumonToolDisabledOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      background: linear-gradient(160deg, #f0f8ff 0%, #e0f2fe 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    }
+    .kumon-tool-disabled-card {
+      background: #fff;
+      max-width: 440px;
+      width: 100%;
+      border-radius: 18px;
+      padding: 2.25rem 2rem 2rem;
+      box-shadow: 0 20px 50px rgba(29, 53, 87, 0.16);
+      border: 1px solid #fecaca;
+      border-top: 5px solid #ef4444;
+      text-align: center;
+    }
+    .kumon-tool-disabled-icon {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 1.15rem;
+      border-radius: 18px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .kumon-tool-disabled-icon img {
+      width: 42px;
+      height: 42px;
+      object-fit: contain;
+    }
+    .kumon-tool-disabled-card h2 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #1e2a78;
+      margin: 0 0 0.65rem;
+    }
+    .kumon-tool-disabled-card p {
+      font-size: 0.95rem;
+      line-height: 1.55;
+      color: #475569;
+      margin: 0 0 1.65rem;
+    }
+    .kumon-tool-disabled-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      background: #4682B4;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 0.72rem 1.45rem;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+    .kumon-tool-disabled-btn:hover {
+      background: #1e2a78;
+      transform: translateY(-1px);
+    }
+  `;
+  (document.head || document.documentElement).appendChild(style);
+}
+
+function getToolDisabledCopy() {
+  const isZh = String(localStorage.getItem('kumonLanguage') || document.documentElement.lang || '')
+    .toLowerCase()
+    .startsWith('zh');
+  return {
+    title: tr('common.toolDisabled.title', isZh ? '此功能目前已停用' : 'Tool Currently Disabled'),
+    body: tr(
+      'common.toolDisabled.body',
+      isZh
+        ? '此工具已被系統管理員停用，目前無法存取。'
+        : 'This tool has been disabled by the Master Admin and cannot be accessed right now.'
+    ),
+    backBtn: tr('common.toolDisabled.backBtn', isZh ? '← 返回中心頁面' : '← Back to Centers')
+  };
+}
+
+function lockDisabledToolPage() {
+  ensureToolGuardStyles();
+  document.documentElement.classList.remove('kumon-tool-verifying');
+  document.documentElement.classList.add('kumon-tool-locked');
+  clearTimeout(toolGuardVerifyTimer);
+
+  const mountOverlay = () => {
+    const copy = getToolDisabledCopy();
+    let overlay = document.getElementById('kumonToolDisabledOverlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'kumonToolDisabledOverlay';
+      overlay.setAttribute('role', 'alertdialog');
+      overlay.setAttribute('aria-modal', 'true');
+      document.body.appendChild(overlay);
+    }
+    overlay.innerHTML = `
+      <div class="kumon-tool-disabled-card">
+        <div class="kumon-tool-disabled-icon">
+          <img src="icons/no-access.svg" alt="" aria-hidden="true">
+        </div>
+        <h2>${copy.title}</h2>
+        <p>${copy.body}</p>
+        <a href="centers.html" class="kumon-tool-disabled-btn">${copy.backBtn}</a>
+      </div>
+    `;
+    const loader = document.getElementById('page-loader');
+    if (loader) loader.classList.add('hidden');
+    Array.from(document.body.children).forEach((el) => {
+      if (el.id !== 'kumonToolDisabledOverlay') el.remove();
+    });
+  };
+
+  if (document.body) mountOverlay();
+  else document.addEventListener('DOMContentLoaded', mountOverlay, { once: true });
+}
+
+function unlockGuardedToolPage() {
+  clearTimeout(toolGuardVerifyTimer);
+  const wasLocked = document.documentElement.classList.contains('kumon-tool-locked');
+  document.documentElement.classList.remove('kumon-tool-verifying', 'kumon-tool-locked');
+  document.getElementById('kumonToolDisabledOverlay')?.remove();
+  if (wasLocked) {
+    window.location.reload();
+  }
+}
+
+function updateCachedSingleTool(toolId, disabled) {
+  const cache = readDisabledToolsCache();
+  if (disabled) cache[toolId] = true;
+  else delete cache[toolId];
+  writeDisabledToolsCache(cache);
+}
+
+function startToolGuardSubscription() {
+  if (!CURRENT_GUARDED_TOOL_ID || toolGuardUnsub) return;
+  toolGuardUnsub = onValue(
+    ref(db, `${DISABLED_TOOLS_DB_PATH}/${CURRENT_GUARDED_TOOL_ID}`),
+    (snap) => {
+      const disabled = isToolEntryDisabled(snap.val());
+      updateCachedSingleTool(CURRENT_GUARDED_TOOL_ID, disabled);
+      if (disabled) {
+        lockDisabledToolPage();
+      } else {
+        unlockGuardedToolPage();
+      }
+    },
+    (err) => {
+      console.warn('Disabled-tool guard check failed:', err);
+      const cached = readDisabledToolsCache();
+      if (cached[CURRENT_GUARDED_TOOL_ID]) {
+        lockDisabledToolPage();
+      } else {
+        document.documentElement.classList.remove('kumon-tool-verifying');
+      }
+    }
+  );
+}
+
+if (CURRENT_GUARDED_TOOL_ID) {
+  ensureToolGuardStyles();
+  const cached = readDisabledToolsCache();
+  if (cached[CURRENT_GUARDED_TOOL_ID]) {
+    lockDisabledToolPage();
+  } else {
+    document.documentElement.classList.add('kumon-tool-verifying');
+    // Safety fallback so a slow network never hangs an enabled tool permanently
+    toolGuardVerifyTimer = setTimeout(() => {
+      if (!document.documentElement.classList.contains('kumon-tool-locked')) {
+        document.documentElement.classList.remove('kumon-tool-verifying');
+      }
+    }, 4500);
+  }
+}
 
 const provider = new GoogleAuthProvider();
 const AUTO_LOGOUT_TIMEOUT = 480 * 60 * 1000; 
@@ -464,6 +728,10 @@ if (user) {
       return; 
     }
 
+    if (CURRENT_GUARDED_TOOL_ID) {
+      startToolGuardSubscription();
+    }
+
     // 🆕 Resolve Preferred / Display Name (from Teacher Profiles nickname or synced displayName)
     let preferredNick = '';
     try {
@@ -505,6 +773,14 @@ if (user) {
     clearTimeout(logoutTimer);
     isAutoLogoutInitialized = false;
     pendingUser = null;
+    if (toolGuardUnsub) {
+      try { toolGuardUnsub(); } catch (_) {}
+      toolGuardUnsub = null;
+    }
+    if (CURRENT_GUARDED_TOOL_ID) {
+      window.location.href = 'index.html';
+      return;
+    }
     if (pageLoader) pageLoader.classList.add('hidden');
   }
 });
