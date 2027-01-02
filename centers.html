@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <script src="theme.js"></script>
   <title data-i18n="centers.documentTitle">Select Center - Kumon DB</title>
   <link rel="stylesheet" href="centers.css">
@@ -24,14 +24,22 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
   <link rel="stylesheet" href="icons.css">
+  <link rel="stylesheet" href="mobile-dock.css">
   <link rel="stylesheet" href="dark-mode.css">
 </head>
-<body>
+<body class="centers-app-shell">
 
   <header>
+    <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" aria-label="Center Tools" aria-controls="toolsSidebar" aria-expanded="false" data-i18n-title="admin.centerAdministration" title="Center Tools">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+        <line x1="4" y1="12" x2="20" y2="12"></line>
+        <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+      </svg>
+    </button>
     <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/center.svg" alt=""></span><span data-i18n="centers.headerTitle">Centers Management</span></h1>
       <nav>
-        <!-- 🔔 Flex container for bell + language switch -->
+        <!-- 🔔 Flex container for bell + theme toggle + language switch -->
         <div class="notif-and-lang">
           <button id="leaveNotifBtn" class="notif-btn" title="Notifications" data-i18n-title="notifications.title">
             <img src="icons/ui-bell.svg" alt="" class="ui-icon" aria-hidden="true">
@@ -46,7 +54,7 @@
 
         <button id="logoutBtn" data-i18n="common.logout">Logout</button>
 
-        <!--  Notification Dropdown -->
+        <!-- Notification Dropdown -->
         <div id="leaveNotifDropdown" class="notif-dropdown hidden">
           <div class="notif-header">
             <h4 data-i18n="notifications.title">Notifications</h4>
@@ -57,71 +65,29 @@
       </nav>
   </header>
 
-  <main class="dashboard">
-    <!-- ✨ MODERN WELCOME & QUICK LAUNCH HERO -->
-    <section class="welcome-hero" aria-label="Workspace overview">
-      <div class="welcome-hero-main">
-        <div class="welcome-eyebrow-row">
-          <span id="heroRoleBadge" class="hero-role-badge" data-i18n="hub.roleStaff">Staff</span>
-          <span id="heroDateText" class="hero-date-text"></span>
-        </div>
-        <h2 id="heroGreeting" class="hero-greeting" data-i18n="centers.headerTitle">Centers Management</h2>
-        <div id="heroQuickCentersWrap" class="hero-quick-centers hidden">
-          <span class="hero-quick-label" data-i18n="hub.quickCentersLabel">Quick launch center:</span>
-          <div id="heroCenterPills" class="hero-center-pills"></div>
-        </div>
-      </div>
+  <!-- Mobile Drawer Scrim -->
+  <div id="sidebarScrim" class="sidebar-scrim" aria-hidden="true"></div>
 
-      <div class="welcome-hero-stats">
-        <button type="button" id="heroStatCentersBtn" class="hero-stat-chip">
-          <span class="hs-val" id="heroCentersCount">—</span>
-          <span class="hs-lbl" data-i18n="hub.statCenters">Centers</span>
-        </button>
-        <button type="button" id="heroStatUnreadBtn" class="hero-stat-chip">
-          <span class="hs-val" id="heroUnreadCount">0</span>
-          <span class="hs-lbl" data-i18n="hub.statUnread">Unread</span>
-        </button>
-        <a href="teacher-profiles.html?tab=approvals" id="heroStatPendingLink" class="hero-stat-chip manager-only">
-          <span class="hs-val" id="heroPendingEditsCount">0</span>
-          <span class="hs-lbl" data-i18n="hub.statPendingEdits">Profile Edits</span>
-        </a>
-      </div>
-    </section>
+  <div class="app-shell">
+    <!-- 🧭 MODERN COLLAPSIBLE SIDEBAR (Desktop) / SLIDE-OUT DRAWER (Mobile) -->
+    <aside id="toolsSidebar" class="app-sidebar" aria-label="Center Tools">
+      <section class="admin-section sidebar-tools-section">
+        <div class="sidebar-top-row">
+          <div class="section-title-group">
+            <h3 data-i18n="admin.centerAdministration">Center Tools</h3>
+            <span id="visibleToolsBadge" class="section-count-pill"></span>
+          </div>
+          <div class="sidebar-top-actions">
+            <button type="button" id="disabledToolsBtn" class="tool-disabled-mgr-btn hidden" title="View &amp; re-enable disabled tools">
+              <img src="icons/ui-cancel.svg" alt="" class="ui-icon" aria-hidden="true">
+              <span data-i18n="hub.disabledToolsBtn">Disabled</span>
+              <span id="disabledToolsCountBadge" class="cat-mini-count">0</span>
+            </button>
+            <button type="button" id="sidebarCloseBtn" class="sidebar-close-btn" aria-label="Close tools menu">&times;</button>
+          </div>
+        </div>
 
-    <!-- 📢 BULLETIN BOARD — visible to ALL employees (latest 3 announcements) -->
-    <section class="bulletin-preview" aria-labelledby="bulletinPreviewTitle">
-      <div class="bulletin-preview-header">
-        <h2 id="bulletinPreviewTitle"><img src="icons/ui-bulletin.svg" alt="" class="ui-icon ui-icon-heading" aria-hidden="true"><span data-i18n="bulletin.title">Bulletin Board</span></h2>
-        <a class="bulletin-view-all" href="announcements.html" data-i18n="bulletin.viewAll">View all →</a>
-      </div>
-      <div id="bulletinPreviewGrid" class="bulletin-preview-grid">
-        <!-- Loading skeletons (replaced when data arrives) -->
-        <div class="bulletin-card bulletin-skeleton" aria-hidden="true">
-          <div class="sk-line sk-title"></div>
-          <div class="sk-line"></div>
-          <div class="sk-line sk-short"></div>
-        </div>
-        <div class="bulletin-card bulletin-skeleton" aria-hidden="true">
-          <div class="sk-line sk-title"></div>
-          <div class="sk-line"></div>
-          <div class="sk-line sk-short"></div>
-        </div>
-        <div class="bulletin-card bulletin-skeleton" aria-hidden="true">
-          <div class="sk-line sk-title"></div>
-          <div class="sk-line"></div>
-          <div class="sk-line sk-short"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 1️⃣ CENTER ADMINISTRATION — instantly tappable, no waiting -->
-    <section class="admin-section">
-      <div class="section-head-row">
-        <div class="section-title-group">
-          <h3 data-i18n="admin.centerAdministration">Center Tools</h3>
-          <span id="visibleToolsBadge" class="section-count-pill"></span>
-        </div>
-        <div class="tools-controls">
+        <div class="tools-controls sidebar-search-row">
           <div class="tool-search-wrap">
             <span class="tool-search-ico" aria-hidden="true"><img src="icons/ui-search.svg" alt="" class="ui-icon"></span>
             <input
@@ -133,37 +99,29 @@
               autocomplete="off"
             >
           </div>
-          <button type="button" id="disabledToolsBtn" class="tool-disabled-mgr-btn hidden" title="View &amp; re-enable disabled tools">
-            <img src="icons/ui-cancel.svg" alt="" class="ui-icon" aria-hidden="true">
-            <span data-i18n="hub.disabledToolsBtn">Disabled</span>
-            <span id="disabledToolsCountBadge" class="cat-mini-count">0</span>
-          </button>
-          <button type="button" id="toolDensityBtn" class="tool-density-btn" title="Toggle compact view">
+          <button type="button" id="toolDensityBtn" class="tool-density-btn hidden" title="Toggle compact view">
             <span id="toolDensityLabel" data-i18n="hub.densityCompact">Compact</span>
           </button>
         </div>
-      </div>
 
-      <div class="tool-category-bar" id="toolCategoryBar" role="tablist" aria-label="Tool categories">
-        <button type="button" class="tool-cat-pill active" data-cat="all" data-i18n="hub.catAll">All</button>
-        <button type="button" class="tool-cat-pill" data-cat="pinned" id="catPinnedPill">
-          <img src="icons/ui-star.svg" alt="" class="ui-icon" aria-hidden="true"> <span data-i18n="hub.catPinned">Pinned</span> <span id="pinnedCountBadge" class="cat-mini-count">0</span>
-        </button>
-        <button type="button" class="tool-cat-pill" data-cat="people" data-i18n="hub.catPeople">Staff &amp; HR</button>
-        <button type="button" class="tool-cat-pill" data-cat="operations" data-i18n="hub.catOperations">Operations</button>
-        <button type="button" class="tool-cat-pill" data-cat="events" data-i18n="hub.catEvents">Events &amp; Marketing</button>
-      </div>
+        <div class="tool-category-bar" id="toolCategoryBar" role="tablist" aria-label="Tool categories">
+          <button type="button" class="tool-cat-pill active" data-cat="all" data-i18n="hub.catAll">All</button>
+          <button type="button" class="tool-cat-pill" data-cat="pinned" id="catPinnedPill">
+            <img src="icons/ui-star.svg" alt="" class="ui-icon" aria-hidden="true"> <span data-i18n="hub.catPinned">Pinned</span> <span id="pinnedCountBadge" class="cat-mini-count">0</span>
+          </button>
+          <button type="button" class="tool-cat-pill" data-cat="people" data-i18n="hub.catPeople">Staff &amp; HR</button>
+          <button type="button" class="tool-cat-pill" data-cat="operations" data-i18n="hub.catOperations">Operations</button>
+          <button type="button" class="tool-cat-pill" data-cat="events" data-i18n="hub.catEvents">Events &amp; Marketing</button>
+        </div>
 
-      <div class="center-grid" id="toolsGrid">
-        <!-- Added 'admin-only-card' class -->
+        <div class="center-grid sidebar-tools-list" id="toolsGrid">
+          <!-- Admin-only tools -->
           <a href="employees.html" class="center-card admin-only-card" data-tool-id="employees" data-tool-cat="people">
             <div class="card-icon"><img src="icons/employee-management.svg" alt="" class="card-icon-img" decoding="async"></div>
             <h3 data-i18n="admin.employeeManagement">Employee Management</h3>
-            <p data-i18n="admin.employeeManagementDesc">
-              Add/edit staff, QR codes & timeclock records
-            </p>
+            <p data-i18n="admin.employeeManagementDesc">Add/edit staff, QR codes &amp; timeclock records</p>
           </a>
-          <a href="teacher-profiles.html" class="center-card" id="card-teacherProfiles" data-tool-id="teacher-profiles" data-tool-cat="people">
+          <a href="teacher-profiles.html" class="center-card" id="card-teacherProfiles" data-tool-id="teacher-profiles" data-tool-cat="people" data-dock-tab="profile">
             <span id="teacherProfilePendingBadge" class="card-pending-badge manager-only" style="display:none;">0</span>
             <div class="card-icon"><img src="icons/teacher-profiles.svg" alt="" class="card-icon-img" decoding="async"></div>
             <h3>
@@ -183,108 +141,157 @@
           <a href="calendar.html" class="center-card admin-only-card" id="card-manageCenterCalendar" data-tool-id="calendar" data-tool-cat="operations">
             <div class="card-icon"><img src="icons/manage-calendar.svg" alt="" class="card-icon-img" decoding="async"></div>
             <h3 data-i18n="admin.manageCenterCalendar">Manage Center Calendar</h3>
-            <p data-i18n="admin.manageCenterCalendarDesc">
-              Holidays, annual calendar & class schedules
-            </p>
+            <p data-i18n="admin.manageCenterCalendarDesc">Holidays, annual calendar &amp; class schedules</p>
           </a>
-        <a href="center-management.html" class="center-card admin-only-card" data-tool-id="center-management" data-tool-cat="operations">
-          <div class="card-icon"><img src="icons/center-management.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.centerManagement">Center Management</h3>
-          <p data-i18n="admin.centerManagementDesc">
-            Add/edit centers, GPS coordinates, and register NFC tags
-          </p>
-        </a>
-        <a href="employee-activity-log.html" class="center-card admin-only-card" id="card-employeeActivityLog" data-tool-id="activity-log" data-tool-cat="operations">
-          <div class="card-icon"><img src="icons/activity-log.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.employeeActivityLog">Employee Activity Log</h3>
-          <p data-i18n="admin.employeeActivityLogDesc">
-            View employee name, date/time, center, page, and action
-          </p>
-        </a>
-        <a href="qr-generator.html" class="center-card admin-only-card" id="card-qrGenerator" data-tool-id="qr-generator" data-tool-cat="events">
-          <div class="card-icon"><img src="icons/qr-generator.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.qrGenerator">QR Code Generator</h3>
-          <p data-i18n="admin.qrGeneratorDesc">
-            Create dynamic QR codes, edit links anytime &amp; track live scan analytics
-          </p>
-        </a>
-        <!-- END 'admin-only-card' class -->
+          <a href="center-management.html" class="center-card admin-only-card" data-tool-id="center-management" data-tool-cat="operations">
+            <div class="card-icon"><img src="icons/center-management.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.centerManagement">Center Management</h3>
+            <p data-i18n="admin.centerManagementDesc">Add/edit centers, GPS coordinates, and register NFC tags</p>
+          </a>
+          <a href="employee-activity-log.html" class="center-card admin-only-card" id="card-employeeActivityLog" data-tool-id="activity-log" data-tool-cat="operations">
+            <div class="card-icon"><img src="icons/activity-log.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.employeeActivityLog">Employee Activity Log</h3>
+            <p data-i18n="admin.employeeActivityLogDesc">View employee name, date/time, center, page, and action</p>
+          </a>
+          <a href="qr-generator.html" class="center-card admin-only-card" id="card-qrGenerator" data-tool-id="qr-generator" data-tool-cat="events">
+            <div class="card-icon"><img src="icons/qr-generator.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.qrGenerator">QR Code Generator</h3>
+            <p data-i18n="admin.qrGeneratorDesc">Create dynamic QR codes, edit links anytime &amp; track live scan analytics</p>
+          </a>
 
-        <a href="timecard.html" class="center-card" data-tool-id="timecard" data-tool-cat="people">
-          <div class="card-icon"><img src="icons/timecard.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.employeeTimecard">Employee Timecard</h3>
-          <p data-i18n="admin.employeeTimecardDesc">
-            QR scanning, geolocation verification & CSV export
-          </p>
-        </a>
+          <a href="timecard.html" class="center-card" data-tool-id="timecard" data-tool-cat="people" data-dock-tab="timecard">
+            <div class="card-icon"><img src="icons/timecard.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.employeeTimecard">Employee Timecard</h3>
+            <p data-i18n="admin.employeeTimecardDesc">QR scanning, geolocation verification &amp; CSV export</p>
+          </a>
 
-        <a href="employee-schedule.html" class="center-card" data-tool-id="schedule" data-tool-cat="people">
-          <div class="card-icon"><img src="icons/employee-schedule.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.employeeSchedule">Employee Schedule</h3>
-          <p data-i18n="admin.employeeScheduleDesc">See weekly shifts</p>
-        </a>
+          <a href="employee-schedule.html" class="center-card" data-tool-id="schedule" data-tool-cat="people" data-dock-tab="schedule">
+            <div class="card-icon"><img src="icons/employee-schedule.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.employeeSchedule">Employee Schedule</h3>
+            <p data-i18n="admin.employeeScheduleDesc">See weekly shifts</p>
+          </a>
 
-        <!-- 🏖️ LEAVE MODULE CARD -->
-        <a href="leave.html" class="center-card" data-tool-id="leave" data-tool-cat="people">
-          <div class="card-icon"><img src="icons/leave.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.employeeLeave">Leave</h3>
+          <a href="leave.html" class="center-card" data-tool-id="leave" data-tool-cat="people" data-dock-tab="leave">
+            <div class="card-icon"><img src="icons/leave.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.employeeLeave">Leave</h3>
             <p data-i18n="admin.employeeLeaveDesc">Apply for leave &amp; view the monthly leave calendar for all centers</p>
-        </a>
+          </a>
 
-        <a class="center-card" href="announcements.html" data-tool-id="announcements" data-tool-cat="operations">
-          <div class="card-icon"><img src="icons/announcements.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="bulletin.cardTitle">Announcements</h3>
-          <p data-i18n="bulletin.cardDescription">View announcements and join the discussion</p>
-        </a>
+          <a class="center-card" href="announcements.html" data-tool-id="announcements" data-tool-cat="operations">
+            <div class="card-icon"><img src="icons/announcements.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="bulletin.cardTitle">Announcements</h3>
+            <p data-i18n="bulletin.cardDescription">View announcements and join the discussion</p>
+          </a>
 
-        <!-- 💵 Pay Slip Generator (same wrapper class as Employee Management so it hides for non-managers) -->
-        <a href="payslip.html" class="center-card admin-only-card" data-tool-id="payslip" data-tool-cat="people">
-          <div class="card-icon"><img src="icons/payslip.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.payslipGenerator">Pay Slip Generator</h3>
-          <p data-i18n="admin.payslipGeneratorDesc">Generate & export A4 payslips (Word) for non-resident workers</p>
-        </a>
+          <a href="payslip.html" class="center-card admin-only-card" data-tool-id="payslip" data-tool-cat="people">
+            <div class="card-icon"><img src="icons/payslip.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.payslipGenerator">Pay Slip Generator</h3>
+            <p data-i18n="admin.payslipGeneratorDesc">Generate &amp; export A4 payslips (Word) for non-resident workers</p>
+          </a>
 
-        <a class="center-card" href="ashr.html" data-tool-id="ashr" data-tool-cat="events">
-          <div class="card-icon"><img src="icons/ashr.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.ashr">ASHR</h3>
-          <p data-i18n="admin.ashrDesc">Advanced Student Honour Roll ceremony management</p>
-        </a>
+          <a class="center-card" href="ashr.html" data-tool-id="ashr" data-tool-cat="events">
+            <div class="card-icon"><img src="icons/ashr.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.ashr">ASHR</h3>
+            <p data-i18n="admin.ashrDesc">Advanced Student Honour Roll ceremony management</p>
+          </a>
 
-        <a href="ashr-present.html" class="center-card" data-tool-id="ashr-present" data-tool-cat="events">
-          <div class="card-icon"><img src="icons/ashr-presenter.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.ashrPres">ASHR Stage Presenter</h3>
-          <p data-i18n="admin.ashrPresDesc">Live ceremony screen — scan a honoree's barcode to show their name, center & awards on the big screen in real time</p>
-        </a>
+          <a href="ashr-present.html" class="center-card" data-tool-id="ashr-present" data-tool-cat="events">
+            <div class="card-icon"><img src="icons/ashr-presenter.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.ashrPres">ASHR Stage Presenter</h3>
+            <p data-i18n="admin.ashrPresDesc">Live ceremony screen — scan a honoree's barcode to show their name, center &amp; awards on the big screen in real time</p>
+          </a>
 
-        <a href="eventSchedule.html" class="center-card admin-only-card" data-tool-id="event-schedule" data-tool-cat="events">
-          <div class="card-icon"><img src="icons/event-schedule.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.eventSchedule">Event Schedule</h3>
-          <p data-i18n="admin.eventScheduleDesc">Visual drag & drop event schedule with timeline bars</p>
-        </a>
+          <a href="eventSchedule.html" class="center-card admin-only-card" data-tool-id="event-schedule" data-tool-cat="events">
+            <div class="card-icon"><img src="icons/event-schedule.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.eventSchedule">Event Schedule</h3>
+            <p data-i18n="admin.eventScheduleDesc">Visual drag &amp; drop event schedule with timeline bars</p>
+          </a>
 
-        <a href="booth-games.html" class="center-card" data-tool-id="booth-games" data-tool-cat="events">
-          <div class="card-icon"><img src="icons/booth-games.svg" alt="" class="card-icon-img" decoding="async"></div>
-          <h3 data-i18n="admin.boothGames">Booth Games Registration</h3>
-          <p data-i18n="admin.boothGamesDesc">Public sign-up forms with banner, grade rules, time slots, short links, QR posters &amp; live reports</p>
-        </a>
+          <a href="booth-games.html" class="center-card" data-tool-id="booth-games" data-tool-cat="events">
+            <div class="card-icon"><img src="icons/booth-games.svg" alt="" class="card-icon-img" decoding="async"></div>
+            <h3 data-i18n="admin.boothGames">Booth Games Registration</h3>
+            <p data-i18n="admin.boothGamesDesc">Public sign-up forms with banner, grade rules, time slots, short links, QR posters &amp; live reports</p>
+          </a>
+        </div>
 
-      </div>
+        <div id="toolsEmptyState" class="tools-empty-state hidden">
+          <p data-i18n="hub.noToolsMatch">No tools match your search or filter.</p>
+          <button type="button" id="resetToolFiltersBtn" class="secondary" data-i18n="hub.resetToolFilters">Reset filter</button>
+        </div>
+      </section>
+    </aside>
 
-      <div id="toolsEmptyState" class="tools-empty-state hidden">
-        <p data-i18n="hub.noToolsMatch">No tools match your search or filter.</p>
-        <button type="button" id="resetToolFiltersBtn" class="secondary" data-i18n="hub.resetToolFilters">Reset filter</button>
-      </div>
-    </section>
-      <section class="centerSection" id="centerSection"> 
-        <!-- 2️⃣ CENTERS — loads independently below -->
-        <h3 data-i18n="centers.selectYourCenter">Select Your Center</h3>
-          <div id="centersLoader" class="centers-loader">
-            <div class="spinner"></div>
-            <p data-i18n="centers.loading">Loading centers...</p>
+    <!-- 🏠 CLEAN MODERN HOMEPAGE: Greeting Hero → Bulletin Board → Your Centers -->
+    <main class="dashboard app-main">
+      <!-- ✨ WELCOME HERO -->
+      <section class="welcome-hero" aria-label="Workspace overview">
+        <div class="welcome-hero-main">
+          <div class="welcome-eyebrow-row">
+            <span id="heroRoleBadge" class="hero-role-badge" data-i18n="hub.roleStaff">Staff</span>
+            <span id="heroDateText" class="hero-date-text"></span>
           </div>
-          <div id="centerGrid" class="center-grid"></div>
+          <h2 id="heroGreeting" class="hero-greeting" data-i18n="centers.headerTitle">Centers Management</h2>
+          <div id="heroQuickCentersWrap" class="hero-quick-centers hidden">
+            <span class="hero-quick-label" data-i18n="hub.quickCentersLabel">Quick launch center:</span>
+            <div id="heroCenterPills" class="hero-center-pills"></div>
+          </div>
+        </div>
+
+        <div class="welcome-hero-stats">
+          <button type="button" id="heroStatCentersBtn" class="hero-stat-chip">
+            <span class="hs-val" id="heroCentersCount">—</span>
+            <span class="hs-lbl" data-i18n="hub.statCenters">Centers</span>
+          </button>
+          <button type="button" id="heroStatUnreadBtn" class="hero-stat-chip">
+            <span class="hs-val" id="heroUnreadCount">0</span>
+            <span class="hs-lbl" data-i18n="hub.statUnread">Unread</span>
+          </button>
+          <a href="teacher-profiles.html?tab=approvals" id="heroStatPendingLink" class="hero-stat-chip manager-only">
+            <span class="hs-val" id="heroPendingEditsCount">0</span>
+            <span class="hs-lbl" data-i18n="hub.statPendingEdits">Profile Edits</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 📢 BULLETIN BOARD — latest announcements right on the homepage -->
+      <section class="bulletin-preview" aria-labelledby="bulletinPreviewTitle">
+        <div class="bulletin-preview-header">
+          <h2 id="bulletinPreviewTitle"><img src="icons/ui-bulletin.svg" alt="" class="ui-icon ui-icon-heading" aria-hidden="true"><span data-i18n="bulletin.title">Bulletin Board</span></h2>
+          <a class="bulletin-view-all" href="announcements.html" data-i18n="bulletin.viewAll">View all →</a>
+        </div>
+        <div id="bulletinPreviewGrid" class="bulletin-preview-grid">
+          <!-- Loading skeletons (replaced when data arrives) -->
+          <div class="bulletin-card bulletin-skeleton" aria-hidden="true">
+            <div class="sk-line sk-title"></div>
+            <div class="sk-line"></div>
+            <div class="sk-line sk-short"></div>
+          </div>
+          <div class="bulletin-card bulletin-skeleton" aria-hidden="true">
+            <div class="sk-line sk-title"></div>
+            <div class="sk-line"></div>
+            <div class="sk-line sk-short"></div>
+          </div>
+          <div class="bulletin-card bulletin-skeleton" aria-hidden="true">
+            <div class="sk-line sk-title"></div>
+            <div class="sk-line"></div>
+            <div class="sk-line sk-short"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 🏢 YOUR CENTERS -->
+      <section class="centerSection" id="centerSection">
+        <div class="home-section-head">
+          <h3 data-i18n="centers.selectYourCenter">Select Your Center</h3>
+        </div>
+        <div id="centersLoader" class="centers-loader">
+          <div class="spinner"></div>
+          <p data-i18n="centers.loading">Loading centers...</p>
+        </div>
+        <div id="centerGrid" class="center-grid"></div>
       </section>
     </main>
+  </div>
 
   <!-- Master Admin: Disabled Tools Manager Modal -->
   <div id="disabledToolsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="disabledToolsModalTitle">
@@ -304,6 +311,7 @@
       </div>
     </div>
   </div>
+  <script src="mobile-dock.js"></script>
   <script type="module" src="centers-i18n.js"></script>
   <script type="module" src="centers.js"></script>
   <script type="module" src="./activity-logger-init.js"></script>

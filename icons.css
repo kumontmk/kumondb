@@ -89,7 +89,7 @@
   :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:not(.mark-read-btn):not(.notif-item) {
     height: 36px;
     min-height: 36px;
-    padding: 0 0.85rem !important;
+    padding: 0 0.85rem;
     border-radius: 9px !important;
     background: rgba(255, 255, 255, 0.18);
     border: 1px solid rgba(255, 255, 255, 0.28) !important;
@@ -114,13 +114,18 @@
     border-color: rgba(255, 255, 255, 0.48) !important;
   }
 
-  /* Icon-only square buttons in header (notification bell, theme toggle, print, refresh) */
-  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .notif-btn,
-  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .theme-toggle-btn,
-  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #printBtn,
-  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #refreshBtn {
-    width: 36px;
+  /* Icon-only square buttons in header (notification bell, theme toggle, sidebar toggle, print, refresh) */
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:is(.notif-btn, .theme-toggle-btn, .sidebar-toggle-btn, #printBtn, #refreshBtn) {
+    width: 36px !important;
+    min-width: 36px !important;
     padding: 0 !important;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:is(.theme-toggle-btn, .sidebar-toggle-btn) svg {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    display: block;
   }
 
   :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > .hdr-theme-end {
@@ -225,19 +230,22 @@
     :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:not(.mark-read-btn):not(.notif-item) {
       height: 32px;
       min-height: 32px;
-      padding: 0 0.58rem !important;
+      padding: 0 0.58rem;
       font-size: 0.78rem !important;
       border-radius: 8px !important;
       gap: 0.32rem;
     }
 
-    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .notif-btn,
-    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .theme-toggle-btn,
-    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #printBtn,
-    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #refreshBtn {
-      width: 32px;
-      height: 32px;
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:is(.notif-btn, .theme-toggle-btn, .sidebar-toggle-btn, #printBtn, #refreshBtn) {
+      width: 32px !important;
+      min-width: 32px !important;
+      height: 32px !important;
       padding: 0 !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:is(.theme-toggle-btn, .sidebar-toggle-btn) svg {
+      width: 17px;
+      height: 17px;
     }
 
     :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > .hdr-theme-row1 {
@@ -364,6 +372,13 @@
       flex: 0 0 auto;
       min-width: 96px;
       max-width: 145px;
+    }
+  }
+
+  /* Extra-tight phones (<= 480px): hide redundant title badge on Centers shell so [☰] Centers + controls fit airily on 1 line */
+  @media (max-width: 480px) {
+    body.centers-app-shell > header .hdr-icon-badge {
+      display: none !important;
     }
   }
 

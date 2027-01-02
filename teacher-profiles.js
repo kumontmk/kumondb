@@ -621,8 +621,12 @@ function updateHeaderForRole() {
 
 function updatePendingBadge() {
   const badge = $('pendingTabBadge');
+  const count = state.isManager
+    ? getAllEditsFlat().filter((e) => normText(e.status) === 'pending').length
+    : 0;
+  try { sessionStorage.setItem('kumonPendingProfileEditsCount', String(count)); } catch (_) {}
+  try { window.dispatchEvent(new CustomEvent('kumon-pending-edits-change', { detail: { count } })); } catch (_) {}
   if (!badge) return;
-  const count = getAllEditsFlat().filter((e) => normText(e.status) === 'pending').length;
   if (count > 0) {
     badge.textContent = count > 99 ? '99+' : String(count);
     badge.classList.remove('hidden');

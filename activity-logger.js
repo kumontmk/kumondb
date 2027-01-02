@@ -187,21 +187,34 @@ export function initActivityLogger(options = {}) {
 
   const auth = getAuth();
   let pageViewSent = false;
+  let authedUser = null;
+  const isEmbeddedDockTab =
+    window.self !== window.top &&
+    new URLSearchParams(window.location.search).get('dock') === '1';
 
   // Expose globally so future pages can call it easily.
   window.trackActivity = logActivity;
 
+  async function maybeLogPageView() {
+    if (!settings.pageViews || pageViewSent || !authedUser) return;
+    if (isEmbeddedDockTab && !window.__kumonTabShown) return;
+    pageViewSent = true;
+    await logActivity('page_view', {
+      title: document.title,
+      referrer: document.referrer
+    });
+  }
+
+  if (isEmbeddedDockTab) {
+    window.addEventListener('kumon-tab-shown', () => {
+      maybeLogPageView();
+    });
+  }
+
   onAuthStateChanged(auth, async (user) => {
+    authedUser = user || null;
     if (!user) return;
-
-    if (settings.pageViews && !pageViewSent) {
-      pageViewSent = true;
-
-      await logActivity('page_view', {
-        title: document.title,
-        referrer: document.referrer
-      });
-    }
+    await maybeLogPageView();
   });
 
   // Track clicks.

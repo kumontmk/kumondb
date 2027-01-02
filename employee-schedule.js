@@ -277,7 +277,7 @@ document.addEventListener('DOMContentLoaded', () => {
   onAuthStateChanged(auth, async (user) => {
     if (isInitialized) return;
     if (!user) {
-      alert(t('schedule.loginFirst'));
+      if (window.self === window.top) alert(t('schedule.loginFirst'));
       window.location.href = 'centers.html';
       return;
     }
@@ -291,7 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('DOMContentLoaded', () => {
     onAuthStateChanged(auth, async (user) => {
         if (!user) {
-            alert(t('schedule.loginFirst'));
+            if (window.self === window.top) alert(t('schedule.loginFirst'));
             window.location.href = 'centers.html';
             return;
         }

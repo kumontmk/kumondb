@@ -1,0 +1,306 @@
+/* =====================================================================
+   KUMON DB — FLOATING iOS LIQUID GLASS MOBILE BOTTOM DOCK
+   + INSTANT KEEP-ALIVE TAB SHELL (<= 900px)
+   Shared across Home (centers) · Timecard · Schedule · Leave · Profile
+===================================================================== */
+
+@media screen and (max-width: 900px) {
+  body.has-mobile-dock {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Lock outer home scroll while a keep-alive tab pane is active */
+  body.kmd-tab-active {
+    overflow: hidden !important;
+  }
+
+  /* Lift fixed bottom toasts / FABs above the floating Liquid Glass dock */
+  body.has-mobile-dock .os-toasts,
+  body.has-mobile-dock .toasts,
+  body.has-mobile-dock #toasts,
+  body.has-mobile-dock .tp-toast-stack,
+  body.has-mobile-dock .sync-toast,
+  body.has-mobile-dock .centers-toast {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* ===== INSTANT KEEP-ALIVE TAB STAGE (hosted on centers.html) ===== */
+  .kumon-tab-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 1020;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--secondary, #f0f8ff);
+    transition: opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.16s linear;
+  }
+
+  .kumon-tab-stage.stage-open {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  html[data-theme="dark"] .kumon-tab-stage {
+    background: #0c1424;
+  }
+
+  /* Each keep-alive tab pane stays full viewport size even while warm/hidden
+     so media queries, tables, and layouts compute exact mobile pixel dimensions */
+  .kmd-pane {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+    background: var(--secondary, #f0f8ff);
+    transition: opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.14s linear;
+  }
+
+  html[data-theme="dark"] .kmd-pane {
+    background: #0c1424;
+  }
+
+  .kmd-pane.active {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 2;
+  }
+
+  .kmd-pane-frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: transparent;
+  }
+
+  /* Lightweight frosted loader shown ONLY if tapped before background pre-warm finishes */
+  .kmd-pane-loader {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-bottom: 76px;
+    background: linear-gradient(180deg, #eef6fc 0%, #f7fbff 100%);
+    color: #4682b4;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 600;
+    opacity: 1;
+    transition: opacity 0.18s ease;
+    pointer-events: none;
+  }
+
+  html[data-theme="dark"] .kmd-pane-loader {
+    background: linear-gradient(180deg, #0b1322 0%, #0f1b30 100%);
+    color: #7dd3fc;
+  }
+
+  .kmd-pane.ready .kmd-pane-loader {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .kmd-pane-spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid rgba(70, 130, 180, 0.22);
+    border-top-color: #4682b4;
+    border-radius: 50%;
+    animation: kmdSpin 0.72s linear infinite;
+  }
+
+  html[data-theme="dark"] .kmd-pane-spinner {
+    border-color: rgba(125, 211, 252, 0.2);
+    border-top-color: #38bdf8;
+  }
+
+  @keyframes kmdSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ===== FLOATING iOS LIQUID GLASS BOTTOM PILL DOCK ===== */
+  .kumon-mobile-dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: 440px;
+    margin: 0 auto;
+    z-index: 980;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 5px 6px;
+    border-radius: 999px;
+    /* iOS Liquid Glass material (Light Mode) */
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(244, 249, 255, 0.72) 100%);
+    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow:
+      0 12px 34px rgba(15, 39, 64, 0.16),
+      0 2px 8px rgba(15, 39, 64, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(70, 130, 180, 0.10);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+
+  /* Raise dock cleanly above the keep-alive tab stage when viewing an embedded tab */
+  body.kmd-tab-active .kumon-mobile-dock {
+    z-index: 1040;
+  }
+
+  /* Smoothly glide dock down out of the way when an embedded fullscreen modal/lightbox is open */
+  .kumon-mobile-dock.dock-modal-hidden {
+    transform: translateY(130%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .kmd-item {
+    position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 7px 4px 6px;
+    border-radius: 999px;
+    text-decoration: none;
+    color: #475569;
+    transition: background 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, transform 0.14s ease;
+  }
+
+  .kmd-item:active {
+    transform: scale(0.93);
+  }
+
+  .kmd-item.active {
+    background: linear-gradient(180deg, rgba(70, 130, 180, 0.18) 0%, rgba(70, 130, 180, 0.12) 100%);
+    color: #1d4ed8;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 1px 3px rgba(29, 78, 216, 0.10);
+  }
+
+  .kmd-item.hidden-tab {
+    display: none !important;
+  }
+
+  .kmd-icon-wrap {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .kmd-icon-wrap svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+    transition: transform 0.18s ease;
+  }
+
+  .kmd-item.active .kmd-icon-wrap svg {
+    transform: translateY(-0.5px) scale(1.04);
+  }
+
+  .kmd-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .kmd-item.active .kmd-label {
+    font-weight: 700;
+  }
+
+  .kmd-badge {
+    position: absolute;
+    top: -3px;
+    right: -7px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 2px 5px rgba(239, 68, 68, 0.45), 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+    display: none;
+  }
+
+  .kmd-badge.visible {
+    display: inline-block;
+  }
+
+  /* ===== DARK MODE LIQUID GLASS MATERIAL ===== */
+  html[data-theme="dark"] .kumon-mobile-dock {
+    background: linear-gradient(180deg, rgba(24, 38, 63, 0.80) 0%, rgba(15, 25, 43, 0.74) 100%);
+    border-color: rgba(148, 197, 255, 0.22);
+    box-shadow:
+      0 14px 38px rgba(2, 6, 23, 0.68),
+      0 2px 10px rgba(2, 6, 23, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  }
+
+  html[data-theme="dark"] .kmd-item {
+    color: #94a3b8;
+  }
+
+  html[data-theme="dark"] .kmd-item.active {
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.18) 100%);
+    color: #7dd3fc;
+    box-shadow:
+      inset 0 1px 0 rgba(186, 230, 253, 0.26),
+      0 2px 8px rgba(2, 6, 23, 0.35);
+  }
+
+  html[data-theme="dark"] .kmd-badge {
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.5), 0 0 0 1.5px rgba(19, 30, 50, 0.95);
+  }
+}
+
+/* Hide mobile dock & keep-alive stage on desktop and print */
+@media screen and (min-width: 901px) {
+  .kumon-mobile-dock,
+  .kumon-tab-stage {
+    display: none !important;
+  }
+}
+
+@media print {
+  .kumon-mobile-dock,
+  .kumon-tab-stage {
+    display: none !important;
+  }
+}

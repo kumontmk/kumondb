@@ -81,6 +81,7 @@ export function writeDisabledToolsCache(map) {
       });
     }
     localStorage.setItem(DISABLED_TOOLS_CACHE_KEY, JSON.stringify(clean));
+    try { window.dispatchEvent(new CustomEvent('kumon-disabled-tools-change', { detail: clean })); } catch {}
   } catch { /* non-fatal */ }
 }
 
@@ -386,13 +387,29 @@ function resetLogoutTimer() {
   logoutTimer = setTimeout(() => { performAutoLogout(); }, AUTO_LOGOUT_TIMEOUT);
 }
 
+function navigateTop(url) {
+  try {
+    if (window.self !== window.top && window.top.location.origin === window.location.origin) {
+      window.top.location.href = url;
+      return;
+    }
+  } catch (_) {}
+  window.location.href = url;
+}
+
 function performAutoLogout() {
+  try { window.dispatchEvent(new CustomEvent('kumon-before-logout')); } catch (_) {}
   sessionStorage.removeItem('kumonUser');
+  try { sessionStorage.removeItem('kumonPendingProfileEditsCount'); } catch (_) {}
   signOut(auth).catch(err => console.log('Sign out error:', err));
-  window.location.href = 'index.html?reason=inactive';
+  navigateTop('index.html?reason=inactive');
 }
 
 function initAutoLogout() {
+  // When embedded inside the keep-alive mobile tab shell, the parent host owns the master idle timer
+  try {
+    if (window.self !== window.top && window.parent.location.origin === window.location.origin) return;
+  } catch (_) {}
   if (isAutoLogoutInitialized) return;
   const user = auth.currentUser;
   const stored = sessionStorage.getItem('kumonUser');
@@ -863,7 +880,7 @@ if (user) {
       toolGuardUnsub = null;
     }
     if (CURRENT_GUARDED_TOOL_ID) {
-      window.location.href = 'index.html';
+      navigateTop('index.html');
       return;
     }
     if (pageLoader) pageLoader.classList.add('hidden');
@@ -1070,16 +1087,18 @@ export function syncStoredUserDisplayName(uid, displayName) {
 export async function logout() {
   clearTimeout(logoutTimer);
   isAutoLogoutInitialized = false;
+  try { window.dispatchEvent(new CustomEvent('kumon-before-logout')); } catch (_) {}
   await signOut(auth);
   sessionStorage.removeItem('kumonUser');
-  window.location.href = 'index.html';
+  try { sessionStorage.removeItem('kumonPendingProfileEditsCount'); } catch (_) {}
+  navigateTop('index.html');
 }
 
 export function requireAuth() {
   const user = auth.currentUser;
   const stored = sessionStorage.getItem('kumonUser');
   if (!user && !stored) {
-    window.location.href = 'index.html';
+    navigateTop('index.html');
     return false;
   }
   return true;

@@ -1346,7 +1346,11 @@ if (posFilter) posFilter.addEventListener('change', renderTimecardTable);
 
 if (startNfcBtn) {
   startNfcBtn.addEventListener('click', async () => {
-    if (!('NDEFReader' in window)) {
+    let nfcHost = window;
+    try {
+      if (window.self !== window.top && 'NDEFReader' in window.top) nfcHost = window.top;
+    } catch (_) {}
+    if (!('NDEFReader' in nfcHost)) {
       showResultModal(false, t('timecard.nfcNotSupported'));
       return;
     }
@@ -1357,7 +1361,7 @@ if (startNfcBtn) {
     if (nfcAbortController) nfcAbortController.abort();
     nfcAbortController = new AbortController();
     try {
-      const reader = new NDEFReader();
+      const reader = new nfcHost.NDEFReader();
       reader.onreading = async (event) => {
         if (nfcAbortController) nfcAbortController.abort();
         resetNfcButton();
@@ -1389,6 +1393,10 @@ if (startNfcBtn) {
     } catch (err) {
       resetNfcButton();
       if (err.name === 'AbortError') return;
+      // Web NFC requires top-level browsing context on some Android Chrome builds: break out cleanly if embedded
+      if ((err.name === 'NotAllowedError' || err.name === 'InvalidStateError') && window.self !== window.top) {
+        try { window.top.location.href = 'timecard.html'; return; } catch (_) {}
+      }
       if (err.name === 'NotAllowedError') {
         showResultModal(false, t('timecard.nfcPermissionDenied'));
       } else {

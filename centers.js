@@ -467,6 +467,8 @@ function revealPage() {
   pageRevealed = true;
   centersLoader?.classList.add('hidden');
   pageLoader?.classList.add('hidden');
+  window.__kumonHomeReady = true;
+  try { window.dispatchEvent(new CustomEvent('kumon-home-ready')); } catch {}
 }
 
 setTimeout(() => {
@@ -1378,8 +1380,11 @@ function updateTeacherProfileCardBadge() {
   if (!badge) return;
   if (!isCurrentUserManager) {
     badge.style.display = 'none';
+    badge.dataset.count = '';
     if (heroPendingEl) heroPendingEl.textContent = '0';
     heroPendingLink?.classList.remove('has-alert');
+    try { sessionStorage.setItem('kumonPendingProfileEditsCount', '0'); } catch {}
+    window.dispatchEvent(new CustomEvent('kumon-pending-edits-change', { detail: { count: 0 } }));
     return;
   }
   const pendingCount = flattenProfileEdits(unifiedProfileEditsCache)
@@ -1387,11 +1392,15 @@ function updateTeacherProfileCardBadge() {
     .length;
   if (heroPendingEl) heroPendingEl.textContent = String(pendingCount);
   heroPendingLink?.classList.toggle('has-alert', pendingCount > 0);
+  try { sessionStorage.setItem('kumonPendingProfileEditsCount', String(pendingCount)); } catch {}
+  window.dispatchEvent(new CustomEvent('kumon-pending-edits-change', { detail: { count: pendingCount } }));
   if (pendingCount > 0) {
     const label = t('admin.pendingBadge', { count: pendingCount });
     badge.textContent = label && label !== 'admin.pendingBadge' ? label : `${pendingCount} pending`;
+    badge.dataset.count = pendingCount > 99 ? '99+' : String(pendingCount);
     badge.style.display = 'inline-block';
   } else {
+    badge.dataset.count = '';
     badge.style.display = 'none';
   }
 }
@@ -2318,6 +2327,7 @@ function getToolCardIconSrc(card) {
 }
 
 function openDisabledToolsModal() {
+  closeMobileSidebar();
   const modal = document.getElementById('disabledToolsModal');
   if (!modal) return;
   renderDisabledToolsModalList();
@@ -2527,21 +2537,103 @@ function applyToolsFilter() {
 
   const emptyEl = document.getElementById('toolsEmptyState');
   if (emptyEl) emptyEl.classList.toggle('hidden', totalShown > 0);
+  syncSidebarCardTooltips();
+}
+
+const SIDEBAR_COLLAPSED_KEY = 'kumonSidebarCollapsed';
+let sidebarInitialized = false;
+
+function isMobileSidebarViewport() {
+  return window.matchMedia('(max-width: 900px)').matches;
+}
+
+function syncSidebarAriaState() {
+  const toggleBtn = document.getElementById('sidebarToggleBtn');
+  const scrim = document.getElementById('sidebarScrim');
+  if (!toggleBtn) return;
+  const mobile = isMobileSidebarViewport();
+  const expanded = mobile
+    ? document.body.classList.contains('sidebar-open')
+    : !document.body.classList.contains('sidebar-collapsed');
+  toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  if (scrim) {
+    scrim.setAttribute('aria-hidden', mobile && expanded ? 'false' : 'true');
+  }
+}
+
+function openMobileSidebar() {
+  if (!isMobileSidebarViewport()) return;
+  document.getElementById('leaveNotifDropdown')?.classList.add('hidden');
+  document.body.classList.add('sidebar-open');
+  syncSidebarAriaState();
+}
+
+function closeMobileSidebar() {
+  if (!document.body.classList.contains('sidebar-open')) return;
+  document.body.classList.remove('sidebar-open');
+  syncSidebarAriaState();
+}
+
+function syncSidebarCardTooltips() {
+  const grid = document.getElementById('toolsGrid');
+  if (!grid) return;
+  grid.querySelectorAll(':scope > .center-card').forEach((card) => {
+    const title = getToolCardTitle(card);
+    if (title) card.setAttribute('title', title);
+  });
+}
+
+function initAppSidebar() {
+  if (sidebarInitialized) return;
+  sidebarInitialized = true;
+
+  try {
+    if (localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1') {
+      document.body.classList.add('sidebar-collapsed');
+    }
+  } catch { /* non-fatal */ }
+
+  syncSidebarAriaState();
+
+  document.getElementById('sidebarToggleBtn')?.addEventListener('click', () => {
+    if (isMobileSidebarViewport()) {
+      const opening = !document.body.classList.contains('sidebar-open');
+      if (opening) document.getElementById('leaveNotifDropdown')?.classList.add('hidden');
+      document.body.classList.toggle('sidebar-open', opening);
+    } else {
+      const nextCollapsed = document.body.classList.toggle('sidebar-collapsed');
+      try { localStorage.setItem(SIDEBAR_COLLAPSED_KEY, nextCollapsed ? '1' : '0'); } catch {}
+    }
+    syncSidebarAriaState();
+  });
+
+  document.getElementById('sidebarCloseBtn')?.addEventListener('click', closeMobileSidebar);
+  document.getElementById('sidebarScrim')?.addEventListener('click', closeMobileSidebar);
+
+  window.addEventListener('resize', () => {
+    if (!isMobileSidebarViewport() && document.body.classList.contains('sidebar-open')) {
+      document.body.classList.remove('sidebar-open');
+    }
+    syncSidebarAriaState();
+  });
 }
 
 function applyToolsDensity(compact) {
   const grid = document.getElementById('toolsGrid');
   const btn = document.getElementById('toolDensityBtn');
   const lbl = document.getElementById('toolDensityLabel');
-  grid?.classList.toggle('compact-tools', compact);
-  btn?.classList.toggle('active', compact);
-  if (lbl) lbl.textContent = t(compact ? 'hub.densityComfortable' : 'hub.densityCompact');
+  // Sidebar navigation rows already use a compact single-column layout; ignore legacy grid density mode
+  const useCompact = compact && !grid?.classList.contains('sidebar-tools-list');
+  grid?.classList.toggle('compact-tools', useCompact);
+  btn?.classList.toggle('active', useCompact);
+  if (lbl) lbl.textContent = t(useCompact ? 'hub.densityComfortable' : 'hub.densityCompact');
 }
 
 function initToolsEnhancements() {
   if (toolsUiInitialized) return;
   toolsUiInitialized = true;
 
+  initAppSidebar();
   decorateToolCards();
 
   const savedCompact = localStorage.getItem('kumonToolsDensity') === 'compact';
@@ -2605,11 +2697,22 @@ function initToolsEnhancements() {
         closeDisabledToolsModal();
         return;
       }
+      if (document.body.classList.contains('sidebar-open')) {
+        closeMobileSidebar();
+        return;
+      }
     }
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
       if (searchInput) {
         e.preventDefault();
-        searchInput.focus();
+        if (isMobileSidebarViewport()) {
+          openMobileSidebar();
+        } else if (document.body.classList.contains('sidebar-collapsed')) {
+          document.body.classList.remove('sidebar-collapsed');
+          try { localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '0'); } catch {}
+          syncSidebarAriaState();
+        }
+        requestAnimationFrame(() => searchInput.focus());
       }
     } else if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
       searchInput.value = '';
