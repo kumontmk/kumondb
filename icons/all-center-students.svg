@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <!-- Multi-center background building silhouette -->
+  <rect x="27" y="7.5" width="14.5" height="22" rx="2.5" fill="#EBF7FF" stroke="#1E2A78" stroke-width="2"/>
+  <rect x="30.5" y="11.5" width="3" height="3" rx="0.6" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.4"/>
+  <rect x="35.5" y="11.5" width="3" height="3" rx="0.6" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.4"/>
+  <rect x="30.5" y="17" width="3" height="3" rx="0.6" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.4"/>
+  <rect x="35.5" y="17" width="3" height="3" rx="0.6" fill="#FFFFFF" stroke="#1E2A78" stroke-width="1.4"/>
+  <!-- Primary student -->
+  <circle cx="16.5" cy="16" r="5.8" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.1"/>
+  <path d="M6.5 36C7.3 29.8 11.2 26.2 16.5 26.2C21.8 26.2 25.7 29.8 26.5 36H6.5Z" fill="#CFEAFB" stroke="#1E2A78" stroke-width="2.1" stroke-linejoin="round"/>
+  <!-- Database / table badge in front right -->
+  <rect x="21.5" y="25.5" width="20.5" height="16" rx="3" fill="#FFFFFF" stroke="#1E2A78" stroke-width="2"/>
+  <path d="M21.5 30.8H42" stroke="#1E2A78" stroke-width="1.8"/>
+  <rect x="22.5" y="26.5" width="18.5" height="3.6" rx="1.2" fill="#41A5E1"/>
+  <path d="M25.5 34.5H31.5M34.5 34.5H38.5M25.5 38H31.5M34.5 38H38.5" stroke="#1E2A78" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

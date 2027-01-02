@@ -21,6 +21,8 @@ export default {
     pendingBadge: "{{count}} 待審核",
     centerManagement: "中心管理 ",
     centerManagementDesc: "中心目錄、註冊資料、帳號密碼庫、GPS 座標與 NFC 標籤 ",
+    allCenterStudents: "全中心學生資料",
+    allCenterStudentsDesc: "檢視、篩選、排序並匯出所有中心的學生資料",
     employeeTimecard: "員工考勤 ",
     employeeTimecardDesc: "QR 掃描、地理位置驗證與 CSV 匯出 ",
     employeeSchedule: "員工班表 ",

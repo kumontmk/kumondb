@@ -140,7 +140,7 @@
   // Prevent pre-module flash on guarded Center Tool pages (e.g. timecard.html) before auth.js verifies
   var GUARDED_FILES = {
     'employees.html': 1, 'teacher-profiles.html': 1, 'todo.html': 1, 'calendar.html': 1,
-    'center-management.html': 1, 'employee-activity-log.html': 1, 'qr-generator.html': 1,
+    'center-management.html': 1, 'all-center-students.html': 1, 'employee-activity-log.html': 1, 'qr-generator.html': 1,
     'timecard.html': 1, 'employee-schedule.html': 1, 'leave.html': 1, 'announcements.html': 1,
     'payslip.html': 1, 'ashr.html': 1, 'ashr-present.html': 1, 'eventschedule.html': 1,
     'booth-games.html': 1

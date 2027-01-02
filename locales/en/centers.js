@@ -21,6 +21,8 @@ export default {
     pendingBadge: "{{count}} pending",
     centerManagement: "Center Management ",
     centerManagementDesc: "Centers directory, registration, credentials vault, GPS & NFC tags ",
+    allCenterStudents: "All Center Student Data",
+    allCenterStudentsDesc: "View, filter, sort & export students across all centers",
     employeeTimecard: "Employee Timecard ",
     employeeTimecardDesc: "QR scanning, geolocation verification  & CSV export ",
     employeeSchedule: "Employee Schedule ",

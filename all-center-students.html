@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <script src="theme.js"></script>
+  <meta name="theme-color" content="#87CEEB">
+  <title data-i18n="acs.pageTitle">All Center Student Data - Kumon DB</title>
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="dblogo-maskable-512.png">
+  <link rel="apple-touch-icon" href="dblogo-maskable-512.png">
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://kumondb-f4377-default-rtdb.firebaseio.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
+
+  <link rel="stylesheet" href="all-center-students.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="icons.css">
+  <link rel="stylesheet" href="dark-mode.css">
+</head>
+<body>
+  <!-- LOADER -->
+  <div id="page-loader">
+    <div class="spinner"></div>
+    <p id="loaderMessage" data-i18n="acs.loadingAllCenters">Loading students from all centers...</p>
+  </div>
+
+  <!-- ACCESS DENIED -->
+  <div id="accessDenied" class="access-denied hidden">
+    <div class="access-denied-content">
+      <div class="denied-icon">🔐</div>
+      <h2 data-i18n="acs.accessRestrictedTitle">Access Restricted</h2>
+      <p data-i18n="acs.accessRestrictedBody">Only Managers and Master Admins can access All Center Student Data.</p>
+      <a href="centers.html" class="btn primary" data-i18n="acs.backToCentersBtn">← Back to Centers</a>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION -->
+  <div id="mainContent" class="hidden">
+    <header>
+      <nav>
+        <a href="centers.html" data-i18n="acs.backToCenters">← Centers</a>
+      </nav>
+      <h1 class="hdr-has-icon">
+        <span class="hdr-icon-badge" aria-hidden="true"><img src="icons/all-center-students.svg" alt=""></span>
+        <span data-i18n="acs.headerTitle">All Center Student Data</span>
+      </h1>
+      <div class="header-right">
+        <button type="button" id="refreshBtn" data-i18n-title="acs.refreshTitle" title="Reload latest data from all centers" aria-label="Refresh">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </button>
+        <button type="button" id="openExportModalBtn" class="hdr-cta">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span data-i18n="acs.exportExcel">Export Excel</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="acs-main">
+      <!-- KPI OVERVIEW STRIP -->
+      <section class="acs-kpis" aria-label="Summary statistics">
+        <button type="button" class="acs-kpi kpi-total" data-kpi-status="all">
+          <div class="acs-kpi-top">
+            <span class="acs-kpi-label" data-i18n="acs.kpiTotalStudents">Students</span>
+            <span class="acs-kpi-dot blue"></span>
+          </div>
+          <div class="acs-kpi-val" id="kpiTotalStudents">0</div>
+          <div class="acs-kpi-sub" id="kpiTotalSub">—</div>
+        </button>
+
+        <button type="button" class="acs-kpi kpi-current" data-kpi-status="current">
+          <div class="acs-kpi-top">
+            <span class="acs-kpi-label" data-i18n="acs.kpiCurrent">Current</span>
+            <span class="acs-kpi-dot green"></span>
+          </div>
+          <div class="acs-kpi-val" id="kpiCurrentCount">0</div>
+          <div class="acs-kpi-sub" data-i18n="acs.kpiCurrentSub">Active students</div>
+        </button>
+
+        <button type="button" class="acs-kpi kpi-pause" data-kpi-status="pause">
+          <div class="acs-kpi-top">
+            <span class="acs-kpi-label" data-i18n="acs.kpiPauseInquiry">Pause / Inquiry</span>
+            <span class="acs-kpi-dot amber"></span>
+          </div>
+          <div class="acs-kpi-val" id="kpiPauseInquiryCount">0</div>
+          <div class="acs-kpi-sub" id="kpiPauseInquirySub">—</div>
+        </button>
+
+        <button type="button" class="acs-kpi kpi-drop" data-kpi-status="drop">
+          <div class="acs-kpi-top">
+            <span class="acs-kpi-label" data-i18n="acs.kpiDropCompleter">Drop / Completer</span>
+            <span class="acs-kpi-dot red"></span>
+          </div>
+          <div class="acs-kpi-val" id="kpiDropCompleterCount">0</div>
+          <div class="acs-kpi-sub" id="kpiDropCompleterSub">—</div>
+        </button>
+
+        <div class="acs-kpi kpi-centers">
+          <div class="acs-kpi-top">
+            <span class="acs-kpi-label" data-i18n="acs.kpiCenters">Centers</span>
+            <span class="acs-kpi-dot indigo"></span>
+          </div>
+          <div class="acs-kpi-val" id="kpiCentersCount">0</div>
+          <div class="acs-kpi-sub" id="kpiCentersSub">—</div>
+        </div>
+      </section>
+
+      <!-- SEARCH + VIEW MODE BAR -->
+      <section class="acs-toolbar">
+        <div class="acs-search-wrap">
+          <span class="acs-search-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+          </span>
+          <input
+            type="search"
+            id="searchInput"
+            class="acs-search-input"
+            data-i18n-placeholder="acs.searchPlaceholder"
+            placeholder="Search name, Chinese name, nickname, ID, KC No, school, grade, center, phone..."
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="acs-toolbar-right">
+          <div class="acs-view-toggle" role="tablist" aria-label="View mode">
+            <button type="button" class="acs-view-btn active" data-view="students" role="tab" aria-selected="true" data-i18n="acs.viewStudents">Students (Unique)</button>
+            <button type="button" class="acs-view-btn" data-view="subjects" role="tab" aria-selected="false" data-i18n="acs.viewSubjects">By Subject</button>
+          </div>
+          <button type="button" id="toggleFiltersBtn" class="btn ghost acs-mobile-filter-btn">
+            <span data-i18n="acs.moreFiltersToggle">Filters &amp; Sort</span>
+            <span id="activeFiltersBadge" class="acs-filter-badge hidden">0</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- FILTER & MULTI-SORT PANEL -->
+      <section id="filtersPanel" class="acs-panel">
+        <div class="acs-panel-row acs-filters-grid">
+          <div class="acs-field">
+            <label for="filterCenter" data-i18n="acs.filterCenter">Center</label>
+            <select id="filterCenter">
+              <option value="all" data-i18n="acs.allCenters">All Centers</option>
+            </select>
+          </div>
+
+          <div class="acs-field">
+            <label for="filterStatus" data-i18n="acs.filterStatus">Status</label>
+            <select id="filterStatus">
+              <option value="all" data-i18n="acs.allStatuses">All Statuses</option>
+              <option value="current" data-i18n="acs.statusCurrent">Current</option>
+              <option value="inquiry" data-i18n="acs.statusInquiry">Inquiry</option>
+              <option value="pause" data-i18n="acs.statusPause">Pause</option>
+              <option value="drop" data-i18n="acs.statusDrop">Drop</option>
+              <option value="completer" data-i18n="acs.statusCompleter">Completer</option>
+            </select>
+          </div>
+
+          <div class="acs-field">
+            <label for="filterSubject" data-i18n="acs.filterSubject">Subject</label>
+            <select id="filterSubject">
+              <option value="all" data-i18n="acs.allSubjects">All Subjects</option>
+              <option value="Math" data-i18n="acs.subjMath">Math</option>
+              <option value="English ERP" data-i18n="acs.subjEnglishErp">English ERP</option>
+              <option value="English EFL" data-i18n="acs.subjEnglishEfl">English EFL</option>
+              <option value="Chinese (Trad)" data-i18n="acs.subjChineseTrad">Chinese (Trad)</option>
+              <option value="Chinese (Simp)" data-i18n="acs.subjChineseSimp">Chinese (Simp)</option>
+            </select>
+          </div>
+
+          <div class="acs-field acs-field-grade-range">
+            <label data-i18n="acs.expGradeRange">Grade Level Range</label>
+            <div class="acs-dual-select">
+              <select id="filterGradeFrom" aria-label="Grade From"></select>
+              <span class="acs-range-sep">→</span>
+              <select id="filterGradeTo" aria-label="Grade To"></select>
+            </div>
+          </div>
+
+          <div class="acs-field">
+            <label for="filterSchool" data-i18n="acs.filterSchool">School</label>
+            <select id="filterSchool">
+              <option value="all" data-i18n="acs.allSchools">All Schools</option>
+            </select>
+          </div>
+
+          <div class="acs-field">
+            <label for="filterWorksheet" data-i18n="acs.filterWorksheet">Worksheet</label>
+            <select id="filterWorksheet">
+              <option value="all" data-i18n="acs.allWorksheets">All Types</option>
+              <option value="Paper" data-i18n="acs.worksheetPaper">Paper</option>
+              <option value="Kumon Connect" data-i18n="acs.worksheetKC">Kumon Connect</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="acs-panel-row acs-sort-row">
+          <div class="acs-sort-group">
+            <label for="sort1Field" data-i18n="acs.sortPrimary">Sort 1</label>
+            <select id="sort1Field" class="acs-sort-field"></select>
+            <select id="sort1Dir" class="acs-sort-dir">
+              <option value="asc" data-i18n="acs.sortAsc">↑ Asc</option>
+              <option value="desc" data-i18n="acs.sortDesc">↓ Desc</option>
+            </select>
+          </div>
+
+          <div class="acs-sort-group">
+            <label for="sort2Field" data-i18n="acs.sortSecondary">Sort 2</label>
+            <select id="sort2Field" class="acs-sort-field"></select>
+            <select id="sort2Dir" class="acs-sort-dir">
+              <option value="asc" data-i18n="acs.sortAsc">↑ Asc</option>
+              <option value="desc" data-i18n="acs.sortDesc">↓ Desc</option>
+            </select>
+          </div>
+
+          <div class="acs-sort-group">
+            <label for="sort3Field" data-i18n="acs.sortTertiary">Sort 3</label>
+            <select id="sort3Field" class="acs-sort-field"></select>
+            <select id="sort3Dir" class="acs-sort-dir">
+              <option value="asc" data-i18n="acs.sortAsc">↑ Asc</option>
+              <option value="desc" data-i18n="acs.sortDesc">↓ Desc</option>
+            </select>
+          </div>
+
+          <button type="button" id="resetFiltersBtn" class="btn ghost acs-reset-btn" data-i18n="acs.resetAll">Reset</button>
+        </div>
+      </section>
+
+      <!-- DATA TABLE -->
+      <section class="acs-table-card">
+        <div class="acs-table-wrapper" id="tableWrapper">
+          <table class="acs-table" id="studentsTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody">
+              <tr><td colspan="11" class="acs-empty-cell" data-i18n="acs.loadingAllCenters">Loading students from all centers...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- PAGINATION BAR -->
+        <div class="acs-pagination">
+          <div class="acs-pagination-controls">
+            <button type="button" id="firstPageBtn" class="pg-btn" aria-label="First page">⏮</button>
+            <button type="button" id="prevPageBtn" class="pg-btn" aria-label="Previous page">◀</button>
+            <div id="paginationNumbers" class="pg-numbers"></div>
+            <button type="button" id="nextPageBtn" class="pg-btn" aria-label="Next page">▶</button>
+            <button type="button" id="lastPageBtn" class="pg-btn" aria-label="Last page">⏭</button>
+          </div>
+
+          <div class="acs-pagination-right">
+            <label class="acs-page-size-wrap">
+              <span data-i18n="acs.rowsPerPage">Rows:</span>
+              <select id="pageSizeSelect">
+                <option value="50">50</option>
+                <option value="100" selected>100</option>
+                <option value="250">250</option>
+                <option value="all" data-i18n="acs.rowsAll">All</option>
+              </select>
+            </label>
+            <div id="paginationInfo" class="acs-pagination-info" data-i18n="acs.zeroItems">0 of 0 rows</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- STUDENT DETAIL QUICK-VIEW MODAL -->
+  <div id="studentDetailModal" class="acs-modal hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="acs-modal-dialog acs-detail-dialog">
+      <div class="acs-modal-header">
+        <div>
+          <h2 id="detailModalTitle" data-i18n="acs.detailTitle">Student Details</h2>
+          <p id="detailModalSub" class="acs-modal-sub"></p>
+        </div>
+        <button type="button" class="acs-modal-close" id="closeDetailModalBtn" aria-label="Close">&times;</button>
+      </div>
+      <div id="detailModalBody" class="acs-modal-body"></div>
+      <div class="acs-modal-footer">
+        <button type="button" class="btn ghost" id="closeDetailModalFootBtn" data-i18n="common.close">Close</button>
+        <button type="button" class="btn primary" id="openInStudentFormBtn" data-i18n="acs.detailOpenForm">Edit in Student Form ↗</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT TO EXCEL MODAL -->
+  <div id="exportModal" class="acs-modal hidden" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="acs-modal-dialog acs-export-dialog">
+      <div class="acs-modal-header">
+        <div>
+          <h2 id="exportModalTitle" data-i18n="acs.exportModalTitle">Export Student Data to Excel</h2>
+          <p class="acs-modal-sub" data-i18n="acs.exportModalSubtitle">Filter, sort, and customize exactly what you want in your .xlsx file.</p>
+        </div>
+        <button type="button" class="acs-modal-close" id="closeExportModalBtn" aria-label="Close">&times;</button>
+      </div>
+
+      <!-- Sticky utility strip inside modal -->
+      <div class="acs-exp-topbar">
+        <div id="exportPreviewPill" class="acs-preview-pill">0 records</div>
+        <div class="acs-exp-topbar-actions">
+          <button type="button" id="syncTableFiltersBtn" class="btn ghost small" data-i18n="acs.syncTableFiltersBtn">Match Current Table</button>
+          <button type="button" id="resetExportBtn" class="btn ghost small" data-i18n="acs.resetExportBtn">Reset</button>
+        </div>
+      </div>
+
+      <div class="acs-modal-body acs-export-body">
+        <!-- SECTION 1: CENTERS -->
+        <section class="acs-exp-section">
+          <div class="acs-exp-sec-head">
+            <h3 data-i18n="acs.expSecCenters">1. Centers to Export</h3>
+            <div class="acs-mini-actions">
+              <button type="button" id="expCentersAllBtn" class="acs-link-btn" data-i18n="acs.selectAll">Select All</button>
+              <button type="button" id="expCentersActiveBtn" class="acs-link-btn" data-i18n="acs.activeCentersOnly">Active Only</button>
+              <button type="button" id="expCentersClearBtn" class="acs-link-btn" data-i18n="acs.clearAll">Clear</button>
+            </div>
+          </div>
+          <div id="expCentersGrid" class="acs-check-grid"></div>
+        </section>
+
+        <!-- SECTION 2: FILTERS -->
+        <section class="acs-exp-section">
+          <div class="acs-exp-sec-head">
+            <h3 data-i18n="acs.expSecFilters">2. Filter Students</h3>
+          </div>
+
+          <!-- Status -->
+          <div class="acs-exp-block">
+            <div class="acs-exp-label-row">
+              <span class="acs-exp-label" data-i18n="acs.expStatuses">Status</span>
+              <div class="acs-mini-actions">
+                <button type="button" id="expStatusCurrentBtn" class="acs-link-btn" data-i18n="acs.expActiveOnly">Current Only</button>
+                <button type="button" id="expStatusAllBtn" class="acs-link-btn" data-i18n="acs.selectAll">Select All</button>
+              </div>
+            </div>
+            <div id="expStatusesGrid" class="acs-pill-checks">
+              <label class="acs-pill-check"><input type="checkbox" value="current" checked><span data-i18n="acs.statusCurrent">Current</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="inquiry" checked><span data-i18n="acs.statusInquiry">Inquiry</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="pause" checked><span data-i18n="acs.statusPause">Pause</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="drop" checked><span data-i18n="acs.statusDrop">Drop</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="completer" checked><span data-i18n="acs.statusCompleter">Completer</span></label>
+            </div>
+          </div>
+
+          <!-- Grade Range -->
+          <div class="acs-exp-block">
+            <span class="acs-exp-label" data-i18n="acs.expGradeRange">Grade Level Range</span>
+            <div class="acs-grade-range-box">
+              <div class="acs-field">
+                <label for="expGradeFrom" data-i18n="acs.expFrom">From</label>
+                <select id="expGradeFrom"></select>
+              </div>
+              <span class="acs-range-arrow">→</span>
+              <div class="acs-field">
+                <label for="expGradeTo" data-i18n="acs.expTo">To</label>
+                <select id="expGradeTo"></select>
+              </div>
+              <label class="acs-inline-check">
+                <input type="checkbox" id="expIncludeOtherGrades" checked>
+                <span data-i18n="acs.expIncludeOtherGrades">Include blank / custom grades</span>
+              </label>
+            </div>
+            <p id="expGradeSwapNote" class="acs-inline-note hidden" data-i18n="acs.expGradeAutoSwapped">Note: 'From' grade is higher than 'To' grade — range will be applied automatically in order.</p>
+          </div>
+
+          <!-- Subjects -->
+          <div class="acs-exp-block">
+            <div class="acs-exp-label-row">
+              <span class="acs-exp-label" data-i18n="acs.expSubjects">Subjects</span>
+              <div class="acs-mini-actions">
+                <button type="button" id="expSubjectsAllBtn" class="acs-link-btn" data-i18n="acs.selectAll">Select All</button>
+                <button type="button" id="expSubjectsClearBtn" class="acs-link-btn" data-i18n="acs.clearAll">Clear</button>
+              </div>
+            </div>
+            <div id="expSubjectsGrid" class="acs-pill-checks">
+              <label class="acs-pill-check"><input type="checkbox" value="Math" checked><span data-i18n="acs.subjMath">Math</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="English ERP" checked><span data-i18n="acs.subjEnglishErp">English ERP</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="English EFL" checked><span data-i18n="acs.subjEnglishEfl">English EFL</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="Chinese (Trad)" checked><span data-i18n="acs.subjChineseTrad">Chinese (Trad)</span></label>
+              <label class="acs-pill-check"><input type="checkbox" value="Chinese (Simp)" checked><span data-i18n="acs.subjChineseSimp">Chinese (Simp)</span></label>
+            </div>
+            <p class="acs-field-hint" data-i18n="acs.expSubjectsHint">Leave all checked to include every subject (and students with no subjects).</p>
+          </div>
+
+          <!-- Schools (searchable multi-select) -->
+          <div class="acs-exp-block">
+            <div class="acs-exp-label-row">
+              <span class="acs-exp-label">
+                <span data-i18n="acs.expSchools">Schools</span>
+                <span id="expSchoolsCountBadge" class="acs-mini-badge"></span>
+              </span>
+              <div class="acs-mini-actions">
+                <button type="button" id="expSchoolsAllBtn" class="acs-link-btn" data-i18n="acs.selectAll">Select All</button>
+                <button type="button" id="expSchoolsClearBtn" class="acs-link-btn" data-i18n="acs.clearAll">Clear</button>
+              </div>
+            </div>
+            <input type="search" id="expSchoolSearch" class="acs-compact-input" data-i18n-placeholder="acs.expSearchSchools" placeholder="Search schools..." autocomplete="off">
+            <div id="expSchoolsList" class="acs-school-checklist"></div>
+          </div>
+
+          <!-- More Filters (collapsible) -->
+          <details class="acs-more-filters" id="expMoreFilters">
+            <summary data-i18n="acs.expMoreFilters">More Filters (Worksheet, Gender, Nationality, Teacher, PO, Dates)</summary>
+            <div class="acs-more-filters-grid">
+              <div class="acs-field">
+                <label for="expWorksheet" data-i18n="acs.filterWorksheet">Worksheet</label>
+                <select id="expWorksheet">
+                  <option value="all" data-i18n="acs.allWorksheets">All Types</option>
+                  <option value="Paper" data-i18n="acs.worksheetPaper">Paper</option>
+                  <option value="Kumon Connect" data-i18n="acs.worksheetKC">Kumon Connect</option>
+                </select>
+              </div>
+              <div class="acs-field">
+                <label for="expGender" data-i18n="acs.expGender">Gender</label>
+                <select id="expGender">
+                  <option value="all" data-i18n="acs.allGenders">All Genders</option>
+                  <option value="Male" data-i18n="acs.male">Male</option>
+                  <option value="Female" data-i18n="acs.female">Female</option>
+                  <option value="Other" data-i18n="acs.other">Other</option>
+                </select>
+              </div>
+              <div class="acs-field">
+                <label for="expNationality" data-i18n="acs.expNationality">Nationality</label>
+                <select id="expNationality">
+                  <option value="all" data-i18n="acs.allNationalities">All Nationalities</option>
+                </select>
+              </div>
+              <div class="acs-field">
+                <label for="expTeacher" data-i18n="acs.expTeacher">Assigned Teacher</label>
+                <select id="expTeacher">
+                  <option value="all" data-i18n="acs.allTeachers">All Teachers</option>
+                </select>
+              </div>
+              <div class="acs-field">
+                <label for="expPO" data-i18n="acs.expPO">Parent Orientation</label>
+                <select id="expPO">
+                  <option value="all" data-i18n="acs.allPO">All</option>
+                  <option value="Yes" data-i18n="acs.yes">Yes</option>
+                  <option value="No" data-i18n="acs.no">No</option>
+                  <option value="unset" data-i18n="acs.notSet">Not Set</option>
+                </select>
+              </div>
+              <div class="acs-field">
+                <label for="expEnrolFrom" data-i18n="acs.expEnrolFrom">Enrol Date From</label>
+                <input type="date" id="expEnrolFrom">
+              </div>
+              <div class="acs-field">
+                <label for="expEnrolTo" data-i18n="acs.expEnrolTo">Enrol Date To</label>
+                <input type="date" id="expEnrolTo">
+              </div>
+              <div class="acs-field">
+                <label for="expDobFrom" data-i18n="acs.expDobFrom">DOB From</label>
+                <input type="date" id="expDobFrom">
+              </div>
+              <div class="acs-field">
+                <label for="expDobTo" data-i18n="acs.expDobTo">DOB To</label>
+                <input type="date" id="expDobTo">
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- SECTION 3: SORTING -->
+        <section class="acs-exp-section">
+          <div class="acs-exp-sec-head">
+            <h3 data-i18n="acs.expSecSort">3. Sorting Order in Excel</h3>
+          </div>
+          <div class="acs-exp-sort-grid">
+            <div class="acs-sort-group">
+              <label for="expSort1Field" data-i18n="acs.expSort1">Primary Sort</label>
+              <select id="expSort1Field"></select>
+              <select id="expSort1Dir">
+                <option value="asc" data-i18n="acs.sortAsc">↑ Asc</option>
+                <option value="desc" data-i18n="acs.sortDesc">↓ Desc</option>
+              </select>
+            </div>
+            <div class="acs-sort-group">
+              <label for="expSort2Field" data-i18n="acs.expSort2">Then By (2nd)</label>
+              <select id="expSort2Field"></select>
+              <select id="expSort2Dir">
+                <option value="asc" data-i18n="acs.sortAsc">↑ Asc</option>
+                <option value="desc" data-i18n="acs.sortDesc">↓ Desc</option>
+              </select>
+            </div>
+            <div class="acs-sort-group">
+              <label for="expSort3Field" data-i18n="acs.expSort3">Then By (3rd)</label>
+              <select id="expSort3Field"></select>
+              <select id="expSort3Dir">
+                <option value="asc" data-i18n="acs.sortAsc">↑ Asc</option>
+                <option value="desc" data-i18n="acs.sortDesc">↓ Desc</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4: FORMAT & COLUMNS -->
+        <section class="acs-exp-section">
+          <div class="acs-exp-sec-head">
+            <h3 data-i18n="acs.expSecFormat">4. Excel Layout &amp; Columns</h3>
+          </div>
+
+          <div class="acs-exp-format-grid">
+            <div class="acs-field">
+              <label for="expRowMode" data-i18n="acs.expRowMode">Row Format</label>
+              <select id="expRowMode">
+                <option value="student" data-i18n="acs.expModeStudent">One row per student (summary + columns)</option>
+                <option value="subject" data-i18n="acs.expModeSubject">One row per subject enrollment</option>
+                <option value="fulldb" data-i18n="acs.expModeFullDb">Full database format (import-compatible + Center)</option>
+              </select>
+            </div>
+
+            <div class="acs-field">
+              <label for="expSheetSplit" data-i18n="acs.expSheetSplit">Worksheet Tabs</label>
+              <select id="expSheetSplit">
+                <option value="single" data-i18n="acs.expSplitSingle">Single sheet (All combined)</option>
+                <option value="center" data-i18n="acs.expSplitByCenter">Separate sheet per Center (+ Summary)</option>
+                <option value="grade" data-i18n="acs.expSplitByGrade">Separate sheet per Grade (+ Summary)</option>
+                <option value="status" data-i18n="acs.expSplitByStatus">Separate sheet per Status (+ Summary)</option>
+              </select>
+            </div>
+
+            <div class="acs-field">
+              <label for="expFileName" data-i18n="acs.expFileName">File Name</label>
+              <input type="text" id="expFileName" autocomplete="off">
+            </div>
+          </div>
+
+          <div id="expColumnsBlock" class="acs-exp-block" style="margin-top:0.85rem;">
+            <div class="acs-exp-label-row">
+              <span class="acs-exp-label" data-i18n="acs.expColumns">Columns to Include</span>
+              <div class="acs-mini-actions">
+                <button type="button" class="acs-link-btn" data-col-preset="standard" data-i18n="acs.presetStandard">Standard</button>
+                <button type="button" class="acs-link-btn" data-col-preset="contact" data-i18n="acs.presetContact">Contact List</button>
+                <button type="button" class="acs-link-btn" data-col-preset="academic" data-i18n="acs.presetAcademic">Academic</button>
+                <button type="button" class="acs-link-btn" data-col-preset="all" data-i18n="acs.presetAll">All Columns</button>
+              </div>
+            </div>
+            <div id="expColumnsGrid" class="acs-check-grid acs-cols-grid"></div>
+          </div>
+
+          <p id="expFullDbNote" class="acs-inline-note hidden" data-i18n="acs.expFullDbNote">
+            Full database format exports all standard Kumon DB columns (including every subject's levels, dates, timeslots &amp; assigned teachers) with Center as the first column.
+          </p>
+        </section>
+      </div>
+
+      <div class="acs-modal-footer">
+        <div id="exportFooterNote" class="acs-footer-count"></div>
+        <div class="acs-footer-btns">
+          <button type="button" class="btn ghost" id="cancelExportModalBtn" data-i18n="common.cancel">Cancel</button>
+          <button type="button" class="btn primary" id="downloadExcelBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="downloadExcelBtnLabel" data-i18n="acs.expDownloadBtn">Download Excel (.xlsx)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toastStack" class="acs-toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="all-center-students-i18n.js"></script>
+  <script type="module" src="all-center-students.js"></script>
+  <script type="module" src="./activity-logger-init.js"></script>
+</body>
+</html>

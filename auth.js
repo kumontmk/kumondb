@@ -43,6 +43,7 @@ export const CENTER_TOOL_PAGES = {
   'todo.html': 'todo',
   'calendar.html': 'calendar',
   'center-management.html': 'center-management',
+  'all-center-students.html': 'all-center-students',
   'employee-activity-log.html': 'activity-log',
   'qr-generator.html': 'qr-generator',
   'timecard.html': 'timecard',
