@@ -419,6 +419,7 @@ function initializeGraphs() {
                 + (p.status !== 'current' ? `<br><i>(${statusLabel(p.status)})</i>` : '');
         }
 
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         const mkTextTrace = (arr, fixedColor) => ({
             type: 'scatter',
             mode: 'text',
@@ -432,15 +433,15 @@ function initializeGraphs() {
                 size: arr.map(p => (q && studentNameMatchesSearch(p.student, q)) ? p._fs + 1 : p._fs),
                 color: arr.map(p => {
                     if (fixedColor) return fixedColor;
-                    if (q) return studentNameMatchesSearch(p.student, q) ? '#d97706' : '#d8dee7';
+                    if (q) return studentNameMatchesSearch(p.student, q) ? '#fbbf24' : (isDark ? '#334155' : '#d8dee7');
                     if (colorMode === 'standard') {
                         const d = diffYears(p);
-                        if (d >= 2) return '#15803d';
-                        if (d >= 0) return '#0d9488';
-                        if (d > -2) return '#d97706';
-                        return '#dc2626';
+                        if (d >= 2) return isDark ? '#6ee7b7' : '#15803d';
+                        if (d >= 0) return isDark ? '#5eead4' : '#0d9488';
+                        if (d > -2) return isDark ? '#fcd34d' : '#d97706';
+                        return isDark ? '#fca5a5' : '#dc2626';
                     }
-                    return '#334155';
+                    return isDark ? '#e2e8f0' : '#334155';
                 })
             },
             customdata: arr.map(p => [hoverFor(p), 'name', p.studentId, p.dbName]),
@@ -453,7 +454,7 @@ function initializeGraphs() {
             text: badges.map(a => String(a.length)),
             textfont: { color: '#fff', size: 11, family: 'Arial Black' },
             textposition: 'middle center',
-            marker: { size: 26, color: cfg.badge, symbol: 'circle', line: { color: '#fff', width: 2 } },
+            marker: { size: 26, color: cfg.badge, symbol: 'circle', line: { color: isDark ? '#131e32' : '#fff', width: 2 } },
             customdata: badges.map(a => [
                 t('graphs.badgeHover', { count: a.length, grade: gradeLabel(GRADE_AXIS[a[0].gradeIdx]), level: levels[a[0].row] }),
                 'badge', a[0].gradeIdx, a[0].row
@@ -463,8 +464,9 @@ function initializeGraphs() {
 
         // Graph-paper shapes + density shading
         const shapes = [];
-        for (let g = -1; g <= nG - 1; g++) shapes.push({ type: 'line', x0: g + 0.5, x1: g + 0.5, y0: -0.5, y1: maxRow + 0.5, line: { color: '#e2e8f0', width: 1 } });
-        for (let r = 0; r <= maxRow + 1; r++) shapes.push({ type: 'line', x0: -0.5, x1: nG - 0.5, y0: r - 0.5, y1: r - 0.5, line: { color: '#e2e8f0', width: 1 } });
+        const gridColor = isDark ? '#253652' : '#e2e8f0';
+        for (let g = -1; g <= nG - 1; g++) shapes.push({ type: 'line', x0: g + 0.5, x1: g + 0.5, y0: -0.5, y1: maxRow + 0.5, line: { color: gridColor, width: 1 } });
+        for (let r = 0; r <= maxRow + 1; r++) shapes.push({ type: 'line', x0: -0.5, x1: nG - 0.5, y0: r - 0.5, y1: r - 0.5, line: { color: gridColor, width: 1 } });
         if (colorMode === 'density') {
             Object.values(cells).forEach(arr => {
                 shapes.push({
@@ -498,9 +500,10 @@ function initializeGraphs() {
         }
 
         traces.push(mkTextTrace(namePts, null));
-        traces.push(mkTextTrace(inactivePts, '#9ca3af'));
+        traces.push(mkTextTrace(inactivePts, isDark ? '#64748b' : '#9ca3af'));
         traces.push(badgeTrace);
 
+        const axisColor = isDark ? '#7dd3fc' : '#4682B4';
         const layout = {
             margin: { t: 30, r: 70, b: 55, l: 70 },
             height: chartHeight(maxRow),
@@ -509,29 +512,33 @@ function initializeGraphs() {
             xaxis: {
                 range: [-0.5, nG - 0.5], tickmode: 'array',
                 tickvals: GRADE_AXIS.map((_, i) => i), ticktext: GRADE_AXIS.map(gradeLabel),
-                tickfont: { size: 11, color: '#4682B4', family: 'Arial Bold' },
+                tickfont: { size: 11, color: axisColor, family: 'Arial Bold' },
                 showgrid: false, zeroline: false, side: 'bottom',
-                ticks: 'outside', ticklen: 6, tickcolor: '#4682B4'
+                ticks: 'outside', ticklen: 6, tickcolor: axisColor
             },
             yaxis: {
                 range: [-0.5, maxRow + 0.5], tickmode: 'array',
                 tickvals: levels.map((_, i) => i), ticktext: levels,
-                tickfont: { size: 9, color: '#4682B4', family: 'Arial Bold' },
+                tickfont: { size: 9, color: axisColor, family: 'Arial Bold' },
                 showgrid: false, zeroline: false
             },
             yaxis2: {
                 overlaying: 'y', side: 'right', range: [-0.5, maxRow + 0.5],
                 tickmode: 'array', tickvals: levels.map((_, i) => i), ticktext: levels,
-                tickfont: { size: 9, color: '#4682B4' }, showgrid: false, zeroline: false, showline: false
+                tickfont: { size: 9, color: axisColor }, showgrid: false, zeroline: false, showline: false
             },
             shapes, annotations,
-            plot_bgcolor: '#fdfdfb',
-            paper_bgcolor: '#fff'
+            plot_bgcolor: isDark ? '#131e32' : '#fdfdfb',
+            paper_bgcolor: isDark ? '#131e32' : '#fff'
         };
 
         Plotly.newPlot(chartEl, traces, layout, { responsive: true, displayModeBar: false });
         attachChartClick();
     }
+
+    window.addEventListener('kumon-theme-change', () => {
+        if (selectedMonth && chartEl) renderCenterChart();
+    });
 
     function chartHeight(maxRow) { return Math.max(600, Math.min(1000, (maxRow + 1) * 30 + 130)); }
 

@@ -572,3 +572,12 @@ body.sed-lock { overflow: hidden; }
   .sed-btn { flex: 1; padding: .55rem .6rem; }
   .sed-btn.ghost-danger { flex-basis: 100%; }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] .sed-open-hint { color: var(--dm-muted); }
+  html[data-theme="dark"] .sed-tool select option:disabled { color: var(--dm-text-soft); }
+  html[data-theme="dark"] .sed-preview-note { color: var(--dm-muted); }
+  html[data-theme="dark"] .sed-numwrap i { color: var(--dm-muted); }
+}
+/* === END KUMON DARK MODE === */

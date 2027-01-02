@@ -3,12 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script src="theme.js"></script>
 <title data-i18n="todo.documentTitle">To Do List - Kumon DB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="todo.css">
   <link rel="stylesheet" href="icons.css">
+  <link rel="stylesheet" href="dark-mode.css">
 </head>
 <body>
 
@@ -27,7 +29,6 @@
   </nav>
   <h1 id="pageTitle" class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/todo.svg" alt=""></span><span data-i18n="todo.title">To Do List</span></h1>
   <div class="header-right notif-and-lang">
-    <span id="userEmail" title=""></span>
     <button id="notifBtn" class="notif-btn" type="button" aria-label="Notifications"><img src="icons/ui-bell.svg" alt="" class="nav-icon" aria-hidden="true"><span id="notifBadge" class="notif-badge" style="display:none">0</span></button>
     <div id="notifDropdown" class="notif-dropdown hidden" role="menu">
       <div class="notif-header">

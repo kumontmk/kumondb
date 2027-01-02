@@ -711,3 +711,65 @@ select.po-inline-input { min-width: 110px; }
 #subjectCoverageBody tr.subj-all-row td:first-child { box-shadow: inset 4px 0 0 var(--primary-dark); }
 #subjectCoverageBody tr.subj-all-row .sub { color: var(--primary-dark); font-weight: 700; }
 .subj-chip.all { background: var(--primary-dark); color: #fff; }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] body { background: radial-gradient(720px 420px at 8% -4%, rgba(56, 189, 248, 0.14), transparent 60%), radial-gradient(640px 400px at 96% 4%, rgba(99, 102, 241, 0.10), transparent 60%), #0b1220; }
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] select, html[data-theme="dark"] input[type="search"], html[data-theme="dark"] input[type="text"] { background: var(--dm-surface); }
+  html[data-theme="dark"] select:hover, html[data-theme="dark"] input:hover { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .status-chip { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .status-chip.ok { background: var(--dm-green-bg); border-color: var(--dm-green-line); color: var(--dm-text); }
+  html[data-theme="dark"] .status-chip.err { background: var(--dm-red-bg); border-color: var(--dm-red-line); color: #fca5a5; }
+  html[data-theme="dark"] .po-progress { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .tab-btn { background: var(--dm-surface); }
+  html[data-theme="dark"] .subj-chip.math { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .subj-chip.erp { background: var(--dm-purple-bg); border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .subj-chip.efl { background: var(--dm-pink-bg); color: #f9a8d4; border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .subj-chip.chi { background: var(--dm-red-bg); color: #fca5a5; border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .po-subject-filter .subj-chip { background: var(--dm-surface); }
+  html[data-theme="dark"] .po-subject-filter .subj-chip:hover { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .po-subject-filter .subj-chip.math:has(.po-subj-cb:checked) { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .po-subject-filter .subj-chip.erp:has(.po-subj-cb:checked) { background: var(--dm-purple-bg); border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .po-subject-filter .subj-chip.efl:has(.po-subj-cb:checked) { background: var(--dm-pink-bg); color: #f9a8d4; border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .po-subject-filter .subj-chip.chi:has(.po-subj-cb:checked) { background: var(--dm-red-bg); color: #fca5a5; border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .table-wrap::-webkit-scrollbar-track { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .table-wrap::-webkit-scrollbar-thumb { background: var(--dm-surface-3); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .data-table td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .data-table tbody tr:nth-child(even) { background: var(--dm-surface); }
+  html[data-theme="dark"] .data-table tbody tr:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .fu-badge.b-ok { background: var(--dm-green-bg); color: var(--dm-text); border-color: var(--dm-green-line); }
+  html[data-theme="dark"] .fu-badge.b-bad { background: var(--dm-red-bg); color: #fca5a5; border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .page-loader { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .banner { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .banner a { color: #fcd34d; }
+  html[data-theme="dark"] .po-chip-n { background: var(--dm-surface-3); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .po-center-pill { background: var(--dm-sky-bg); color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .po-yes { background: var(--dm-green-bg); color: var(--dm-text); border-color: var(--dm-green-line); }
+  html[data-theme="dark"] .po-state.paused { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .po-state.dropped { background: var(--dm-surface-3); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .po-dt-tag { background: var(--dm-sky-bg); color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .po-editcell.dirty { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .po-inline-input { background: var(--dm-surface); }
+  html[data-theme="dark"] .po-savebar { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .po-savebar-text { color: #fcd34d; }
+  html[data-theme="dark"] .po-modal-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .po-modal-card h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .po-modal-opt { background: var(--dm-surface); }
+  html[data-theme="dark"] .po-modal-opt[data-po="yes"].active { background: var(--dm-green-bg); color: var(--dm-text); border-color: var(--dm-green-line); }
+  html[data-theme="dark"] .po-modal-opt[data-po="no"].active { background: var(--dm-red-bg); color: #fca5a5; border-color: var(--dm-red-line); }
+  @media (max-width: 768px) {
+    html[data-theme="dark"] .data-table tbody tr { background: var(--dm-surface); }
+    html[data-theme="dark"] .data-table tbody tr:nth-child(even) { background: var(--dm-surface); }
+    html[data-theme="dark"] .data-table td { border-bottom-color: var(--dm-border); }
+  }
+  html[data-theme="dark"] .ex-mini-btn { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .ex-mini-btn:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .ex-center-list { background: var(--dm-surface); }
+  html[data-theme="dark"] .ex-center-abbr { background: var(--dm-surface-2); }
+  html[data-theme="dark"] #subjectCoverageBody tr.subj-all-row td { background: var(--dm-sky-bg); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] #subjectCoverageBody tr.subj-all-row:hover td { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] #subjectCoverageBody tr.subj-all-row .sub { color: var(--dm-accent-bright); }
+}
+/* === END KUMON DARK MODE === */

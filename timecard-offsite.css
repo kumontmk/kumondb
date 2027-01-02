@@ -178,3 +178,30 @@ tr.os-row-rejected td .os-status-badge { text-decoration: none; }
 @media print {
   .os-zone, .os-panel, .os-filter-chip, .os-toasts, .os-modal, .os-pin-btn { display: none !important; }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] .os-clock-btn { background: var(--dm-surface); }
+  html[data-theme="dark"] .os-filter-chip { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .os-filter-chip:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .os-panel { background: var(--dm-surface); }
+  html[data-theme="dark"] .os-panel-sub { color: var(--dm-muted); }
+  html[data-theme="dark"] .os-empty { background: var(--dm-surface); }
+  html[data-theme="dark"] .os-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .os-card.resolved { background: var(--dm-surface); }
+  html[data-theme="dark"] .os-card-head { color: var(--dm-text); }
+  html[data-theme="dark"] .os-type.in { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .os-type.out { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .os-card-meta { color: var(--dm-muted); }
+  html[data-theme="dark"] .os-reason { background: var(--dm-surface); border-color: var(--dm-border); color: var(--dm-text); }
+  html[data-theme="dark"] .os-address { color: var(--dm-muted); }
+  html[data-theme="dark"] .os-map-wrap { border-color: var(--dm-border); }
+  html[data-theme="dark"] .os-btn.ghost { background: var(--dm-surface-2); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .os-btn.ghost:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .os-modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .os-modal-close { color: var(--dm-muted); }
+  html[data-theme="dark"] .os-coords { background: var(--dm-surface-2); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .os-acc-line { color: var(--dm-text-soft); }
+  html[data-theme="dark"] .os-field label { color: var(--dm-text-soft); }
+}
+/* === END KUMON DARK MODE === */

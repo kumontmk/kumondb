@@ -1,15 +1,426 @@
 /* =========================================
-   KUMON DB — UNIFIED HEADER & NAV ICON SYSTEM
-   Shared across all pages for crisp, branded
-   duotone SVGs in headers, logos & nav tabs.
+   KUMON DB — UNIFIED MODERN NAVBAR & ICON SYSTEM
+   Shared across all admin pages for a crisp,
+   uniform, single-line header + duotone SVGs.
 ========================================= */
 
+/* ===== MODERN UNIFIED ADMIN TOP NAVBAR (screen only so @media print stays untouched) ===== */
+@media screen {
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) {
+    box-sizing: border-box !important;
+    background: linear-gradient(135deg, #62bee8 0%, #468fc4 100%) !important;
+    color: #fff !important;
+    min-height: 60px;
+    padding: 0.65rem 1.5rem !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    flex-wrap: nowrap !important;
+    gap: 0.75rem !important;
+    box-shadow: 0 2px 12px rgba(29, 53, 87, 0.14) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) *,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) *::before,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) *::after {
+    box-sizing: border-box;
+  }
+
+  /* Page Title (h1, h2, .page-title) — crisp, single-line, graceful truncation */
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) h1,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) h2,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .page-title {
+    display: flex !important;
+    align-items: center !important;
+    font-size: 1.125rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+    line-height: 1.25 !important;
+    margin: 0 !important;
+    color: #fff !important;
+    min-width: 0 !important;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Wrapper groups inside headers (e.g., ashr first-child div, center-stats title-wrap) */
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > div:first-child,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > nav {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    flex-wrap: nowrap !important;
+    flex-shrink: 0;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .header-right,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .header-actions {
+    margin-left: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    flex-wrap: nowrap !important;
+    flex-shrink: 0;
+  }
+
+  /* Hide redundant user badges in header if any remain */
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #userEmail,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #userInfo {
+    display: none !important;
+  }
+
+  /* Uniform frosted-glass pills for back links, buttons, and selects */
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) a:not(.notif-item),
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:not(.mark-read-btn):not(.notif-item) {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 0.85rem !important;
+    border-radius: 9px !important;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    color: #fff;
+    font-size: 0.86rem !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) a:not(.notif-item):hover,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:not(.mark-read-btn):not(.notif-item):hover {
+    background: rgba(255, 255, 255, 0.30);
+    border-color: rgba(255, 255, 255, 0.48) !important;
+  }
+
+  /* Icon-only square buttons in header (notification bell, theme toggle, print, refresh) */
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .notif-btn,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .theme-toggle-btn,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #printBtn,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #refreshBtn {
+    width: 36px;
+    padding: 0 !important;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > .hdr-theme-end {
+    margin-left: auto !important;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > .hdr-theme-row1 {
+    order: 99;
+    margin-left: 0 !important;
+  }
+
+  /* Uniform frosted-glass select (language switcher, center selector, event selector) */
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) select {
+    height: 36px !important;
+    min-height: 36px;
+    padding: 0 0.7rem !important;
+    border-radius: 9px !important;
+    background: rgba(255, 255, 255, 0.18) !important;
+    border: 1px solid rgba(255, 255, 255, 0.32) !important;
+    color: #fff !important;
+    font-size: 0.86rem !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) select:hover,
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) select:focus {
+    background: rgba(255, 255, 255, 0.28) !important;
+    border-color: rgba(255, 255, 255, 0.52) !important;
+  }
+
+  :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) select option {
+    color: #1e293b;
+    background: #fff;
+  }
+
+  /* Keep notification dropdown action buttons styled cleanly */
+  :is(body, #mainContent, #appShell) > header .notif-and-lang {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  /* Primary header CTA accent (e.g. QR Generator "+ New QR Code") */
+  :is(body, #mainContent, #appShell) > header .hdr-cta {
+    background: #1e2a78 !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    box-shadow: 0 2px 8px rgba(30, 42, 120, 0.25);
+  }
+  :is(body, #mainContent, #appShell) > header .hdr-cta:hover {
+    background: #16205e !important;
+  }
+
+  /* Status chips in header (follow-up-reports, audio-manager, center-stats, ashr) */
+  :is(body, #mainContent, #appShell) > header .status-chip,
+  :is(body, #mainContent, #appShell) > header .am-hdr-pill,
+  :is(body, #mainContent, #appShell) > header .center-pill,
+  :is(body, #mainContent, #appShell) > header .event-status {
+    height: 30px;
+    padding: 0 0.65rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.78rem !important;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ===== MOBILE NAVBAR SYSTEM (<= 768px) ===== */
+  @media (max-width: 768px) {
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) {
+      min-height: 54px;
+      padding: 0.48rem 0.7rem !important;
+      gap: 0.45rem !important;
+      flex-wrap: nowrap !important;
+    }
+
+    /* Title shrinks gracefully so right-side controls NEVER clip or wrap */
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) h1,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) h2,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .page-title {
+      font-size: 0.94rem !important;
+      flex: 1 1 0% !important;
+      min-width: 0 !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > nav {
+      gap: 0.32rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .notif-and-lang {
+      gap: 0.32rem;
+    }
+
+    /* Uniform 32px frosted-glass controls across every mobile navbar */
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) a:not(.notif-item),
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) button:not(.mark-read-btn):not(.notif-item) {
+      height: 32px;
+      min-height: 32px;
+      padding: 0 0.58rem !important;
+      font-size: 0.78rem !important;
+      border-radius: 8px !important;
+      gap: 0.32rem;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .notif-btn,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .theme-toggle-btn,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #printBtn,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #refreshBtn {
+      width: 32px;
+      height: 32px;
+      padding: 0 !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) > .hdr-theme-row1 {
+      order: 0;
+      margin-left: auto !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) select {
+      height: 32px !important;
+      min-height: 32px;
+      padding: 0 0.42rem !important;
+      font-size: 0.78rem !important;
+      border-radius: 8px !important;
+    }
+
+    /* Centers main header: single-line with crisp right-aligned bell + language + logout */
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) > nav {
+      margin-left: auto !important;
+      flex-shrink: 0 !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #languageSwitch {
+      max-width: 92px;
+    }
+
+    /* Follow-up reports & dense multi-control pages (ASHR, ASHR Presenter, My Kumon Manager, Center Stats, QR Studio):
+       Row 1 = Back + Icon + Title; Row 2 = clean hairline-separated single-row control bar */
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header)#csHeader,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> .status-chip),
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(.header-right > :not(.notif-dropdown):not(.theme-toggle-btn) ~ :not(.notif-dropdown):not(.theme-toggle-btn)),
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> nav > label) {
+      flex-wrap: wrap !important;
+      row-gap: 0.42rem !important;
+      padding: 0.48rem 0.7rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> nav > label) > div:first-child {
+      flex: 1 1 0% !important;
+      width: auto !important;
+      min-width: 0 !important;
+      gap: 0.45rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header)#csHeader .title-wrap {
+      flex: 1 1 0% !important;
+      min-width: 0 !important;
+      gap: 0.4rem;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .center-pill {
+      height: 24px;
+      padding: 0 0.5rem;
+      font-size: 0.7rem !important;
+      max-width: 84px;
+      display: block;
+      line-height: 22px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> .status-chip) > .status-chip {
+      flex: 1 0 100% !important;
+      margin-left: 0 !important;
+      height: 28px;
+      padding: 0 0.7rem;
+      font-size: 0.74rem !important;
+      max-width: 100%;
+      justify-content: flex-start;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header)#csHeader .header-actions,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(.header-right > :not(.notif-dropdown):not(.theme-toggle-btn) ~ :not(.notif-dropdown):not(.theme-toggle-btn)) .header-right,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> nav > label) > nav {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      margin-left: 0 !important;
+      padding-top: 0.4rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      justify-content: flex-start !important;
+      flex-wrap: nowrap !important;
+      gap: 0.4rem !important;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header)#csHeader .header-actions::-webkit-scrollbar,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(.header-right > :not(.notif-dropdown):not(.theme-toggle-btn) ~ :not(.notif-dropdown):not(.theme-toggle-btn)) .header-right::-webkit-scrollbar,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> nav > label) > nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> nav > label) > nav label {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 0.35rem;
+      flex: 0 0 auto !important;
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> nav > label) > nav label select {
+      flex: 0 0 auto;
+      min-width: 92px;
+      max-width: 145px;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .event-status,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .am-hdr-pill {
+      height: 28px;
+      padding: 0 0.55rem;
+      font-size: 0.72rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .event-status,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .hdr-cta,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header)#csHeader #refreshBtn {
+      margin-left: auto;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) #centerSelect {
+      flex: 0 0 auto;
+      min-width: 96px;
+      max-width: 145px;
+    }
+  }
+
+  /* Extra-tight phones (<= 420px): keep Centers Management & controls airy on 1 single line */
+  @media (max-width: 420px) {
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) {
+      padding: 0.45rem 0.5rem !important;
+      gap: 0.3rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) h1 {
+      font-size: 0.84rem !important;
+      gap: 0.32rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) .hdr-icon-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) .hdr-icon-badge img {
+      width: 15px;
+      height: 15px;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) > nav,
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) .notif-and-lang {
+      gap: 0.25rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) #logoutBtn {
+      padding: 0 0.44rem !important;
+      font-size: 0.76rem !important;
+    }
+
+    :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> h1 + nav) #languageSwitch {
+      padding: 0 0.28rem !important;
+      font-size: 0.76rem !important;
+      max-width: 78px;
+    }
+  }
+}
+
+/* ===== HEADER ICON BADGE & NAV TAB ICONS ===== */
+
 /* Header title containing a custom Kumon icon badge */
-header .hdr-has-icon,
 .hdr-has-icon {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
+}
+
+:is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header) .hdr-has-icon {
+  display: flex !important;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .hdr-has-icon > span:not(.hdr-icon-badge) {
@@ -34,8 +445,8 @@ header .nav-has-icon span {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.8);
   box-shadow: 0 2px 6px rgba(29, 53, 87, 0.16);
   display: inline-flex;
   align-items: center;
@@ -44,8 +455,8 @@ header .nav-has-icon span {
 }
 
 .hdr-icon-badge img {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
   display: block;
 }
@@ -105,8 +516,8 @@ header .notif-btn .ui-icon {
   background: transparent;
   padding: 0;
   box-shadow: none;
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 /* Student portal bottom nav icons */
@@ -124,6 +535,10 @@ header .notif-btn .ui-icon {
 }
 
 @media (max-width: 768px) {
+  .hdr-has-icon {
+    gap: 0.42rem;
+  }
+
   .hdr-icon-badge {
     width: 26px;
     height: 26px;
@@ -131,12 +546,96 @@ header .notif-btn .ui-icon {
   }
 
   .hdr-icon-badge img {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
   }
 
   .nav-icon {
     width: 16px;
     height: 16px;
   }
+}
+
+/* ===== THEME TOGGLE BUTTON (Public, Login & Student pages) ===== */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease, color 0.16s ease;
+}
+
+.theme-toggle-btn:active {
+  transform: scale(0.94);
+}
+
+.theme-toggle-btn .theme-icon {
+  display: block;
+  pointer-events: none;
+}
+
+.pub-header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.public-theme-btn,
+.login-theme-btn,
+.student-login-theme-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  color: inherit;
+}
+
+.login-lang-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.login-theme-btn {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.login-theme-btn:hover {
+  background: #e2e8f0;
+}
+
+.student-login-theme-btn {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  margin-left: 0.5rem;
+}
+
+.student-login-theme-btn:hover {
+  background: #ffffff;
+}
+
+header.topbar .public-theme-btn {
+  background: rgba(17, 138, 178, 0.1);
+  border: 1px solid rgba(17, 138, 178, 0.25);
+  color: #073b4c;
+}
+
+header.pub-header .public-theme-btn {
+  margin-left: auto;
+}
+
+header.app-header .student-hdr-theme-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
 }

@@ -327,3 +327,10 @@ header span { font-size: 0.9rem; }
     margin-top: 0.5rem;
     color: var(--text-light);
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .loading-indicator { color: var(--dm-accent-bright); }
+}
+/* === END KUMON DARK MODE === */

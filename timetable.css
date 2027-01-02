@@ -816,3 +816,74 @@ td.kc-cell {
     min-width: 14mm !important;
   }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .access-denied-content { background: var(--dm-surface); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.95); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .timetable-controls { background: var(--dm-surface); }
+  html[data-theme="dark"] .tab-navigation { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .tab-btn:hover { background: rgba(19, 30, 50, 0.60); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tab-btn.active { background: var(--dm-surface); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .day-view-controls { background: var(--dm-surface); border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .day-view-controls .day-select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .timetable-wrapper { background: var(--dm-surface); }
+  html[data-theme="dark"] #timetableTable th, html[data-theme="dark"] #timetableTable td { color: var(--dm-text) !important; }
+  html[data-theme="dark"] #timetableTable th { background: var(--dm-surface-2) !important; }
+  html[data-theme="dark"] .time-cell { background: var(--dm-surface-2) !important; border-right-color: var(--dm-border-strong) !important; }
+  html[data-theme="dark"] #timetableTable tbody tr:hover { background-color: var(--dm-surface-2); }
+  html[data-theme="dark"] .week-view-info { background: var(--dm-surface); border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .week-range-label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] #weekTimetableTable th, html[data-theme="dark"] #weekTimetableTable td { color: var(--dm-text) !important; }
+  html[data-theme="dark"] #weekTimetableTable th { background: var(--dm-surface-2) !important; }
+  html[data-theme="dark"] #weekDayRow th { background: var(--dm-sky-bg) !important; }
+  html[data-theme="dark"] .week-time-cell { background: var(--dm-surface-2) !important; border-right-color: var(--dm-border-strong) !important; }
+  html[data-theme="dark"] .week-student { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .week-student:hover { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .ws-grade { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .ws-name { color: var(--dm-text); }
+  html[data-theme="dark"] .ws-level { color: var(--dm-text-soft); }
+  html[data-theme="dark"] td.kc-cell { background-color: var(--dm-amber-bg) !important; }
+  html[data-theme="dark"] .week-student.kc-student { background-color: var(--dm-amber-bg); }
+  html[data-theme="dark"] .champ-view-controls { background: var(--dm-surface); border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .champ-view-controls .day-select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] #champTimetableTable th, html[data-theme="dark"] #champTimetableTable td { color: var(--dm-text) !important; }
+  html[data-theme="dark"] #champTimetableTable th { background: var(--dm-surface-2) !important; }
+  html[data-theme="dark"] #champTimetableTable .time-cell { background: var(--dm-surface-2) !important; border-right-color: var(--dm-border-strong) !important; }
+  html[data-theme="dark"] #champTimetableTable tbody tr:hover { background-color: var(--dm-surface-2); }
+  html[data-theme="dark"] #champTimetableTable td.kc-cell { background-color: var(--dm-amber-bg) !important; }
+  html[data-theme="dark"] .day-view-header-row th { background: var(--dm-surface) !important; }
+  html[data-theme="dark"] .header-date { color: var(--dm-text); }
+  html[data-theme="dark"] .day-chip { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .day-chip.today { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .slot-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .slot-time { background: var(--dm-surface-2); color: var(--dm-accent-bright); border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .mobile-group + .mobile-group { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .mobile-student { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .mobile-student.kc { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .m-grade { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .m-level { color: var(--dm-text-soft); }
+  html[data-theme="dark"] .admin-edit-summary { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .cc-cell { background: var(--dm-sky-bg) !important; }
+  html[data-theme="dark"] .week-student.cc-student { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .mobile-student.cc { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .tt-modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .tt-modal-content h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tt-modal-close:hover { background: var(--dm-surface-2); color: var(--dm-text); }
+  html[data-theme="dark"] .tt-section-title { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tt-mini-actions button { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tt-mini-actions button:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .tt-output-btn { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .tt-output-btn.active { background: var(--dm-sky-bg); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tt-chip span { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tt-chip span:hover { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tt-hint { color: var(--dm-muted); }
+  html[data-theme="dark"] .tt-select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tt-preview { background: var(--dm-surface-2); color: var(--dm-text); }
+  html[data-theme="dark"] .tt-btn.secondary { background: var(--dm-surface-3); color: var(--dm-text); }
+  html[data-theme="dark"] .tt-btn.secondary:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] #printArea { background: var(--dm-surface); }
+}
+/* === END KUMON DARK MODE === */

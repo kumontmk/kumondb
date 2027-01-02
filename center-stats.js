@@ -1351,6 +1351,8 @@ const areaFill = (hex, a = .28) => ctx => {
   return g;
 };
 
+const isDarkTheme = () => document.documentElement.getAttribute('data-theme') === 'dark';
+
 const barValuesPlugin = {
   id: 'barValues',
   afterDatasetsDraw(c) {
@@ -1359,7 +1361,7 @@ const barValuesPlugin = {
     const ctx = c.ctx, horiz = c.options.indexAxis === 'y';
     ctx.save();
     ctx.font = '700 10px -apple-system, Segoe UI, Roboto, sans-serif';
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = isDarkTheme() ? '#cbd5e1' : '#475569';
     c.data.datasets.forEach((ds, di) => {
       const meta = c.getDatasetMeta(di);
       if (meta.type !== 'bar' || !c.isDatasetVisible(di)) return;
@@ -1395,23 +1397,26 @@ const centerTextPlugin = {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '800 22px -apple-system, Segoe UI, Roboto, sans-serif';
-    ctx.fillStyle = '#0f2740';
+    ctx.fillStyle = isDarkTheme() ? '#f1f5f9' : '#0f2740';
     ctx.fillText(String(o.text ?? ''), x, y - 8);
     ctx.font = '600 10px -apple-system, Segoe UI, Roboto, sans-serif';
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = isDarkTheme() ? '#94a3b8' : '#64748b';
     ctx.fillText(String(o.sub ?? ''), x, y + 13);
     ctx.restore();
   }
 };
 
 function baseOpts(extra = {}) {
+  const dark = isDarkTheme();
+  const tickCol = dark ? '#94a3b8' : '#64748b';
+  const gridCol = dark ? 'rgba(148,163,184,.14)' : 'rgba(148,163,184,.18)';
   return {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#0f2740',
+        backgroundColor: dark ? '#1e293b' : '#0f2740',
         titleColor: '#e2e8f0',
         bodyColor: '#cbd5e1',
         padding: 10,
@@ -1421,12 +1426,12 @@ function baseOpts(extra = {}) {
       }
     },
     scales: {
-      x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10 } } },
+      x: { grid: { display: false }, ticks: { color: tickCol, font: { size: 10 } } },
       y: {
         beginAtZero: true,
-        grid: { color: 'rgba(148,163,184,.18)' },
+        grid: { color: gridCol },
         border: { display: false },
-        ticks: { color: '#64748b', font: { size: 10 }, precision: 0 }
+        ticks: { color: tickCol, font: { size: 10 }, precision: 0 }
       }
     },
     animation: { duration: reducedMotion ? 0 : 500 },
@@ -1465,11 +1470,12 @@ function mkBar(id, labels, color, opts = {}) {
 function mkDoughnut(id, labels, colors, sub) {
   const el = $(id);
   if (!el || !window.Chart) return null;
+  const dark = isDarkTheme();
   return new Chart(el, {
     type: 'doughnut',
     data: {
       labels,
-      datasets: [{ data: labels.map(() => 0), backgroundColor: colors, borderWidth: 2, borderColor: '#fff', hoverOffset: 8 }]
+      datasets: [{ data: labels.map(() => 0), backgroundColor: colors, borderWidth: 2, borderColor: dark ? '#131e32' : '#fff', hoverOffset: 8 }]
     },
     options: {
       responsive: true,
@@ -1478,10 +1484,10 @@ function mkDoughnut(id, labels, colors, sub) {
       plugins: {
         legend: {
           display: true, position: 'bottom',
-          labels: { usePointStyle: true, boxWidth: 8, padding: 12, font: { size: 11 }, color: '#475569' }
+          labels: { usePointStyle: true, boxWidth: 8, padding: 12, font: { size: 11 }, color: dark ? '#cbd5e1' : '#475569' }
         },
         centerText: { display: true, text: '0', sub },
-        tooltip: { backgroundColor: '#0f2740', padding: 10, cornerRadius: 8 }
+        tooltip: { backgroundColor: dark ? '#1e293b' : '#0f2740', padding: 10, cornerRadius: 8 }
       },
       animation: { duration: reducedMotion ? 0 : 600 }
     }
@@ -1524,7 +1530,38 @@ function createCharts() {
   }
   Chart.register(barValuesPlugin, centerTextPlugin);
   Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  Chart.defaults.color = '#64748b';
+  Chart.defaults.color = isDarkTheme() ? '#94a3b8' : '#64748b';
+
+  function syncChartsTheme() {
+    const dark = isDarkTheme();
+    const tickCol = dark ? '#94a3b8' : '#64748b';
+    const legendCol = dark ? '#cbd5e1' : '#475569';
+    const gridCol = dark ? 'rgba(148,163,184,.14)' : 'rgba(148,163,184,.18)';
+    const donutBorder = dark ? '#131e32' : '#fff';
+    Chart.defaults.color = tickCol;
+    Object.values(C).forEach(ch => {
+      if (!ch || !ch.options) return;
+      if (ch.options.scales) {
+        ['x', 'y'].forEach(ax => {
+          const s = ch.options.scales[ax];
+          if (!s) return;
+          if (s.ticks) s.ticks.color = tickCol;
+          if (s.grid && s.grid.display !== false) s.grid.color = gridCol;
+        });
+      }
+      if (ch.options.plugins?.legend?.labels) ch.options.plugins.legend.labels.color = legendCol;
+      if (ch.config?.type === 'doughnut' && ch.data?.datasets?.[0]) {
+        ch.data.datasets[0].borderColor = donutBorder;
+      }
+      if (ch === C.headcount && ch.data?.datasets?.[0]) {
+        const col = dark ? '#7dd3fc' : '#0f2740';
+        ch.data.datasets[0].borderColor = col;
+        ch.data.datasets[0].backgroundColor = areaFill(col, .16);
+      }
+      ch.update('none');
+    });
+  }
+  window.addEventListener('kumon-theme-change', syncChartsTheme);
 
   C.progress = mkDoughnut('statusChart',
     [t('cs.overview.phNew'), t('cs.overview.phOnPace'), t('cs.overview.phSlowing'), t('cs.overview.phStalled'), t('cs.overview.phNoReports')],
@@ -1547,7 +1584,7 @@ function createCharts() {
       data: {
         labels: [],
         datasets: [
-          { _key: 'Total', label: t('cs.growth.dsTotal'), data: [], borderColor: '#0f2740', borderWidth: 3, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill('#0f2740', .16) },
+          { _key: 'Total', label: t('cs.growth.dsTotal'), data: [], borderColor: isDarkTheme() ? '#7dd3fc' : '#0f2740', borderWidth: 3, pointRadius: 2, tension: .35, fill: true, backgroundColor: areaFill(isDarkTheme() ? '#7dd3fc' : '#0f2740', .16) },
           ...SUBJECTS.map(s => ({
             _key: s, label: subjLabel(s), data: [], borderColor: SUBJ_COLOR[s], borderWidth: 2, pointRadius: 0,
             tension: .35, fill: false, backgroundColor: areaFill(SUBJ_COLOR[s], .25)

@@ -3132,3 +3132,168 @@ Reserved height = zero layout shift
     animation: none !important;
   }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .center-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .center-card .card-icon { background: var(--dm-sky-bg); color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] #card-attendance .card-icon, html[data-theme="dark"] #card-followUpReports .card-icon { background: var(--dm-green-bg); border-color: var(--dm-green-line); }
+  html[data-theme="dark"] #card-dropBook .card-icon { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] #card-audioManager .card-icon, html[data-theme="dark"] #card-bulletin .card-icon { background: var(--dm-surface); border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.95); }
+  html[data-theme="dark"] #page-loader p { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .calendar-section { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .calendar-month h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .dt-indicator { color: #fcd34d; }
+  html[data-theme="dark"] .calendar-day.has-po { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .calendar-day.has-po:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .calendar-day.has-center-holiday { background: var(--dm-surface-2); color: #6ee7b7; border-color: var(--dm-border); }
+  html[data-theme="dark"] .calendar-day.has-center-holiday:hover { background: var(--dm-green-bg); }
+  html[data-theme="dark"] .calendar-day.has-public-holiday { background: var(--dm-red-bg); color: #fca5a5; border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .calendar-day.has-public-holiday:hover { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .calendar-day.closed-day { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .calendar-day.has-dt { background: var(--dm-orange-bg); color: #fcd34d; border-color: var(--dm-amber-line); }
+  html[data-theme="dark"] .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .po-student-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .po-student-card h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .student-name-nickname { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .grade-school-badge { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .po-subject-tag { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .dt-mini-table { background: var(--dm-surface); }
+  html[data-theme="dark"] .dt-mini-table th, html[data-theme="dark"] .dt-mini-table td { border-color: var(--dm-border); }
+  html[data-theme="dark"] .dt-mini-table th { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .po-note-wrapper { border-top-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .po-note-area { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .save-note-btn:disabled { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .save-status { color: #6ee7b7; }
+  html[data-theme="dark"] .fab-menu-item { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .dt-existing-form { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .dt-existing-form input[type="text"], html[data-theme="dark"] .dt-existing-form input[type="date"], html[data-theme="dark"] .dt-existing-form select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .dt-existing-form .selected-info { color: #6ee7b7; }
+  html[data-theme="dark"] .dt-existing-form .search-dropdown { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .dt-existing-form .search-dropdown li { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .dt-existing-form .search-dropdown li:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .add-dt-row-btn { background: var(--dm-surface-3); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .add-dt-row-btn:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .dt-row-group select, html[data-theme="dark"] .dt-row-group input { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .remove-dt-row-btn { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .dt-action-btn { border-color: var(--dm-border); }
+  html[data-theme="dark"] .dt-action-btn:hover { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .dt-action-btn.cancel:hover { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .dt-action-btn.reschedule:hover { background: var(--dm-orange-bg); }
+  @media (max-width: 768px) {
+    html[data-theme="dark"] .fab-menu { background: var(--dm-surface); }
+    html[data-theme="dark"] .fab-menu-item { border-bottom-color: var(--dm-sky-line); }
+  }
+  html[data-theme="dark"] .access-denied-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .calendar-day.has-center-holiday .holiday-name { color: #6ee7b7; }
+  html[data-theme="dark"] .calendar-day.has-public-holiday .holiday-name { color: #fca5a5; }
+  html[data-theme="dark"] #quickInquiryModal .modal-content input[type="text"], html[data-theme="dark"] #quickInquiryModal .modal-content input[type="date"], html[data-theme="dark"] #quickInquiryModal .modal-content input[type="tel"], html[data-theme="dark"] #quickInquiryModal .modal-content select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .qi-row-group select, html[data-theme="dark"] .qi-row-group input[type="date"] { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .remove-qi-row-btn { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] #qiAddSubjectBtn { background: var(--dm-surface-3); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] #qiAddSubjectBtn:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .qi-actions { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .qi-actions .primary:disabled { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .qi-actions .secondary { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .qi-actions .secondary:hover { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .dt-table-wrapper { border-color: var(--dm-border); }
+  html[data-theme="dark"] .inline-reschedule-wrapper .inline-reschedule-date { background: var(--dm-surface); }
+  html[data-theme="dark"] .inline-confirm-btn, html[data-theme="dark"] .inline-cancel-btn { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .inline-confirm-btn:hover { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .inline-cancel-btn:hover { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .dt-existing-form input[type="time"], html[data-theme="dark"] #quickInquiryModal .modal-content input[type="time"], html[data-theme="dark"] .dt-global-timeslot-group input[type="time"], html[data-theme="dark"] .qi-global-timeslot-group input[type="time"] { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .inline-reschedule-time { background: var(--dm-surface); }
+  html[data-theme="dark"] .dt-global-date-group input[type="date"], html[data-theme="dark"] .dt-global-timeslot-group input[type="time"], html[data-theme="dark"] .qi-global-dt-details input[type="date"], html[data-theme="dark"] .qi-global-dt-details input[type="time"] { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .qi-global-dt-details { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .calendar-day.has-other-event:not(.has-center-holiday):not(.has-public-holiday):not(.has-po):not(.has-dt) { background: var(--dm-pink-bg); color: #f9a8d4; border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .calendar-day.has-other-event:not(.has-center-holiday):not(.has-public-holiday):not(.has-po):not(.has-dt):hover { background: var(--dm-pink-bg); }
+  html[data-theme="dark"] .calendar-day .other-name { color: #f9a8d4; }
+  html[data-theme="dark"] .other-events-section { border-top-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .other-events-section h4 { color: #f9a8d4; }
+  html[data-theme="dark"] .other-event-row { background: var(--dm-pink-bg); border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .other-event-name { color: #f9a8d4; }
+  html[data-theme="dark"] .remove-other-btn { background: var(--dm-red-bg); color: #f9a8d4; border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .other-event-add-row input { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .edit-calendar-actions { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] #editCalendarForm button[type="submit"]:disabled { background: var(--dm-surface-3); }
+  html[data-theme="dark"] #editCalendarForm #clearCalendarBtn { background: var(--dm-surface); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] #editCalendarForm #clearCalendarBtn:hover { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .cal-nav-btn { background: var(--dm-surface); color: var(--dm-accent-bright); border-color: var(--dm-border); }
+  html[data-theme="dark"] .dash-attendance-results { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .dash-attendance-result-item { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .dash-attendance-result-item:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .dash-attendance-result-name { color: var(--dm-text); }
+  html[data-theme="dark"] .dash-attendance-result-meta { color: var(--dm-muted); }
+  html[data-theme="dark"] .dash-attendance-result-empty { color: var(--dm-muted); }
+  html[data-theme="dark"] #dashAttendanceSubjectCheckboxes { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .dash-attendance-subject-label { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .dash-attendance-subject-label:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .dash-attendance-subject-name { color: var(--dm-text); }
+  html[data-theme="dark"] .dash-attendance-subject-level { color: var(--dm-muted); }
+  html[data-theme="dark"] .dash-attendance-already { color: #fcd34d; }
+  html[data-theme="dark"] .dash-attendance-subject-meta { color: var(--dm-muted); }
+  html[data-theme="dark"] #dashAttendanceManualModal .form-group input { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] #dashAttendanceConfirmModal .modal-actions .secondary, html[data-theme="dark"] #dashAttendanceWarningModal .modal-actions .secondary { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] #dashAttendanceConfirmModal .modal-actions .secondary:hover, html[data-theme="dark"] #dashAttendanceWarningModal .modal-actions .secondary:hover { background: var(--dm-surface-2); }
+  html[data-theme="dark"] #dashAttendanceConfirmModal .modal-actions .primary:disabled, html[data-theme="dark"] #dashAttendanceWarningModal .modal-actions .primary:disabled { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .dash-attendance-result-item.visiting-student { background: var(--dm-surface); }
+  html[data-theme="dark"] .dash-attendance-result-item.visiting-student:hover { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .expected-section { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .expected-title { color: var(--dm-text); }
+  html[data-theme="dark"] .expected-subject-group { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .expected-subject-header { background: var(--dm-surface-2); color: var(--dm-text); }
+  html[data-theme="dark"] .expected-subject-count { background: var(--dm-surface); border-color: var(--dm-border); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .expected-student-row { background: var(--dm-surface); border-top-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .expected-student-row:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .expected-student-name { color: var(--dm-text); }
+  html[data-theme="dark"] .expected-student-sub { color: var(--dm-muted); }
+  html[data-theme="dark"] .expected-student-time { color: var(--dm-text-soft); }
+  html[data-theme="dark"] .chip-late { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .chip-due { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .chip-scheduled { background: var(--dm-surface-3); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .expected-all-done { background: var(--dm-green-bg); color: #6ee7b7; border-color: var(--dm-green-line); }
+  html[data-theme="dark"] .expected-student-row.visiting { background: var(--dm-surface); }
+  html[data-theme="dark"] .expected-student-row.visiting:hover { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .expected-student-center { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .dash-attendance-mode-tabs { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .dash-attendance-mode-tabs .mode-tab { background: var(--dm-surface); border-color: var(--dm-border); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .dash-absence-subject-row { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .dash-absence-subject-name { color: var(--dm-text); }
+  html[data-theme="dark"] .dash-absence-subject-meta { color: var(--dm-muted); }
+  html[data-theme="dark"] .dash-absence-controls select, html[data-theme="dark"] .dash-absence-controls input[type="date"], html[data-theme="dark"] .dash-absence-controls input[type="time"] { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] #dashAbsenceNote { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .dash-absence-existing { border-color: var(--dm-border); }
+  html[data-theme="dark"] .dash-absence-existing-header { background: var(--dm-surface-2); color: var(--dm-text); }
+  html[data-theme="dark"] .dash-absence-existing-row { border-top-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .dash-absence-existing-title { color: var(--dm-text); }
+  html[data-theme="dark"] .dash-absence-existing-sub { color: var(--dm-muted); }
+  html[data-theme="dark"] .dash-absence-delete-btn { background: var(--dm-red-bg); color: #fca5a5; border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .dash-absence-delete-btn:hover { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .expected-student-row.class-change { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .expected-student-row.class-change:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .expected-status-chip.chip-cc { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] #dashAttendanceAbsencePane input[type="date"], html[data-theme="dark"] #dashAttendanceAbsencePane textarea { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .wr-body { background: var(--dm-surface); }
+  html[data-theme="dark"] .wr-day-group { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .wr-dt .wr-day-title { background: var(--dm-orange-bg); color: #fcd34d; }
+  html[data-theme="dark"] .wr-po .wr-day-title { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .wr-line { border-top-color: var(--dm-sky-line); color: var(--dm-text); }
+  html[data-theme="dark"] .wr-actions { background: var(--dm-surface); border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .dash-absence-replacement select.absence-replacement-center { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .absence-class-count-wrapper { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .absence-class-count-label { color: var(--dm-text-soft); }
+  html[data-theme="dark"] .absence-class-count-wrapper input.absence-class-count { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cal-skeleton-cell { background: linear-gradient(180deg, #17243b, #131e32); }
+  html[data-theme="dark"] .cal-stats-bar::-webkit-scrollbar-track { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .cal-stat-chip { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .cal-stat-skel { background: linear-gradient(180deg, #17243b, #131e32); }
+  html[data-theme="dark"] .cal-month-picker { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .cal-picker-step { background: var(--dm-surface); border-color: var(--dm-border); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cal-picker-month { background: var(--dm-surface); }
+  html[data-theme="dark"] .cal-picker-month.is-active.is-today::after { background: var(--dm-surface); }
+  html[data-theme="dark"] .cal-picker-today { background: var(--dm-surface); border-color: var(--dm-border-strong); color: var(--dm-accent-bright); }
+}
+/* === END KUMON DARK MODE === */

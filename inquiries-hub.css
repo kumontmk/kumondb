@@ -173,3 +173,29 @@
   #iqhDrawer .iq-dr-foot{grid-template-columns:1fr}
   #iqhDrVerify,#iqhDrReopen{grid-column:1}
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] .iqh-tabs { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .iqh-tab.active .iqh-badge { background: var(--dm-surface); }
+  html[data-theme="dark"] .iqh-head h2 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .iqh-card-name { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .iqh-st.pending { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .iqh-st.verified { background: var(--dm-green-bg); color: var(--dm-text); border-color: var(--dm-green-line); }
+  html[data-theme="dark"] .iqh-st.rejected { background: var(--dm-surface-3); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .iqh-card-actions { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .iqh-btn-sm.ghost { background: var(--dm-surface); }
+  html[data-theme="dark"] .iqh-src-tag { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .iqh-call-tag { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .iqh-f2f-tag { background: var(--dm-green-bg); color: var(--dm-text); border-color: var(--dm-green-line); }
+  html[data-theme="dark"] .iqh-form-grid input, html[data-theme="dark"] .iqh-form-grid select, html[data-theme="dark"] .iqh-form-grid textarea { background: var(--dm-surface); }
+  html[data-theme="dark"] #iqhDrawer .iq-dr-foot { background: var(--dm-surface); }
+  html[data-theme="dark"] #iqhDrawer .iq-dr-foot::-webkit-scrollbar-track { background: var(--dm-surface-2); }
+  html[data-theme="dark"] #iqhDrawer .iq-dr-foot::-webkit-scrollbar-thumb { background: var(--dm-surface-3); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .iqh-qr-box { background: var(--dm-surface); }
+  html[data-theme="dark"] .iqh-link-row input { background: var(--dm-surface); }
+  html[data-theme="dark"] .iqh-link-row select { background: var(--dm-surface); }
+  html[data-theme="dark"] .iqh-flow { background: var(--dm-surface); }
+  html[data-theme="dark"] .iqh-lang-chip { background: var(--dm-surface); }
+}
+/* === END KUMON DARK MODE === */

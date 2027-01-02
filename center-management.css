@@ -1418,3 +1418,70 @@ header #userEmail {
   .cm-modal-head, .cm-modal-body, .cm-modal-foot { padding-left: 1rem; padding-right: 1rem; }
   .cm-toast-stack { left: 0.75rem; right: 0.75rem; bottom: 0.75rem; max-width: none; }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { background: var(--dm-surface); color: var(--dm-text); }
+  html[data-theme="dark"] #page-loader { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] #page-loader p { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .btn.ghost { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .btn.ghost:hover:not(:disabled) { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .btn.ghost-danger { background: var(--dm-surface); }
+  html[data-theme="dark"] .cm-kpi-icon.blue { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .cm-import-banner { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .cm-import-banner h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-tab:hover { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .cm-tab-count { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .cm-search { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-toolbar select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-view-switch { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-card.status-archived { background: var(--dm-surface); }
+  html[data-theme="dark"] .cm-card.status-disabled { background: var(--dm-surface); }
+  html[data-theme="dark"] .cm-pill.status-active { color: #6ee7b7; }
+  html[data-theme="dark"] .cm-pill.status-disabled { color: #fca5a5; }
+  html[data-theme="dark"] .cm-pill.status-archived { background: var(--dm-surface-2); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-pill.brand-kumon { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .cm-pill.brand-eyelevel { color: #7dd3fc; }
+  html[data-theme="dark"] .cm-pill.brand-art { color: #c4b5fd; }
+  html[data-theme="dark"] .cm-pill.brand-other { background: var(--dm-surface-2); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-pill.linked-db { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .cm-card-name-zh { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-qchip { background: var(--dm-surface); }
+  html[data-theme="dark"] .cm-qchip:hover { background: var(--dm-sky-bg); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-qchip.nfc-ok { background: var(--dm-green-bg); border-color: var(--dm-green-line); color: #6ee7b7; }
+  html[data-theme="dark"] .cm-qchip.nfc-none { background: var(--dm-surface); }
+  html[data-theme="dark"] .cm-qchip.vault-chip { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .cm-qchip.sme-chip { background: var(--dm-amber-bg); border-color: var(--dm-amber-line); color: #fcd34d; }
+  html[data-theme="dark"] .cm-table tbody tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .cm-cred-service { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-cred-center-tag { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .cm-secret-val a { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-shared-card-head h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-ipad-title { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-empty { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-modal-head h2 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-modal-close:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .cm-detail-tab.active, html[data-theme="dark"] .cm-form-tab.active { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-detail-card h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-sme-callout { color: #fcd34d; }
+  html[data-theme="dark"] .cm-form-section h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-field input, html[data-theme="dark"] .cm-field select, html[data-theme="dark"] .cm-field textarea { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-checkbox-row { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-acc-edit-title { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-acc-edit-fields input { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-custom-row { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-custom-row input { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-nfc-box { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-nfc-box h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-nfc-warning { color: #fcd34d; }
+  html[data-theme="dark"] .cm-nfc-status { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-nfc-status.registered { background: var(--dm-green-bg); color: var(--dm-text); }
+  html[data-theme="dark"] .cm-dropzone { background: linear-gradient(180deg, #17243b, #131e32); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .cm-dropzone:hover, html[data-theme="dark"] .cm-dropzone.dragover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .cm-dropzone-title { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-preview-heading { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cm-preview-table select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cm-rules-note { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+}
+/* === END KUMON DARK MODE === */

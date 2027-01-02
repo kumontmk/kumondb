@@ -331,3 +331,23 @@ margin-left: .3rem;
 #queueModeHint {
 margin-top: .4rem;
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] .aspect-select { background: var(--dm-surface); border-color: var(--dm-border-strong); color: var(--dm-text); }
+  html[data-theme="dark"] .ri-meta { color: var(--dm-muted); }
+  html[data-theme="dark"] .mini-award.tier-gold { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .mini-award.tier-silver { background: var(--dm-surface-2); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .mini-award.tier-bronze { background: var(--dm-orange-bg); color: #fca5a5; }
+  html[data-theme="dark"] .arrived { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .q-item { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .q-item.q-next { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .q-num { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .q-info small { color: var(--dm-muted); }
+  html[data-theme="dark"] .recent-chip { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .recent-chip:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .mini-award.tier-completer { background: var(--dm-green-bg); color: var(--dm-text); }
+  html[data-theme="dark"] .q-tag { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .q-slot { color: var(--dm-muted); }
+}
+/* === END KUMON DARK MODE === */

@@ -1194,3 +1194,124 @@ tr.row-overdue:hover { background: #fef3c7 !important; }
 tr.row-incoming { background:#f0f9ff; }
 tr.row-incoming:hover { background:#e0f2fe !important; }
 .incoming-badge { cursor:help; font-size:0.9rem; }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .stat-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .stat-total .stat-icon { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .stat-total .stat-value { color: #7dd3fc; }
+  html[data-theme="dark"] .stat-pu .stat-icon { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .stat-pu .stat-value { color: #fcd34d; }
+  html[data-theme="dark"] .controls { background: var(--dm-surface); }
+  html[data-theme="dark"] .segmented { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .segment.active { background: var(--dm-surface); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .search-input { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .date-range-controls { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .date-range-controls label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .date-range-controls input[type="date"] { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .clear-dates-btn:hover { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .controls select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .bulk-actions { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .bulk-count { color: #fcd34d; }
+  html[data-theme="dark"] .bulk-clear { background: var(--dm-surface-3); color: var(--dm-text); }
+  html[data-theme="dark"] .bulk-clear:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .table-wrapper { background: var(--dm-surface); }
+  html[data-theme="dark"] #ccTable th, html[data-theme="dark"] #ccTable td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] #ccTable tbody tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] #ccTable tbody tr.selected { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .pu-yes { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .pu-no { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .action-view { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .action-view:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .action-edit { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .action-edit:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .action-complete { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .action-complete:hover { background: var(--dm-green-bg); }
+  html[data-theme="dark"] .action-cancel { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .action-cancel:hover { background: var(--dm-red-bg); }
+  html[data-theme="dark"] tr.row-cancelled td { background: var(--dm-surface-2); }
+  html[data-theme="dark"] tr.row-completed { background: var(--dm-green-bg); }
+  html[data-theme="dark"] tr.row-missed { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .cc-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .cc-card.cc-cancelled { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .cc-card.cc-completed { background: var(--dm-green-bg); }
+  html[data-theme="dark"] .cc-card.cc-missed { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .cc-card-dates { background: var(--dm-surface); }
+  html[data-theme="dark"] .cc-card-actions { border-top-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .modal-content h2 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .modal-content h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .info-group label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .modal-actions { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .change-student-btn { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .search-results { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .search-result-item { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .search-result-item:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .selected-student-info { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .selected-student-info h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .detail-section { background: var(--dm-surface); }
+  html[data-theme="dark"] .detail-section h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .history-timeline::before { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .history-item::before { border-color: var(--dm-border); }
+  html[data-theme="dark"] .history-date { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.90); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .access-denied-content { background: var(--dm-surface); }
+  @media (max-width: 1024px) {
+    html[data-theme="dark"] .modal-content::before { background: var(--dm-surface-3); }
+    html[data-theme="dark"] .modal-actions { background: var(--dm-surface); }
+  }
+  html[data-theme="dark"] .page-tab { background: var(--dm-surface); }
+  html[data-theme="dark"] .page-tab.active .tab-badge { background: var(--dm-surface); }
+  html[data-theme="dark"] #linksTable th, html[data-theme="dark"] #linksTable td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] #linksTable tbody tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] #linksTable tbody tr.no-link { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .ls-active { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .ls-disabled { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .ls-none { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .code-chip { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .lc-btn { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .lc-btn.warn { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .link-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .link-card.no-link { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .lc-qr-wrap { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .lc-info h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .lc-wa { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .lc-sms { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .lc-mail { background: var(--dm-purple-bg); }
+  html[data-theme="dark"] .lc-share { background: var(--dm-surface-2); color: var(--dm-text); }
+  html[data-theme="dark"] .lc-regen { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .phone-option { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .phone-option:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] #pendingTable th, html[data-theme="dark"] #pendingTable td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] #pendingTable tbody tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] #pendingTable tbody tr.pr-pending { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] #pendingTable tbody tr.pr-pending:hover { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .rq-pending { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .rq-approved { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .rq-rejected { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .rq-expired { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .pending-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .center-visit-badge { background: var(--dm-orange-bg); color: #fca5a5; }
+  html[data-theme="dark"] .notify-btn { background: var(--dm-surface-2); border-color: var(--dm-border); }
+  html[data-theme="dark"] .notify-btn.on { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .month-filter { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .month-nav { background: var(--dm-surface); border-color: var(--dm-border-strong); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .month-filter input[type="month"] { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .month-filter select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .month-clear { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .month-clear:hover { background: var(--dm-sky-bg); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .seg-count { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .overdue-cell { color: #fca5a5 !important; }
+  html[data-theme="dark"] tr.row-overdue { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] tr.row-overdue:hover { background: var(--dm-amber-bg) !important; }
+  html[data-theme="dark"] .status-overdue { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .cc-card.cc-overdue { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .center-route { background: var(--dm-surface-2); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .center-cross { background: var(--dm-orange-bg); color: #fca5a5; }
+  html[data-theme="dark"] tr.row-incoming { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] tr.row-incoming:hover { background: var(--dm-sky-bg) !important; }
+}
+/* === END KUMON DARK MODE === */

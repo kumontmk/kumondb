@@ -209,3 +209,17 @@ body > header { flex-shrink: 0; } /* body is a fixed-height flex column */
 .img-container:hover .resize-handle {
     opacity: 1;
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] body { background: var(--dm-surface-2); }
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .control-panel { background: var(--dm-surface); border-right-color: var(--dm-border); }
+  html[data-theme="dark"] .card { background: var(--dm-surface-2); border-color: var(--dm-border); }
+  html[data-theme="dark"] .card h3 { color: var(--dm-text); }
+  html[data-theme="dark"] .form-group input { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .toolbar-row button { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .font-size-select { border-color: var(--dm-border); }
+  html[data-theme="dark"] .toolbar-row input[type="color"] { border-color: var(--dm-border); }
+}
+/* === END KUMON DARK MODE === */

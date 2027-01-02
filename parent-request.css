@@ -215,3 +215,25 @@ button { font-family: inherit; }
 @media (max-width: 480px) {
   .field-row { grid-template-columns: 1fr; align-items: stretch; }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] .spinner { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] #codeInput { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .btn-secondary { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .chip { background: var(--dm-surface); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .field input, html[data-theme="dark"] .field select, html[data-theme="dark"] .field textarea { background: var(--dm-surface); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .req-item { border-color: var(--dm-border); }
+  html[data-theme="dark"] .req-item.st-pending { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .req-item.st-approved { background: var(--dm-green-bg); }
+  html[data-theme="dark"] .req-item.st-rejected { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .pill-expired { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .ts-chip { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .req-edit { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .req-cancel { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .pill-cancelled { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .edit-banner { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .edit-banner-x { color: #fcd34d; }
+  html[data-theme="dark"] .field input[type="date"], html[data-theme="dark"] .field input[type="time"] { background: var(--dm-surface); border-color: var(--dm-sky-line); }
+}
+/* === END KUMON DARK MODE === */

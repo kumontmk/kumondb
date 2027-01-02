@@ -22,7 +22,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (storedUser) {
         const user = JSON.parse(storedUser);
-        document.getElementById('userInfo').textContent = t('notes.userNotesHeader', { name: user.name || user.email });
+        const userInfoEl = document.getElementById('userInfo');
+        if (userInfoEl) userInfoEl.textContent = t('notes.userNotesHeader', { name: user.name || user.email });
     }
     window.addEventListener('kumonUserNameUpdated', (ev) => {
         const nextName = ev?.detail?.name;

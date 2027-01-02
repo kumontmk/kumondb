@@ -135,3 +135,25 @@ textarea#declineReason:focus {
   line-height: 1;
   white-space: nowrap;
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] .spinner { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .invalid-reason { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .invite-card.celebration { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .award-item { background: rgba(19, 30, 50, 0.70); }
+  html[data-theme="dark"] .tier-gold { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .tier-silver { background: var(--dm-surface-2); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tier-bronze { background: var(--dm-orange-bg); color: #fca5a5; }
+  html[data-theme="dark"] .rsvp-btn { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .timeslot-option { border-color: var(--dm-border); }
+  html[data-theme="dark"] .timeslot-option.selected { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .timeslot-option.disabled { background: var(--dm-surface); }
+  html[data-theme="dark"] .guest-toggle { background: var(--dm-surface); }
+  html[data-theme="dark"] .guest-count input { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .btn-secondary { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] #reasonCard textarea, html[data-theme="dark"] textarea#declineReason { background: var(--dm-surface); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .award-tier.tier-completer { background: var(--dm-green-bg); color: var(--dm-text); }
+  html[data-theme="dark"] .award-item.has-completer { background: var(--dm-green-bg); }
+}
+/* === END KUMON DARK MODE === */

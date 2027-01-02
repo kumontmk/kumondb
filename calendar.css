@@ -1042,3 +1042,44 @@ PRINT STYLES
     Roboto,
     sans-serif;
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.95); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .tabs { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .tab-btn:hover { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tab-btn.active { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .form-group input, html[data-theme="dark"] .form-group select { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .data-table { background: var(--dm-surface); }
+  html[data-theme="dark"] .data-table th, html[data-theme="dark"] .data-table td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .data-table th { background: var(--dm-surface-2); color: var(--dm-text-soft); border-bottom-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .data-table tbody tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .btn-danger { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .btn-danger:hover { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .year-selector { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .btn-icon { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .dot.public { background: var(--dm-orange-bg); }
+  html[data-theme="dark"] .dot.center { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .dot.closed { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .month-calendar { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .month-calendar h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .mini-calendar-grid .day-cell.closed { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .mini-calendar-grid .day-cell.has-public { background: var(--dm-orange-bg); color: #fcd34d; border-color: var(--dm-amber-line); }
+  html[data-theme="dark"] .mini-calendar-grid .day-cell.has-center { background: var(--dm-surface-2); color: #6ee7b7; border-color: var(--dm-border); }
+  html[data-theme="dark"] .schedule-month { border-color: var(--dm-border); }
+  html[data-theme="dark"] .schedule-day-group h5 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .btn-print { background: var(--dm-surface-2); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .center-target-list { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .form-group .center-target-checkbox { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .form-group .center-target-checkbox input[type="checkbox"] { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .form-group .center-target-checkbox:has(input:disabled) { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .form-group .center-target-checkbox:has(input:disabled):hover { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .holiday-year-heading td { background: var(--dm-surface-3); color: var(--dm-text); }
+  html[data-theme="dark"] .conflict-item, html[data-theme="dark"] .delete-option { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .conflict-existing { color: var(--dm-muted); }
+}
+/* === END KUMON DARK MODE === */

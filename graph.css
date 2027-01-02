@@ -333,3 +333,55 @@ button:hover { opacity: 0.9; }
   .chart-scroll-wrapper { overflow: visible; }
   #centerMapChart { min-width: 100%; }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { border-color: var(--dm-border); }
+  html[data-theme="dark"] .chart-container { background: var(--dm-surface); }
+  html[data-theme="dark"] .chart-container h2 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .chart-filters select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] #loadingOverlay { background: rgba(19, 30, 50, 0.92); }
+  html[data-theme="dark"] .loading-spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .analytics-table td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .table-wrapper { background: var(--dm-surface); }
+  html[data-theme="dark"] .subject-tag { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .close-modal { color: var(--dm-muted); }
+  html[data-theme="dark"] .close-modal:hover { color: var(--dm-text); }
+  html[data-theme="dark"] .nav-btn:disabled { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .month-range { color: var(--dm-muted); }
+  html[data-theme="dark"] .access-denied-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .page-tab { background: var(--dm-surface); }
+  html[data-theme="dark"] .stat-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .stat-total .stat-icon { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .stat-total .stat-value { color: #7dd3fc; }
+  html[data-theme="dark"] .stat-completed .stat-icon { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .stat-completed .stat-value { color: #6ee7b7; }
+  html[data-theme="dark"] .stat-ahead .stat-icon { background: var(--dm-purple-bg); }
+  html[data-theme="dark"] .stat-missed .stat-icon { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .stat-missed .stat-value { color: #fca5a5; }
+  html[data-theme="dark"] .stat-completer .stat-icon { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .stat-completer .stat-value { color: #fcd34d; }
+  html[data-theme="dark"] .controls { background: var(--dm-surface); }
+  html[data-theme="dark"] .segmented { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .segment.active { background: var(--dm-surface); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .search-input { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .date-range-controls { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .date-range-controls select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .controls select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .check-chip { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .check-chip:has(input:checked) { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .chart-scroll-wrapper { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .completers-band { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .completers-title { color: #fcd34d; }
+  html[data-theme="dark"] .completer-chip { background: var(--dm-surface); color: #fcd34d; }
+  html[data-theme="dark"] .completer-chip small { color: #fcd34d; }
+  html[data-theme="dark"] .completers-empty { color: #fcd34d; }
+  html[data-theme="dark"] .cell-row { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .carried-badge { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .inactive-badge { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .cell-view-btn { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .cell-view-btn:hover { background: var(--dm-sky-bg); }
+}
+/* === END KUMON DARK MODE === */

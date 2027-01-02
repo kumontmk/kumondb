@@ -532,3 +532,74 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 #externalStudentModal .modal-content::-webkit-scrollbar-track { background: #f0f8ff; border-radius: 8px; }
 #externalStudentModal .modal-content::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 8px; border: 2px solid #f0f8ff; }
 #externalStudentModal .modal-content::-webkit-scrollbar-thumb:hover { background: var(--primary-dark); }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] body { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] body > header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .event-bar { background: var(--dm-surface); }
+  html[data-theme="dark"] .event-bar label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .event-bar select { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tabs { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .tab-btn:hover { background: rgba(19, 30, 50, 0.60); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .card { background: var(--dm-surface); }
+  html[data-theme="dark"] .card h3 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .field label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .field input, html[data-theme="dark"] .field select, html[data-theme="dark"] .field textarea { background: var(--dm-surface); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .timeslot-item { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .timeslot-item.editing { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .timeslot-item .slot-time { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .timeslot-item input { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .add-slot-row input { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .progress-bar { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .filter-row input, html[data-theme="dark"] .filter-row select { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .data-table th { background: var(--dm-surface); color: var(--dm-accent-bright); border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .data-table td { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .data-table tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .award-gold { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .award-silver { background: var(--dm-surface-2); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .award-bronze { background: var(--dm-orange-bg); color: #fca5a5; }
+  html[data-theme="dark"] .elig-medal { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .elig-none { background: var(--dm-surface-2); color: var(--dm-muted); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .stat-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .stat-card .stat-value { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .checkin-slot-header h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .checkin-toggle.uncheck { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .close-btn { color: var(--dm-muted); }
+  html[data-theme="dark"] .search-dropdown { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .search-dropdown .result-item { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .search-dropdown .result-item:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .manual-add-row input { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .barcode-item { border-color: var(--dm-border); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.95); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .award-edit-row select { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .invitation-card { background: linear-gradient(180deg, #17243b, #131e32); }
+  html[data-theme="dark"] .inv-label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .inv-student { background: var(--dm-surface); }
+  html[data-theme="dark"] .inv-details-grid { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .inv-detail-value { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .inv-barcode-section { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .inv-barcode-item { background: var(--dm-surface); }
+  html[data-theme="dark"] .inv-qr-section { background: var(--dm-surface); }
+  html[data-theme="dark"] .inv-qr { background: var(--dm-surface); }
+  html[data-theme="dark"] .award-completer { background: var(--dm-green-bg); color: var(--dm-text); }
+  html[data-theme="dark"] .tb-award { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .tb-completer { background: var(--dm-green-bg); color: var(--dm-text); }
+  html[data-theme="dark"] .tb-both { background: var(--dm-purple-bg); color: #c4b5fd; border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .export-menu { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .export-menu-item:hover { background: var(--dm-sky-bg); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .checkin-num-input { background: var(--dm-surface); border-color: var(--dm-sky-line); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .checkin-save-bar { background: var(--dm-surface); border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .cc-number-chip.empty { background: var(--dm-surface-2); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .cc-number-label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .cc-label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tb-external { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .ext-section { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .ext-subhead { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .awards-label { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] #externalStudentModal .modal-content::-webkit-scrollbar-track { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] #externalStudentModal .modal-content::-webkit-scrollbar-thumb { border-color: var(--dm-sky-line); }
+}
+/* === END KUMON DARK MODE === */

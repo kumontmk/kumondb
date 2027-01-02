@@ -355,3 +355,30 @@ input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(17,1
   .form-panel{border:none;box-shadow:none}
   *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb { border-color: var(--dm-amber-line); }
+  html[data-theme="dark"] .bg { background: linear-gradient(180deg, #17243b, #131e32); }
+  html[data-theme="dark"] .blob.b1 { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .blob.b2 { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .blob.b3 { background: var(--dm-red-bg); }
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .lang-toggle button.active { background: var(--dm-surface); }
+  html[data-theme="dark"] .btn.ghost { background: var(--dm-surface); }
+  html[data-theme="dark"] .ws-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .rail-dot { border-color: var(--dm-border); }
+  html[data-theme="dark"] .rail-item.done .rail-dot { color: var(--dm-text); }
+  html[data-theme="dark"] input[type=text], html[data-theme="dark"] input[type=tel], html[data-theme="dark"] input[type=date] { background: var(--dm-surface); }
+  html[data-theme="dark"] input:hover { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .chip { background: var(--dm-surface); }
+  html[data-theme="dark"] .subj-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .center-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .yn-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .disc-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .prefix-chip { background: var(--dm-surface); }
+  html[data-theme="dark"] .lang-chip { background: var(--dm-surface); }
+  html[data-theme="dark"] .src-chip { background: var(--dm-surface); }
+}
+/* === END KUMON DARK MODE === */

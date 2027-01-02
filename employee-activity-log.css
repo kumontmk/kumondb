@@ -489,3 +489,19 @@ PRINT
     font-size: 0.8rem;
   }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .filter-panel, html[data-theme="dark"] .report-panel { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .filter-panel h2, html[data-theme="dark"] .report-header h2 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] input, html[data-theme="dark"] select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .table-wrapper { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .report-table tbody td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .report-table tbody tr:nth-child(even) { background: var(--dm-surface); }
+  html[data-theme="dark"] .report-table tbody tr:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.95); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] #page-loader p { color: var(--dm-accent-bright); }
+}
+/* === END KUMON DARK MODE === */

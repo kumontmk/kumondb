@@ -860,3 +860,51 @@ button.tag-pill:focus-visible {
   gap: 0.35rem;
   flex-wrap: wrap;
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.96); }
+  html[data-theme="dark"] #page-loader p { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .announcement-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .announcement-card-footer { border-top-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .read-more { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .comment-badge { color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .announcement-detail-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .announcement-content { color: var(--dm-text); }
+  html[data-theme="dark"] .announcement-content blockquote { border-left-color: var(--dm-border-strong); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .announcement-content code { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .comments-section { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .comments-section h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .comment-card { background: var(--dm-surface); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .comment-meta { color: var(--dm-text); }
+  html[data-theme="dark"] .comment-text { color: var(--dm-text); }
+  html[data-theme="dark"] .comment-form input { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .empty-state, html[data-theme="dark"] .error-message { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .error-message { background: var(--dm-surface); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .close-btn { color: var(--dm-muted); }
+  html[data-theme="dark"] label { color: var(--dm-text); }
+  html[data-theme="dark"] input[type="text"] { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .modal-actions { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] #editor { background: var(--dm-surface); }
+  html[data-theme="dark"] .ql-toolbar { background: var(--dm-surface); }
+  html[data-theme="dark"] .tag-pill { background: var(--dm-surface-2); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .tag-color-0 { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .tag-color-1 { background: var(--dm-red-bg); color: #fca5a5; border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .tag-color-2 { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .tag-color-3 { background: var(--dm-amber-bg); color: #fcd34d; }
+  html[data-theme="dark"] .tag-color-4 { background: var(--dm-purple-bg); color: #c4b5fd; border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .tag-color-5 { background: var(--dm-orange-bg); color: #fca5a5; }
+  html[data-theme="dark"] .tag-color-6 { background: var(--dm-pink-bg); color: #f9a8d4; border-color: var(--dm-purple-line); }
+  html[data-theme="dark"] .tag-color-7 { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .tag-color-8 { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .tag-color-9 { background: var(--dm-surface-2); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tag-input-wrap { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tag-suggestions { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tag-suggest-item:hover { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .tag-filter-bar { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .tag-filter-clear { color: var(--dm-accent-bright); }
+}
+/* === END KUMON DARK MODE === */

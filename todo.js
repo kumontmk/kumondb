@@ -1686,7 +1686,8 @@ async function boot(user){
   if (!ident) return;
   S.isAdmin = ident.isAdmin; S.employeeId = ident.employeeId;
   S.displayName = ident.name || (()=>{ try { return JSON.parse(sessionStorage.getItem('kumonUser')||'{}').name || ''; } catch { return ''; } })() || user.email;
-  $('#userEmail').textContent = S.displayName; $('#userEmail').title = user.email||'';
+  const userEmailEl = $('#userEmail');
+  if (userEmailEl) { userEmailEl.textContent = S.displayName; userEmailEl.title = user.email||''; }
   if (!ident.isManager) {
     $('#controlDeck').classList.add('hidden');
     $$('.view').forEach(v=>v.classList.add('hidden'));

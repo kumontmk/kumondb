@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="theme.js"></script>
   <title data-i18n="centers.documentTitle">Select Center - Kumon DB</title>
   <link rel="stylesheet" href="centers.css">
   <link rel="stylesheet" href="navbar.css">
@@ -23,15 +24,14 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" crossorigin="anonymous">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/i18next@23.11.5/+esm" crossorigin="anonymous">
   <link rel="stylesheet" href="icons.css">
+  <link rel="stylesheet" href="dark-mode.css">
 </head>
 <body>
 
   <header>
     <h1 class="hdr-has-icon"><span class="hdr-icon-badge" aria-hidden="true"><img src="icons/center.svg" alt=""></span><span data-i18n="centers.headerTitle">Centers Management</span></h1>
       <nav>
-        <span id="userEmail" data-i18n="common.loading">Loading...</span>
-
-        <!-- 🔔 NEW: Flex container for bell + language switch -->
+        <!-- 🔔 Flex container for bell + language switch -->
         <div class="notif-and-lang">
           <button id="leaveNotifBtn" class="notif-btn" title="Notifications" data-i18n-title="notifications.title">
             <img src="icons/ui-bell.svg" alt="" class="ui-icon" aria-hidden="true">

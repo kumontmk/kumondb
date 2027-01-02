@@ -2095,3 +2095,108 @@ button { padding: 0.55rem 1.05rem; font-size: 0.85rem; }
   font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Heiti TC",
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { border-color: var(--dm-border); }
+  html[data-theme="dark"] input[readonly], html[data-theme="dark"] input[disabled] { background: var(--dm-surface-2); color: var(--dm-muted); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tabs .tab-btn { background: var(--dm-sky-bg); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tabs .tab-btn:hover { background: var(--dm-surface-2); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .tabs .tab-btn.active { background: var(--dm-surface); color: var(--dm-accent-bright); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .tab-content { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .pause-drop-reason-field { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .pause-drop-reason-field input { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .subject-entry { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .subject-entry.subj-Math { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .subject-entry.subj-Chinese { background: var(--dm-green-bg); }
+  html[data-theme="dark"] .subject-entry.subj-ERP { background: var(--dm-red-bg); }
+  html[data-theme="dark"] .subject-entry.subj-EFL { background: var(--dm-orange-bg); }
+  html[data-theme="dark"] .subject-entry.subj-Chinese label, html[data-theme="dark"] .subject-entry.subj-EFL label { color: var(--dm-text); }
+  html[data-theme="dark"] .timeslot-row { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .timeslot-row select { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .remove-ts-btn { background: var(--dm-red-bg); border-color: var(--dm-red-line); }
+  html[data-theme="dark"] .schedule-table { background: var(--dm-surface); }
+  html[data-theme="dark"] .schedule-table th, html[data-theme="dark"] .schedule-table td { border-color: var(--dm-border); }
+  html[data-theme="dark"] .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.90); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .po-field input, html[data-theme="dark"] .po-field select { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] #tab-dt-at h3 { color: var(--dm-accent-bright); border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] #dtTableBody tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .access-denied-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .pending-request-banner { background: var(--dm-amber-bg); border-color: var(--dm-amber-line); color: #fcd34d; }
+  html[data-theme="dark"] .add-pr-btn:hover { background: var(--dm-amber-bg) !important; color: #fcd34d !important; }
+  html[data-theme="dark"] .nav-bar-container { background: var(--dm-surface); border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .nav-btn:disabled { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .search-dropdown { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .search-dropdown li { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .search-dropdown li:hover, html[data-theme="dark"] .search-dropdown li.active { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .search-dropdown .student-name-cn { color: var(--dm-text); }
+  html[data-theme="dark"] .search-dropdown .student-grade { background: var(--dm-surface-3); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .kc-hint { background: var(--dm-orange-bg); }
+  html[data-theme="dark"] #teachers-list-container > div { background: var(--dm-surface-2); }
+  html[data-theme="dark"] #teachers-list-container h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .teacher-checkbox-label { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .teacher-checkbox-label:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .teacher-checkbox-label.checked { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .teacher-checkbox-label.checked .teacher-name { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] input[type="month"] { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] input[type="month"]::-webkit-calendar-picker-indicator:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .duplicate-student-card { background: var(--dm-amber-bg); border-color: var(--dm-amber-line); }
+  html[data-theme="dark"] .form-actions { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .completer-checkbox-label { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .completer-checkbox-label:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .completer-checkbox-label.checked { background: var(--dm-purple-bg); color: #c4b5fd; }
+  html[data-theme="dark"] .form-actions { background: var(--dm-surface); border-top-color: var(--dm-border); }
+  @media (max-width: 768px) {
+    html[data-theme="dark"] #dtTable tr, html[data-theme="dark"] #atTable tr { background: var(--dm-surface); border-color: var(--dm-border); }
+  }
+  html[data-theme="dark"] .form-actions { background: var(--dm-surface); border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .form-actions { background: var(--dm-surface) !important; border-top-color: var(--dm-border) !important; }
+  @media (max-width: 768px) {
+    html[data-theme="dark"] #dtTable tr, html[data-theme="dark"] #atTable tr { background: var(--dm-surface) !important; border-color: var(--dm-border) !important; }
+  }
+  html[data-theme="dark"] .qr-option-card { background: var(--dm-surface-2); border-color: var(--dm-border); }
+  html[data-theme="dark"] .qr-option-card.active-mode { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .qr-option-card h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .qr-mode-label { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .qr-mode-label:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .qr-mode-label.checked { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .qr-preview { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .qr-preview img { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .qr-value { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .qr-value-input { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] #tab-family .family-selected-chip { background: var(--dm-sky-bg); color: #6ee7b7; }
+  html[data-theme="dark"] #tab-family .family-selected-chip button { color: #6ee7b7; }
+  html[data-theme="dark"] #tab-family .sibling-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] #tab-family .sibling-relationship { background: var(--dm-sky-bg); color: #6ee7b7; }
+  html[data-theme="dark"] #tab-family .sibling-status { background: var(--dm-surface-3); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .confirm-box { background: var(--dm-surface); }
+  html[data-theme="dark"] .confirm-cancel-btn { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .confirm-cancel-btn:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .ap-toggle-pill { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .ap-banner-ok { background: var(--dm-green-bg); border-color: var(--dm-green-line); color: var(--dm-text); }
+  html[data-theme="dark"] .ap-banner-warn { background: var(--dm-red-bg); border-color: var(--dm-red-line); color: #fca5a5; }
+  html[data-theme="dark"] .ap-banner-muted { background: var(--dm-surface-2); border-color: var(--dm-border-strong); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .ap-banner-info { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); color: #7dd3fc; }
+  html[data-theme="dark"] .ap-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .ap-card-head h4 { color: var(--dm-text); }
+  html[data-theme="dark"] .ap-cred-row { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .ap-cred-label { color: var(--dm-muted); }
+  html[data-theme="dark"] .ap-cred-value { color: var(--dm-text); }
+  html[data-theme="dark"] .ap-pin-source { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .ap-custom-pin-box { border-top-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .ap-custom-pin-box label { color: var(--dm-text); }
+  html[data-theme="dark"] .ap-link-muted { background: var(--dm-surface-3); color: var(--dm-text); }
+  html[data-theme="dark"] .ap-subj-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .ap-subj-name { color: var(--dm-text); }
+  html[data-theme="dark"] .ap-subj-cur { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .ap-subj-controls label { color: var(--dm-text-soft); }
+  html[data-theme="dark"] .ap-unlock-preview { background: var(--dm-sky-bg); color: #7dd3fc; }
+  html[data-theme="dark"] .ap-meta-tag { color: var(--dm-muted); }
+  html[data-theme="dark"] .ap-stat-tile { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .ap-stat-num { color: #7dd3fc; }
+  html[data-theme="dark"] .ap-stat-lbl { color: var(--dm-muted); }
+}
+/* === END KUMON DARK MODE === */

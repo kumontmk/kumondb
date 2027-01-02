@@ -1329,3 +1329,54 @@ td {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { border-color: var(--dm-border); }
+  html[data-theme="dark"] .subject-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .subject-card[data-subject="Math"].active { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .subject-card[data-subject="Chinese"].active { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .subject-card[data-subject="English ERP"].active { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .subject-card[data-subject="English EFL"].active { background: var(--dm-orange-bg); }
+  html[data-theme="dark"] .subject-card[data-subject="Pencil"].active { background: var(--dm-purple-bg); }
+  html[data-theme="dark"] .empty-state { background: var(--dm-surface); }
+  html[data-theme="dark"] .table-wrapper { background: var(--dm-surface); }
+  html[data-theme="dark"] .subject-table caption { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] th, html[data-theme="dark"] td { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .subject-table[data-subject="Math"] caption { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .subject-table[data-subject="Math"] thead th { background: var(--dm-green-bg); color: #6ee7b7; }
+  html[data-theme="dark"] .subject-table[data-subject="Chinese"] caption { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .subject-table[data-subject="Chinese"] thead th { background: var(--dm-green-bg); color: var(--dm-muted); }
+  html[data-theme="dark"] .subject-table[data-subject="English ERP"] caption { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .subject-table[data-subject="English ERP"] thead th { background: var(--dm-red-bg); color: #fca5a5; }
+  html[data-theme="dark"] .subject-table[data-subject="English EFL"] caption { background: var(--dm-orange-bg); }
+  html[data-theme="dark"] .subject-table[data-subject="English EFL"] thead th { background: var(--dm-orange-bg); }
+  html[data-theme="dark"] .subject-table[data-subject="Pencil"] caption { background: var(--dm-purple-bg); }
+  html[data-theme="dark"] .subject-table[data-subject="Pencil"] thead th { background: var(--dm-purple-bg); }
+  html[data-theme="dark"] .save-bar { background: var(--dm-surface); border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .report-table input { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .report-table input[readonly] { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] #page-loader { background: rgba(19, 30, 50, 0.90); }
+  html[data-theme="dark"] .spinner { border-color: var(--dm-border); }
+  html[data-theme="dark"] .add-at-btn { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .access-denied-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .mobile-report-caption { background: var(--dm-surface); color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .report-card { background: var(--dm-surface); }
+  html[data-theme="dark"] .report-card-header { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .report-card-subject { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .report-card input { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .report-card input[readonly] { background: var(--dm-surface-2); color: var(--dm-muted); }
+  html[data-theme="dark"] .report-card .at-section { border-top-color: var(--dm-border); }
+  html[data-theme="dark"] .report-card .at-block { border-color: var(--dm-border); }
+  @media (max-width: 768px) {
+    html[data-theme="dark"] .controls .search-group { background: var(--dm-surface); }
+    html[data-theme="dark"] body.has-save-bar .controls .search-group { border-top-color: var(--dm-border); }
+  }
+  html[data-theme="dark"] .search-wrap .clear-search-btn { background: var(--dm-surface-3); color: var(--dm-text-soft); }
+  html[data-theme="dark"] .search-wrap .clear-search-btn:hover { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .confirm-box { background: var(--dm-surface); }
+  html[data-theme="dark"] .confirm-cancel-btn { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .confirm-cancel-btn:hover { background: var(--dm-surface-3); }
+}
+/* === END KUMON DARK MODE === */

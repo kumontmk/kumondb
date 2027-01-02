@@ -349,3 +349,23 @@ header span { font-size: 0.9rem; }
     .notes-page .notes-header { flex-direction: column; align-items: stretch; }
     .notes-page .container { padding: 1rem; }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] .notes-page .note-card { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .notes-page .note-title { color: var(--dm-text); }
+  html[data-theme="dark"] .notes-page .note-body { color: var(--dm-text-soft); }
+  html[data-theme="dark"] .notes-page .note-body::after { background: linear-gradient(180deg, #17243b, #131e32); }
+  html[data-theme="dark"] .notes-page .note-actions { border-top-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .notes-page .empty-state { background: var(--dm-surface); color: var(--dm-muted); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .notes-page .modal-content { background: var(--dm-surface); }
+  html[data-theme="dark"] .notes-page .form-group label { color: var(--dm-text); }
+  html[data-theme="dark"] .notes-page .form-group input { border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .editor-toolbar { background: var(--dm-surface-2); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .editor-toolbar button { background: var(--dm-surface); border-color: var(--dm-border); }
+  html[data-theme="dark"] .rich-text-editor { background: var(--dm-surface); border-color: var(--dm-border-strong); }
+  html[data-theme="dark"] .close-view-btn { color: var(--dm-muted); }
+  html[data-theme="dark"] .view-note-body { background: var(--dm-surface-2); color: var(--dm-text); border-color: var(--dm-border); }
+}
+/* === END KUMON DARK MODE === */

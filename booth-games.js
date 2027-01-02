@@ -373,8 +373,13 @@ function makeChart(key, cfg) {
 }
 
 function renderCharts(list) {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const tickCol = isDark ? '#94a3b8' : '#5b6b84';
+  const gridCol = isDark ? 'rgba(148,163,184,.14)' : 'rgba(47,111,178,.08)';
+  const legendCol = isDark ? '#cbd5e1' : '#3b4a63';
+  const donutBorder = isDark ? '#131e32' : '#fff';
   const baseOpts = { responsive:true, maintainAspectRatio:false, animation:{ duration:450 }, plugins:{ legend:{ display:false } } };
-  const axis = { ticks:{ color:'#5b6b84', font:{ family:'Nunito', weight:'700', size:11 } }, grid:{ color:'rgba(47,111,178,.08)' } };
+  const axis = { ticks:{ color:tickCol, font:{ family:'Nunito', weight:'700', size:11 } }, grid:{ color:gridCol } };
 
   const dayCount = {};
   list.forEach(r => { const d = localDateStr(new Date(r.submittedAt || Date.now())); dayCount[d] = (dayCount[d] || 0) + 1; });
@@ -405,8 +410,8 @@ function renderCharts(list) {
     type:'doughnut',
     data:{ labels:gEntries.map(([, g]) => `${g.emoji || '🎮'} ${gameDisplay(g) || t('boothGames.dashboard.charts.defaultGame')}`),
       datasets:[{ data:gEntries.map(([gid]) => list.filter(r => (r.selections || []).some(s => s.gameId === gid)).length),
-        backgroundColor:gEntries.map(([, g], i) => g.color || PALETTE[i % PALETTE.length]), borderWidth:2, borderColor:'#fff' }] },
-    options:{ ...baseOpts, cutout:'56%', plugins:{ legend:{ display:true, position:'right', labels:{ color:'#3b4a63', font:{ family:'Nunito', weight:'700', size:11 }, boxWidth:14 } } } }
+        backgroundColor:gEntries.map(([, g], i) => g.color || PALETTE[i % PALETTE.length]), borderWidth:2, borderColor:donutBorder }] },
+    options:{ ...baseOpts, cutout:'56%', plugins:{ legend:{ display:true, position:'right', labels:{ color:legendCol, font:{ family:'Nunito', weight:'700', size:11 }, boxWidth:14 } } } }
   });
 
   makeChart('chInterests', {
@@ -421,10 +426,32 @@ function renderCharts(list) {
   const both = list.filter(r => r.contactApps?.wechat && r.contactApps?.whatsapp).length;
   makeChart('chApps', {
     type:'doughnut',
-    data:{ labels:[t('boothGames.dashboard.charts.wechatOnly'), t('boothGames.dashboard.charts.whatsappOnly'), t('boothGames.dashboard.charts.bothApps')], datasets:[{ data:[wcOnly, waOnly, both], backgroundColor:[PALETTE[3], PALETTE[0], PALETTE[2]], borderWidth:2, borderColor:'#fff' }] },
-    options:{ ...baseOpts, cutout:'56%', plugins:{ legend:{ display:true, position:'right', labels:{ color:'#3b4a63', font:{ family:'Nunito', weight:'700', size:11 }, boxWidth:14 } } } }
+    data:{ labels:[t('boothGames.dashboard.charts.wechatOnly'), t('boothGames.dashboard.charts.whatsappOnly'), t('boothGames.dashboard.charts.bothApps')], datasets:[{ data:[wcOnly, waOnly, both], backgroundColor:[PALETTE[3], PALETTE[0], PALETTE[2]], borderWidth:2, borderColor:donutBorder }] },
+    options:{ ...baseOpts, cutout:'56%', plugins:{ legend:{ display:true, position:'right', labels:{ color:legendCol, font:{ family:'Nunito', weight:'700', size:11 }, boxWidth:14 } } } }
   });
 }
+
+window.addEventListener('kumon-theme-change', () => {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const tickCol = isDark ? '#94a3b8' : '#5b6b84';
+  const gridCol = isDark ? 'rgba(148,163,184,.14)' : 'rgba(47,111,178,.08)';
+  const legendCol = isDark ? '#cbd5e1' : '#3b4a63';
+  const donutBorder = isDark ? '#131e32' : '#fff';
+  Object.values(charts).forEach(ch => {
+    if (!ch || !ch.options) return;
+    if (ch.options.scales) {
+      ['x', 'y'].forEach(ax => {
+        const s = ch.options.scales[ax];
+        if (!s) return;
+        if (s.ticks) s.ticks.color = tickCol;
+        if (s.grid) s.grid.color = gridCol;
+      });
+    }
+    if (ch.options.plugins?.legend?.labels) ch.options.plugins.legend.labels.color = legendCol;
+    if (ch.config?.type === 'doughnut' && ch.data?.datasets?.[0]) ch.data.datasets[0].borderColor = donutBorder;
+    ch.update('none');
+  });
+});
 
 function renderRecent(list) {
   const wrap = $('recentList');

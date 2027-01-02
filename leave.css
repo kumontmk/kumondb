@@ -1617,3 +1617,40 @@ td.lv.pending, .chip.lv.pending, .ov-dot.pending { background-color: var(--lv-fa
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   html { scroll-behavior: auto; }
 }
+
+/* === KUMON DARK MODE (auto-generated, screen only) === */
+@media screen {
+  html[data-theme="dark"] body { background: radial-gradient(720px 420px at 8% -4%, rgba(56, 189, 248, 0.14), transparent 60%), radial-gradient(640px 400px at 96% 4%, rgba(99, 102, 241, 0.10), transparent 60%), #0b1220; }
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: var(--dm-surface-3); }
+  html[data-theme="dark"] header select option { color: var(--dm-text); }
+  html[data-theme="dark"] label { color: var(--dm-text); }
+  html[data-theme="dark"] #leaveTable tbody tr:hover { background: var(--dm-surface); }
+  html[data-theme="dark"] .leave-table-actions button[data-action="approve"]:hover { background: var(--dm-green-bg); }
+  html[data-theme="dark"] .leave-table-actions button[data-action="reject"]:hover { background: var(--dm-red-bg); }
+  html[data-theme="dark"] #overviewTable tbody tr:hover { background-color: var(--dm-sky-bg); }
+  html[data-theme="dark"] #overviewTable tbody tr.row-highlighted td.name-col { background-color: var(--dm-sky-bg); }
+  html[data-theme="dark"] #overviewTable tbody tr.row-highlighted:hover td.name-col { background-color: var(--dm-sky-bg); }
+  html[data-theme="dark"] .lv-split { color: var(--dm-text); }
+  html[data-theme="dark"] .form-grid label { color: var(--dm-text); }
+  html[data-theme="dark"] .pending-chip { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] #entitlementsTable tbody tr:hover td:first-child { background: var(--dm-surface); }
+  html[data-theme="dark"] #entitlementsTable tbody tr:hover { background-color: var(--dm-surface); }
+  html[data-theme="dark"] .unpaid-excess-toggle { background: var(--dm-orange-bg); }
+  html[data-theme="dark"] .unpaid-excess-toggle label { color: #fca5a5; }
+  html[data-theme="dark"] #empScheduleModalTitle { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .emp-schedule-cal-header.weekend { background: var(--dm-surface-3); }
+  html[data-theme="dark"] .leave-overlay { color: var(--dm-text); }
+  html[data-theme="dark"] .cx-card.pending { background: var(--dm-surface); }
+  html[data-theme="dark"] #leaveTable tr.year-group-header td { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .hol-manage-link:hover { background: var(--dm-sky-bg); }
+  html[data-theme="dark"] .hol-stat-next { background: linear-gradient(180deg, #17243b, #131e32); }
+  html[data-theme="dark"] .hol-next-name { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .hol-month-group.is-current-month { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .hol-month-group.is-current-month .hol-month-header { background: linear-gradient(180deg, #17243b, #131e32); border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .hol-row:hover { background: var(--dm-surface); }
+  @media (max-width: 768px) {
+    html[data-theme="dark"] #leaveTable tr.year-group-header { color: var(--dm-accent-bright); }
+    html[data-theme="dark"] #leaveTable tr.year-group-header td { color: var(--dm-accent-bright); }
+  }
+}
+/* === END KUMON DARK MODE === */
