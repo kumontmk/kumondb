@@ -532,7 +532,7 @@ async function loadSynologyLibrary() {
     }
 
     body.innerHTML = json.folders.map(f => `
-      <div class="am-folder-card" ${f.adminOnly ? 'style="border-color:#f59e0b;background:#fffbeb;"' : ''}>
+      <div class="am-folder-card" ${f.adminOnly ? 'style="border-color:var(--dm-amber-line, #f59e0b);background:var(--dm-amber-bg, #fffbeb);"' : ''}>
         <div class="am-folder-title">
           <span>${f.adminOnly ? '🔒' : '📁'} ${esc(f.folder)}${f.adminOnly ? ` <span class="am-pill am-pill-amber" style="margin-left:0.35rem;">${esc(t('audioManager.staffOnlyBadge'))}</span>` : ''}</span>
           <span class="am-pill am-pill-ok">${esc(t(f.adminOnly ? 'audioManager.folderStatsSections' : 'audioManager.folderStatsLevels', { count: f.levelCount, tracks: f.trackCount }))}</span>

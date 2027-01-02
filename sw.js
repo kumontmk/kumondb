@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kumon-db-cache-33.0.2';
+const CACHE_NAME = 'kumon-db-cache-33.0.3';
 const IMMUTABLE_CDN_CACHE = 'kumon-db-cdn-v1';
 
 function isPinnedImmutableCdnUrl(url) {
@@ -36,7 +36,7 @@ const APP_SHELL = [
   'student-icon-512.png',
   'student-icon-maskable-512.png',
   'favicon.svg',
-  'dblogo.png',
+  'logo.png',
   'dblogo-192.png',
   'dblogo-512.png',
   'dblogo-maskable-512.png',

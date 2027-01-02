@@ -985,7 +985,7 @@ function renderApprovalsQueue() {
             </div>
 
             ${edit.note ? `<div class="tp-approval-note"><strong>${esc(t('tp.employeeNotePrefix'))}</strong> ${esc(edit.note)}</div>` : ''}
-            ${edit.reviewComment ? `<div class="tp-approval-note" style="background:#fffbeb;border-color:#fde68a;"><strong>${esc(t('tp.rejectedReasonLabel'))}</strong> ${esc(edit.reviewComment)}</div>` : ''}
+            ${edit.reviewComment ? `<div class="tp-approval-note" style="background:var(--dm-amber-bg, #fffbeb);border-color:var(--dm-amber-line, #fde68a);"><strong>${esc(t('tp.rejectedReasonLabel'))}</strong> ${esc(edit.reviewComment)}</div>` : ''}
           </div>
         `;
       }).join('')}
@@ -2030,7 +2030,7 @@ function openReviewModal(empId, editId, readOnly = false) {
         <textarea id="adminReviewComment" rows="2" placeholder="${esc(t('tp.reviewCommentPlaceholder'))}"></textarea>
       </div>
     ` : (edit.reviewedAt ? `
-      <div class="tp-approval-note" style="background:#f8fbff;">
+      <div class="tp-approval-note" style="background:var(--dm-surface-2, #f8fbff);">
         <strong>${esc(t('tp.reviewedBy'))}:</strong> ${esc(edit.reviewedByName || t('tp.posAdmin'))} · ${esc(formatDateTime(edit.reviewedAt))}
         ${edit.reviewComment ? `<div style="margin-top:0.3rem;"><strong>${esc(t('tp.rejectedReasonLabel'))}</strong> ${esc(edit.reviewComment)}</div>` : ''}
       </div>

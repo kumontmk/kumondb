@@ -792,7 +792,7 @@ function initializeAttendance() {
 
         const existingWarningHtml = existingRecords.length > 0
             ? `
-                <div style="margin-top:0.5rem; color:#b45309; font-size:0.8rem; font-weight:600;">
+                <div style="margin-top:0.5rem; color:var(--dm-amber-text, #b45309); font-size:0.8rem; font-weight:600;">
                     ⚠️ ${escapeHtml(t('attendance.alreadyRecorded'))}: ${escapeHtml(existingSubjectsText)}
                 </div>
             `
@@ -800,7 +800,7 @@ function initializeAttendance() {
 
         const visiting = isVisitingStudent(student);
         const visitingBanner = visiting
-            ? `<div style="background:#fef3c7; color:#92400e; padding:0.55rem 0.75rem; border-radius:6px; margin-bottom:0.75rem; font-size:0.85rem; font-weight:600; border:1px solid #fcd34d;">
+            ? `<div style="background:var(--dm-amber-bg, #fef3c7); color:var(--dm-amber-text, #92400e); padding:0.55rem 0.75rem; border-radius:6px; margin-bottom:0.75rem; font-size:0.85rem; font-weight:600; border:1px solid var(--dm-amber-line, #fcd34d);">
                 🏫 ${escapeHtml(t('attendance.visitingFrom'))} <strong>${escapeHtml(student.homeCenterName)}</strong>
                </div>`
             : '';
@@ -808,11 +808,11 @@ function initializeAttendance() {
         if (infoDiv) {
             infoDiv.innerHTML = `
                 ${visitingBanner}
-                <div style="background:#f8fafc; padding:0.75rem; border-radius:8px; border:1px solid #e2e8f0;">
+                <div style="background:var(--dm-surface-2, #f8fafc); padding:0.75rem; border-radius:8px; border:1px solid var(--dm-border, #e2e8f0);">
                     <h3 style="margin:0 0 0.3rem; font-size:1.1rem; font-weight:700;">
                         ${escapeHtml(student.nameCn || student.name || pinyin || 'N/A')}
                     </h3>
-                    <div style="display:flex; flex-wrap:wrap; gap:0.25rem 0.75rem; font-size:0.85rem; color:#475569;">
+                    <div style="display:flex; flex-wrap:wrap; gap:0.25rem 0.75rem; font-size:0.85rem; color:var(--dm-muted, #475569);">
                         <span><strong>${escapeHtml(t('attendance.pinyin'))}:</strong> ${escapeHtml(pinyin || '-')}</span>
                         <span><strong>${escapeHtml(t('attendance.nickname'))}:</strong> ${escapeHtml(student.nickname || '-')}</span>
                         <span><strong>${escapeHtml(t('attendance.grade'))}:</strong> ${escapeHtml(student.grade || '-')}</span>
@@ -824,7 +824,7 @@ function initializeAttendance() {
             `;
         }
 
-        let html = `<div style="border:1px solid #e2e8f0; border-radius:8px; max-height:260px; overflow-y:auto; background:#fff;">`;
+        let html = `<div style="border:1px solid var(--dm-border, #e2e8f0); border-radius:8px; max-height:260px; overflow-y:auto; background:var(--dm-surface, #fff);">`;
 
         activeSubjects.forEach((subject, index) => {
             try {

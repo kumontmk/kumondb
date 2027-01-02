@@ -297,7 +297,10 @@ select:disabled { background: #f1f5f9; color: #94a3b8; }
   font-weight: 600;
 }
 #dropBookTable th:first-child, #dropBookTable td:first-child {
-  width: 40px; text-align: center; font-weight: 600; color: var(--text-light);
+  width: 40px; text-align: center; font-weight: 600;
+}
+#dropBookTable td:first-child {
+  color: var(--text-light);
 }
 #dropBookTable tr:hover { background: #f8f9fa; cursor: pointer; }
 .empty-state { text-align: center; padding: 2.5rem; color: var(--text-light); }

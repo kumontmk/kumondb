@@ -721,8 +721,11 @@ select.po-inline-input { min-width: 110px; }
   html[data-theme="dark"] .status-chip { background: var(--dm-surface-2); }
   html[data-theme="dark"] .status-chip.ok { background: var(--dm-green-bg); border-color: var(--dm-green-line); color: var(--dm-text); }
   html[data-theme="dark"] .status-chip.err { background: var(--dm-red-bg); border-color: var(--dm-red-line); color: #fca5a5; }
+  html[data-theme="dark"] .bc-blue .balance-num { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .bc-green .balance-num { color: #6ee7b7; }
   html[data-theme="dark"] .po-progress { background: var(--dm-surface-3); }
   html[data-theme="dark"] .tab-btn { background: var(--dm-surface); }
+  html[data-theme="dark"] .tab-btn:hover { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .subj-chip.math { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .subj-chip.erp { background: var(--dm-purple-bg); border-color: var(--dm-purple-line); }
   html[data-theme="dark"] .subj-chip.efl { background: var(--dm-pink-bg); color: #f9a8d4; border-color: var(--dm-purple-line); }
@@ -764,10 +767,11 @@ select.po-inline-input { min-width: 110px; }
     html[data-theme="dark"] .data-table tbody tr:nth-child(even) { background: var(--dm-surface); }
     html[data-theme="dark"] .data-table td { border-bottom-color: var(--dm-border); }
   }
-  html[data-theme="dark"] .ex-mini-btn { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .ex-mini-btn { color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .ex-mini-btn:hover { background: var(--dm-sky-bg); }
   html[data-theme="dark"] .ex-center-list { background: var(--dm-surface); }
   html[data-theme="dark"] .ex-center-abbr { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .ex-preview { color: var(--dm-accent-bright); }
   html[data-theme="dark"] #subjectCoverageBody tr.subj-all-row td { background: var(--dm-sky-bg); color: var(--dm-accent-bright); }
   html[data-theme="dark"] #subjectCoverageBody tr.subj-all-row:hover td { background: var(--dm-sky-bg); }
   html[data-theme="dark"] #subjectCoverageBody tr.subj-all-row .sub { color: var(--dm-accent-bright); }

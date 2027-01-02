@@ -2871,7 +2871,7 @@ function renderCheckinResult() {
     return '<div class="ci-game-row' + (isToday ? ' today' : '') + '" style="display:flex;align-items:flex-start;gap:.55rem;min-width:0;max-width:100%;box-sizing:border-box;padding:.5rem .65rem;border-radius:10px;background:' + bg + ';border:1px solid ' + bd + ';border-left:4px solid ' + c + ';">'
       + '<span style="flex:0 0 auto;font-size:1.05rem;line-height:1.35;">' + ((g && g.emoji) || '🎮') + '</span>'
       + '<span style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:.1rem;">'
-      + '<span style="font-weight:800;color:#16233b;font-size:.9rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(s.gameName || (g && gameDisplay(g)) || '') + '</span>'
+      + '<span style="font-weight:800;color:var(--dm-text, #16233b);font-size:.9rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(s.gameName || (g && gameDisplay(g)) || '') + '</span>'
       + '<span style="font-weight:700;color:#5b6b84;font-size:.78rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(slotFullLabel(s)) + (isToday ? escapeHtml(t('boothGames.checkin.todayTag')) : '') + '</span>'
       + '</span></div>';
   }).join('');
@@ -2925,7 +2925,7 @@ function renderCheckinSlots() {
     return '<div class="occ-game" style="min-width:0;max-width:100%;margin-bottom:1rem;">'
       + '<div style="display:flex;align-items:center;gap:.5rem;min-width:0;max-width:100%;margin-bottom:.4rem;">'
       + '<span style="flex:0 0 auto;font-size:1.15rem;">' + (g.emoji || '🎮') + '</span>'
-      + '<span style="min-width:0;font-weight:800;color:#16233b;overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(g.name || '') + ' ' + escapeHtml(g.nameCn || '') + '</span>'
+      + '<span style="min-width:0;font-weight:800;color:var(--dm-text, #16233b);overflow-wrap:anywhere;word-break:break-word;">' + escapeHtml(g.name || '') + ' ' + escapeHtml(g.nameCn || '') + '</span>'
       + '</div>' + (rows || `<p class="hint">${escapeHtml(t('boothGames.checkin.noSlots'))}</p>`) + '</div>';
   }).join('');
 }

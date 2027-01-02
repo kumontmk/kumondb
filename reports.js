@@ -425,16 +425,16 @@ function initializeReports() {
                     <th rowspan="2">${t('reports.thPrevWS')}</th>
                     <th rowspan="2">${t('reports.thCurrentLevel')}</th>
                     <th rowspan="2">${t('reports.thNoWS')}</th>
-                    <th colspan="5" style="text-align:center; background-color:#fff; background-image:linear-gradient(rgba(135,206,235,0.3),rgba(135,206,235,0.3));">
+                    <th colspan="5" style="text-align:center; background-color:var(--dm-surface-2, #fff); background-image:linear-gradient(rgba(135,206,235,0.28),rgba(135,206,235,0.28));">
                         ${t('reports.thAT')}
                     </th>
                     </tr>
                     <tr>
-                        <th style="background-color:#fff; background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thDate')}</th>
-                        <th style="background-color:#fff; background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thLevel')}</th>
-                        <th style="background-color:#fff; background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thScore')}</th>
-                        <th style="background-color:#fff; background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thTime')}</th>
-                        <th style="background-color:#fff; background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thGroup')}</th>
+                        <th style="background-color:var(--dm-surface-2, #fff); background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thDate')}</th>
+                        <th style="background-color:var(--dm-surface-2, #fff); background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thLevel')}</th>
+                        <th style="background-color:var(--dm-surface-2, #fff); background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thScore')}</th>
+                        <th style="background-color:var(--dm-surface-2, #fff); background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thTime')}</th>
+                        <th style="background-color:var(--dm-surface-2, #fff); background-image:linear-gradient(rgba(135,206,235,0.2),rgba(135,206,235,0.2));">${t('reports.thGroup')}</th>
                     </tr>
             </thead>
         `;

@@ -1283,7 +1283,7 @@ function initApp() {
                 else if (subjectName.includes('ERP')) colorClass = 'subj-ERP';
                 else if (subjectName.includes('EFL')) colorClass = 'subj-EFL';
             }
-            html += `<div style="background:#f8f9fa; padding:0.75rem; border-radius:8px; border-left:4px solid var(--primary);">
+            html += `<div style="background:var(--dm-surface-2, #f8f9fa); padding:0.75rem; border-radius:8px; border-left:4px solid var(--primary);">
                 <div style="font-size:0.85rem; color:var(--text-light); margin-bottom:0.25rem;">
                     ${subjectLabel(subjectName)} <span style="font-size:0.75rem; color:#888;">(${statusLabel(status)})</span>
                 </div>

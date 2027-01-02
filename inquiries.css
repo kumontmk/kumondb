@@ -23,9 +23,10 @@ Base layer (matches follow-ups / students pages) + .iq-* rules
   --shadow-lift: 0 4px 10px rgba(15, 23, 42, 0.09), 0 10px 28px rgba(29, 53, 87, 0.10);
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
 body {
   margin: 0;
+  overflow-x: clip;
   font-family: "Segoe UI", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -304,6 +305,7 @@ select:focus, input:focus {
   display: grid; grid-template-columns: 2fr 1fr; gap: 0.9rem; margin-bottom: 1rem;
 }
 .iq-panel {
+  min-width: 0;
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 0.85rem 1rem 0.7rem; animation: fadeIn 0.35s ease both;
 }
@@ -700,8 +702,11 @@ select.iq-inline-input { min-width: 110px; }
   html[data-theme="dark"] .status-chip { background: var(--dm-surface-2); }
   html[data-theme="dark"] .status-chip.ok { background: var(--dm-green-bg); border-color: var(--dm-green-line); color: var(--dm-text); }
   html[data-theme="dark"] .status-chip.err { background: var(--dm-red-bg); border-color: var(--dm-red-line); color: #fca5a5; }
+  html[data-theme="dark"] .bc-blue .balance-num { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .bc-green .balance-num { color: #6ee7b7; }
   html[data-theme="dark"] .po-progress { background: var(--dm-surface-3); }
   html[data-theme="dark"] .tab-btn { background: var(--dm-surface); }
+  html[data-theme="dark"] .tab-btn:hover { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .subj-chip.math { background: var(--dm-sky-bg); color: #7dd3fc; border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .subj-chip.erp { background: var(--dm-purple-bg); border-color: var(--dm-purple-line); }
   html[data-theme="dark"] .subj-chip.efl { background: var(--dm-pink-bg); color: #f9a8d4; border-color: var(--dm-purple-line); }
@@ -732,9 +737,10 @@ select.iq-inline-input { min-width: 110px; }
   html[data-theme="dark"] .iq-chip-n { background: var(--dm-surface-3); color: var(--dm-text-soft); }
   html[data-theme="dark"] .iq-month-chip { border-color: var(--dm-sky-line); color: var(--dm-accent-bright); }
   html[data-theme="dark"] .iq-month-chip button { background: var(--dm-sky-bg); color: var(--dm-accent-bright); }
-  html[data-theme="dark"] .iq-tel { border-bottom-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .iq-tel { color: var(--dm-accent-bright); border-bottom-color: var(--dm-sky-line); }
   html[data-theme="dark"] .iq-tel:hover { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .iq-name-btn { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .iq-name-btn:hover { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .iq-center-pill { background: var(--dm-sky-bg); color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .iq-yes { background: var(--dm-green-bg); color: var(--dm-text); border-color: var(--dm-green-line); }
   html[data-theme="dark"] .iq-was { background: var(--dm-surface-2); border-color: var(--dm-border); }
@@ -750,7 +756,7 @@ select.iq-inline-input { min-width: 110px; }
   html[data-theme="dark"] .iq-savebar-text { color: #fcd34d; }
   html[data-theme="dark"] .iq-drawer { background: var(--dm-surface); }
   html[data-theme="dark"] .iq-dr-head { background: linear-gradient(180deg, #17243b, #131e32); }
-  html[data-theme="dark"] .iq-dr-nav button { background: var(--dm-surface); }
+  html[data-theme="dark"] .iq-dr-nav button { background: var(--dm-surface); color: var(--dm-accent-bright); }
   html[data-theme="dark"] .iq-dr-nav button:hover:not(:disabled) { border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .iq-dr-close { background: var(--dm-surface); }
   html[data-theme="dark"] .iq-dr-close:hover { background: var(--dm-red-bg); border-color: var(--dm-red-line); color: #fca5a5; }
@@ -764,18 +770,20 @@ select.iq-inline-input { min-width: 110px; }
   html[data-theme="dark"] .iq-st-pill.drop { background: var(--dm-surface-3); color: var(--dm-text-soft); border-color: var(--dm-border-strong); }
   html[data-theme="dark"] .iq-st-pill.completer { background: var(--dm-amber-bg); color: #fcd34d; }
   html[data-theme="dark"] .iq-dr-dt-row { border-bottom-color: var(--dm-border); }
+  html[data-theme="dark"] .iq-dr-dt-date { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .iq-tl { border-left-color: var(--dm-border); }
   html[data-theme="dark"] .iq-tl-step::before { background: var(--dm-surface-3); border-color: var(--dm-border); }
   html[data-theme="dark"] .iq-dr-notes { background: var(--dm-amber-bg); }
   html[data-theme="dark"] .iq-dr-foot { background: var(--dm-surface); }
   html[data-theme="dark"] .iq-modal-card { background: var(--dm-surface); }
   html[data-theme="dark"] .iq-modal-card h3 { color: var(--dm-accent-bright); }
-  html[data-theme="dark"] .ex-mini-btn { border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .ex-mini-btn { color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .ex-mini-btn:hover { background: var(--dm-sky-bg); }
   html[data-theme="dark"] .ex-center-list { background: var(--dm-surface); }
   html[data-theme="dark"] .ex-center-list::-webkit-scrollbar-track { background: var(--dm-surface-2); }
   html[data-theme="dark"] .ex-center-list::-webkit-scrollbar-thumb { background: var(--dm-surface-3); }
   html[data-theme="dark"] .ex-center-abbr { background: var(--dm-surface-2); }
+  html[data-theme="dark"] .ex-preview { color: var(--dm-accent-bright); }
   @media (max-width: 768px) {
     html[data-theme="dark"] .data-table tbody tr { background: var(--dm-surface); }
     html[data-theme="dark"] .data-table tbody tr:nth-child(even) { background: var(--dm-surface); }

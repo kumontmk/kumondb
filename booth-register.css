@@ -459,6 +459,7 @@ SUCCESS SCREEN — compact emoji + instruction on top
   html[data-theme="dark"] .wizard { border-color: var(--dm-border); }
   html[data-theme="dark"] .step-dot::before { background: var(--dm-amber-bg); }
   html[data-theme="dark"] .dot { background: var(--dm-amber-bg); }
+  html[data-theme="dark"] .step-dot.active .s-label { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .step-panel h2 { color: var(--dm-text); }
   html[data-theme="dark"] .field label { color: var(--dm-text); }
   html[data-theme="dark"] .field input, html[data-theme="dark"] .field textarea { background: var(--dm-surface); border-color: var(--dm-amber-line); }
@@ -475,6 +476,7 @@ SUCCESS SCREEN — compact emoji + instruction on top
   html[data-theme="dark"] .interest-card.selected { background: var(--dm-green-bg); }
   html[data-theme="dark"] .interest-card.exclusive.selected { background: var(--dm-amber-bg); }
   html[data-theme="dark"] .interest-card.exclusive.selected .box { color: var(--dm-text); }
+  html[data-theme="dark"] .link-btn { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .game-card { background: var(--dm-surface); border-color: var(--dm-amber-line); }
   html[data-theme="dark"] .game-names .g-en { color: var(--dm-text); }
   html[data-theme="dark"] .slot-ticket { background: var(--dm-surface); border-color: var(--dm-amber-line); }
@@ -484,12 +486,14 @@ SUCCESS SCREEN — compact emoji + instruction on top
   html[data-theme="dark"] .slot-ticket:disabled { background: var(--dm-amber-bg); }
   html[data-theme="dark"] .overlap-warn { border-color: var(--dm-amber-line); }
   html[data-theme="dark"] .rv-section { background: var(--dm-amber-bg); border-color: var(--dm-amber-line); }
+  html[data-theme="dark"] .rv-head h4 { color: var(--dm-accent-bright); }
+  html[data-theme="dark"] .rv-edit { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .wizard-nav { background: linear-gradient(180deg, #17243b, #131e32); }
   html[data-theme="dark"] .btn-secondary { background: var(--dm-amber-bg); color: var(--dm-text); }
   html[data-theme="dark"] .btn-secondary:hover { background: var(--dm-amber-bg); }
-  html[data-theme="dark"] .reg-code { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .reg-code { background: var(--dm-sky-bg); color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .success-summary { background: var(--dm-amber-bg); }
-  html[data-theme="dark"] .slot-date-head { background: var(--dm-sky-bg); border-color: var(--dm-sky-line); }
+  html[data-theme="dark"] .slot-date-head { background: var(--dm-sky-bg); color: var(--dm-accent-bright); border-color: var(--dm-sky-line); }
   html[data-theme="dark"] .success-qr canvas { background: var(--dm-surface); border-color: var(--dm-border); }
   html[data-theme="dark"] .date-chip { background: var(--dm-surface); border-color: var(--dm-amber-line); color: var(--dm-text); }
   html[data-theme="dark"] .date-chip.selected { background: var(--dm-sky-bg); }
@@ -497,6 +501,6 @@ SUCCESS SCREEN — compact emoji + instruction on top
   html[data-theme="dark"] .bday-picker select { background: var(--dm-surface); border-color: var(--dm-amber-line); }
   html[data-theme="dark"] .bday-picker select:focus { background-color: var(--dm-surface); }
   html[data-theme="dark"] #screenSuccess .screenshot-top-hint { border-color: var(--dm-amber-line); }
-  html[data-theme="dark"] .lang-toggle button.active { background: var(--dm-surface); }
+  html[data-theme="dark"] .lang-toggle button.active { background: var(--dm-surface); color: var(--dm-accent-bright); }
 }
 /* === END KUMON DARK MODE === */

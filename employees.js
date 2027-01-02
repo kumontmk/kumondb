@@ -772,7 +772,7 @@ function renderPermissionRows() {
     const changedBadge = `
       <span
         class="status-badge perm-emp-changed-badge"
-        style="background:#fef3c7;color:#92400e;${changed ? '' : 'display:none;'}"
+        style="background:var(--dm-amber-bg, #fef3c7);color:var(--dm-amber-text, #92400e);${changed ? '' : 'display:none;'}"
       >
         ${permEscapeHtml(t('emp.permissionsTab.badgeChanged'))}
       </span>
@@ -1467,7 +1467,7 @@ function renderTable(filter = '') {
       <td data-label="">
         <div class="student-actions">
           <button type="button" class="secondary js-emp-view">${permEscapeHtml(t('emp.list.btnView'))}</button>
-          <button type="button" class="secondary js-emp-reset" title="${permEscapeHtml(t('emp.list.btnResetTitle'))}" style="background:#f8f9fa;color:#4682B4;border:1px solid #cbd5e1;">${permEscapeHtml(t('emp.list.btnReset'))}</button>
+          <button type="button" class="secondary js-emp-reset" title="${permEscapeHtml(t('emp.list.btnResetTitle'))}" style="background:var(--dm-surface-2, #f8f9fa);color:var(--dm-accent-bright, #4682B4);border:1px solid var(--dm-border-strong, #cbd5e1);">${permEscapeHtml(t('emp.list.btnReset'))}</button>
           <button type="button" class="${toggleBtnClass} js-emp-toggle">${permEscapeHtml(toggleBtnText)}</button>
         </div>
       </td>
@@ -3122,7 +3122,7 @@ async function loadIncompleteTimecards() {
         const outTime = rec.outTime || rec.proposedOutTime || rec.actualOutTime || '-';
         const isMissingOut = rec.missingType === 'out';
         if (rec.status === 'pending') {
-          statusBadge = `<span class="status-badge" style="background:#fef3c7;color:#92400e;">${permEscapeHtml(t('emp.incomplete.statusPending'))}</span>`;
+          statusBadge = `<span class="status-badge" style="background:var(--dm-amber-bg, #fef3c7);color:var(--dm-amber-text, #92400e);">${permEscapeHtml(t('emp.incomplete.statusPending'))}</span>`;
           timeCell = isMissingOut
             ? `${permEscapeHtml(t('emp.incomplete.labelIn'))} <strong>${inTime}</strong><br>${permEscapeHtml(t('emp.incomplete.labelProposedOut'))} <strong>${outTime}</strong>`
             : `${permEscapeHtml(t('emp.incomplete.labelProposedIn'))} <strong>${inTime}</strong><br>${permEscapeHtml(t('emp.incomplete.labelOut'))} <strong>${outTime}</strong>`;
@@ -3138,7 +3138,7 @@ async function loadIncompleteTimecards() {
       } else {
         const typeLabel = rec.type === 'IN'
           ? `<span class="status-badge" style="background:#dbeafe;color:#1e40af;">${permEscapeHtml(t('emp.incomplete.inOnly'))}</span>`
-          : `<span class="status-badge" style="background:#fef3c7;color:#92400e;">${permEscapeHtml(t('emp.incomplete.outOnly'))}</span>`;
+          : `<span class="status-badge" style="background:var(--dm-amber-bg, #fef3c7);color:var(--dm-amber-text, #92400e);">${permEscapeHtml(t('emp.incomplete.outOnly'))}</span>`;
         const missingLabel = rec.missingType === 'in' ? t('emp.incomplete.missingIn') : t('emp.incomplete.missingOut');
         statusBadge = `<span class="status-badge" style="background:#e2e8f0;color:#475569;">${permEscapeHtml(t('emp.incomplete.statusIncomplete'))}</span>`;
         timeCell = `${typeLabel} <small style="color:#666;">${permEscapeHtml(missingLabel)}</small><br><strong>${rec.time}</strong>`;

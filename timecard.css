@@ -1052,7 +1052,6 @@ input[type="date"]::-webkit-datetime-edit {
   html[data-theme="dark"] .tc-time-box.in .time { color: #6ee7b7; }
   html[data-theme="dark"] .tc-location { background: var(--dm-surface-2); }
   html[data-theme="dark"] .tc-empty-msg { background: var(--dm-surface); }
-  html[data-theme="dark"] .tap-spinner { border-top-color: var(--dm-border); }
   html[data-theme="dark"] .admin-clock-panel { background: var(--dm-surface); }
   html[data-theme="dark"] .acp-title { color: var(--dm-accent-bright); }
   html[data-theme="dark"] .acp-status { background: var(--dm-surface-2); }

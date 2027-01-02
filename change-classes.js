@@ -711,7 +711,7 @@ function renderCards(records) {
         <div class="cc-card-date-item"><strong>${t('cc.replacementDate')}</strong><span>${r.replacementDate ? formatDate(r.replacementDate) + ' ' + (r.replacementTime || '') : '—'}${countBadge}</span></div>
         <div class="cc-card-date-item"><strong>${t('cc.colCenter')}</strong><span>${formatCenterRoute(r)}</span></div>
       </div>
-      ${r.note ? `<div style="font-size:0.82rem;color:var(--text-light);background:#f8fafc;padding:0.5rem;border-radius:6px;margin-top:0.3rem;">📝 ${escapeHtml(r.note)}</div>` : ''}
+      ${r.note ? `<div style="font-size:0.82rem;color:var(--text-light);background:var(--dm-surface-2, #f8fafc);padding:0.5rem;border-radius:6px;margin-top:0.3rem;">📝 ${escapeHtml(r.note)}</div>` : ''}
       <div class="cc-card-actions">
         <button class="action-btn action-view" data-action="view" data-id="${r.id}">👁 ${t('cc.view')}</button>
         ${!r._incoming ? `<button class="action-btn action-edit" data-action="edit" data-id="${r.id}">✏️ ${t('cc.edit')}</button>` : ''}
@@ -1758,7 +1758,7 @@ function renderPending() {
           <div class="cc-card-date-item"><strong>${t('pending.colAbsence')}</strong><span>${formatDate(r.absenceDate)} ${r.originalTime || ''}</span></div>
           <div class="cc-card-date-item"><strong>${t('pending.colPreferred')}</strong><span>${formatDate(r.preferredDate)} ${r.preferredTime || ''}</span></div>
         </div>
-        ${r.reason ? `<div class="reason-cell" style="background:#f8fafc;padding:0.4rem;border-radius:6px;">💬 ${escapeHtml(r.reason)}</div>` : ''}
+        ${r.reason ? `<div class="reason-cell" style="background:var(--dm-surface-2, #f8fafc);padding:0.4rem;border-radius:6px;">💬 ${escapeHtml(r.reason)}</div>` : ''}
         ${r.status === 'rejected' && rejectReasonText(r) ? `<div class="reason-cell" style="color:#b91c1c;">↩️ ${escapeHtml(rejectReasonText(r))}</div>` : ''}
         <div class="cc-card-actions">${actions}</div>`;
       cards.appendChild(card);
