@@ -275,8 +275,8 @@
     }
 
     :is(body, #mainContent, #appShell) > header:not(.invite-header, .pub-header, .pr-header, .topbar, .app-header):has(> nav > label) > div:first-child {
-      flex: 1 1 0% !important;
-      width: auto !important;
+      flex: 1 1 100% !important;
+      width: 100% !important;
       min-width: 0 !important;
       gap: 0.45rem !important;
     }

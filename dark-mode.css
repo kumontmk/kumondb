@@ -544,6 +544,53 @@ header.topbar .public-theme-btn {
     background: #090f1c !important;
   }
 
+  /* Timecard off-site injected addon styles (timecard-offsite.js) */
+  html[data-theme="dark"] .os-clock-btn {
+    background: var(--dm-surface) !important;
+    color: var(--dm-amber-text) !important;
+    border-color: rgba(245, 158, 11, 0.55) !important;
+  }
+  html[data-theme="dark"] .os-clock-btn:hover:not(:disabled) {
+    background: var(--dm-amber-bg) !important;
+  }
+  html[data-theme="dark"] .os-filter-chip,
+  html[data-theme="dark"] .os-panel,
+  html[data-theme="dark"] .os-modal-content {
+    background: var(--dm-surface) !important;
+    border-color: var(--dm-border-strong) !important;
+    color: var(--dm-text) !important;
+  }
+  html[data-theme="dark"] .os-panel {
+    border-color: rgba(245, 158, 11, 0.5) !important;
+  }
+  html[data-theme="dark"] .os-card,
+  html[data-theme="dark"] .os-card.resolved,
+  html[data-theme="dark"] .os-empty,
+  html[data-theme="dark"] .os-reason,
+  html[data-theme="dark"] .os-coords {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+  }
+  html[data-theme="dark"] .os-card-head,
+  html[data-theme="dark"] .os-field label,
+  html[data-theme="dark"] .os-modal-close {
+    color: var(--dm-text) !important;
+  }
+  html[data-theme="dark"] .os-panel-head h2 {
+    color: var(--dm-amber-text) !important;
+  }
+  html[data-theme="dark"] .os-panel-sub,
+  html[data-theme="dark"] .os-card-meta,
+  html[data-theme="dark"] .os-address,
+  html[data-theme="dark"] .os-acc-line {
+    color: var(--dm-muted) !important;
+  }
+  html[data-theme="dark"] .os-btn.ghost {
+    background: var(--dm-surface-3) !important;
+    color: var(--dm-text) !important;
+  }
+
   html[data-theme="dark"] .login-container h2,
   html[data-theme="dark"] .login-container h3 {
     color: var(--dm-text) !important;

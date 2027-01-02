@@ -1,12 +1,17 @@
 /* =========================================================
    KUMON DB — ZERO-FLASH THEME ENGINE (Light / Dark Mode)
-   Loaded synchronously in <head> before CSS paints so there
-   is zero flash of unstyled content on page load or reload.
+   - Automatically follows device/OS dark mode settings
+     (prefers-color-scheme) live and across page loads.
+   - Renders the manual toggle button ONLY on centers.html.
+   - Manual toggle overrides the current OS mode across all
+     pages until toggled back or until the device's own
+     OS appearance setting changes.
 ========================================================= */
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'kumon_theme';
+  var STORAGE_OS_KEY = 'kumon_theme_os';
   var DARK_THEME_COLOR = '#0d1a2e';
   var root = document.documentElement;
 
@@ -28,14 +33,6 @@
     '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>' +
     '</svg>';
 
-  function readStoredTheme() {
-    try {
-      var val = window.localStorage.getItem(STORAGE_KEY);
-      if (val === 'dark' || val === 'light') return val;
-    } catch (_) {}
-    return null;
-  }
-
   function getSystemTheme() {
     try {
       if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
@@ -45,8 +42,31 @@
     return 'light';
   }
 
-  function resolveInitialTheme() {
-    return readStoredTheme() || getSystemTheme();
+  function clearStoredOverride() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(STORAGE_OS_KEY);
+    } catch (_) {}
+  }
+
+  function readActiveOverride(systemTheme) {
+    try {
+      var val = window.localStorage.getItem(STORAGE_KEY);
+      var savedOs = window.localStorage.getItem(STORAGE_OS_KEY);
+      if ((val === 'dark' || val === 'light') && savedOs === systemTheme) {
+        return val;
+      }
+      // Device setting changed since last override (or legacy key): clear stale override so OS setting wins automatically
+      if (val !== null || savedOs !== null) {
+        clearStoredOverride();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function resolveTheme() {
+    var sys = getSystemTheme();
+    return readActiveOverride(sys) || sys;
   }
 
   function updateThemeColorMeta(theme) {
@@ -80,15 +100,24 @@
     }
   }
 
-  function applyTheme(theme, persist, emit) {
+  function applyTheme(theme, persistMode, emit) {
     var normalized = theme === 'dark' ? 'dark' : 'light';
     root.setAttribute('data-theme', normalized);
     root.style.colorScheme = normalized;
 
-    if (persist) {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, normalized);
-      } catch (_) {}
+    if (persistMode === 'user') {
+      var sys = getSystemTheme();
+      if (normalized === sys) {
+        // Matches device setting again -> return cleanly to automatic device-following mode
+        clearStoredOverride();
+      } else {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, normalized);
+          window.localStorage.setItem(STORAGE_OS_KEY, sys);
+        } catch (_) {}
+      }
+    } else if (persistMode === 'system') {
+      clearStoredOverride();
     }
 
     updateThemeColorMeta(normalized);
@@ -96,20 +125,53 @@
 
     if (emit) {
       try {
-        window.dispatchEvent(new CustomEvent('kumon-theme-change', { detail: { theme: normalized, isDark: normalized === 'dark' } }));
+        window.dispatchEvent(new CustomEvent('kumon-theme-change', {
+          detail: { theme: normalized, isDark: normalized === 'dark' }
+        }));
       } catch (_) {}
     }
   }
 
   // Apply synchronously BEFORE first paint
-  var currentTheme = resolveInitialTheme();
-  root.setAttribute('data-theme', currentTheme);
-  root.style.colorScheme = currentTheme;
+  var initialTheme = resolveTheme();
+  root.setAttribute('data-theme', initialTheme);
+  root.style.colorScheme = initialTheme;
 
-  function createToggleButton(extraClass) {
+  // Prevent pre-module flash on guarded Center Tool pages (e.g. timecard.html) before auth.js verifies
+  var GUARDED_FILES = {
+    'employees.html': 1, 'teacher-profiles.html': 1, 'todo.html': 1, 'calendar.html': 1,
+    'center-management.html': 1, 'employee-activity-log.html': 1, 'qr-generator.html': 1,
+    'timecard.html': 1, 'employee-schedule.html': 1, 'leave.html': 1, 'announcements.html': 1,
+    'payslip.html': 1, 'ashr.html': 1, 'ashr-present.html': 1, 'eventschedule.html': 1,
+    'booth-games.html': 1
+  };
+  try {
+    var curFile = (window.location.pathname.split('/').pop() || '').toLowerCase();
+    if (GUARDED_FILES[curFile] && window.location.protocol !== 'file:') {
+      root.classList.add('kumon-tool-verifying');
+      var preStyle = document.createElement('style');
+      preStyle.id = 'kumonPreVerifyStyle';
+      preStyle.textContent =
+        'html.kumon-tool-verifying,html.kumon-tool-verifying *{transition:none!important}' +
+        'html.kumon-tool-verifying body>*:not(#kumonToolDisabledOverlay):not(#kumonToolVerifyOverlay):not(#page-loader):not(.page-loader):not(.payslip-loader){visibility:hidden!important;opacity:0!important;pointer-events:none!important}';
+      (document.head || root).appendChild(preStyle);
+      setTimeout(function () {
+        if (!root.classList.contains('kumon-tool-locked')) {
+          root.classList.remove('kumon-tool-verifying');
+          var s = document.getElementById('kumonPreVerifyStyle');
+          if (s) s.remove();
+          var ov = document.getElementById('kumonToolVerifyOverlay');
+          if (ov) ov.remove();
+        }
+      }, 4500);
+    }
+  } catch (_) {}
+
+  function createToggleButton() {
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'theme-toggle-btn' + (extraClass ? ' ' + extraClass : '');
+    btn.id = 'themeToggleBtn';
+    btn.className = 'theme-toggle-btn hdr-theme-btn';
     var theme = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     var label = getLabel(theme);
     btn.innerHTML = theme === 'dark' ? SUN_SVG : MOON_SVG;
@@ -118,105 +180,30 @@
     btn.setAttribute('title', label);
     btn.addEventListener('click', function () {
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(next, true, true);
+      applyTheme(next, 'user', true);
     });
     return btn;
   }
 
-  function mountToggles() {
+  // Mount the manual toggle button ONLY on centers.html
+  function mountCentersToggleOnly() {
     updateThemeColorMeta(root.getAttribute('data-theme') || 'light');
 
-    // Don't double-mount if already mounted
-    if (document.querySelector('.theme-toggle-btn')) {
+    if (document.getElementById('themeToggleBtn')) {
       syncToggleButtons(root.getAttribute('data-theme') || 'light');
       return;
     }
 
-    // 1. Login page (index.html)
-    var loginLangBar = document.querySelector('.login-lang-bar');
-    if (loginLangBar) {
-      var loginBtn = createToggleButton('login-theme-btn');
-      loginLangBar.insertBefore(loginBtn, loginLangBar.firstChild);
-      return;
-    }
+    var centersHeader = document.querySelector('body > header');
+    if (!centersHeader) return;
+    var notifAndLang = centersHeader.querySelector(':scope > nav > .notif-and-lang');
+    var leaveNotifBtn = notifAndLang && notifAndLang.querySelector('#leaveNotifBtn');
+    var langSwitch = notifAndLang && notifAndLang.querySelector('#languageSwitch');
+    if (!notifAndLang || !leaveNotifBtn || !langSwitch) return;
 
-    // 2. Student portal (student.html) — mount in both login topbar and app header
-    var studentLoginBar = document.querySelector('#loginView .login-topbar');
-    var studentAppRight = document.querySelector('header.app-header .app-header-right');
-    if (studentLoginBar || studentAppRight) {
-      if (studentLoginBar) {
-        studentLoginBar.appendChild(createToggleButton('student-login-theme-btn'));
-      }
-      if (studentAppRight) {
-        var logoutBtn = studentAppRight.querySelector('#logoutBtn');
-        var stuBtn = createToggleButton('hdr-chip student-hdr-theme-btn');
-        if (logoutBtn) studentAppRight.insertBefore(stuBtn, logoutBtn);
-        else studentAppRight.appendChild(stuBtn);
-      }
-      return;
-    }
-
-    // 3. Public standalone headers (ashr-invite, parent-request, inquiry-form, booth-register)
-    var publicHeader = document.querySelector('header.invite-header, header.pr-header, header.topbar, header.pub-header');
-    if (publicHeader) {
-      var langCtrl = publicHeader.querySelector('#langToggle, .lang-toggle, .lang-btn');
-      var pubBtn = createToggleButton('public-theme-btn');
-      if (langCtrl && langCtrl.parentNode === publicHeader) {
-        var wrap = document.createElement('div');
-        wrap.className = 'pub-header-controls';
-        publicHeader.insertBefore(wrap, langCtrl);
-        wrap.appendChild(pubBtn);
-        wrap.appendChild(langCtrl);
-      } else {
-        publicHeader.appendChild(pubBtn);
-      }
-      return;
-    }
-
-    // 4. Admin headers (all 35 admin pages)
-    var adminHeader = document.querySelector(
-      'body > header:not(.invite-header):not(.pub-header):not(.pr-header):not(.topbar):not(.app-header),' +
-      '#mainContent > header,' +
-      '#appShell > header'
-    );
-    if (!adminHeader) return;
-
-    // 4a. Centers main header (has > nav > .notif-and-lang)
-    var centersNotifLang = adminHeader.querySelector(':scope > nav > .notif-and-lang');
-    if (centersNotifLang) {
-      var langSwitch = centersNotifLang.querySelector('#languageSwitch');
-      var cBtn = createToggleButton('hdr-theme-btn');
-      if (langSwitch) centersNotifLang.insertBefore(cBtn, langSwitch);
-      else centersNotifLang.appendChild(cBtn);
-      return;
-    }
-
-    // 4b. Todo header (has .header-right.notif-and-lang with single bell)
-    var todoRight = adminHeader.querySelector(':scope > .header-right.notif-and-lang');
-    if (todoRight) {
-      todoRight.insertBefore(createToggleButton('hdr-theme-btn'), todoRight.firstChild);
-      return;
-    }
-
-    // 4c. ASHR / ASHR Presenter (has > nav > label) — place toggle on Row 1 (mobile) / far right (desktop)
-    var ashrNav = adminHeader.querySelector(':scope > nav');
-    if (ashrNav && ashrNav.querySelector(':scope > label')) {
-      adminHeader.insertBefore(createToggleButton('hdr-theme-btn hdr-theme-row1'), ashrNav);
-      return;
-    }
-
-    // 4d. Multi-control right groups (audio-manager, qr-generator, center-stats) or status-chip (follow-up-reports)
-    var rightGroup = adminHeader.querySelector(':scope > .header-right, :scope > .header-actions, :scope > .status-chip');
-    if (rightGroup) {
-      adminHeader.insertBefore(createToggleButton('hdr-theme-btn hdr-theme-row1'), rightGroup);
-      return;
-    }
-
-    // 4e. Standard 2-item admin pages (back + title)
-    adminHeader.appendChild(createToggleButton('hdr-theme-btn hdr-theme-end'));
+    notifAndLang.insertBefore(createToggleButton(), langSwitch);
   }
 
-  // Re-sync accessible tooltips if <html lang="..."> changes via i18n
   function watchLangAttribute() {
     if (typeof MutationObserver === 'undefined') return;
     try {
@@ -227,20 +214,17 @@
     } catch (_) {}
   }
 
-  // Cross-tab live synchronization
+  // Cross-tab live synchronization when toggled on centers.html
   window.addEventListener('storage', function (e) {
-    if (e.key !== STORAGE_KEY) return;
-    var next = e.newValue === 'dark' || e.newValue === 'light' ? e.newValue : getSystemTheme();
-    applyTheme(next, false, true);
+    if (e.key !== STORAGE_KEY && e.key !== STORAGE_OS_KEY) return;
+    applyTheme(resolveTheme(), false, true);
   });
 
-  // Follow OS theme changes live if user hasn't manually pinned a theme
+  // Always follow device/OS dark-mode setting changes automatically in real time
   try {
     var mq = window.matchMedia('(prefers-color-scheme: dark)');
     var onMediaChange = function (e) {
-      if (!readStoredTheme()) {
-        applyTheme(e.matches ? 'dark' : 'light', false, true);
-      }
+      applyTheme(e.matches ? 'dark' : 'light', 'system', true);
     };
     if (mq.addEventListener) mq.addEventListener('change', onMediaChange);
     else if (mq.addListener) mq.addListener(onMediaChange);
@@ -248,21 +232,22 @@
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
-      mountToggles();
+      mountCentersToggleOnly();
       watchLangAttribute();
     });
   } else {
-    mountToggles();
+    mountCentersToggleOnly();
     watchLangAttribute();
   }
 
   window.KumonTheme = {
     get: function () { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; },
     isDark: function () { return root.getAttribute('data-theme') === 'dark'; },
-    set: function (theme) { applyTheme(theme, true, true); },
+    set: function (theme) { applyTheme(theme, 'user', true); },
+    followSystem: function () { applyTheme(getSystemTheme(), 'system', true); },
     toggle: function () {
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(next, true, true);
+      applyTheme(next, 'user', true);
       return next;
     }
   };

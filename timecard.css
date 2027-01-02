@@ -593,7 +593,7 @@ th {
     display: inline-flex; align-items: center; gap: 0.5rem;
     padding: 0.7rem 1.4rem; background: #059669; color: var(--white);
     border: none; border-radius: var(--radius); font-size: 0.95rem; font-weight: 600;
-    cursor: pointer; transition: all 0.2s ease;
+    cursor: pointer; transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
     box-shadow: 0 2px 4px rgba(5, 150, 105, 0.2); white-space: nowrap; height: fit-content;
     justify-content: center; text-align: center;
 }

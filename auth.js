@@ -98,8 +98,41 @@ function ensureToolGuardStyles() {
   const style = document.createElement('style');
   style.id = 'kumonToolGuardStyle';
   style.textContent = `
-    html.kumon-tool-verifying body > *:not(#kumonToolDisabledOverlay) {
+    html.kumon-tool-verifying,
+    html.kumon-tool-verifying * {
+      transition: none !important;
+    }
+    html.kumon-tool-verifying body > *:not(#kumonToolDisabledOverlay):not(#kumonToolVerifyOverlay):not(#page-loader):not(.page-loader):not(.payslip-loader) {
       visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #kumonToolVerifyOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483646;
+      background: #f0f8ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    html[data-theme="dark"] #kumonToolVerifyOverlay {
+      background: #0b1220;
+    }
+    #kumonToolVerifyOverlay .kumon-verify-spinner {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 3.5px solid rgba(70, 130, 180, 0.22);
+      border-top-color: #4682B4;
+      animation: kumonVerifySpin 0.75s linear infinite;
+    }
+    html[data-theme="dark"] #kumonToolVerifyOverlay .kumon-verify-spinner {
+      border-color: rgba(125, 211, 252, 0.2);
+      border-top-color: #56c2f0;
+    }
+    @keyframes kumonVerifySpin {
+      to { transform: rotate(360deg); }
     }
     html.kumon-tool-locked,
     html.kumon-tool-locked body {
@@ -120,6 +153,9 @@ function ensureToolGuardStyles() {
       padding: 1.5rem;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
     }
+    html[data-theme="dark"] #kumonToolDisabledOverlay {
+      background: radial-gradient(circle at top, #172844 0%, #0b1220 72%);
+    }
     .kumon-tool-disabled-card {
       background: #fff;
       max-width: 440px;
@@ -130,6 +166,12 @@ function ensureToolGuardStyles() {
       border: 1px solid #fecaca;
       border-top: 5px solid #ef4444;
       text-align: center;
+    }
+    html[data-theme="dark"] .kumon-tool-disabled-card {
+      background: #131e32;
+      border-color: rgba(239, 68, 68, 0.35);
+      border-top-color: #ef4444;
+      box-shadow: 0 20px 50px rgba(2, 6, 23, 0.65);
     }
     .kumon-tool-disabled-icon {
       width: 68px;
@@ -142,6 +184,10 @@ function ensureToolGuardStyles() {
       align-items: center;
       justify-content: center;
     }
+    html[data-theme="dark"] .kumon-tool-disabled-icon {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.38);
+    }
     .kumon-tool-disabled-icon img {
       width: 42px;
       height: 42px;
@@ -153,11 +199,17 @@ function ensureToolGuardStyles() {
       color: #1e2a78;
       margin: 0 0 0.65rem;
     }
+    html[data-theme="dark"] .kumon-tool-disabled-card h2 {
+      color: #f1f5f9;
+    }
     .kumon-tool-disabled-card p {
       font-size: 0.95rem;
       line-height: 1.55;
       color: #475569;
       margin: 0 0 1.65rem;
+    }
+    html[data-theme="dark"] .kumon-tool-disabled-card p {
+      color: #94a3b8;
     }
     .kumon-tool-disabled-btn {
       display: inline-flex;
@@ -183,6 +235,29 @@ function ensureToolGuardStyles() {
   (document.head || document.documentElement).appendChild(style);
 }
 
+function mountVerifyOverlayIfNeeded() {
+  if (!document.documentElement.classList.contains('kumon-tool-verifying')) return;
+  const attach = () => {
+    if (!document.documentElement.classList.contains('kumon-tool-verifying')) return;
+    if (document.getElementById('kumonToolVerifyOverlay')) return;
+    // Skip if page already has its own visible fullscreen loader
+    const existingLoader = document.querySelector('#page-loader:not(.hidden), .page-loader:not(.hidden), .payslip-loader:not(.hidden)');
+    if (existingLoader) return;
+    const ov = document.createElement('div');
+    ov.id = 'kumonToolVerifyOverlay';
+    ov.setAttribute('aria-hidden', 'true');
+    ov.innerHTML = '<div class="kumon-verify-spinner"></div>';
+    document.body.appendChild(ov);
+  };
+  if (document.body) attach();
+  else document.addEventListener('DOMContentLoaded', attach, { once: true });
+}
+
+function removeVerifyOverlay() {
+  document.getElementById('kumonToolVerifyOverlay')?.remove();
+  document.getElementById('kumonPreVerifyStyle')?.remove();
+}
+
 function getToolDisabledCopy() {
   const isZh = String(localStorage.getItem('kumonLanguage') || document.documentElement.lang || '')
     .toLowerCase()
@@ -201,6 +276,7 @@ function getToolDisabledCopy() {
 
 function lockDisabledToolPage() {
   ensureToolGuardStyles();
+  removeVerifyOverlay();
   document.documentElement.classList.remove('kumon-tool-verifying');
   document.documentElement.classList.add('kumon-tool-locked');
   clearTimeout(toolGuardVerifyTimer);
@@ -238,6 +314,7 @@ function lockDisabledToolPage() {
 
 function unlockGuardedToolPage() {
   clearTimeout(toolGuardVerifyTimer);
+  removeVerifyOverlay();
   const wasLocked = document.documentElement.classList.contains('kumon-tool-locked');
   document.documentElement.classList.remove('kumon-tool-verifying', 'kumon-tool-locked');
   document.getElementById('kumonToolDisabledOverlay')?.remove();
@@ -272,6 +349,7 @@ function startToolGuardSubscription() {
       if (cached[CURRENT_GUARDED_TOOL_ID]) {
         lockDisabledToolPage();
       } else {
+        removeVerifyOverlay();
         document.documentElement.classList.remove('kumon-tool-verifying');
       }
     }
@@ -285,9 +363,11 @@ if (CURRENT_GUARDED_TOOL_ID) {
     lockDisabledToolPage();
   } else {
     document.documentElement.classList.add('kumon-tool-verifying');
+    mountVerifyOverlayIfNeeded();
     // Safety fallback so a slow network never hangs an enabled tool permanently
     toolGuardVerifyTimer = setTimeout(() => {
       if (!document.documentElement.classList.contains('kumon-tool-locked')) {
+        removeVerifyOverlay();
         document.documentElement.classList.remove('kumon-tool-verifying');
       }
     }, 4500);
@@ -650,6 +730,11 @@ if (user && user.isAnonymous) {
   return;
 }
 if (user) {
+    // Start disabled-tool verification immediately in parallel with user lookup
+    if (CURRENT_GUARDED_TOOL_ID) {
+      startToolGuardSubscription();
+    }
+
     const userRef = ref(db, `users/${user.uid}`);
     let snapshot = await get(userRef);
 
